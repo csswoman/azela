@@ -25,7 +25,6 @@ const COPY = {
         subtitle: 'Toca una fase y mira qué cambia. Ejemplo de 28 días.',
         days: (a: number, b: number) => `Días ${a}–${b}`,
         energy: 'Energía',
-        stripTitle: 'Un ciclo de ejemplo',
         stripDay: (d: number, phase: string) => `Día ${d} de 28 · ${phase}`,
         pause: 'Pausar',
         play: 'Reproducir',
@@ -38,7 +37,6 @@ const COPY = {
         subtitle: 'Tap a phase to see what changes. 28-day example.',
         days: (a: number, b: number) => `Days ${a}–${b}`,
         energy: 'Energy',
-        stripTitle: 'An example cycle',
         stripDay: (d: number, phase: string) => `Day ${d} of 28 · ${phase}`,
         pause: 'Pause',
         play: 'Play',
@@ -89,7 +87,7 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.
                 </header>
 
                 {/* Phase selector: one segment per phase, sized by its reference length. */}
-                <div role="tablist" aria-label={copy.title} className="grid grid-cols-2 gap-1.5">
+                <div role="tablist" aria-label={copy.title} className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                     {PHASES.map((p) => {
                         const active = p.phase === selected;
                         const len = p.days[1] - p.days[0] + 1;
@@ -117,33 +115,26 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.
                     })}
                 </div>
 
-                <div className="grid grid-cols-1 gap-4">
-                    <div className="phase-wash relative overflow-hidden rounded-2xl border border-border/60 p-5 flex flex-col justify-center gap-3">
-                        <Bloom growth={current.growth} tone={current.tone} className="absolute -bottom-1 right-1 h-28 w-auto opacity-90" />
-                        <div className="relative pr-20">
-                            <h3 className="text-foreground text-2xl font-semibold tracking-tight text-balance">{phaseCopy.focus}</h3>
-                            <p className="text-sm font-semibold text-phase mt-1">{phaseCopy.hormones}</p>
-                        </div>
-                        <div className="relative flex items-center gap-2" aria-label={`${copy.energy}: ${current.energy}/4`}>
-                            <span className="text-sm font-semibold text-muted-foreground">{copy.energy}</span>
-                            <span className="flex gap-1" aria-hidden="true">
+                {/* One panel: the phase focus, then the 28 days with the current one marked, then what an account adds. */}
+                <div className="phase-wash relative overflow-hidden rounded-2xl border border-border/60 p-4 sm:p-5 flex flex-col gap-4">
+                    <Bloom growth={current.growth} tone={current.tone} className="absolute top-2 right-2 h-20 sm:h-24 w-auto opacity-90" />
+                    <div className="relative pr-16 flex flex-col gap-1">
+                        <h3 className="text-foreground text-xl sm:text-2xl font-semibold tracking-tight text-balance">{phaseCopy.focus}</h3>
+                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                            <span className="font-semibold text-phase">{phaseCopy.hormones}</span>
+                            <span className="inline-flex items-center gap-1" aria-label={`${copy.energy}: ${current.energy}/4`}>
+                                <span className="text-muted-foreground">{copy.energy}</span>
                                 {[1, 2, 3, 4].map((i) => (
-                                    <Icon key={i} name="bolt" size={16} weight={i <= current.energy ? 'fill' : 'regular'} className={i <= current.energy ? 'text-phase' : 'text-muted-foreground/40'} />
+                                    <Icon key={i} name="bolt" size={14} weight={i <= current.energy ? 'fill' : 'regular'} className={i <= current.energy ? 'text-phase' : 'text-muted-foreground/40'} aria-hidden />
                                 ))}
                             </span>
-                        </div>
+                        </p>
                     </div>
-
-                    {/* What an account adds: the same 28 days, placed on her real dates. */}
-                    <div className="rounded-2xl bg-secondary/40 p-4 flex flex-col gap-3">
-                        <div className="flex items-center gap-2">
-                            <Icon name="calendar_today" size={18} className="text-blossom" />
-                            <p className="text-sm font-semibold text-foreground">{copy.stripTitle}</p>
-                        </div>
+                    <div className="relative flex flex-col gap-2">
                         <div className="flex gap-0.5" aria-hidden="true">
                             {Array.from({ length: 28 }, (_, i) => {
                                 const p = phaseOfDay(i + 1);
-                                return <span key={i} data-phase={p.tone} className={`h-7 flex-1 rounded-sm bg-phase transition-all duration-300 ${i + 1 === day ? 'opacity-100 scale-y-125 ring-2 ring-foreground/70' : p.phase === selected ? 'opacity-70' : 'opacity-25'}`} />;
+                                return <span key={i} data-phase={p.tone} className={`h-6 flex-1 rounded-sm bg-phase transition-all duration-300 ${i + 1 === day ? 'opacity-100 scale-y-125 ring-2 ring-foreground/70' : p.phase === selected ? 'opacity-70' : 'opacity-25'}`} />;
                             })}
                         </div>
                         <div className="flex items-center justify-between gap-3">
@@ -152,18 +143,19 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.
                                 {!playing && <Icon name="play_arrow" size={14} weight="fill" />}{playing ? copy.pause : copy.play}
                             </button>
                         </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed text-pretty">{copy.stripBody}</p>
+                    </div>
+                    <div className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border/50 pt-3">
+                        <p className="text-sm text-muted-foreground text-pretty">{copy.stripBody}</p>
                         <button
                             type="button"
                             onClick={() => (isGuest ? promptSignup() : router.push('/period-history'))}
-                            className="self-start px-4 min-h-11 sm:min-h-10 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
+                            className="shrink-0 px-4 min-h-11 sm:min-h-9 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
                         >
                             {isGuest ? copy.ctaGuest : copy.cta}
                         </button>
                     </div>
                 </div>
             </section>
-
             <PhaseRecommendations phase={selected} answers={answers} />
         </div>
     );

@@ -216,7 +216,7 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
         const sampleRoutines = PROGRAMS.filter((p) => p.category === 'home').slice(0, 5);
         return (
             <div className={embedded ? 'flex flex-col gap-4' : 'bg-card rounded-3xl border border-border shadow-sm p-5 sm:p-6 flex flex-col gap-4'}>
-                <p className="text-sm text-muted-foreground">{isGuest ? copy.guestEmpty : copy.empty}</p>
+                {!isGuest && <p className="text-sm text-muted-foreground">{copy.empty}</p>}
                 <div className="flex flex-col gap-2 opacity-90" aria-label={copy.example}>
                     <p className="text-sm font-medium text-muted-foreground">{copy.example}</p>
                     <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:overflow-visible sm:grid sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 sm:gap-x-3 sm:gap-y-4">
@@ -234,7 +234,7 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                         ))}
                     </ul>
                     <p className="text-sm font-medium text-muted-foreground pt-1">{copy.exampleWorkouts}</p>
-                    <ul className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide">
+                    <ul className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:flex-wrap sm:overflow-visible">
                         {sampleRoutines.map(({ id, name }) => (
                             <li key={id} className="shrink-0 snap-start max-w-44 rounded-xl bg-secondary/40 px-3 py-2 flex items-center gap-2">
                                 <Icon name="fitness_center" size={16} weight="duotone" className="text-blossom shrink-0" />

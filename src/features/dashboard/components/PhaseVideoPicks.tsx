@@ -93,14 +93,14 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
     return (
         <>
         {picks.length > 0 && (
-        <ul className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:flex-col sm:gap-2">
+        <ul className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:grid sm:grid-cols-3 sm:gap-3">
             {picks.map((v) => (
                 <li key={v.id} className="max-sm:w-[58%] max-sm:shrink-0 snap-start">
                     <Link
                         href="/routines?tab=phase"
-                        className="group w-full h-full flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 rounded-xl border border-border bg-card hover:border-primary/50 transition-colors p-2 sm:pr-3"
+                        className="group w-full h-full flex flex-col gap-2 rounded-xl border border-border bg-card hover:border-primary/50 transition-colors p-2"
                     >
-                        <div className="relative w-full sm:w-20 aspect-video shrink-0 rounded-lg overflow-hidden bg-secondary">
+                        <div className="relative w-full aspect-video shrink-0 rounded-lg overflow-hidden bg-secondary">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                                 src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`}
@@ -108,7 +108,7 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
                                 loading="lazy"
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                             />
-                            <span className="absolute bottom-0.5 right-0.5 text-[10px] font-bold bg-black/75 text-white px-1 rounded">
+                            <span className="absolute bottom-0.5 right-0.5 text-xs font-semibold bg-black/75 text-white px-1 rounded">
                                 {v.duration_minutes} min
                             </span>
                         </div>
@@ -126,7 +126,7 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
         {programs.length > 0 && (
             <>
                 <p className="text-sm font-semibold text-muted-foreground mt-1">{pc.title}</p>
-                <ul className="flex gap-2 overflow-x-auto snap-x scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:flex-col">
+                <ul className="flex gap-2 overflow-x-auto snap-x scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:flex-wrap">
                     {programs.map((p) => (
                         <li key={p.id} className="max-sm:shrink-0 max-sm:max-w-[70%] snap-start">
                             <Link
