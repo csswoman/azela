@@ -47,7 +47,7 @@ export const DashTabs: React.FC<{ tabs: DashTab[]; storageKey: string; label: st
                             tabIndex={on ? 0 : -1}
                             onClick={() => select(t.id)}
                             onKeyDown={(e) => onKey(e, i)}
-                            className={`px-3.5 min-h-11 sm:min-h-9 ${stretch ? 'flex-1 justify-center sm:flex-none' : ''} rounded-lg text-sm font-semibold whitespace-nowrap inline-flex items-center gap-2 transition-colors cursor-pointer ${on ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                            className={`px-3.5 min-h-11 sm:min-h-9 ${stretch ? 'flex-1 justify-center sm:flex-none' : ''} rounded-lg text-sm font-semibold whitespace-nowrap inline-flex items-center gap-2 transition-colors cursor-pointer ${on ? 'bg-card text-foreground shadow-sm' : 'text-foreground/80 hover:text-foreground'}`}
                         >
                             {t.label}
                             {t.badge && <span className="text-xs font-semibold tabular-nums rounded-full px-1.5 min-w-5 text-center bg-blossom/15 text-blossom">{t.badge}</span>}

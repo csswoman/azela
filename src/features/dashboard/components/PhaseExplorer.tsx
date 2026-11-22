@@ -5,7 +5,6 @@ import { useGuest } from '@/hooks/useGuest';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
 import { Bloom } from '@/components/ui/Bloom';
-import { CardFlowers } from '@/components/ui/CardFlowers';
 import { CyclePhase } from '@/types';
 import type { OnboardingAnswers } from '@/features/setup/onboarding';
 import { PhaseRecommendations } from './PhaseRecommendations';
@@ -26,11 +25,11 @@ const COPY = {
         days: (a: number, b: number) => `Días ${a}–${b}`,
         energy: 'Energía',
         stripDay: (d: number, phase: string) => `Día ${d} de 28 · ${phase}`,
-        pause: 'Pausar',
-        play: 'Reproducir',
+        pause: 'Pausar animación',
+        play: 'Reproducir animación',
+        today: 'Hoy',
         stripBody: 'Con tu última regla, la línea se ajusta a ti.',
         cta: 'Registrar mi última regla',
-        ctaGuest: 'Crear cuenta gratis',
     },
     en: {
         title: 'Your body by phase',
@@ -38,15 +37,17 @@ const COPY = {
         days: (a: number, b: number) => `Days ${a}–${b}`,
         energy: 'Energy',
         stripDay: (d: number, phase: string) => `Day ${d} of 28 · ${phase}`,
-        pause: 'Pause',
-        play: 'Play',
+        pause: 'Pause animation',
+        play: 'Play animation',
+        today: 'Today',
         stripBody: 'With your last period, the line adjusts to you.',
         cta: 'Log my last period',
-        ctaGuest: 'Create free account',
     },
 };
 
-const DAY_MS = 450;
+const DAY_MS = 900;
+/** Same sample day the cycle hero shows for guests, so the "today" tag matches it. */
+const SAMPLE_DAY = 16;
 const phaseOfDay = (day: number) => PHASES.find((x) => day >= x.days[0] && day <= x.days[1]) ?? PHASES[3];
 
 /**
@@ -59,8 +60,8 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.
     const lang = language === 'es' ? 'es' : 'en';
     const text = dashboardText[lang];
     const copy = COPY[lang];
-    const [selected, setSelected] = useState<CyclePhase>(CyclePhase.FOLLICULAR);
-    const [day, setDay] = useState(6);
+    const [selected, setSelected] = useState<CyclePhase>(phaseOfDay(SAMPLE_DAY).phase);
+    const [day, setDay] = useState(SAMPLE_DAY);
     const [playing, setPlaying] = useState(true);
     // The line walks through the 28 days on its own and the phase follows; tapping a phase stops it there.
     useEffect(() => {
@@ -71,19 +72,18 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.
     }, [playing]);
     useEffect(() => { if (playing) setSelected(phaseOfDay(day).phase); }, [day, playing]);
     const router = useRouter();
-    const { isGuest, promptSignup } = useGuest();
+    const { isGuest } = useGuest();
     const current = PHASES.find((p) => p.phase === selected) ?? PHASES[1];
     const phaseCopy = text.phases[phaseKey(selected)];
+    const todayPhase = phaseOfDay(SAMPLE_DAY).phase;
 
 
     return (
-        <div className="grid gap-4 sm:gap-6 xl:grid-cols-2">
-            {lead}
+        <div className="grid gap-4 sm:gap-6 xl:grid-cols-2 xl:items-start">
             <section aria-labelledby="phase-explorer-title" data-phase={current.tone} className="relative isolate overflow-hidden bg-card rounded-2xl sm:rounded-3xl border border-border shadow-sm p-4 sm:p-6 flex flex-col gap-4 sm:gap-5">
-                <CardFlowers variant="explorer" />
                 <header>
                     <h2 id="phase-explorer-title" className="text-foreground text-xl font-semibold tracking-tight text-balance">{copy.title}</h2>
-                    <p className="text-muted-foreground text-sm max-w-2xl text-pretty">{copy.subtitle}</p>
+                    <p className="text-foreground/80 text-sm max-w-2xl text-pretty">{copy.subtitle}</p>
                 </header>
 
                 {/* Phase selector: one segment per phase, sized by its reference length. */}
@@ -106,10 +106,17 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.
                                     }`}
                             >
                                 <span className={`block h-1.5 rounded-full mb-2 ${active ? 'bg-phase' : 'bg-phase opacity-40'}`} />
-                                <span className={`block text-sm font-semibold truncate ${active ? 'text-phase' : 'text-foreground'}`}>
-                                    {text.phases[phaseKey(p.phase)].name}
+                                <span className="flex items-center gap-1.5 min-w-0">
+                                    <span className={`text-sm font-semibold truncate ${active ? 'text-phase' : 'text-foreground'}`}>
+                                        {text.phases[phaseKey(p.phase)].name}
+                                    </span>
+                                    {p.phase === todayPhase && (
+                                        <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-phase px-1.5 text-[11px] font-semibold text-card leading-4">
+                                            {copy.today}
+                                        </span>
+                                    )}
                                 </span>
-                                <span className="block text-sm text-muted-foreground truncate">{copy.days(p.days[0], p.days[1])}</span>
+                                <span className="block text-sm text-foreground/80 truncate">{copy.days(p.days[0], p.days[1])}</span>
                             </button>
                         );
                     })}
@@ -130,32 +137,42 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.
                             </span>
                         </p>
                     </div>
+                    <p className="relative flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-foreground">
+                        <span className="font-semibold">{selected === todayPhase ? copy.today : phaseCopy.name}:</span>
+                        <span className="inline-flex items-center gap-1.5"><Icon name="fitness_center" size={14} className="text-phase shrink-0" />{phaseCopy.movement.title}</span>
+                        <span className="inline-flex items-center gap-1.5"><Icon name="restaurant" size={14} className="text-phase shrink-0" />{phaseCopy.food.title}</span>
+                    </p>
                     <div className="relative flex flex-col gap-2">
-                        <div className="flex gap-0.5" aria-hidden="true">
-                            {Array.from({ length: 28 }, (_, i) => {
-                                const p = phaseOfDay(i + 1);
-                                return <span key={i} data-phase={p.tone} className={`h-6 flex-1 rounded-sm bg-phase transition-all duration-300 ${i + 1 === day ? 'opacity-100 scale-y-125 ring-2 ring-foreground/70' : p.phase === selected ? 'opacity-70' : 'opacity-25'}`} />;
-                            })}
+                        {/* Four phase blocks sized by length, one marker for the current day. */}
+                        <div className="relative h-5 flex items-center gap-1" aria-hidden="true">
+                            {PHASES.map((p) => (
+                                <span key={p.phase} data-phase={p.tone} style={{ flex: `${p.days[1] - p.days[0] + 1} 1 0` }} className={`h-2.5 rounded-full bg-phase transition-opacity duration-300 ${p.phase === selected ? 'opacity-100' : 'opacity-35'}`} />
+                            ))}
+                            <span className="absolute top-0 bottom-0 w-1 -translate-x-1/2 rounded-full bg-foreground ring-2 ring-card transition-[left] duration-500 ease-out" style={{ left: `${((day - 0.5) / 28) * 100}%` }} />
                         </div>
                         <div className="flex items-center justify-between gap-3">
                             <p className="text-sm font-semibold text-foreground tabular-nums" aria-live="off">{copy.stripDay(day, phaseCopy.name)}</p>
-                            <button type="button" onClick={() => setPlaying((v) => !v)} className="shrink-0 inline-flex items-center gap-1 px-2 -my-2 min-h-11 sm:min-h-9 rounded-lg text-sm font-semibold text-muted-foreground hover:text-foreground cursor-pointer">
-                                {!playing && <Icon name="play_arrow" size={14} weight="fill" />}{playing ? copy.pause : copy.play}
+                            <button type="button" onClick={() => setPlaying((v) => !v)} aria-label={playing ? copy.pause : copy.play} title={playing ? copy.pause : copy.play} className="shrink-0 grid place-items-center size-9 -my-2 rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer">
+                                <Icon name={playing ? 'pause' : 'play_arrow'} size={16} weight="fill" />
                             </button>
                         </div>
                     </div>
                     <div className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border/50 pt-3">
                         <p className="text-sm text-muted-foreground text-pretty">{copy.stripBody}</p>
-                        <button
-                            type="button"
-                            onClick={() => (isGuest ? promptSignup() : router.push('/period-history'))}
-                            className="shrink-0 px-4 min-h-11 sm:min-h-9 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
-                        >
-                            {isGuest ? copy.ctaGuest : copy.cta}
-                        </button>
+                        {/* Guests already have the sign-up pill at the top of the page. */}
+                        {!isGuest && (
+                            <button
+                                type="button"
+                                onClick={() => router.push('/period-history')}
+                                className="shrink-0 px-4 min-h-11 sm:min-h-9 rounded-full text-sm font-semibold transition-colors cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90"
+                            >
+                                {copy.cta}
+                            </button>
+                        )}
                     </div>
                 </div>
             </section>
+            {lead}
             <PhaseRecommendations phase={selected} answers={answers} />
         </div>
     );

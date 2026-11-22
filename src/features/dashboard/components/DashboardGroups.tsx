@@ -1,8 +1,8 @@
 'use client';
-import React, { useState } from 'react';
+import React from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { useLanguage } from '@/i18n/LanguageContext';
-import { useHabits } from '@/hooks/useHabits';
+import { useGuest } from '@/hooks/useGuest';
 import { useTodayCheckin } from '@/hooks/useTodayCheckin';
 import { useMedications } from '@/hooks/useMedications';
 import { useWeeklySummary } from '@/hooks/useWeeklySummary';
@@ -10,15 +10,16 @@ import type { CycleOverview } from '@/hooks/useCycleOverview';
 import { DashTabs } from './DashTabs';
 import { TodayPlanCard } from './TodayPlanCard';
 import { TodayChecklist } from './TodayChecklist';
-import { HabitsProgress, WeekActivity } from './HabitsProgress';
+import { WeekActivity } from './HabitsProgress';
 import HealthConnectWidget from './HealthConnectWidget';
 import { QuickCheckin } from './QuickCheckin';
+import { SideRings } from './TodayRings';
 import { CycleStatsCard } from './CycleStatsCard';
 import { WeeklySummaryCard } from './WeeklySummaryCard';
 
 const COPY = {
-    es: { today: 'Hoy', plan: 'Plan', pending: 'Registro', habits: 'Hábitos', body: 'Cuerpo', week: 'Semana', cycle: 'Mi ciclo', summary: 'Resumen semanal', trackTitle: 'Seguimiento', titles: { habits: 'Hábitos de hoy', body: 'Tu cuerpo hoy', week: 'Esta semana' } as Record<string, string>, trackSub: 'Hábitos, pasos, sueño y actividad.', checkin: 'Cómo me siento' },
-    en: { today: 'Today', plan: 'Plan', pending: 'Log', habits: 'Habits', body: 'Body', week: 'Week', cycle: 'My cycle', summary: 'Weekly summary', trackTitle: 'Tracking', titles: { habits: "Today's habits", body: 'Your body today', week: 'This week' } as Record<string, string>, trackSub: 'Habits, steps, sleep and activity.', checkin: 'How I feel' },
+    es: { today: 'Hoy', plan: 'Plan', pending: 'Registro', habits: 'Hábitos', body: 'Cuerpo', week: 'Semana', cycle: 'Mi ciclo', summary: 'Resumen semanal', trackTitle: 'Seguimiento', titles: { today: 'Tu día hoy', week: 'Esta semana' } as Record<string, string>, trackSub: 'Hábitos, pasos, sueño y actividad.', refresh: 'Actualizar datos', sample: 'Datos de ejemplo ·', signup: 'Crear cuenta' },
+    en: { today: 'Today', plan: 'Plan', pending: 'Log', habits: 'Habits', body: 'Body', week: 'Week', cycle: 'My cycle', summary: 'Weekly summary', trackTitle: 'Tracking', titles: { today: 'Your day today', week: 'This week' } as Record<string, string>, trackSub: 'Habits, steps, sleep and activity.', refresh: 'Refresh data', sample: 'Sample data ·', signup: 'Create account' },
 };
 const useCopy = () => COPY[useLanguage().language === 'es' ? 'es' : 'en'];
 
@@ -41,62 +42,60 @@ export const TodayTabs: React.FC<{ guide?: React.ReactNode; header?: React.React
     );
 };
 
-/**
- * Body metrics with the optional check-in behind a toggle. The check-in replaces only the three
- * tiles (same grid cell), so opening it never makes the card taller.
- */
-const BodyTab: React.FC = () => {
+/** "Tu día hoy": body rings (steps, sleep, activity), small habit and energy rings, and the check-in strip underneath. */
+const TodayView: React.FC = () => {
     const { language } = useLanguage();
     const lang = language === 'es' ? 'es' : 'en';
-    const c = COPY[lang];
     const checkin = useTodayCheckin();
-    const [open, setOpen] = useState(false);
     return (
-        <HealthConnectWidget
-            bare
-            swap={open ? <QuickCheckin state={checkin} lang={lang} paged onClose={() => setOpen(false)} /> : null}
-            footerAction={
-                <button
-                    type="button"
-                    onClick={() => setOpen((v) => !v)}
-                    aria-pressed={open}
-                    className={`inline-flex items-center gap-1.5 px-3 min-h-8 rounded-full text-sm font-semibold transition-colors cursor-pointer ${open ? 'bg-blossom/15 text-blossom' : 'bg-secondary hover:bg-secondary/70 text-foreground'}`}
-                >
-                    <Icon
-                        name={open ? 'close' : checkin.logged ? 'check_circle' : 'add'}
-                        size={15}
-                        weight={!open && checkin.logged ? 'fill' : 'regular'}
-                        className={open ? '' : checkin.logged ? 'text-leaf' : 'text-blossom'}
-                    />
-                    {c.checkin}
-                </button>
-            }
-        />
+        <div className="flex flex-col gap-3">
+            <div className="grid sm:grid-cols-[3fr_2fr] gap-3">
+                <HealthConnectWidget bare />
+                <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-col sm:gap-3"><SideRings checkin={checkin} lang={lang} /></div>
+            </div>
+            <div id="checkin-strip"><QuickCheckin state={checkin} lang={lang} strip /></div>
+        </div>
     );
 };
-
-/** Habits, body data (steps, sleep, activity) and weekly bars in one card. */
+/** Today's rings and the weekly bars as two tabs in one card. */
 export const TrackingCard: React.FC = () => {
     const c = useCopy();
-    const { habits, getLogForHabit } = useHabits();
-    const shown = habits.slice(0, 5);
-    const done = shown.filter((h) => getLogForHabit(h.id)?.completed).length;
+    const { isGuest, promptSignup } = useGuest();
     return (
         <section aria-labelledby="tracking-title" className="bg-card rounded-2xl sm:rounded-3xl border border-border shadow-sm p-4 sm:p-5 flex flex-col gap-3">
             <DashTabs
                 label={c.trackTitle}
                 storageKey="dash-tab-tracking" stretch
-                header={(id) => <h2 id="tracking-title" className="text-foreground text-lg sm:text-xl font-semibold tracking-tight">{c.titles[id] ?? c.trackTitle}</h2>}
+                header={(id) => (
+                    <div className="flex items-center gap-1 min-w-0 flex-wrap">
+                        <h2 id="tracking-title" className="text-foreground text-lg sm:text-xl font-semibold tracking-tight">{c.titles[id] ?? c.trackTitle}</h2>
+                        {id === 'today' && !isGuest && (
+                            <button
+                                type="button"
+                                onClick={() => window.dispatchEvent(new Event('health:refresh'))}
+                                aria-label={c.refresh}
+                                title={c.refresh}
+                                className="grid place-items-center size-9 sm:size-8 rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer"
+                            >
+                                <Icon name="sync" size={18} />
+                            </button>
+                        )}
+                        {id === 'today' && isGuest && (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/60 px-3 min-h-8 text-xs text-foreground/80">
+                                {c.sample}
+                                <button type="button" onClick={promptSignup} className="font-semibold text-blossom hover:underline cursor-pointer">{c.signup}</button>
+                            </span>
+                        )}
+                    </div>
+                )}
                 tabs={[
-                    { id: 'habits', label: c.habits, badge: shown.length ? `${done}/${shown.length}` : undefined, content: <HabitsProgress embedded /> },
-                    { id: 'body', label: c.body, content: <BodyTab /> },
+                    { id: 'today', label: c.today, content: <TodayView /> },
                     { id: 'week', label: c.week, content: <WeekActivity /> },
                 ]}
             />
         </section>
     );
 };
-
 /** Cycle numbers and the weekly summary (only offered once it has data) as tabs in one card. */
 export const InsightsCard: React.FC<{ overview: CycleOverview; showCycle: boolean }> = ({ overview, showCycle }) => {
     const { language } = useLanguage();

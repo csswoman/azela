@@ -38,11 +38,11 @@ const SETS = {
     heroData: [{ kind: 'sunflower', at: '-left-20 -bottom-24 size-56 sm:size-64', opacity: 'opacity-30 dark:opacity-[0.12]' }],
     rhythm: [
         { kind: 'branch', at: '-left-10 -top-12 size-48 sm:size-60' },
-        { kind: 'tulips', at: '-right-6 -bottom-6 size-48 sm:size-64' },
+        { kind: 'tulips', at: '-right-6 -bottom-6 size-48 sm:size-64', opacity: 'opacity-25 dark:opacity-[0.08]' },
     ],
     phase: [
         { kind: 'sun', at: '-right-12 -top-12 size-44 sm:size-56', opacity: 'opacity-60 dark:opacity-25' },
-        { kind: 'leaf', at: '-left-16 -bottom-20 size-52 sm:size-64' },
+        { kind: 'leaf', at: '-left-16 -bottom-20 size-52 sm:size-64', opacity: 'opacity-40 dark:opacity-20' },
     ],
     explorer: [
         { kind: 'daisy', at: '-right-16 -top-16 size-52 sm:size-64' },

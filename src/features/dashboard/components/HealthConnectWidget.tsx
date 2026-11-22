@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { useGuest } from '@/hooks/useGuest';
 import { Icon } from '@/components/ui/Icon';
+import { Rings } from './TodayRings';
 import { supabase } from '@/lib/supabase';
 
 interface HealthSummary {
@@ -97,10 +98,9 @@ const COPY = {
 
 /** `quiet`: renders as an open section (top rule, no card) for secondary placement. `bare`: no chrome at all, to sit inside another card or tab. */
 /**
- * Bare-only slots for the dashboard: `footerAction` sits before the sync button, `footerStart` replaces
- * the connect hint, and `swap` is shown in place of the three tiles (e.g. the check-in).
+ * Bare-only slots for the dashboard: `footerStart` replaces the connect hint The sync button lives in the tab header and sends `health:refresh`.
  */
-const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerAction?: React.ReactNode; footerStart?: React.ReactNode; swap?: React.ReactNode }> = ({ quiet = false, bare = false, footerAction, footerStart, swap }) => {
+const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerStart?: React.ReactNode }> = ({ quiet = false, bare = false, footerStart }) => {
   const { t, language } = useLanguage();
   const { hideNumbers } = useDisplayPrefs();
   const { isGuest, promptSignup } = useGuest();
@@ -143,6 +143,8 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerAct
       if (document.visibilityState === 'visible') void fetchSummary({ silent: true });
     };
     const reconnect = () => void fetchSummary({ silent: true });
+    const manual = () => void fetchSummary();
+    window.addEventListener('health:refresh', manual);
     const id = window.setInterval(refresh, REFRESH_MS);
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('online', reconnect);
@@ -150,6 +152,7 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerAct
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('online', reconnect);
+      window.removeEventListener('health:refresh', manual);
     };
   }, [fetchSummary]);
 
@@ -199,8 +202,54 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerAct
   const guestCopy = COPY[es ? 'es' : 'en'];
 
   const goalLine = (progress: number | null, goal: string) =>
-    progress === null ? (es ? `${isGuest ? '' : 'Toca para registrar hoy · '}Meta: ${goal}` : `${isGuest ? '' : 'Tap to log today · '}Goal: ${goal}`) : `${Math.round(progress * 100)} % ${es ? 'de' : 'of'} ${goal}`;
+    progress === null ? (es ? `Meta: ${goal}` : `Goal: ${goal}`) : `${Math.round(progress * 100)} % ${es ? 'de' : 'of'} ${goal}`;
 
+  const metrics = (legend: boolean) => (
+    <>
+      <MetricRow
+            icon="directions_walk"
+            label={t.fitbitSteps}
+            parts={stepsToday ? [{ n: fmtNumber(stepsToday), u: es ? 'pasos' : 'steps' }] : []}
+            progress={stepsToday ? stepsToday / STEPS_GOAL : null}
+            goalText={goalLine(stepsToday ? stepsToday / STEPS_GOAL : null, `${fmtNumber(STEPS_GOAL)} ${es ? 'pasos' : 'steps'}`)}
+            accent={{ text: 'text-leaf', fill: 'var(--leaf-fresh)' }}
+            kind="steps"
+            lang={es ? 'es' : 'en'}
+            legend={legend}
+            locked={isGuest}
+            onLocked={promptSignup}
+            onSave={(raw) => saveEntry('steps', raw)}
+          />
+          <MetricRow
+            icon="bedtime"
+            label={t.fitbitSleep}
+            parts={sleepParts}
+            progress={sleepSeconds ? sleepSeconds / (SLEEP_GOAL_H * 3600) : null}
+            goalText={goalLine(sleepSeconds ? sleepSeconds / (SLEEP_GOAL_H * 3600) : null, `${SLEEP_GOAL_H} h`)}
+            accent={{ text: 'text-blossom', fill: 'var(--petal)' }}
+            kind="sleep"
+            lang={es ? 'es' : 'en'}
+            legend={legend}
+            locked={isGuest}
+            onLocked={promptSignup}
+            onSave={(raw) => saveEntry('sleep', raw)}
+          />
+          <MetricRow
+            icon="fitness_center"
+            label={t.manualHealthActivity}
+            parts={activityMinutes ? [{ n: String(activityMinutes), u: 'min' }] : activityKcal ? [{ n: String(activityKcal), u: 'kcal' }] : []}
+            progress={activityMinutes ? activityMinutes / ACTIVITY_GOAL_MIN : null}
+            goalText={goalLine(activityMinutes ? activityMinutes / ACTIVITY_GOAL_MIN : null, es ? `${ACTIVITY_GOAL_MIN} min al día` : `${ACTIVITY_GOAL_MIN} min a day`)}
+            accent={{ text: 'text-coral', fill: 'var(--coral)' }}
+            kind="activity"
+            lang={es ? 'es' : 'en'}
+            legend={legend}
+            locked={isGuest}
+            onLocked={promptSignup}
+            onSave={(raw) => saveEntry('activity', raw)}
+          />
+    </>
+  );
   return (
     <section
       className={
@@ -227,14 +276,13 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerAct
           </p>
         </div>
         <div className={`flex items-center gap-2 shrink-0 ${bare ? 'ml-auto' : ''}`}>
-          {bare && footerAction}
           {showSync && (
             <span className="flex items-center gap-1.5 text-xs text-leaf font-medium bg-leaf/10 px-2.5 py-1 rounded-full tabular-nums">
               <span className="size-1.5 rounded-full bg-leaf animate-pulse" />
               {new Date(summary!.synced_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
           )}
-          <button
+          {!bare && <button
             onClick={() => void fetchSummary()}
             type="button"
             disabled={syncing}
@@ -243,10 +291,22 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerAct
             className="flex items-center justify-center size-8 rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors disabled:opacity-50 cursor-pointer"
           >
             <Icon name="sync" size={18} className={syncing ? 'animate-spin' : ''} />
-          </button>
+          </button>}
         </div>
       </div>
 
+      {isGuest && !bare && (
+        <div className="flex flex-wrap items-center gap-x-2 rounded-lg bg-secondary/60 px-3 text-xs text-foreground/80">
+          <p>{guestCopy.guestNote}</p>
+          <button
+            type="button"
+            onClick={promptSignup}
+            className="font-semibold text-blossom hover:underline min-h-9 cursor-pointer"
+          >
+            {guestCopy.guestCta}
+          </button>
+        </div>
+      )}
       {loadError && !isGuest && (
         <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-secondary/50 px-4 py-2 text-sm text-muted-foreground">
           <Icon name={loadError === 'offline' ? 'cloud_off' : 'error'} size={18} className="text-sun-ink shrink-0" />
@@ -264,55 +324,26 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerAct
         </div>
       )}
 
-      {/* `swap` sits in the same grid cell as the tiles, so showing it never makes the card taller. */}
-      <div className="grid">
-      <div className={`col-start-1 row-start-1 min-w-0 grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 ${swap ? 'invisible max-sm:hidden' : ''}`} aria-hidden={swap ? true : undefined}>
-        <MetricCard
-          icon="directions_walk"
-          label={t.fitbitSteps}
-          parts={stepsToday ? [{ n: fmtNumber(stepsToday), u: es ? 'pasos' : 'steps' }] : []}
-          progress={stepsToday ? stepsToday / STEPS_GOAL : null}
-          goalText={goalLine(stepsToday ? stepsToday / STEPS_GOAL : null, `${fmtNumber(STEPS_GOAL)} ${es ? 'pasos' : 'steps'}`)}
-          accent={{ text: 'text-leaf', fill: 'var(--leaf-fresh)' }}
-          kind="steps"
-          lang={es ? 'es' : 'en'}
-          dense={bare}
-          locked={isGuest}
-          onLocked={promptSignup}
-          onSave={(raw) => saveEntry('steps', raw)}
-        />
-        <MetricCard
-          icon="bedtime"
-          label={t.fitbitSleep}
-          parts={sleepParts}
-          progress={sleepSeconds ? sleepSeconds / (SLEEP_GOAL_H * 3600) : null}
-          goalText={goalLine(sleepSeconds ? sleepSeconds / (SLEEP_GOAL_H * 3600) : null, `${SLEEP_GOAL_H} h`)}
-          accent={{ text: 'text-blossom', fill: 'var(--petal)' }}
-          kind="sleep"
-          lang={es ? 'es' : 'en'}
-          dense={bare}
-          locked={isGuest}
-          onLocked={promptSignup}
-          onSave={(raw) => saveEntry('sleep', raw)}
-        />
-        <MetricCard
-          icon="fitness_center"
-          label={t.manualHealthActivity}
-          parts={activityMinutes ? [{ n: String(activityMinutes), u: 'min' }] : activityKcal ? [{ n: String(activityKcal), u: 'kcal' }] : []}
-          progress={activityMinutes ? activityMinutes / ACTIVITY_GOAL_MIN : null}
-          goalText={goalLine(activityMinutes ? activityMinutes / ACTIVITY_GOAL_MIN : null, es ? `${ACTIVITY_GOAL_MIN} min al día` : `${ACTIVITY_GOAL_MIN} min a day`)}
-          accent={{ text: 'text-coral', fill: 'var(--coral)' }}
-          kind="activity"
-          lang={es ? 'es' : 'en'}
-          dense={bare}
-          locked={isGuest}
-          onLocked={promptSignup}
-          onSave={(raw) => saveEntry('activity', raw)}
-        />
-      </div>
-      {swap && <div className="col-start-1 row-start-1 min-w-0">{swap}</div>}
-      </div>
-
+      {bare ? (
+        <div className="rounded-2xl border border-border/70 bg-secondary/40 p-3 sm:p-3.5 flex flex-col items-center gap-2 sm:gap-3 flex-1 min-w-0 motion-safe:group-data-[active=true]/panel:animate-rise">
+          <Rings
+            size={160} stroke={11} className="max-w-52 sm:max-w-36"
+            rings={[
+              { value: stepsToday / STEPS_GOAL, color: 'var(--leaf-fresh)' },
+              { value: sleepSeconds / (SLEEP_GOAL_H * 3600), color: 'var(--petal)' },
+              { value: activityMinutes / ACTIVITY_GOAL_MIN, color: 'var(--coral)' },
+            ]}
+          >
+            <p className="text-center leading-tight">
+              <span className="block text-2xl sm:text-xl font-semibold tabular-nums text-foreground">{stepsToday ? fmtNumber(stepsToday) : '—'}</span>
+              <span className="block text-xs text-foreground/75">{es ? 'pasos' : 'steps'}</span>
+            </p>
+          </Rings>
+          <div className="w-full flex flex-col">{metrics(true)}</div>
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-border/70 bg-secondary/40 divide-y divide-border/50 overflow-hidden min-w-0">{metrics(false)}</div>
+      )}
       {summary && (heartRate || summary.distance_meters > 0 || (!hideNumbers && (summary.weight_kg ?? 0) > 0)) && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
           {heartRate ? (
@@ -336,19 +367,6 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerAct
         </div>
       )}
 
-      {isGuest && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0 text-sm text-muted-foreground">
-          <p>{guestCopy.guestNote}</p>
-          <button
-            type="button"
-            onClick={promptSignup}
-            className="font-semibold text-blossom hover:underline min-h-10 cursor-pointer"
-          >
-            {guestCopy.guestCta}
-          </button>
-        </div>
-      )}
-
       {!bare && tokenConfigured === false && (
         <Link
           href="/settings"
@@ -369,6 +387,8 @@ interface ValuePart {
 }
 
 interface MetricCardProps {
+  /** Compact legend line for the rings view: dot, name, value and percentage. */
+  legend?: boolean;
   icon: string;
   label: string;
   /** Value split into number + unit so the unit can sit smaller next to it. Empty = no data yet. */
@@ -379,8 +399,6 @@ interface MetricCardProps {
   accent: { text: string; fill: string };
   kind: EntryType;
   lang: 'es' | 'en';
-  /** Tighter padding and a smaller value, for the dashboard tab. */
-  dense?: boolean;
   /** Saves what was typed; resolves to an error message or null. */
   onSave: (raw: string) => Promise<string | null>;
   /** Guests see sample values and cannot edit: tapping asks them to sign up. */
@@ -388,7 +406,7 @@ interface MetricCardProps {
   onLocked?: () => void;
 }
 
-function MetricCard({ icon, label, parts, progress, goalText, accent, kind, lang, onSave, locked, onLocked, dense }: MetricCardProps) {
+function MetricRow({ icon, label, parts, progress, goalText, accent, kind, lang, onSave, locked, onLocked, legend }: MetricCardProps) {
   const copy = COPY[lang];
   const field = copy[kind];
   const [editing, setEditing] = useState(false);
@@ -397,13 +415,11 @@ function MetricCard({ icon, label, parts, progress, goalText, accent, kind, lang
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const done = useRef(false);
-
   useEffect(() => {
     if (!status?.ok) return;
     const id = window.setTimeout(() => setStatus(null), 2500);
     return () => window.clearTimeout(id);
   }, [status]);
-
   const start = () => {
     if (locked) return onLocked?.();
     if (editing) return;
@@ -412,13 +428,11 @@ function MetricCard({ icon, label, parts, progress, goalText, accent, kind, lang
     setStatus(null);
     setEditing(true);
   };
-
   const cancel = () => {
     done.current = true;
     setEditing(false);
     setStatus(null);
   };
-
   const commit = async () => {
     if (done.current) return;
     if (!draft.trim()) return cancel();
@@ -436,38 +450,27 @@ function MetricCard({ icon, label, parts, progress, goalText, accent, kind, lang
     setEditing(false);
     setStatus({ ok: true, text: copy.saved });
   };
-
   const pct = progress === null ? 0 : Math.min(100, Math.round(progress * 100));
-
-  return (
-    <div
-      onClick={start}
-      role={editing ? undefined : 'button'}
-      tabIndex={editing ? undefined : 0}
-      aria-label={editing ? undefined : `${copy.edit}: ${label}`}
-      onKeyDown={(e) => {
-        if (!editing && (e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault();
-          start();
-        }
-      }}
-      className={
-        `group rounded-2xl border flex flex-col transition-colors duration-200 ${dense ? 'px-3 py-2.5 sm:px-3.5 sm:py-3 gap-1.5 sm:gap-2.5' : 'p-3 gap-2.5'} ` +
-        (editing
-          ? 'border-primary/60 bg-card'
-          : 'border-border/70 bg-secondary/40 hover:bg-secondary/60 hover:border-border select-none ' + (locked ? 'cursor-pointer' : 'cursor-text'))
-      }
-    >
-      <div className="flex items-center gap-2 min-w-0">
-        <Icon name={icon} size={20} weight="regular" className={`${accent.text} shrink-0`} />
-        <span className="text-sm font-medium text-foreground/80 truncate flex-1">{label}</span>
-        {!editing && !locked && (
-          <Icon name="edit" size={16} className="text-muted-foreground/40 group-hover:text-foreground/70 transition-colors shrink-0" />
-        )}
-      </div>
-
-      {/* Value, bar and goal stacked. */}
-      <div className="flex flex-col gap-2 sm:gap-2.5">
+  const small = status ? (status.ok ? 'text-leaf font-medium' : 'text-destructive font-medium') : 'text-foreground/75';
+  const smallText = status ? status.text : editing ? field.hint : label;
+  if (legend) {
+    const value = kind === 'steps' ? '' : parts.map((p) => `${p.n} ${p.u}`).join(' ');
+    return (
+      <div
+        onClick={start}
+        role={editing ? undefined : 'button'}
+        tabIndex={editing ? undefined : 0}
+        aria-label={editing ? undefined : `${copy.edit}: ${label}`}
+        onKeyDown={(e) => {
+          if (!editing && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            start();
+          }
+        }}
+        className={`group flex items-center gap-2.5 px-2 min-h-10 sm:min-h-8 rounded-lg transition-colors ${editing ? 'bg-card' : 'hover:bg-secondary/60 select-none ' + (locked ? 'cursor-pointer' : 'cursor-text')}`}
+      >
+        <span aria-hidden className="size-3 rounded-full shrink-0" style={{ background: accent.fill }} />
+        <span className="text-sm text-foreground shrink-0">{label}</span>
         {editing ? (
           <form
             onSubmit={(e) => {
@@ -475,7 +478,7 @@ function MetricCard({ icon, label, parts, progress, goalText, accent, kind, lang
               void commit();
             }}
             onClick={(e) => e.stopPropagation()}
-            className="flex items-baseline gap-2 border-b-2 border-primary/50 focus-within:border-primary transition-colors"
+            className="flex-1 min-w-0 flex items-baseline gap-1.5 border-b-2 border-primary/50 focus-within:border-primary transition-colors"
           >
             <input
               ref={inputRef}
@@ -498,47 +501,107 @@ function MetricCard({ icon, label, parts, progress, goalText, accent, kind, lang
                   cancel();
                 }
               }}
-              className={`w-full min-w-0 bg-transparent outline-none text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums leading-none text-foreground placeholder:text-muted-foreground/40 disabled:opacity-60`}
+              className="w-full min-w-0 bg-transparent outline-none text-sm font-semibold tabular-nums text-foreground placeholder:text-muted-foreground/40 disabled:opacity-60"
             />
-            <span className="text-sm font-medium text-muted-foreground shrink-0">{saving ? '…' : field.unit}</span>
+            <span className="text-xs text-foreground/75 shrink-0">{saving ? '…' : field.unit}</span>
           </form>
-        ) : parts.length ? (
-          <p className="flex items-baseline flex-wrap gap-x-1 text-foreground leading-none">
-            {parts.map((part, i) => (
-              <React.Fragment key={part.u}>
-                <span className={`text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums ${i ? 'ml-1.5' : ''}`}>{part.n}</span>
-                <span className="text-sm font-medium text-muted-foreground">{part.u}</span>
-              </React.Fragment>
-            ))}
-          </p>
         ) : (
-          <p className={`text-2xl sm:text-3xl font-semibold tracking-tight leading-none text-muted-foreground/50`} aria-label={lang === 'es' ? 'Sin datos' : 'No data'}>
-            —
-          </p>
+          <span role={status ? 'status' : undefined} title={status ? status.text : undefined} className={`flex-1 min-w-0 truncate text-sm ${status ? (status.ok ? 'text-leaf font-medium' : 'text-destructive font-medium') : 'text-foreground/75'}`}>
+            {status ? status.text : value && `· ${value}`}
+          </span>
         )}
-
+        <span className="text-sm font-semibold tabular-nums text-foreground shrink-0">
+          {progress !== null ? `${pct} %` : !locked && !editing ? <Icon name="edit" size={16} className="text-muted-foreground/50 group-hover:text-foreground/70 transition-colors" /> : null}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div
+      onClick={start}
+      role={editing ? undefined : 'button'}
+      tabIndex={editing ? undefined : 0}
+      aria-label={editing ? undefined : `${copy.edit}: ${label}`}
+      onKeyDown={(e) => {
+        if (!editing && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          start();
+        }
+      }}
+      className={`group grid grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)_2.75rem] sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_3rem] items-center gap-3 px-3 py-2 min-h-14 transition-colors ${editing ? 'bg-card' : 'hover:bg-secondary/60 select-none ' + (locked ? 'cursor-pointer' : 'cursor-text')}`}
+    >
+      <div className="flex items-center gap-2.5 min-w-0">
+        <Icon name={icon} size={20} weight="regular" className={`${accent.text} shrink-0`} />
+        <div className="min-w-0">
+          <p role={status ? 'status' : undefined} title={smallText} className={`text-xs truncate ${small}`}>{smallText}</p>
+          {editing ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void commit();
+              }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-baseline gap-1.5 border-b-2 border-primary/50 focus-within:border-primary transition-colors"
+            >
+              <input
+                ref={inputRef}
+                autoFocus
+                type="text"
+                inputMode={kind === 'sleep' ? 'text' : 'numeric'}
+                enterKeyHint="done"
+                aria-label={`${label}: ${field.hint}`}
+                placeholder={field.placeholder}
+                value={draft}
+                disabled={saving}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  if (status) setStatus(null);
+                }}
+                onBlur={() => void commit()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    cancel();
+                  }
+                }}
+                className="w-full min-w-0 bg-transparent outline-none text-lg font-semibold tracking-tight tabular-nums leading-tight text-foreground placeholder:text-muted-foreground/40 disabled:opacity-60"
+              />
+              <span className="text-xs font-medium text-foreground/75 shrink-0">{saving ? '…' : field.unit}</span>
+            </form>
+          ) : parts.length ? (
+            <p className="flex items-baseline gap-x-1 text-foreground leading-tight truncate">
+              {parts.map((part, i) => (
+                <React.Fragment key={part.u}>
+                  <span className={`text-lg font-semibold tracking-tight tabular-nums ${i ? 'ml-1' : ''}`}>{part.n}</span>
+                  <span className="text-xs font-medium text-foreground/75">{part.u}</span>
+                </React.Fragment>
+              ))}
+            </p>
+          ) : (
+            <p className="text-lg font-semibold leading-tight text-foreground/50" aria-label={lang === 'es' ? 'Sin datos' : 'No data'}>—</p>
+          )}
+        </div>
+      </div>
+      {progress === null ? (
+        <p className="text-xs text-foreground/75 truncate" title={goalText}>{goalText}</p>
+      ) : (
         <div
-          role={progress === null ? undefined : 'progressbar'}
+          role="progressbar"
           aria-label={label}
-          aria-valuenow={progress === null ? undefined : pct}
+          aria-valuetext={goalText}
+          aria-valuenow={pct}
           aria-valuemin={0}
           aria-valuemax={100}
+          title={goalText}
           className="h-1.5 rounded-full bg-secondary overflow-hidden"
         >
           <div className="h-full rounded-full transition-[width] duration-700 ease-out" style={{ width: `${pct}%`, background: accent.fill }} />
         </div>
-
-        <p
-          role={status ? 'status' : undefined}
-          className={`text-sm tabular-nums ${
-            status ? (status.ok ? 'text-leaf font-medium' : 'text-destructive font-medium break-words') : 'text-muted-foreground'
-          }`}
-        >
-          {status ? status.text : editing ? field.hint : goalText}
-        </p>
-      </div>
+      )}
+      <span className="text-sm font-medium tabular-nums text-foreground/85 text-right">
+        {progress !== null ? `${pct} %` : !locked && !editing ? <Icon name="edit" size={16} className="inline text-muted-foreground/50 group-hover:text-foreground/70 transition-colors" /> : null}
+      </span>
     </div>
   );
 }
-
 export default HealthConnectWidget;

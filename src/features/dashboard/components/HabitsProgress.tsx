@@ -177,7 +177,7 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         <div className="relative rounded-2xl bg-leaf-soft/70 overflow-hidden min-h-20 flex-1 p-4 pb-5 flex flex-col justify-between gap-2">
           <div className="relative z-10 flex flex-col sm:pr-24">
             <h3 className="text-foreground text-base font-semibold tracking-tight leading-snug text-balance">{isGuest ? copy.guestTitle : copy.title}</h3>
-            <p className="text-sm text-foreground/80 text-pretty max-w-[16rem]">{isGuest ? copy.guestBody : copy.emptyBody}</p>
+            <p className="text-sm text-foreground text-pretty max-w-[16rem]">{isGuest ? copy.guestBody : copy.emptyBody}</p>
           </div>
           <button
             type="button"
@@ -192,7 +192,9 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         </div>
         {isGuest && (
           // Sample rows (not real data) so guests see what the tracker looks like.
-          <ul aria-hidden className="flex flex-col gap-1.5 opacity-70">
+          <div className="flex flex-col gap-1.5">
+          <span className="self-start rounded-full bg-sun/20 px-2.5 py-0.5 text-xs font-semibold text-sun-ink">{language === 'es' ? 'Vista de ejemplo' : 'Sample preview'}</span>
+          <ul aria-hidden className="flex flex-col gap-1.5 opacity-60">
             {([['water', 5, 8], ['sleep', 6, 8], ['mindfulness', 1, 3]] as const).map(([type, done, total], row) => (
               <li key={type} className="flex items-center gap-3 rounded-lg bg-secondary/40 px-3 py-2 motion-safe:group-data-[active=true]/panel:animate-rise" style={{ animationDelay: `${row * 80}ms` }}>
                 <Icon name={HABIT_ICONS[type]} size={18} weight="duotone" className="text-leaf shrink-0" />
@@ -208,6 +210,7 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
               </li>
             ))}
           </ul>
+          </div>
         )}
       </div>
     );
@@ -225,10 +228,10 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           </span>
         </ProgressRing>
         <div className="flex-1 min-w-0">
-          <p className="text-sm text-foreground/70">{copy.summary}</p>
+          <p className="text-sm text-foreground/85">{copy.summary}</p>
           <p className="flex items-baseline gap-1 leading-tight">
             <span className="text-xl font-semibold tracking-tight tabular-nums text-foreground">{doneCount}</span>
-            <span className="text-sm font-medium text-foreground/60 tabular-nums">/ {visible.length} {copy.habitsWord}</span>
+            <span className="text-sm font-medium text-foreground/80 tabular-nums">/ {visible.length} {copy.habitsWord}</span>
           </p>
         </div>
         <button

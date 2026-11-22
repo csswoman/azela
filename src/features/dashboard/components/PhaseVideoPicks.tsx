@@ -100,24 +100,27 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
                         href="/routines?tab=phase"
                         className="group w-full h-full flex flex-col gap-2.5 rounded-xl sm:rounded-2xl border border-border bg-card hover:border-primary/50 transition-colors p-2 sm:p-2.5"
                     >
+                        {/* Uniform crop: the thumbnail is darkened and tinted so its burned-in text fades, and our own title sits on top. */}
                         <div className="relative w-full aspect-video shrink-0 rounded-lg overflow-hidden bg-secondary">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                                 src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`}
                                 alt=""
                                 loading="lazy"
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                className="w-full h-full object-cover scale-125 blur-[3px] brightness-[0.55] saturate-50 group-hover:scale-[1.35] transition-transform duration-500"
                             />
-                            <span className="absolute bottom-0.5 right-0.5 text-xs font-semibold bg-black/75 text-white px-1 rounded">
+                            <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-black/30" />
+                            <span aria-hidden className="absolute inset-0 bg-phase/25 mix-blend-multiply" />
+                            <span className="absolute top-1.5 left-1.5 text-xs font-semibold bg-black/55 text-white px-1.5 py-0.5 rounded-md tabular-nums">
                                 {v.duration_minutes} min
                             </span>
-                        </div>
-                        <div className="min-w-0 flex-1 flex flex-col gap-1 px-0.5">
-                            <p className="text-foreground text-sm font-semibold leading-snug line-clamp-2 text-pretty">{displayVideoTitle(v.title)}</p>
-                            <p className="text-sm text-muted-foreground truncate">
-                                {CATEGORY[v.category]?.[lang] ?? v.category}<span className="max-sm:hidden">{v.channel_name ? ` · ${v.channel_name}` : ''}</span>
+                            <p className="absolute inset-x-2 bottom-1.5 h-[2.6em] flex items-end text-white text-sm font-semibold leading-snug">
+                                <span className="line-clamp-2 text-pretty">{displayVideoTitle(v.title)}</span>
                             </p>
                         </div>
+                        <p className="text-sm text-muted-foreground truncate px-0.5">
+                            {CATEGORY[v.category]?.[lang] ?? v.category}<span className="max-sm:hidden">{v.channel_name ? ` · ${v.channel_name}` : ''}</span>
+                        </p>
                     </Link>
                 </li>
             ))}
@@ -134,7 +137,7 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
                                 className="group w-full flex items-center gap-2 sm:gap-3 rounded-xl border border-border bg-card hover:border-primary/50 transition-colors px-3 py-2 sm:py-2.5 min-h-11 sm:min-h-12"
                             >
                                 <span className="max-sm:hidden size-9 rounded-full bg-phase-soft text-phase flex items-center justify-center shrink-0">
-                                    <Icon name="fitness_center" size={18} weight="duotone" />
+                                    <Icon name={p.category === 'home' ? 'home' : 'fitness_center'} size={18} weight="duotone" />
                                 </span>
                                 <span className="min-w-0 flex-1">
                                     <span className="block text-foreground text-sm font-semibold leading-snug line-clamp-2">{p.name}</span>

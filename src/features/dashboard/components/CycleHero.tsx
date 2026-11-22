@@ -13,6 +13,26 @@ import { useGuest } from '@/hooks/useGuest';
 import type { CycleOverview } from '@/hooks/useCycleOverview';
 import { dashboardText, phaseKey } from '../dashboardText';
 
+const SAMPLE_PREDICTIONS = {
+    es: [['Próxima regla', '12', 'días'], ['Ovulación', '5', 'días'], ['Ventana fértil', '6', 'días']],
+    en: [['Next period', '12', 'days'], ['Ovulation', '5', 'days'], ['Fertile window', '6', 'days']],
+};
+const RING_R = 46;
+const RING_LEN = 2 * Math.PI * RING_R;
+/** Static 28-day ring (day 16, luteal) shown to guests as a preview of the cycle state. */
+const SampleRing: React.FC<{ es: boolean }> = ({ es }) => (
+    <div data-phase="luteal" role="img" aria-label={es ? 'Ejemplo: día 16, fase lútea' : 'Example: day 16, luteal phase'} className="relative shrink-0 size-24 sm:size-32">
+        <svg viewBox="0 0 112 112" className="size-full -rotate-90" aria-hidden="true">
+            <circle cx="56" cy="56" r={RING_R} fill="none" strokeWidth="10" className="stroke-secondary" />
+            <circle cx="56" cy="56" r={RING_R} fill="none" strokeWidth="10" strokeLinecap="round" stroke="var(--phase)" strokeDasharray={RING_LEN} strokeDashoffset={RING_LEN * (1 - 16 / 28)} />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center leading-tight">
+            <span className="text-xl sm:text-2xl font-bold text-foreground">{es ? 'Día 16' : 'Day 16'}</span>
+            <span className="text-xs sm:text-sm font-semibold text-phase">{es ? 'Fase lútea' : 'Luteal'}</span>
+        </div>
+    </div>
+);
+
 export const CycleHero: React.FC<{ overview: CycleOverview }> = ({ overview }) => {
     const router = useRouter();
     const { language } = useLanguage();
@@ -25,25 +45,48 @@ export const CycleHero: React.FC<{ overview: CycleOverview }> = ({ overview }) =
     if (!hasHistory || !info || !estimate) {
         const es = language === 'es';
         return (
-            <div data-phase="follicular" className="phase-wash relative isolate overflow-hidden rounded-2xl sm:rounded-3xl border border-border/80 shadow-sm p-5 sm:p-8 flex flex-col gap-4 sm:gap-5">
+            <div data-phase="follicular" className="phase-wash relative isolate overflow-hidden rounded-2xl sm:rounded-3xl border border-border/80 shadow-sm p-5 sm:p-8 flex flex-col">
                 <CardFlowers variant="hero" />
-                <GrowingBloom className="absolute -bottom-1 right-0 sm:right-4 h-32 sm:h-44 w-auto" />
-                <div className="relative flex flex-col gap-1">
-                    <h2 className="text-foreground text-2xl sm:text-3xl font-semibold tracking-tight text-balance">
-                        {isGuest ? (es ? 'Tu ciclo, explicado día a día' : 'Your cycle, explained day by day') : text.noDataTitle}
-                    </h2>
-                    <p className="text-muted-foreground text-sm sm:text-base mt-1 max-w-xl sm:pr-28">
-                        {isGuest
-                            ? (es ? 'Crea una cuenta gratis para guardar tus reglas y ver tus predicciones.' : 'Create a free account to save your periods and see your predictions.')
-                            : text.noDataBody}
-                    </p>
+                {!isGuest && <GrowingBloom className="absolute -bottom-1 right-0 sm:right-4 h-32 sm:h-44 w-auto" />}
+                <div className="relative flex flex-col gap-4 sm:gap-5 my-auto">
+                    <div className={isGuest ? 'flex flex-col items-center text-center gap-3 sm:grid sm:grid-cols-[auto_1fr] sm:text-left sm:gap-x-6 sm:gap-y-1' : 'flex items-center gap-4 sm:gap-6'}>
+                        {isGuest && <div className="sm:row-span-2"><SampleRing es={es} /></div>}
+                        <div className="flex flex-col items-center sm:items-start gap-1 min-w-0">
+                            {isGuest && (
+                                <span className="self-center sm:self-start rounded-full bg-sun/20 px-2.5 py-0.5 text-xs font-semibold text-sun-ink">
+                                    {es ? 'Vista de ejemplo' : 'Sample preview'}
+                                </span>
+                            )}
+                            <h2 className="text-foreground text-xl sm:text-3xl font-semibold tracking-tight text-balance">
+                                {isGuest ? (es ? 'Tu ciclo, explicado día a día' : 'Your cycle, explained day by day') : text.noDataTitle}
+                            </h2>
+                            {!isGuest && (
+                                <p className="text-foreground/80 text-sm sm:text-base mt-1 max-w-xl sm:pr-28">{text.noDataBody}</p>
+                            )}
+                        </div>
+                        {isGuest && (
+                            <p className="text-foreground/80 text-sm sm:text-base max-w-xl">
+                                {es ? 'Crea una cuenta gratis para guardar tus reglas y ver tus predicciones.' : 'Create a free account to save your periods and see your predictions.'}
+                            </p>
+                        )}
+                    </div>
+                    <ul className={`grid grid-cols-3 gap-2 ${isGuest ? '' : 'max-lg:hidden sm:pr-28'}`}>
+                        {SAMPLE_PREDICTIONS[es ? 'es' : 'en'].map(([label, num, unit]) => (
+                            <li key={label} className={`rounded-xl bg-card/70 border border-border/60 px-2 sm:px-3 py-2 sm:py-2.5 ${isGuest ? 'opacity-90' : ''}`}>
+                                <p className="text-xs text-foreground/75 leading-tight">{label}</p>
+                                <p className="text-foreground font-bold text-lg sm:text-3xl leading-tight tabular-nums whitespace-nowrap">
+                                    {num} <span className="text-xs sm:text-sm font-medium text-foreground/75">{unit}</span>
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+                    <button
+                        onClick={() => (isGuest ? promptSignup() : router.push('/period-history'))}
+                        className="w-full sm:w-auto sm:self-start px-6 h-11 rounded-full bg-bloom text-primary-foreground font-bold shadow-md shadow-blossom/20 transition-transform hover:scale-[1.02] active:scale-95"
+                    >
+                        {isGuest ? (es ? 'Crear cuenta gratis' : 'Create free account') : text.noDataCta}
+                    </button>
                 </div>
-                <button
-                    onClick={() => (isGuest ? promptSignup() : router.push('/period-history'))}
-                    className="relative self-start px-6 h-11 rounded-full bg-bloom text-primary-foreground font-bold shadow-md shadow-blossom/20 transition-transform hover:scale-[1.02] active:scale-95"
-                >
-                    {isGuest ? (es ? 'Crear cuenta gratis' : 'Create free account') : text.noDataCta}
-                </button>
             </div>
         );
     }

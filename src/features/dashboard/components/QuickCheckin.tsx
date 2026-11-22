@@ -31,12 +31,10 @@ const COPY = {
         more: 'Algo más en el cuerpo',
         less: 'Ocultar',
         full: 'Registro completo',
-        step: (n: number, total: number) => `Pregunta ${n} de ${total}`,
         prev: 'Pregunta anterior',
-        back: 'Atrás',
-        skip: 'Omitir',
         next: 'Siguiente pregunta',
-        close: 'Volver a tus datos',
+        go: 'Seguir',
+        review: 'Revisar',
         body: { Bloating: 'Hinchazón', 'Mild Cramps': 'Cólicos', Headache: 'Dolor de cabeza', Anxiety: 'Ansiedad', 'Energy Crash After Meals': 'Bajón después de comer', 'Acne Flare': 'Brote de acné' } as Record<string, string>,
     },
     en: {
@@ -59,12 +57,10 @@ const COPY = {
         more: 'Anything else in your body',
         less: 'Hide',
         full: 'Full log',
-        step: (n: number, total: number) => `Question ${n} of ${total}`,
         prev: 'Previous question',
-        back: 'Back',
-        skip: 'Skip',
         next: 'Next question',
-        close: 'Back to your data',
+        go: 'Continue',
+        review: 'Review',
         body: { Bloating: 'Bloating', 'Mild Cramps': 'Cramps', Headache: 'Headache', Anxiety: 'Anxiety', 'Energy Crash After Meals': 'Crash after meals', 'Acne Flare': 'Acne flare' } as Record<string, string>,
     },
 };
@@ -110,14 +106,15 @@ const Row: React.FC<{ label: string; icon: string; children: React.ReactNode; mu
 );
 /**
  * One-tap daily check-in: energy, motivation, sleep, cravings and a few body signals.
- * `paged` shows one question at a time (for the dashboard's body tab); picking a single answer moves on.
+ * `strip` is a thin one-row version for the dashboard's body tab: energy first, then one question at a time.
  */
-export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; paged?: boolean; onClose?: () => void }> = ({ state, lang, paged = false, onClose }) => {
+export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; strip?: boolean }> = ({ state, lang, strip = false }) => {
     const copy = COPY[lang];
     const router = useRouter();
     const { isGuest, promptSignup } = useGuest();
     const [moreOpen, setMoreOpen] = useState(false);
     const [page, setPage] = useState(0);
+    const [editEnergy, setEditEnergy] = useState(false);
     const { log, logged, yesterday, save } = state;
 
     const set = (patch: Partial<StoredLog>) => {
@@ -140,161 +137,114 @@ export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; page
     };
 
     if (state.loading) {
-        return <div className={`${paged ? 'h-28' : 'h-40'} rounded-2xl bg-secondary/40 animate-pulse`} aria-hidden />;
+        return <div className={`${strip ? 'h-12' : 'h-40'} rounded-2xl bg-secondary/40 animate-pulse`} aria-hidden />;
     }
 
-    if (paged) {
+    if (strip) {
         const signedIn = !isGuest && !!state.userId;
         const last = 4;
+        const total = last + 1;
+        const done = page > last;
         /** Saves a single-choice answer and, when it saved, moves to the next question. */
         const pick = (patch: Partial<StoredLog>) => {
             set(patch);
-            if (signedIn) setPage((p) => Math.min(p + 1, last));
+            if (signedIn) setPage((p) => Math.min(p + 1, last + 1));
         };
-        const steps: { id: string; label: string; icon: string; multi?: boolean; body: React.ReactNode }[] = [
+        const steps: { id: string; label: string; multi?: boolean; body: React.ReactNode }[] = [
             {
-                id: 'energy', label: copy.energy, icon: 'bolt',
+                id: 'energy', label: copy.title,
                 body: copy.energyOpts.map((o, i) => (
-                    <Chip key={o} selected={energyBucket(log.energyLevel) === i} onClick={() => pick({ energyLevel: ENERGY_VALUES[i] })}>{o}</Chip>
+                    <Chip key={o} selected={energyBucket(log.energyLevel) === i} onClick={() => { set({ energyLevel: ENERGY_VALUES[i] }); if (signedIn) setEditEnergy(false); }}>{o}</Chip>
                 )),
             },
             {
-                id: 'motivation', label: copy.motivation, icon: 'walk',
+                id: 'motivation', label: copy.motivation,
                 body: copy.motivationOpts.map((o, i) => (
                     <Chip key={o} selected={log.motivation === i + 1} onClick={() => pick({ motivation: i + 1 })}>{o}</Chip>
                 )),
             },
             {
-                id: 'sleep', label: copy.sleep, icon: 'bedtime',
+                id: 'sleep', label: copy.sleep,
                 body: copy.sleepOpts.map((o, i) => (
                     <Chip key={o} selected={sleepBucket(log.sleepHours) === i} onClick={() => pick({ sleepHours: SLEEP_VALUES[i] })}>{o}</Chip>
                 )),
             },
             {
-                id: 'cravings', label: copy.cravings, icon: 'local_fire_department', multi: true,
+                id: 'cravings', label: copy.cravings, multi: true,
                 body: (
                     <>
                         <Chip role="checkbox" selected={logged && log.cravings.length === 0} onClick={() => pick({ cravings: [], cravingIntensity: null })}>{copy.none}</Chip>
                         {CRAVINGS.map((k) => (
                             <Chip key={k} role="checkbox" selected={log.cravings.includes(k)} onClick={() => toggleCraving(k)}>{copy.cravingOpts[k]}</Chip>
                         ))}
-                        {log.cravings.length > 0 && (
-                            <span role="radiogroup" aria-label={copy.intensity} className="flex items-center gap-1.5 pl-2 ml-0.5 border-l border-border">
-                                <span className="text-[13px] text-muted-foreground mr-0.5 whitespace-nowrap">{copy.intensity}</span>
-                                {copy.intensityOpts.map((o, i) => (
-                                    <Chip key={o} selected={log.cravingIntensity === i + 1} onClick={() => pick({ cravingIntensity: i + 1 })}>{o}</Chip>
-                                ))}
-                            </span>
-                        )}
+                        {log.cravings.length > 0 && copy.intensityOpts.map((o, i) => (
+                            <Chip key={o} selected={log.cravingIntensity === i + 1} onClick={() => pick({ cravingIntensity: i + 1 })}>{o}</Chip>
+                        ))}
                     </>
                 ),
             },
             {
-                id: 'body', label: copy.more, icon: 'monitor_heart', multi: true,
+                id: 'body', label: copy.more, multi: true,
                 body: Object.entries(copy.body).map(([key, label]) => (
                     <Chip key={key} role="checkbox" selected={log.symptoms.includes(key)} onClick={() => toggleSymptom(key)}>{label}</Chip>
                 )),
             },
         ];
-        const at = Math.min(page, steps.length - 1);
+        const at = Math.min(page, last);
         const current = steps[at];
         const go = (d: number) => setPage((p) => Math.max(0, Math.min(last, p + d)));
-        const navBtn = 'grid place-items-center size-10 sm:size-8 rounded-lg text-muted-foreground hover:bg-card hover:text-foreground transition-colors cursor-pointer disabled:opacity-0 disabled:pointer-events-none';
-        const navControls = (
-            <>
-                    <button type="button" onClick={() => go(-1)} disabled={at === 0} aria-label={copy.prev} className={navBtn}>
-                        <Icon name="chevron_left" size={16} />
-                    </button>
-                    <div className="flex items-center gap-1" aria-hidden>
-                        {steps.map((st, i) => (
-                            <span
-                                key={st.id}
-                                onClick={() => setPage(i)}
-                                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${i === at ? 'w-4 bg-blossom' : 'w-1.5 bg-foreground/20 hover:bg-foreground/40'}`}
-                            />
-                        ))}
-                    </div>
-                    <button type="button" onClick={() => go(1)} disabled={at === last} aria-label={copy.next} className={navBtn}>
-                        <Icon name="chevron_right" size={16} />
-                    </button>
-            </>
-        );
-        // Panel replaces the tiles: question on top, answers below; on phones it takes its own height and paging sits at the bottom.
-        return (
-            <>
-            {/* Phones: one question per screen, a segmented progress bar on top and plain Back / Skip below. */}
-            <section aria-label={copy.title} className="sm:hidden rounded-2xl bg-secondary/40 p-4 flex flex-col gap-4">
-                <div className="flex gap-1.5">
-                    {steps.map((st, i) => (
-                        <button key={st.id} type="button" onClick={() => setPage(i)} aria-label={st.label} aria-current={i === at} className="flex-1 py-2 -my-2 cursor-pointer">
-                            <span className={`block h-1.5 rounded-full transition-colors duration-300 ${i <= at ? 'bg-blossom' : 'bg-foreground/15'}`} />
-                        </button>
-                    ))}
-                </div>
-                <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                        <p className="text-sm text-muted-foreground" aria-live="polite">
-                            {copy.title}{logged && <span className="text-leaf font-medium"> · {copy.done}</span>}
-                        </p>
-                        <p className="text-xl font-semibold text-foreground text-balance">{current.label}</p>
-                    </div>
-                    {onClose && (
-                        <button type="button" onClick={onClose} aria-label={copy.close} className={`${navBtn} -mr-2 -mt-1 shrink-0`}>
-                            <Icon name="close" size={18} />
-                        </button>
-                    )}
-                </div>
-                <div key={current.id} role={current.multi ? 'group' : 'radiogroup'} aria-label={current.label} className={`flex flex-wrap gap-2 ${current.multi ? '' : '[&>*]:flex-1'} [&>*]:justify-center`}>
-                    {current.body}
-                </div>
-                <div className="flex items-center justify-between -mb-1">
-                    <button type="button" onClick={() => go(-1)} disabled={at === 0} className="min-h-11 pr-4 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:invisible cursor-pointer">{copy.back}</button>
-                    <button type="button" onClick={() => go(1)} disabled={at === last} className="min-h-11 pl-4 text-sm font-semibold text-blossom disabled:invisible cursor-pointer">{copy.skip}</button>
-                </div>
-            </section>
-            <section aria-labelledby="quick-checkin-title" className="max-sm:hidden h-full rounded-2xl border border-border/70 bg-secondary/40 px-3 py-2.5 flex flex-col justify-center gap-2.5">
-                <div className="flex items-center gap-2 min-w-0">
-                    <span className="max-sm:hidden grid place-items-center size-7 rounded-lg bg-blossom/10 text-blossom shrink-0">
-                        <Icon name={current.icon} size={16} weight="duotone" />
-                    </span>
-                    <p className="min-w-0 flex-1 truncate leading-tight" aria-live="polite">
-                        <span id="quick-checkin-title" className="block text-sm sm:text-xs text-muted-foreground">
-                            {copy.title} · {at + 1}/{steps.length}
-                            {logged && <span className="text-leaf font-medium"> · {copy.done}</span>}
-                        </span>
-                        <span className="block text-base sm:text-sm font-semibold text-foreground truncate">{current.label}</span>
-                    </p>
-                    {!logged && yesterday && (
-                        <button
-                            type="button"
-                            onClick={sameAsYesterday}
-                            title={copy.same}
-                            className="shrink-0 inline-flex items-center gap-1 px-2.5 min-h-8 rounded-full text-xs font-semibold bg-card hover:bg-card/70 text-foreground transition-colors cursor-pointer"
-                        >
-                            <Icon name="history" size={14} /><span className="hidden sm:inline">{copy.same}</span>
-                        </button>
-                    )}
-                    <div className="max-sm:hidden flex items-center shrink-0">{navControls}</div>
-                    {onClose && (
-                        <button type="button" onClick={onClose} aria-label={copy.close} title={copy.close} className={`${navBtn} -mr-1`}>
-                            <Icon name="close" size={16} />
-                        </button>
-                    )}
-                </div>
+        const wrap = 'rounded-xl border border-border/70 bg-secondary/40 px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-2 min-h-12';
+        const linkBtn = 'inline-flex items-center gap-1 min-h-9 sm:min-h-8 px-2.5 rounded-full text-[13px] font-semibold text-blossom hover:bg-blossom/10 transition-colors cursor-pointer';
+        const navBtn = 'grid place-items-center size-9 sm:size-8 rounded-lg text-muted-foreground hover:bg-card hover:text-foreground transition-colors cursor-pointer';
+        const energyOn = log.energyLevel != null;
 
-                <div
-                    key={current.id}
-                    role={current.multi ? 'group' : 'radiogroup'}
-                    aria-label={current.label}
-                    className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-1.5 sm:overflow-x-auto scrollbar-hide sm:[&>*]:shrink-0"
-                >
+        if (done) {
+            return (
+                <section aria-label={copy.title} className={wrap}>
+                    <p role="status" className="flex-1 min-w-0 inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
+                        <Icon name="check_circle" size={16} weight="fill" className="text-leaf shrink-0" />{copy.title} · {copy.done}
+                    </p>
+                    <button type="button" onClick={() => setPage(1)} className={linkBtn}>{copy.review}</button>
+                </section>
+            );
+        }
+        if (at === 0 && energyOn && !editEnergy) {
+            return (
+                <section aria-label={copy.title} className={wrap}>
+                    <button type="button" onClick={() => setEditEnergy(true)} className="flex-1 min-w-0 inline-flex items-center gap-1.5 min-h-9 text-left text-sm font-medium text-foreground cursor-pointer">
+                        {copy.energy}: {copy.energyOpts[energyBucket(log.energyLevel)]}
+                        <Icon name="check_circle" size={16} weight="fill" className="text-leaf shrink-0" />
+                    </button>
+                    <button type="button" onClick={() => setPage(1)} className={linkBtn}>
+                        {copy.go} · 2/{total}<Icon name="arrow_forward" size={14} />
+                    </button>
+                </section>
+            );
+        }
+        return (
+            <section aria-label={copy.title} className={wrap}>
+                <p className="text-sm font-medium text-foreground" aria-live="polite">
+                    {current.label}{at > 0 && <span className="text-muted-foreground tabular-nums"> · {at + 1}/{total}</span>}
+                </p>
+                <div key={current.id} role={current.multi ? 'group' : 'radiogroup'} aria-label={current.label} className="flex flex-wrap items-center gap-1.5">
                     {current.body}
                 </div>
+                <div className="ml-auto flex items-center gap-1">
+                    {at === 0 && !logged && yesterday && (
+                        <button type="button" onClick={sameAsYesterday} title={copy.same} aria-label={copy.same} className={navBtn}>
+                            <Icon name="history" size={16} />
+                        </button>
+                    )}
+                    {at > 0 && (
+                        <>
+                            <button type="button" onClick={() => go(-1)} aria-label={copy.prev} className={navBtn}><Icon name="chevron_left" size={16} /></button>
+                            {at < last && <button type="button" onClick={() => go(1)} aria-label={copy.next} className={navBtn}><Icon name="chevron_right" size={16} /></button>}
+                        </>
+                    )}
+                </div>
             </section>
-            </>
         );
     }
-
     return (
         <section aria-labelledby="quick-checkin-title" className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-3">

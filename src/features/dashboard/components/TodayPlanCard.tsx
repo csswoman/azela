@@ -213,13 +213,13 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
     if (!workout && meals.length === 0) {
         const tags = { breakfast: 'Desayuno', lunch: 'Almuerzo', snack: 'Snack', dinner: 'Cena' } as const;
         const sample = MEAL_SLOTS.map((slot) => ({ slot, recipe: CATALOG_RECIPES.find((r) => r.imageUrl && r.tags.includes(tags[slot])) }));
-        const sampleRoutines = PROGRAMS.filter((p) => p.category === 'home').slice(0, 5);
+        const sampleRoutines = PROGRAMS.filter((p) => p.category === 'home').slice(0, 3);
         return (
             <div className={embedded ? 'flex flex-col gap-4' : 'bg-card rounded-3xl border border-border shadow-sm p-5 sm:p-6 flex flex-col gap-4'}>
                 {!isGuest && <p className="text-sm text-muted-foreground">{copy.empty}</p>}
                 <div className="flex flex-col gap-2 opacity-90" aria-label={copy.example}>
                     <p className="text-sm font-medium text-muted-foreground">{copy.example}</p>
-                    <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:overflow-visible sm:grid sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 sm:gap-x-3 sm:gap-y-4">
+                    <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:overflow-visible sm:grid sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4 sm:gap-x-3 sm:gap-y-4">
                         {sample.map(({ slot, recipe }) => recipe && (
                             <li key={slot} className="min-w-0 flex flex-col gap-2 max-sm:w-[34%] max-sm:shrink-0 snap-start">
                                 <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-muted">
@@ -234,7 +234,7 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                         ))}
                     </ul>
                     <p className="text-sm font-medium text-muted-foreground pt-1">{copy.exampleWorkouts}</p>
-                    <ul className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:grid sm:grid-cols-3 sm:overflow-visible">
+                    <ul className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:grid sm:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3 sm:overflow-visible">
                         {sampleRoutines.map(({ id, name }) => (
                             <li key={id} className="shrink-0 snap-start max-sm:max-w-44 rounded-xl bg-secondary/40 px-3 py-2 sm:py-3 flex items-center gap-2 sm:gap-2.5">
                                 <Icon name="fitness_center" size={16} weight="duotone" className="text-blossom shrink-0" />
@@ -293,7 +293,7 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                 </div>
             )}
             {ordered.length > 0 && (
-                <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:overflow-visible sm:grid sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 sm:gap-x-3 sm:gap-y-4 mt-3">
+                <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:overflow-visible sm:grid sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4 sm:gap-x-3 sm:gap-y-4 mt-3">
                     {ordered.map((meal) => {
                         const url = photoFor(photos, meal.title);
                         return (

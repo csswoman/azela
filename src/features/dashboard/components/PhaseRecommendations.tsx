@@ -16,8 +16,8 @@ import { dashboardText, phaseKey } from '../dashboardText';
 interface Props { phase: string; answers: OnboardingAnswers }
 
 const COPY = {
-  es: { videos: 'Clases sugeridas', meals: 'Comidas sugeridas' },
-  en: { videos: 'Suggested classes', meals: 'Suggested meals' },
+  es: { videos: 'Clases sugeridas', meals: 'Comidas sugeridas', forPhase: 'Para tu fase' },
+  en: { videos: 'Suggested classes', meals: 'Suggested meals', forPhase: 'For your phase' },
 };
 
 export const PhaseRecommendations: React.FC<Props> = ({ phase, answers }) => {
@@ -44,13 +44,15 @@ export const PhaseRecommendations: React.FC<Props> = ({ phase, answers }) => {
     if (answers.goal === 'pmos') notes.push(text.pmosNote);
 
     // Two cards (movement, food). Phase name and hormones already sit in the explorer above, so they are not repeated here.
-    const card = 'relative isolate overflow-hidden bg-card rounded-2xl sm:rounded-3xl border border-border shadow-sm p-4 sm:p-6 flex flex-col gap-4 min-w-0';
+    const card = 'relative isolate overflow-hidden bg-card rounded-2xl sm:rounded-3xl border border-border shadow-sm p-4 sm:p-6 flex flex-col gap-4 min-w-0 xl:self-stretch';
+    const eyebrow = 'text-xs font-semibold uppercase tracking-wide text-phase';
     const cta = 'mt-auto self-start text-sm font-semibold text-primary flex items-center gap-1 min-h-10 cursor-pointer';
     return (
         <>
             <section data-phase={key} aria-label={`${text.recommendTitle} · ${copy.name}`} className={card}>
                 <CardFlowers variant="phase" />
                 <div className="flex flex-col gap-1">
+                    <p className={eyebrow}>{extra.forPhase} · {copy.name}</p>
                     <h3 className="flex items-center gap-2 text-foreground text-lg sm:text-xl font-semibold tracking-tight text-balance">
                         <Icon name="fitness_center" size={20} className="text-phase shrink-0" />{copy.movement.title}
                     </h3>
@@ -64,6 +66,7 @@ export const PhaseRecommendations: React.FC<Props> = ({ phase, answers }) => {
             </section>
             <section data-phase={key} aria-label={`${extra.meals} · ${copy.name}`} className={card}>
                 <div className="flex flex-col gap-1">
+                    <p className={eyebrow}>{extra.forPhase} · {copy.name}</p>
                     <h3 className="flex items-center gap-2 text-foreground text-lg sm:text-xl font-semibold tracking-tight text-balance">
                         <Icon name="restaurant" size={20} className="text-phase shrink-0" />{copy.food.title}
                     </h3>
@@ -72,7 +75,7 @@ export const PhaseRecommendations: React.FC<Props> = ({ phase, answers }) => {
                 </div>
                 <ul className="flex flex-wrap gap-1.5">
                     {focus.nutrients.slice(0, 3).map((n) => (
-                        <li key={n.en} className="text-sm font-semibold px-2.5 py-0.5 rounded-full bg-phase-soft text-phase">{n[lang]}</li>
+                        <li key={n.en} className="text-sm px-2 py-0.5 rounded-md bg-secondary/60 text-foreground/80">{n[lang]}</li>
                     ))}
                 </ul>
                 {picks.length > 0

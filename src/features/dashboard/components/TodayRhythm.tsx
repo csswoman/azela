@@ -27,7 +27,7 @@ export const TodayRhythm: React.FC<{ overview: CycleOverview }> = ({ overview })
     const lang = language === 'es' ? 'es' : 'en';
     const copy = COPY[lang];
     const checkin = useTodayCheckin();
-    const { isGuest, promptSignup } = useGuest();
+    const { isGuest } = useGuest();
 
     return (
         <section
@@ -43,15 +43,12 @@ export const TodayRhythm: React.FC<{ overview: CycleOverview }> = ({ overview })
                             <div className="flex flex-col gap-0.5 min-w-0 w-full sm:w-auto sm:flex-1">
                                 <div className="flex items-center justify-between gap-x-4 gap-y-1">
                                     <h2 id="today-rhythm-title" className="text-foreground text-lg sm:text-xl font-semibold tracking-tight">{id === 'plan' ? copy.planTitle : copy.title}</h2>
-                                    {id === 'plan' && (isGuest ? (
-                                        <button type="button" onClick={promptSignup} className="shrink-0 px-3.5 min-h-10 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors cursor-pointer">
-                                            {copy.signup}
-                                        </button>
-                                    ) : (
+                                    {/* Guests get a single sign-up pill at the top of the page. */}
+                                    {id === 'plan' && !isGuest && (
                                         <Link href="/planner" className="shrink-0 text-blossom text-sm font-semibold inline-flex items-center gap-1 py-2.5 -my-2.5 sm:py-0 sm:my-0 hover:text-blossom/80 transition-colors">
                                             {copy.planLink}<Icon name="arrow_forward" size={14} />
                                         </Link>
-                                    ))}
+                                    )}
                                 </div>
                                 {id === 'plan' && !overview.paused
                                     ? <PhaseSubtitle overview={overview} lang={lang} fallback={copy.planSub} />

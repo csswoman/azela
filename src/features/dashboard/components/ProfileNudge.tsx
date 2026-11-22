@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { profileNudge, type ProfileNudge as NudgeKind } from '@/features/setup/onboarding';
 import { persistOnboardingAnswers } from '@/stores/profileStore';
 import type { CycleOverview } from '@/hooks/useCycleOverview';
+import { AccountScope } from '@/components/AccountScope';
+import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
 
-const DISMISS_KEY = 'cs_profile_nudge_dismissed';
+const DISMISS_NAME = 'profile_nudge_dismissed';
 /** A dismissed suggestion comes back after this many days if it still applies. */
 const SNOOZE_DAYS = 60;
 
@@ -38,16 +40,12 @@ const COPY = {
   },
 };
 
-function readDismissed(): { kind: string; date: string } | null {
-  try {
-    return JSON.parse(window.localStorage.getItem(DISMISS_KEY) ?? 'null');
-  } catch {
-    return null;
-  }
+function readDismissed(userId: string | null): { kind: string; date: string } | null {
+  return readUserJson(userId, DISMISS_NAME) as { kind: string; date: string } | null;
 }
 
 /** Suggests updating the profile when the log contradicts it or it is old. Never changes it by itself. */
-export const ProfileNudge: React.FC<{ overview: CycleOverview; lang: 'es' | 'en' }> = ({ overview, lang }) => {
+const ProfileNudgeInner: React.FC<{ overview: CycleOverview; lang: 'es' | 'en'; userId: string | null }> = ({ overview, lang, userId }) => {
   const [hidden, setHidden] = useState(true);
   const kind: NudgeKind | null = overview.loading || overview.paused
     ? null
@@ -55,7 +53,7 @@ export const ProfileNudge: React.FC<{ overview: CycleOverview; lang: 'es' | 'en'
 
   useEffect(() => {
     if (!kind) return;
-    const d = readDismissed();
+    const d = readDismissed(userId);
     const snoozed = d && d.kind === kind && (Date.now() - new Date(d.date).getTime()) / 86_400_000 < SNOOZE_DAYS;
     setHidden(!!snoozed);
   }, [kind]);
@@ -64,7 +62,7 @@ export const ProfileNudge: React.FC<{ overview: CycleOverview; lang: 'es' | 'en'
   const c = COPY[lang];
   const t = c[kind];
   const dismiss = () => {
-    try { window.localStorage.setItem(DISMISS_KEY, JSON.stringify({ kind, date: new Date().toISOString() })); } catch { /* storage blocked */ }
+    writeUserJson(userId, DISMISS_NAME, { kind, date: new Date().toISOString() });
     setHidden(true);
   };
   // "Nothing changed" restarts the review clock instead of snoozing.
@@ -91,3 +89,7 @@ export const ProfileNudge: React.FC<{ overview: CycleOverview; lang: 'es' | 'en'
     </section>
   );
 };
+/** Snoozing is remembered per account. */
+export const ProfileNudge: React.FC<{ overview: CycleOverview; lang: 'es' | 'en' }> = (props) => (
+  <AccountScope>{(userId) => <ProfileNudgeInner {...props} userId={userId} />}</AccountScope>
+);

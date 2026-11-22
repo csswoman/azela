@@ -42,7 +42,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
     useEffect(() => setNow(new Date()), []);
     const today = now ? new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long' }).format(now) : '';
 
-    // One line under the hero on phones, under both top cards on desktop, so it does not push the first card down.
+    // Lives in the footer so it does not sit loose between cards.
     const trustLine = (cls: string) => (
         <p className={`text-sm text-muted-foreground text-pretty ${cls}`}>
             <Icon name="lock" size={16} className="inline align-[-3px] mr-1.5" />
@@ -68,11 +68,9 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                             ? <PregnancyHero overview={overview} lang={lang} />
                             : <CycleHero overview={overview} />}
                         <FertilityWindowCard overview={overview} lang={lang} />
-                        {trustLine('lg:hidden')}
                     </div>
                     <TrackingCard />
                 </div>
-                {trustLine('max-lg:hidden')}
                 {explore ? (
                     // Desktop: today's plan beside the phase explorer, then movement beside food; each row shares its tallest height.
                     <PhaseExplorer answers={overview.answers} lead={<TodayRhythm overview={overview} />} />
@@ -82,7 +80,8 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                         <InsightsCard overview={overview} showCycle={false} />
                     </>
                 )}
-                <footer className="pt-4 border-t border-border/60 text-center">
+                <footer className="pt-4 border-t border-border/60 text-center flex flex-col gap-2">
+                    {trustLine('max-w-lg mx-auto')}
                     <p className="text-sm text-muted-foreground max-w-lg mx-auto leading-relaxed text-pretty">{text.disclaimer}</p>
                 </footer>
             </div>
