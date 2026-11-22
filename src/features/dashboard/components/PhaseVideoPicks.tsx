@@ -93,7 +93,7 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
     return (
         <>
         {picks.length > 0 && (
-        <ul className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory scrollbar-hide -mx-5 px-5 scroll-px-5 sm:mx-0 sm:px-0 sm:overflow-visible sm:flex-col sm:gap-2">
+        <ul className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:flex-col sm:gap-2">
             {picks.map((v) => (
                 <li key={v.id} className="max-sm:w-[58%] max-sm:shrink-0 snap-start">
                     <Link
@@ -126,7 +126,7 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
         {programs.length > 0 && (
             <>
                 <p className="text-sm font-semibold text-muted-foreground mt-1">{pc.title}</p>
-                <ul className="flex gap-2 overflow-x-auto snap-x scrollbar-hide -mx-5 px-5 scroll-px-5 sm:mx-0 sm:px-0 sm:overflow-visible sm:flex-col">
+                <ul className="flex gap-2 overflow-x-auto snap-x scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:flex-col">
                     {programs.map((p) => (
                         <li key={p.id} className="max-sm:shrink-0 max-sm:max-w-[70%] snap-start">
                             <Link

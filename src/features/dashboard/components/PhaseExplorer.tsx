@@ -56,7 +56,7 @@ const phaseOfDay = (day: number) => PHASES.find((x) => day >= x.days[0] && day <
  * tour of the four phases, an unsaved "what phase would I be in" preview, and the
  * same phase suggestions a tracked user gets, for whichever phase is selected.
  */
-export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers }> = ({ answers }) => {
+export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.ReactNode }> = ({ answers, lead }) => {
     const { language } = useLanguage();
     const lang = language === 'es' ? 'es' : 'en';
     const text = dashboardText[lang];
@@ -79,8 +79,9 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers }> = ({ answer
 
 
     return (
-        <section aria-labelledby="phase-explorer-title" className="flex flex-col gap-4 xl:contents">
-            <div data-phase={current.tone} className="relative isolate overflow-hidden bg-card rounded-3xl border border-border shadow-sm p-5 sm:p-6 flex flex-col gap-5">
+        <div className="grid gap-4 sm:gap-6 xl:grid-cols-2">
+            {lead}
+            <section aria-labelledby="phase-explorer-title" data-phase={current.tone} className="relative isolate overflow-hidden bg-card rounded-2xl sm:rounded-3xl border border-border shadow-sm p-4 sm:p-6 flex flex-col gap-4 sm:gap-5">
                 <CardFlowers variant="explorer" />
                 <header>
                     <h2 id="phase-explorer-title" className="text-foreground text-xl font-semibold tracking-tight text-balance">{copy.title}</h2>
@@ -161,9 +162,9 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers }> = ({ answer
                         </button>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <div className="xl:col-span-2"><PhaseRecommendations phase={selected} answers={answers} /></div>
-        </section>
+            <PhaseRecommendations phase={selected} answers={answers} />
+        </div>
     );
 };

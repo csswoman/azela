@@ -74,11 +74,8 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                 </div>
                 {trustLine('max-lg:hidden')}
                 {explore ? (
-                    // Desktop: today's plan beside the phase explorer; the explorer's suggestions span both below.
-                    <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
-                        <TodayRhythm overview={overview} />
-                        <PhaseExplorer answers={overview.answers} />
-                    </div>
+                    // Desktop: today's plan beside the phase explorer, then movement beside food; each row shares its tallest height.
+                    <PhaseExplorer answers={overview.answers} lead={<TodayRhythm overview={overview} />} />
                 ) : (
                     <>
                         <TodayRhythm overview={overview} />

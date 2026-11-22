@@ -43,56 +43,47 @@ export const PhaseRecommendations: React.FC<Props> = ({ phase, answers }) => {
     if (answers.activity === 'low') notes.push(text.lowActivityNote);
     if (answers.goal === 'pmos') notes.push(text.pmosNote);
 
+    // Two cards (movement, food). Phase name and hormones already sit in the explorer above, so they are not repeated here.
+    const card = 'relative isolate overflow-hidden bg-card rounded-2xl sm:rounded-3xl border border-border shadow-sm p-4 sm:p-5 flex flex-col gap-3 min-w-0';
+    const cta = 'mt-auto self-start text-sm font-semibold text-primary flex items-center gap-1 min-h-10 cursor-pointer';
     return (
-        <div data-phase={key} className="relative isolate overflow-hidden bg-card rounded-3xl border border-border shadow-sm p-5 sm:p-6 flex flex-col gap-4">
-            <CardFlowers variant="phase" />
-            <div>
-                <h3 className="text-foreground text-lg font-semibold">{text.recommendTitle} · {copy.name}</h3>
-                <p className="text-muted-foreground text-sm"><span className="max-sm:hidden">{text.recommendSubtitle} </span>{copy.hormones}.</p>
-            </div>
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 sm:gap-6">
-                {/* Movement */}
-                <div className="flex flex-col gap-2 min-w-0">
-                    <div className="flex items-center gap-2 text-phase">
-                        <Icon name="fitness_center" size={20} weight="duotone" />
-                        <p className="text-foreground font-semibold text-sm">{copy.movement.title}</p>
+        <>
+            <section data-phase={key} aria-label={`${text.recommendTitle} · ${copy.name}`} className={card}>
+                <CardFlowers variant="phase" />
+                <div className="flex items-start gap-2.5">
+                    <Icon name="fitness_center" size={20} className="text-phase shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                        <h3 className="text-foreground text-base sm:text-lg font-semibold leading-snug text-balance">{copy.movement.title}</h3>
+                        <p className="max-sm:hidden text-muted-foreground text-sm text-pretty line-clamp-2">{copy.movement.desc}</p>
                     </div>
-                    <p className="max-sm:hidden text-muted-foreground text-sm leading-relaxed">{copy.movement.desc}</p>
-                    <p className="text-sm font-semibold text-muted-foreground mt-1">{extra.videos}</p>
-                    <PhaseVideoPicks phase={key} lang={lang} lowActivity={answers.activity === 'low'} />
-                    <button onClick={() => router.push('/routines?tab=phase')} className="mt-auto self-start text-sm font-semibold text-primary flex items-center gap-1 min-h-10 cursor-pointer">
-                        {text.workoutCta}<Icon name="arrow_forward" size={14} />
-                    </button>
                 </div>
-
-                {/* Food */}
-                <div className="flex flex-col gap-2 min-w-0 border-t border-border/60 pt-5 sm:pt-6 xl:border-t-0 xl:pt-0 xl:border-l xl:pl-6">
-                    <div className="flex items-center gap-2 text-phase">
-                        <Icon name="restaurant" size={20} weight="duotone" />
-                        <p className="text-foreground font-semibold text-sm">{copy.food.title}</p>
+                <PhaseVideoPicks phase={key} lang={lang} lowActivity={answers.activity === 'low'} />
+                {notes.map((n) => <p key={n} className="max-sm:hidden text-sm text-muted-foreground text-pretty">{n}</p>)}
+                <button onClick={() => router.push('/routines?tab=phase')} className={cta}>
+                    {text.workoutCta}<Icon name="arrow_forward" size={14} />
+                </button>
+            </section>
+            <section data-phase={key} aria-label={`${extra.meals} · ${copy.name}`} className={card}>
+                <div className="flex items-start gap-2.5">
+                    <Icon name="restaurant" size={20} className="text-phase shrink-0 mt-0.5" />
+                    <div className="min-w-0 flex flex-col gap-1.5">
+                        <h3 className="text-foreground text-base sm:text-lg font-semibold leading-snug text-balance">{copy.food.title}</h3>
+                        <ul className="flex flex-wrap gap-1">
+                            {focus.nutrients.slice(0, 3).map((n) => (
+                                <li key={n.en} className="text-xs font-semibold px-2 py-0.5 rounded-full bg-phase-soft text-phase">{n[lang]}</li>
+                            ))}
+                        </ul>
                     </div>
-                    <div className="flex flex-wrap gap-1">
-                        {focus.nutrients.slice(0, 3).map((n) => (
-                            <span key={n.en} className="text-xs font-semibold px-2 py-0.5 rounded-full bg-phase-soft text-phase">{n[lang]}</span>
-                        ))}
-                    </div>
-                    {/* Why these nutrients now: a general reason, not a diagnosis. */}
-                    <p className="max-sm:hidden text-muted-foreground text-sm leading-relaxed text-pretty">{focus.why[lang]}</p>
-                    {picks.length > 0 ? (
-                        <>
-                            <p className="text-sm font-semibold text-muted-foreground mt-1">{extra.meals}</p>
-                            <PhaseRecipePicks compact matches={picks} onOpen={() => router.push('/nutrition?tab=recipes')} />
-                        </>
-                    ) : (
-                        <p className="text-muted-foreground text-sm leading-relaxed">{copy.food.desc}</p>
-                    )}
-                    <button onClick={() => router.push('/nutrition?tab=recipes')} className="self-start text-sm font-semibold text-primary flex items-center gap-1 min-h-10 cursor-pointer mt-1">
-                        {text.foodCta}<Icon name="arrow_forward" size={14} />
-                    </button>
                 </div>
-            </div>
-
-            {notes.map((n) => <p key={n} className="text-sm text-muted-foreground text-pretty">{n}</p>)}
-        </div>
+                {/* Why these nutrients now: a general reason, not a diagnosis. */}
+                <p className="max-sm:hidden text-muted-foreground text-sm text-pretty line-clamp-2">{focus.why[lang]}</p>
+                {picks.length > 0
+                    ? <PhaseRecipePicks compact matches={picks} onOpen={() => router.push('/nutrition?tab=recipes')} />
+                    : <p className="text-muted-foreground text-sm">{copy.food.desc}</p>}
+                <button onClick={() => router.push('/nutrition?tab=recipes')} className={cta}>
+                    {text.foodCta}<Icon name="arrow_forward" size={14} />
+                </button>
+            </section>
+        </>
     );
 };
