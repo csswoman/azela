@@ -40,7 +40,7 @@ export const TodayRhythm: React.FC<{ overview: CycleOverview }> = ({ overview })
                 <div className="min-w-0">
                     <TodayTabs
                         header={(id) => (
-                            <div className="flex flex-col gap-0.5 min-w-0">
+                            <div className="flex flex-col gap-0.5 min-w-0 w-full sm:w-auto sm:flex-1">
                                 <div className="flex items-center justify-between gap-x-4 gap-y-1">
                                     <h2 id="today-rhythm-title" className="text-foreground text-lg sm:text-xl font-semibold tracking-tight">{id === 'plan' ? copy.planTitle : copy.title}</h2>
                                     {id === 'plan' && (isGuest ? (
