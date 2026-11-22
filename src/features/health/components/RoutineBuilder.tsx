@@ -1,6 +1,9 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { useAppStore } from '@/stores/appStore';
+import { readRoutineDraft, writeRoutineDraft } from './routineDraft';
+import { removeLegacyGlobalKeys } from '@/lib/privacy/userStorage';
 import type { Exercise } from '@/types/exercises';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import {
@@ -23,7 +26,6 @@ import { exerciseDisplayName } from '@/data/exerciseNamesEs';
 export const WEEKDAYS_ES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 export const WEEKDAYS_EN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const PAGE = 24;
-const DRAFT_KEY = 'cyclesync.routineBuilder.draft.v1';
 
 type TestSet = { weight: number; reps: number };
 
@@ -60,7 +62,7 @@ interface Props {
   onSaved: () => void;
 }
 
-const RoutineBuilder: React.FC<Props> = ({ phaseKey, onSaved }) => {
+const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phaseKey, onSaved, userId }) => {
   const { language } = useLanguage();
   const isEn = language === 'en';
   const bodyPartLabel = (bp: string) => (isEn ? bp : (BODY_PART_LABELS_ES[bp] ?? bp));
@@ -85,12 +87,13 @@ const RoutineBuilder: React.FC<Props> = ({ phaseKey, onSaved }) => {
   const [draftLoaded, setDraftLoaded] = useState(false);
   useEffect(() => {
     try {
-      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
+      removeLegacyGlobalKeys();
+      const d = readRoutineDraft(userId);
       if (d) {
         if (Array.isArray(d.selected)) setSelected(d.selected);
         if (typeof d.name === 'string') setName(d.name);
-        if (d.goal in GOAL_PLANS) setGoal(d.goal);
-        if (d.testSets && typeof d.testSets === 'object') setTestSets(d.testSets);
+        if (typeof d.goal === 'string' && d.goal in GOAL_PLANS) setGoal(d.goal as TrainingGoal);
+        if (d.testSets && typeof d.testSets === 'object') setTestSets(d.testSets as Record<string, TestSet>);
       }
     } catch { /* corrupt draft: start empty */ }
     setDraftLoaded(true);
@@ -98,10 +101,9 @@ const RoutineBuilder: React.FC<Props> = ({ phaseKey, onSaved }) => {
   useEffect(() => {
     if (!draftLoaded) return;
     try {
-      if (selected.length === 0 && !name) localStorage.removeItem(DRAFT_KEY);
-      else localStorage.setItem(DRAFT_KEY, JSON.stringify({ selected, name, goal, testSets }));
+      writeRoutineDraft(userId, selected.length === 0 && !name ? null : { selected, name, goal, testSets });
     } catch { /* storage full or blocked */ }
-  }, [draftLoaded, selected, name, goal, testSets]);
+  }, [draftLoaded, selected, name, goal, testSets, userId]);
   const { items, total } = useMemo(
     () => queryExercises({ bodyPart, equipment, text, limit: shown, lang: language }),
     [bodyPart, equipment, text, shown, language],
@@ -148,6 +150,8 @@ const RoutineBuilder: React.FC<Props> = ({ phaseKey, onSaved }) => {
         setMessage(isEn ? 'Sign in to save your routine.' : 'Inicia sesión para guardar tu rutina.');
         return;
       }
+      // The session moved to another account since this form was opened: never save A's draft as B.
+      if (user.id !== userId) return;
       const label = groups.map(bodyPartLabel).join(' + ');
       const { error } = await supabase.from('routines').insert([{
         user_id: user.id,
@@ -172,10 +176,9 @@ const RoutineBuilder: React.FC<Props> = ({ phaseKey, onSaved }) => {
   };
 
   const chip = (active: boolean) =>
-    `px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-      active
-        ? 'bg-primary text-white border-primary'
-        : 'bg-card text-foreground border-border hover:border-primary/50'
+    `px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${active
+      ? 'bg-primary text-white border-primary'
+      : 'bg-card text-foreground border-border hover:border-primary/50'
     }`;
 
   return (
@@ -221,9 +224,8 @@ const RoutineBuilder: React.FC<Props> = ({ phaseKey, onSaved }) => {
               <button
                 key={ex.id}
                 onClick={() => toggle(ex)}
-                className={`text-left rounded-2xl border overflow-hidden bg-card transition-all ${
-                  added ? 'border-primary ring-2 ring-primary/30' : 'border-border hover:shadow-md'
-                }`}
+                className={`text-left rounded-2xl border overflow-hidden bg-card transition-all ${added ? 'border-primary ring-2 ring-primary/30' : 'border-border hover:shadow-md'
+                  }`}
               >
                 <img src={ex.gifUrl} alt={exerciseDisplayName(ex, language)} loading="lazy" className="w-full aspect-square object-cover bg-muted" />
                 <div className="p-3 flex flex-col gap-1">
@@ -266,126 +268,125 @@ const RoutineBuilder: React.FC<Props> = ({ phaseKey, onSaved }) => {
         </div>
         {/* Only the body scrolls: header and save button stay in view */}
         <div className="flex flex-col gap-5 max-h-[50dvh] lg:max-h-[calc(100dvh-16rem)] overflow-y-auto overscroll-contain -mx-5 px-5">
-        <label className="relative block">
-          <span className="sr-only">{isEn ? 'Routine name' : 'Nombre de la rutina'}</span>
-          <span aria-hidden className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-xl text-muted-foreground pointer-events-none">edit</span>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={isEn ? "Name (optional)" : "Nombre (opcional)"}
-            className="w-full min-h-11 rounded-xl border border-border bg-background pl-11 pr-4 py-2 text-sm text-foreground"
-          />
-        </label>
+          <label className="relative block">
+            <span className="sr-only">{isEn ? 'Routine name' : 'Nombre de la rutina'}</span>
+            <span aria-hidden className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-xl text-muted-foreground pointer-events-none">edit</span>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={isEn ? "Name (optional)" : "Nombre (opcional)"}
+              className="w-full min-h-11 rounded-xl border border-border bg-background pl-11 pr-4 py-2 text-sm text-foreground"
+            />
+          </label>
 
-        {/* Goal: drives the suggested sets, reps, rest and weight for every exercise */}
-        <div className="flex flex-col gap-2.5">
-          <div className="flex items-center gap-1">
-            <span id="rb-goal-label" className="text-sm font-semibold text-foreground">{isEn ? 'Goal' : 'Objetivo'}</span>
-            <InfoTooltip label={isEn ? 'How suggestions are calculated' : 'Cómo se calculan las sugerencias'}>
-              {isEn ? (
-                <>
-                  <p>
-                    Based on your goal, we suggest sets, reps, rest, and weight for each exercise using the same formula
-                    as the 1RM calculator.
-                  </p>
-                  <p>
-                    Starting weight is a conservative estimate. To make it exact, tap <strong>&ldquo;Calibrate with my
-                    set&rdquo;</strong> and enter a weight you’ve lifted and how many reps you completed.
-                  </p>
-                  <p className="text-muted-foreground">
-                    We always leave 2–3 reps in reserve: each set should feel challenging while maintaining solid form.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p>
-                    Según tu objetivo te sugerimos series, repeticiones, descanso y peso para cada ejercicio, con la misma
-                    fórmula que la calculadora de 1RM.
-                  </p>
-                  <p>
-                    El peso inicial es una estimación prudente. Para que sea exacto, toca <strong>&ldquo;Ajustar con mi
-                    serie&rdquo;</strong> e indica un peso que ya hayas levantado y cuántas repeticiones hiciste.
-                  </p>
-                  <p className="text-muted-foreground">
-                    Siempre dejamos 2 o 3 repeticiones en reserva: deberías terminar cada serie cansada, pero con buena técnica.
-                  </p>
-                </>
-              )}
-            </InfoTooltip>
+          {/* Goal: drives the suggested sets, reps, rest and weight for every exercise */}
+          <div className="flex flex-col gap-2.5">
+            <div className="flex items-center gap-1">
+              <span id="rb-goal-label" className="text-sm font-semibold text-foreground">{isEn ? 'Goal' : 'Objetivo'}</span>
+              <InfoTooltip label={isEn ? 'How suggestions are calculated' : 'Cómo se calculan las sugerencias'}>
+                {isEn ? (
+                  <>
+                    <p>
+                      Based on your goal, we suggest sets, reps, rest, and weight for each exercise using the same formula
+                      as the 1RM calculator.
+                    </p>
+                    <p>
+                      Starting weight is a conservative estimate. To make it exact, tap <strong>&ldquo;Calibrate with my
+                        set&rdquo;</strong> and enter a weight you’ve lifted and how many reps you completed.
+                    </p>
+                    <p className="text-muted-foreground">
+                      We always leave 2–3 reps in reserve: each set should feel challenging while maintaining solid form.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      Según tu objetivo te sugerimos series, repeticiones, descanso y peso para cada ejercicio, con la misma
+                      fórmula que la calculadora de 1RM.
+                    </p>
+                    <p>
+                      El peso inicial es una estimación prudente. Para que sea exacto, toca <strong>&ldquo;Ajustar con mi
+                        serie&rdquo;</strong> e indica un peso que ya hayas levantado y cuántas repeticiones hiciste.
+                    </p>
+                    <p className="text-muted-foreground">
+                      Siempre dejamos 2 o 3 repeticiones en reserva: deberías terminar cada serie cansada, pero con buena técnica.
+                    </p>
+                  </>
+                )}
+              </InfoTooltip>
+            </div>
+            <div role="radiogroup" aria-labelledby="rb-goal-label" className="grid grid-cols-3 gap-2">
+              {Object.values(GOAL_PLANS).map((plan) => {
+                const active = goal === plan.id;
+                const label = isEn ? GOAL_COPY_EN[plan.id].label : plan.labelEs;
+                return (
+                  <button
+                    key={plan.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => changeGoal(plan.id)}
+                    className={`flex flex-col items-center gap-1 rounded-xl border px-1.5 py-3 min-h-11 text-center transition-colors cursor-pointer ${active ? 'border-primary bg-primary/5 text-primary' : 'border-border text-foreground hover:border-primary/50'
+                      }`}
+                  >
+                    <span aria-hidden className="material-symbols-outlined text-xl">{plan.icon}</span>
+                    <span className="text-xs font-bold leading-tight">{label}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">{plan.sets} × {plan.reps}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground leading-snug text-pretty">
+              {isEn ? GOAL_COPY_EN[goal].short : GOAL_PLANS[goal].shortEs}{' '}
+              <span className="text-foreground/80">{isEn ? GOAL_COPY_EN[goal].progression : GOAL_PLANS[goal].progressionEs}</span>
+            </p>
           </div>
-          <div role="radiogroup" aria-labelledby="rb-goal-label" className="grid grid-cols-3 gap-2">
-            {Object.values(GOAL_PLANS).map((plan) => {
-              const active = goal === plan.id;
-              const label = isEn ? GOAL_COPY_EN[plan.id].label : plan.labelEs;
-              return (
-                <button
-                  key={plan.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => changeGoal(plan.id)}
-                  className={`flex flex-col items-center gap-1 rounded-xl border px-1.5 py-3 min-h-11 text-center transition-colors cursor-pointer ${
-                    active ? 'border-primary bg-primary/5 text-primary' : 'border-border text-foreground hover:border-primary/50'
-                  }`}
-                >
-                  <span aria-hidden className="material-symbols-outlined text-xl">{plan.icon}</span>
-                  <span className="text-xs font-bold leading-tight">{label}</span>
-                  <span className="text-xs text-muted-foreground tabular-nums">{plan.sets} × {plan.reps}</span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-xs text-muted-foreground leading-snug text-pretty">
-            {isEn ? GOAL_COPY_EN[goal].short : GOAL_PLANS[goal].shortEs}{' '}
-            <span className="text-foreground/80">{isEn ? GOAL_COPY_EN[goal].progression : GOAL_PLANS[goal].progressionEs}</span>
-          </p>
-        </div>
 
-        {selected.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-4 py-6 text-center">
-            <span aria-hidden className="material-symbols-outlined text-3xl text-muted-foreground">touch_app</span>
-            <p className="text-sm text-muted-foreground text-pretty">{isEn ? 'Tap exercises to add them. You can mix muscle groups.' : 'Toca ejercicios para añadirlos. Puedes mezclar grupos musculares.'}</p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {groups.map((g) => (
-              <div key={g} className="flex flex-col gap-2">
-                <span className="flex items-center gap-1.5 text-sm font-bold text-primary">
-                  <span aria-hidden className="material-symbols-outlined text-lg">accessibility_new</span>
-                  {bodyPartLabel(g)}
-                </span>
-                {selected.filter((e) => e.bodyPart === g).map((e) => (
-                  <SelectedExercise
-                    key={e.id}
-                    exercise={e}
-                    suggestion={suggest(e)}
-                    testSet={testSets[e.id] ?? null}
-                    onPatch={(change) => patch(e.id, change)}
-                    onRemove={() => toggle(e)}
-                    onTestSet={(t) => applyTestSet(e, t)}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
+          {selected.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-4 py-6 text-center">
+              <span aria-hidden className="material-symbols-outlined text-3xl text-muted-foreground">touch_app</span>
+              <p className="text-sm text-muted-foreground text-pretty">{isEn ? 'Tap exercises to add them. You can mix muscle groups.' : 'Toca ejercicios para añadirlos. Puedes mezclar grupos musculares.'}</p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {groups.map((g) => (
+                <div key={g} className="flex flex-col gap-2">
+                  <span className="flex items-center gap-1.5 text-sm font-bold text-primary">
+                    <span aria-hidden className="material-symbols-outlined text-lg">accessibility_new</span>
+                    {bodyPartLabel(g)}
+                  </span>
+                  {selected.filter((e) => e.bodyPart === g).map((e) => (
+                    <SelectedExercise
+                      key={e.id}
+                      exercise={e}
+                      suggestion={suggest(e)}
+                      testSet={testSets[e.id] ?? null}
+                      onPatch={(change) => patch(e.id, change)}
+                      onRemove={() => toggle(e)}
+                      onTestSet={(t) => applyTestSet(e, t)}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
 
         </div>
         <div className="shrink-0 flex flex-col gap-3 border-t border-border pt-4">
-        <button
-          onClick={save}
-          disabled={!canSave}
-          className="flex items-center justify-center gap-2 rounded-xl bg-primary text-white font-bold min-h-11 py-2.5 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-        >
-          <span aria-hidden className="material-symbols-outlined text-xl">{saving ? 'progress_activity' : 'bookmark_add'}</span>
-          {saving ? (isEn ? 'Saving…' : 'Guardando...') : (isEn ? 'Save routine' : 'Guardar rutina')}
-        </button>
-        {message && (
-          <p role="status" className="flex items-start gap-2 text-sm text-muted-foreground text-pretty">
-            <span aria-hidden className="material-symbols-outlined text-lg shrink-0">info</span>
-            {message}
-          </p>
-        )}
+          <button
+            onClick={save}
+            disabled={!canSave}
+            className="flex items-center justify-center gap-2 rounded-xl bg-primary text-white font-bold min-h-11 py-2.5 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <span aria-hidden className="material-symbols-outlined text-xl">{saving ? 'progress_activity' : 'bookmark_add'}</span>
+            {saving ? (isEn ? 'Saving…' : 'Guardando...') : (isEn ? 'Save routine' : 'Guardar rutina')}
+          </button>
+          {message && (
+            <p role="status" className="flex items-start gap-2 text-sm text-muted-foreground text-pretty">
+              <span aria-hidden className="material-symbols-outlined text-lg shrink-0">info</span>
+              {message}
+            </p>
+          )}
         </div>
       </aside>
     </div>
@@ -586,4 +587,10 @@ const SelectedExercise: React.FC<SelectedExerciseProps> = ({
   );
 };
 
+/** Remounts per account so one account's draft and form state never carry over to the next; waits for auth. */
+const RoutineBuilder: React.FC<Props> = (props) => {
+  const userId = useAppStore((s) => s.user?.id ?? null);
+  const authReady = useAppStore((s) => s.authReady);
+  return authReady ? <RoutineBuilderInner key={userId ?? 'guest'} userId={userId} {...props} /> : null;
+};
 export default RoutineBuilder;

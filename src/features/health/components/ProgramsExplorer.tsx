@@ -7,7 +7,9 @@ import type { Exercise } from '@/types/exercises';
 import type { AddToRoutineRequest } from './AddToRoutineDialog';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { programExerciseDisplayName } from '@/data/exerciseNamesEs';
-const SESSION_KEY = 'cyclesync.routines.session.v1';
+import { AccountScope } from '@/components/AccountScope';
+import { userKey } from '@/lib/privacy/userStorage';
+const SESSION_NAME = 'routines_session';
 const PROGRAM_ICONS: Record<string, string> = {
   'home-abdomen': 'local_fire_department',
   'home-gluteos': 'accessibility_new',
@@ -487,7 +489,8 @@ const ExerciseLogPanel: React.FC<ExerciseLogPanelProps> = ({ exercise, sessionAc
   );
 };
 
-export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({ onLogWorkout, onUndoLog, onFinishSession, getLastSets, phaseKey, onAddToRoutine }) => {
+const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string | null }> = ({ onLogWorkout, onUndoLog, onFinishSession, getLastSets, phaseKey, onAddToRoutine, userId }) => {
+  const SESSION_KEY = userKey(userId, SESSION_NAME);
   const { language } = useLanguage();
   const isEn = language === 'en';
   const [activeCategory, setActiveCategory] = useState<'home' | 'gym'>('home');
@@ -1232,3 +1235,7 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({ onLogWorkout
     </div>
   );
 };
+/** A workout in progress is remembered per account (the tab may outlive a session). */
+export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = (props) => (
+  <AccountScope>{(userId) => <ProgramsExplorerInner {...props} userId={userId} />}</AccountScope>
+);
