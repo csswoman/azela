@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import type { LibraryRecipe } from '@/types/recipes';
+import { recipeTitle, recipeDescription } from '@/lib/recipes/normalize';
 import { TagEditor } from './TagEditor';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { useLanguage } from '@/i18n/LanguageContext';
@@ -40,6 +41,8 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
   const { hideNumbers } = useDisplayPrefs();
   const { language } = useLanguage();
   const isEs = language === 'es';
+  const displayTitle = recipeTitle(recipe, isEs ? 'es' : 'en');
+  const displayDesc = recipeDescription(recipe, isEs ? 'es' : 'en');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -66,7 +69,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={recipe.title}
+      aria-label={displayTitle}
     >
       <div
         className="bg-card border border-border sm:rounded-3xl rounded-t-3xl shadow-xl w-full max-w-4xl max-h-[92vh] overflow-y-auto scroll-hover"
@@ -77,7 +80,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
         <div className="p-5 sm:p-7 flex flex-col gap-5">
           <header className="flex items-start justify-between gap-4">
             <div className="flex flex-col gap-3 min-w-0">
-              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground leading-tight text-balance">{recipe.title}</h2>
+              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground leading-tight text-balance">{displayTitle}</h2>
               <div className="flex flex-wrap gap-2 text-sm text-foreground">
                 {recipe.readyInMinutes ? (
                   <span className="inline-flex items-center gap-1.5 px-3 min-h-8 rounded-full bg-secondary">
@@ -119,7 +122,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
             </div>
           </header>
 
-          {recipe.description && <p className="text-base text-muted-foreground leading-relaxed max-w-prose text-pretty">{recipe.description}</p>}
+          {displayDesc && <p className="text-base text-muted-foreground leading-relaxed max-w-prose text-pretty">{displayDesc}</p>}
 
           {macros.length > 0 && (
             <section aria-label={isEs ? 'Nutrición por porción' : 'Nutrition per serving'}>

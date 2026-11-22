@@ -106,7 +106,7 @@ export function useRecipes(foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { l
                 if (!filters.tags.every((t) => keys.includes(t))) return false;
             }
             if (text) {
-                const haystack = [r.title, r.description, ...allTagsOf(r), ...r.ingredients].join(' ').toLowerCase();
+                const haystack = [r.title, r.titleEn, r.description, r.descriptionEn, ...allTagsOf(r), ...r.ingredients].filter(Boolean).join(' ').toLowerCase();
                 if (!haystack.includes(text)) return false;
             }
             return true;

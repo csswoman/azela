@@ -43,7 +43,20 @@ export function isSimilarTitle(a: string, b: string, threshold = 0.8): boolean {
   });
   return shared / (ta.size + tb.size - shared) >= threshold;
 }
-// Dishes recognizable by name alone: a photo of "Panqueque super facil" fits "Panqueques de quinua".
+export function recipeTitle(recipe: { title: string; titleEn?: string }, language: 'es' | 'en' = 'es'): string {
+  if (language === 'en') {
+    return recipe.titleEn || recipe.title;
+  }
+  return recipe.title;
+}
+
+export function recipeDescription(recipe: { description: string; descriptionEn?: string }, language: 'es' | 'en' = 'es'): string {
+  if (language === 'en') {
+    return recipe.descriptionEn || recipe.description;
+  }
+  return recipe.description;
+}
+
 const DISH_WORDS = new Set(
   ['arepa', 'hamburguesa', 'panqueque', 'tortilla', 'pizza', 'empanada', 'ensalada', 'sandwich', 'tostada', 'galleta', 'bowl', 'wrap', 'taco', 'burrito', 'sopa', 'crema', 'batido', 'smoothie', 'granola', 'pancake', 'waffle', 'omelette', 'pasta', 'tamal', 'noqui', 'albondiga', 'avena'].map(singular)
 );

@@ -1,4 +1,5 @@
 import catalogData from './catalogRecipes.json';
+import { RECIPE_TRANSLATIONS } from './catalogRecipeTranslations';
 import type { Recipe } from '@/types/recipes';
 
 function slugify(text: string): string {
@@ -26,13 +27,21 @@ export const CATALOG_RECIPES: Recipe[] = (catalogData as any[]).map((r, idx) => 
     ])
   );
 
+  const trans = RECIPE_TRANSLATIONS[r.title];
+  const titleEs = trans?.titleEs || r.title;
+  const descriptionEs = trans?.descriptionEs || r.description || '';
+  const titleEn = trans?.titleEn;
+  const descriptionEn = trans?.descriptionEn;
+
   return {
     id: `catalog-${slugify(r.idSeed ?? r.title)}-${idx}`,
     ownerId: null,
     source: 'custom',
     language: 'es',
-    title: r.title,
-    description: r.description || '',
+    title: titleEs,
+    titleEn,
+    description: descriptionEs,
+    descriptionEn,
     imageUrl: r.imageUrl || null,
     readyInMinutes: r.prepTime ?? 25,
     servings: r.servings ?? 1,

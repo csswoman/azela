@@ -92,7 +92,7 @@ export const MacroWaterCalculator: React.FC<MacroWaterCalculatorProps> = ({
 
   return (
     <section aria-labelledby="macro-targets" className="w-full bg-card rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-6 shadow-sm flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-5">
         <div className="flex-1 basis-60 min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h3 id="macro-targets" className="text-foreground text-lg sm:text-xl font-semibold text-balance">
@@ -123,8 +123,8 @@ export const MacroWaterCalculator: React.FC<MacroWaterCalculatorProps> = ({
         <div className="flex flex-wrap items-end gap-3 sm:gap-5 w-full sm:w-auto sm:shrink-0">
         {onHeightChange && (
           <label className="flex flex-col gap-1.5 basis-28 grow sm:grow-0 sm:basis-auto">
-            <span className="text-sm text-muted-foreground px-2">{isEn ? 'Height (optional)' : 'Estatura (opcional)'}</span>
-            <span className="flex gap-1 bg-secondary/80 px-4 h-14 sm:h-12 items-center justify-center rounded-full border border-border">
+            <span className="text-sm text-muted-foreground px-4">{isEn ? 'Height' : 'Estatura'}</span>
+            <span className="flex gap-1 bg-secondary/80 px-5 h-14 sm:h-12 items-center justify-center rounded-full border border-border">
             <input
               type="number"
               min="120"
@@ -144,7 +144,7 @@ export const MacroWaterCalculator: React.FC<MacroWaterCalculatorProps> = ({
           </label>
         )}
         <div className="flex flex-col gap-1.5 basis-44 grow sm:grow-0 sm:basis-auto">
-        <span className="text-sm text-muted-foreground px-2">{isEn ? 'Weight' : 'Peso'}</span>
+        <span className="text-sm text-muted-foreground px-4">{isEn ? 'Weight' : 'Peso'}</span>
         <div className="flex items-center justify-between gap-1 sm:gap-2 bg-secondary/80 px-1.5 h-14 sm:h-12 rounded-full border border-border">
           <button type="button" onClick={() => adjustWeight(-1)} aria-label={isEn ? 'Decrease weight' : 'Disminuir peso'} className={stepBtn}>
             <Icon name="remove" size={16} weight="bold" />
@@ -178,19 +178,18 @@ export const MacroWaterCalculator: React.FC<MacroWaterCalculatorProps> = ({
         </p>
       )}
 
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:gap-x-10 sm:gap-y-6">
+      <dl className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-5 sm:gap-x-10 sm:gap-y-6">
         {stats.map((s) => (
-          <div key={s.key} className="flex flex-col gap-1 max-sm:[&:nth-child(n+3)]:border-t max-sm:[&:nth-child(n+3)]:border-border max-sm:[&:nth-child(n+3)]:pt-4 sm:[&:nth-child(n+3)]:border-t sm:[&:nth-child(n+3)]:border-border sm:[&:nth-child(n+3)]:pt-6">
-            <dt className="flex items-start gap-2 text-sm text-muted-foreground">
+          <div key={s.key} className="flex flex-col gap-1 max-sm:[&:nth-child(n+3)]:border-t max-sm:[&:nth-child(n+3)]:border-border max-sm:[&:nth-child(n+3)]:pt-4 sm:[&:nth-child(n+3)]:border-t sm:[&:nth-child(n+3)]:border-border sm:[&:nth-child(n+3)]:pt-6 lg:[&:nth-child(n+3)]:border-t-0 lg:[&:nth-child(n+3)]:pt-0">
+            <dt className="flex items-center gap-2 text-sm text-muted-foreground">
               <Icon name={s.icon} size={18} weight="duotone" className="text-leaf shrink-0 mt-0.5" />
-              <span className="min-w-0 flex-1 text-balance">{s.label}</span>
-              <InfoTooltip label={s.label} className="sm:hidden -mt-0.5">{s.detail}</InfoTooltip>
+              <span className="min-w-0 text-balance">{s.label}</span>
+              <InfoTooltip label={s.label} className="shrink-0">{s.detail}</InfoTooltip>
             </dt>
             <dd className="flex flex-wrap items-baseline gap-x-1.5">
               <span className={`${compact ? 'text-2xl sm:text-3xl' : 'text-2xl sm:text-4xl'} font-semibold text-foreground tracking-tight tabular-nums`}>{s.value}</span>
               <span className="text-sm text-muted-foreground">{s.unit}</span>
             </dd>
-            <dd className="max-sm:hidden text-sm text-muted-foreground leading-snug">{s.detail}</dd>
           </div>
         ))}
       </dl>

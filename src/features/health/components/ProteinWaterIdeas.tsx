@@ -11,9 +11,10 @@ import {
   type IdeaGroup,
 } from '@/lib/nutrition/proteinWaterIdeas';
 import { Icon } from '@/components/ui/Icon';
-import { getFoodImageUrl } from '@/data/nutritionFoods';
+import { getFoodImageUrl, getFoodName } from '@/data/nutritionFoods';
 import type { FoodItem } from '@/data/nutritionFoods';
 import type { LibraryRecipe } from '@/types/recipes';
+import { recipeTitle } from '@/lib/recipes/normalize';
 import { useLanguage } from '@/i18n/LanguageContext';
 
 interface ProteinWaterIdeasProps {
@@ -271,7 +272,7 @@ export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, p
                   <li key={e.food.id} className="rounded-xl sm:rounded-2xl bg-secondary/60 p-2 pr-3 sm:pr-4 flex items-center gap-3">
                     <FoodThumb food={e.food} />
                     <span className="flex-1 min-w-0 text-sm text-foreground font-medium text-balance">
-                      {isEn && FOOD_EQUIV_NAMES_EN[e.food.id] ? FOOD_EQUIV_NAMES_EN[e.food.id] : e.food.name}
+                      {getFoodName(e.food, isEn ? 'en' : 'es')}
                     </span>
                     <span className="text-sm text-primary font-semibold tabular-nums shrink-0">{e.grams} g</span>
                   </li>
@@ -312,7 +313,7 @@ export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, p
                         <img src={r.imageUrl as string} alt="" loading="lazy" className="w-full h-full object-cover" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-foreground leading-snug line-clamp-2 group-hover:text-primary transition-colors">{r.title}</p>
+                        <p className="text-sm font-semibold text-foreground leading-snug line-clamp-2 group-hover:text-primary transition-colors">{recipeTitle(r, isEn ? 'en' : 'es')}</p>
                         <p className="text-sm text-muted-foreground tabular-nums">
                           {[!hideNumbers && r.nutrition?.protein != null ? `${Math.round(r.nutrition.protein)} g ${isEn ? 'protein' : 'proteína'}` : null, r.readyInMinutes ? `${r.readyInMinutes} min` : null]
                             .filter(Boolean)

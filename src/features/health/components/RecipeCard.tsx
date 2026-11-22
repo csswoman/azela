@@ -3,6 +3,7 @@
 import React from 'react';
 import type { LibraryRecipe } from '@/types/recipes';
 import { tagKey, tagLabel } from '@/lib/nutrition/recipeTags';
+import { recipeTitle, recipeDescription } from '@/lib/recipes/normalize';
 import { useLanguage } from '@/i18n/LanguageContext';
 
 interface RecipeCardProps {
@@ -15,6 +16,8 @@ interface RecipeCardProps {
 export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, onToggleFavorite, onOpen }) => {
   const { language } = useLanguage();
   const isEs = language === 'es';
+  const displayTitle = recipeTitle(r, isEs ? 'es' : 'en');
+  const displayDesc = recipeDescription(r, isEs ? 'es' : 'en');
   const allTags = Array.from(new Map([...r.tags, ...r.myTags].map((t) => [tagKey(t), tagLabel(t)])).values());
   const tags = allTags.slice(0, 3);
   const hiddenTags = allTags.length - tags.length;
@@ -52,7 +55,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, onToggleFavor
           </button>
         )}
         {r.imageUrl ? (
-          <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src={r.imageUrl} alt={r.title} />
+          <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src={r.imageUrl} alt={displayTitle} />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-primary/40">
             <span className="material-symbols-outlined text-6xl">restaurant</span>
@@ -60,8 +63,8 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, onToggleFavor
         )}
       </div>
       <div className="p-5 flex flex-col flex-1 gap-3">
-        <h3 className="text-lg font-semibold leading-snug text-foreground text-balance group-hover:text-primary transition-colors">{r.title}</h3>
-        {r.description && <p className="text-sm text-muted-foreground line-clamp-2">{r.description}</p>}
+        <h3 className="text-lg font-semibold leading-snug text-foreground text-balance group-hover:text-primary transition-colors">{displayTitle}</h3>
+        {displayDesc && <p className="text-sm text-muted-foreground line-clamp-2">{displayDesc}</p>}
         {r.nutrition && (
           <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
             {r.nutrition.calories != null && (

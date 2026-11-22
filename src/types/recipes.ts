@@ -16,7 +16,9 @@ export interface Recipe {
     source: RecipeSource;
     language: RecipeLanguage;
     title: string;
+    titleEn?: string;
     description: string;
+    descriptionEn?: string;
     imageUrl: string | null;
     readyInMinutes: number | null;
     servings: number | null;

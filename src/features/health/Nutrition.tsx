@@ -39,7 +39,7 @@ const TAGS_COLLAPSED = 8;
 type ActiveTab = 'plate' | 'calculator' | 'progress' | 'tastes' | 'recipes' | 'analyze';
 
 // Guests can browse recipes and try the calculators; tabs that save data or call the AI are locked.
-const GUEST_TABS: ActiveTab[] = ['recipes', 'plate', 'calculator'];
+const GUEST_TABS: ActiveTab[] = ['recipes', 'plate'];
 
 const Nutrition: React.FC = () => {
   const foodPrefs = useFoodPreferences();
@@ -63,6 +63,7 @@ const Nutrition: React.FC = () => {
     result: null,
   });
   const [activeTab, setActiveTab] = useState<ActiveTab>('plate');
+  const [infoTab, setInfoTab] = useState<'split' | 'ideas' | 'why'>('split');
   // Deep link such as /nutrition?tab=tastes
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('tab');
@@ -343,15 +344,14 @@ const Nutrition: React.FC = () => {
   };
 
   const allTabs: { id: ActiveTab; label: string; icon: string }[] = [
-    { id: 'plate', label: isEs ? 'Armar plato y alimentos' : 'Plate builder', icon: 'bowl_food' },
-    { id: 'calculator', label: isEs ? 'Metas según peso' : 'Weight targets', icon: 'barbell' },
+    { id: 'plate', label: isEs ? 'Metas y plato' : 'Targets & plate', icon: 'bowl_food' },
     { id: 'progress', label: isEs ? 'Mi progreso' : 'My progress', icon: 'insights' },
     { id: 'tastes', label: isEs ? 'Mis gustos' : 'My Tastes', icon: 'favorite' },
     { id: 'recipes', label: isEs ? 'Recetas' : 'Recipes', icon: 'restaurant' },
     { id: 'analyze', label: isEs ? 'Analizar plato' : 'Analyze plate', icon: 'photo_camera' },
   ];
   // The weight-based targets tab is all numbers: it is not shown in no-numbers mode.
-  const visibleTabs = hideNumbers ? allTabs.filter((tab) => tab.id !== 'calculator' && tab.id !== 'progress') : allTabs;
+  const visibleTabs = hideNumbers ? allTabs.filter((tab) => tab.id !== 'progress') : allTabs;
   // Guests see what they can open first; the locked tabs stay visible so they know they exist.
   const tabs = isGuest
     ? [...visibleTabs].sort((a, b) => Number(!GUEST_TABS.includes(a.id)) - Number(!GUEST_TABS.includes(b.id))
@@ -421,11 +421,22 @@ const Nutrition: React.FC = () => {
           ))}
         </div>
 
-        {/* === TAB 1: PLATE BUILDER & FOODS === */}
+        {/* === TAB 1: TARGETS, PLATE BUILDER & FOODS === */}
         {shownTab === 'plate' && (
           <section role="tabpanel" id="nutrition-panel-plate" aria-labelledby="nutrition-tab-plate" tabIndex={0} className="w-full flex flex-col gap-4 sm:gap-6">
-            {/* Targets, meal split and ideas live in the targets tab; with numbers hidden that tab is unavailable, so they stay here. */}
-            {hideNumbers && mealPlanCard}
+            {/* With numbers hidden there are no targets, so only the meal split is shown. */}
+            {hideNumbers ? mealPlanCard : (
+              <>
+                <MacroWaterCalculator
+                  weightKg={userWeightKg}
+                  onWeightChange={handleWeightChange}
+                  heightCm={userHeightCm}
+                  onHeightChange={handleHeightChange}
+                  compact={false}
+                />
+                {weightBar}
+              </>
+            )}
             <PlateBuilder
               weightKg={userWeightKg}
               heightCm={userHeightCm}
@@ -433,44 +444,37 @@ const Nutrition: React.FC = () => {
               language={language}
               suggestedRecipes={phasePicks.map((m) => m.recipe)}
               onOpenRecipe={(r) => setOpenRecipeId(r.id)}
-              onAdjustTargets={hideNumbers ? undefined : () => setActiveTab('calculator')}
               onSaveAsRecipe={isGuest ? undefined : async (recipe) => {
                 await library.addCustom(recipe);
               }}
             />
-            {hideNumbers && ideasCard}
-          </section>
-        )}
+            {hideNumbers ? ideasCard : (
+              <div className="flex flex-col gap-4 sm:gap-6">
+                <div role="tablist" aria-label={isEs ? 'Más sobre tus metas' : 'More about your targets'} className="flex gap-1 bg-secondary/80 p-1 rounded-full border border-border w-full sm:w-fit overflow-x-auto scrollbar-hide">
+                  {([
+                    { id: 'split', label: isEs ? 'Reparto diario' : 'Daily split', icon: 'schedule' },
+                    { id: 'ideas', label: isEs ? 'Ideas' : 'Ideas', icon: 'lightbulb' },
+                    { id: 'why', label: isEs ? 'Por qué estas metas' : 'Why these targets', icon: 'info' },
+                  ] as { id: typeof infoTab; label: string; icon: string }[]).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={infoTab === t.id}
+                      onClick={() => setInfoTab(t.id)}
+                      className={`flex-1 sm:flex-none justify-center whitespace-nowrap min-h-11 sm:min-h-10 px-4 rounded-full text-sm font-medium inline-flex items-center gap-1.5 transition-colors ${
+                        infoTab === t.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <Icon name={t.icon} size={16} weight={infoTab === t.id ? 'bold' : 'duotone'} />
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                {infoTab === 'split' && mealPlanCard}
+                {infoTab === 'ideas' && ideasCard}
+                {infoTab === 'why' && (
 
-        {/* === TAB 2: WEIGHT TARGETS & SCIENCE === */}
-        {shownTab === 'calculator' && (
-          <section role="tabpanel" id="nutrition-panel-calculator" aria-labelledby="nutrition-tab-calculator" tabIndex={0} className="w-full flex flex-col gap-4 sm:gap-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-start">
-            <div className="flex flex-col gap-4 sm:gap-6 min-w-0">
-            <MacroWaterCalculator
-              weightKg={userWeightKg}
-              onWeightChange={handleWeightChange}
-              heightCm={userHeightCm}
-              onHeightChange={handleHeightChange}
-              compact={false}
-              action={
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('plate')}
-                  className="inline-flex items-center gap-2 min-h-11 px-5 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
-                >
-                  {isEs ? 'Armar un plato con estas metas' : 'Build a plate with these targets'}
-                  <Icon name="arrow_forward" size={16} weight="bold" />
-                </button>
-              }
-            />
-
-            {weightBar}
-            </div>
-            <div className="flex flex-col gap-4 sm:gap-6 min-w-0">
-            {mealPlanCard}
-
-            {/* Why these targets: short answer visible, detail on demand */}
             <section aria-labelledby="targets-why" className="bg-card rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-6 shadow-sm flex flex-col gap-2">
               <h3 id="targets-why" className="text-foreground text-lg sm:text-xl font-semibold text-balance">
                 {isEs ? 'Por qué estas metas' : 'Why these targets'}
@@ -569,9 +573,9 @@ const Nutrition: React.FC = () => {
                   : 'Based on guidelines from the International Society of Sports Nutrition (ISSN) and McMaster University.'}
               </p>
             </section>
-            </div>
-            </div>
-            {ideasCard}
+                )}
+              </div>
+            )}
           </section>
         )}
 

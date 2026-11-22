@@ -9,6 +9,7 @@ export type FoodCategory =
 export interface FoodItem {
   id: string;
   name: string;
+  nameEn?: string;
   category: FoodCategory;
   /** Calories per 100g */
   calories: number;
@@ -22,10 +23,33 @@ export interface FoodItem {
   defaultServingGrams: number;
   /** Unit description for clarity */
   servingUnitName?: string;
+  servingUnitNameEn?: string;
   /** Brief tip or highlight for muscle building / fat loss */
   highlight?: string;
+  highlightEn?: string;
   /** Image URL for visual catalog */
   imageUrl?: string;
+}
+
+export function getFoodName(food: FoodItem, language: 'es' | 'en' = 'es'): string {
+  if (language === 'en') {
+    return food.nameEn || food.name;
+  }
+  return food.name;
+}
+
+export function getFoodHighlight(food: FoodItem, language: 'es' | 'en' = 'es'): string | undefined {
+  if (language === 'en') {
+    return food.highlightEn || food.highlight;
+  }
+  return food.highlight;
+}
+
+export function getFoodServingUnit(food: FoodItem, language: 'es' | 'en' = 'es'): string | undefined {
+  if (language === 'en') {
+    return food.servingUnitNameEn || food.servingUnitName;
+  }
+  return food.servingUnitName;
 }
 
 export function getFoodImageUrl(food: FoodItem | string): string {
@@ -35,7 +59,9 @@ export function getFoodImageUrl(food: FoodItem | string): string {
   return food.imageUrl || `/foods/${food.id}.webp`;
 }
 
-export const FOOD_DATABASE: FoodItem[] = [
+import { FOOD_TRANSLATIONS } from './nutritionFoodTranslations';
+
+export const RAW_FOOD_DATABASE: FoodItem[] = [
   // ── PROTEIN SOURCES (ALTO VALOR BIOLÓGICO PARA GANAR MÚSCULO Y RETENERLO) ──
   {
     id: 'pechuga-pollo',
@@ -955,6 +981,19 @@ export const FOOD_DATABASE: FoodItem[] = [
     defaultServingGrams: 5,
   },
 ];
+
+export const FOOD_DATABASE: FoodItem[] = RAW_FOOD_DATABASE.map((f) => {
+  const trans = FOOD_TRANSLATIONS[f.id];
+  return {
+    ...f,
+    name: trans?.nameEs || f.name,
+    nameEn: trans?.nameEn,
+    highlight: trans?.highlightEs !== undefined ? trans.highlightEs : f.highlight,
+    highlightEn: trans?.highlightEn,
+    servingUnitName: trans?.servingUnitNameEs !== undefined ? trans.servingUnitNameEs : f.servingUnitName,
+    servingUnitNameEn: trans?.servingUnitNameEn,
+  };
+});
 
 export const CATEGORY_LABELS: Record<FoodCategory, { es: string; en: string; icon: string }> = {
   proteins: { es: 'Proteínas', en: 'Proteins', icon: 'barbell' },
