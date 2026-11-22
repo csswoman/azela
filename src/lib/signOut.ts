@@ -5,7 +5,7 @@ import { db } from '@/lib/offlineDb';
 import { syncAll } from '@/hooks/useOfflineSync';
 import { getPendingSyncCount } from '@/lib/offlineHelpers';
 import { purgeOrMarkPending } from '@/lib/privacy/pendingCleanup';
-import { clearPersonalKeys } from '@/lib/privacy/userStorage';
+import { clearPersonalKeys, countDirtyEnvelopes } from '@/lib/privacy/userStorage';
 
 function clearPersonalStorage() {
   clearPersonalKeys();
@@ -40,7 +40,8 @@ export async function clearSyncedLocalData() {
  */
 export async function signOutAndClearDevice(es: boolean): Promise<boolean> {
   await syncAll();
-  const pending = await getPendingSyncCount().catch(() => 0);
+  const { data: { session } } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+  const pending = (await getPendingSyncCount().catch(() => 0)) + (session?.user ? countDirtyEnvelopes(session.user.id) : 0);
   if (pending > 0) {
     const ok = window.confirm(
       es

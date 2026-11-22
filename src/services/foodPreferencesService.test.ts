@@ -4,13 +4,23 @@ const h = vi.hoisted(() => ({
   session: { id: 'a' as string | null },
   upsert: vi.fn(),
   query: { error: null as unknown, data: null as unknown },
+  update: { data: [{ updated_at: 'srv-1' }] as unknown[], error: null as unknown },
+  insert: { data: { updated_at: 'srv-0' } as unknown, error: null as unknown },
 }));
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     auth: { getSession: async () => ({ data: { session: h.session.id ? { user: { id: h.session.id } } : null } }) },
     from: () => ({
-      upsert: (...args: unknown[]) => { h.upsert(...args); return Promise.resolve({ error: null }); },
+      insert: (...args: unknown[]) => {
+        h.upsert(...args);
+        return { select: () => ({ single: async () => ({ data: h.insert.data, error: h.insert.error }) }) };
+      },
+      update: (...args: unknown[]) => {
+        h.upsert(...args);
+        const q: any = { eq: () => q, select: async () => ({ data: h.update.data, error: h.update.error }) };
+        return q;
+      },
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: h.query.data, error: h.query.error }) }) }),
     }),
   },
@@ -21,14 +31,25 @@ import { EMPTY_FOOD_PREFERENCES } from '@/lib/nutrition/foodPreferences';
 
 const prefs = { ...EMPTY_FOOD_PREFERENCES, likes: ['pollo'] };
 
-beforeEach(() => { h.session.id = 'a'; h.upsert.mockClear(); h.query.error = null; h.query.data = null; vi.useFakeTimers(); });
+beforeEach(() => { h.session.id = 'a'; h.upsert.mockClear(); h.query.error = null; h.query.data = null; h.update.data = [{ updated_at: 'srv-1' }]; h.update.error = null; h.insert.data = { updated_at: 'srv-0' }; h.insert.error = null; vi.useFakeTimers(); });
 afterEach(() => vi.useRealTimers());
 
 describe('food preferences service', () => {
   it('saves for the signed-in user', async () => {
-    await saveRemoteFoodPreferences('a', prefs);
+    await expect(saveRemoteFoodPreferences('a', prefs, null)).resolves.toEqual({ status: 'saved', updatedAt: 'srv-0' });
     expect(h.upsert).toHaveBeenCalledTimes(1);
     expect(h.upsert.mock.calls[0][0]).toMatchObject({ user_id: 'a', likes: ['pollo'] });
+  });
+  it('updates only the row last seen, and reports stale when it changed', async () => {
+    await expect(saveRemoteFoodPreferences('a', prefs, 't1')).resolves.toEqual({ status: 'saved', updatedAt: 'srv-1' });
+    h.update.data = [];
+    await expect(saveRemoteFoodPreferences('a', prefs, 't1')).resolves.toEqual({ status: 'stale' });
+  });
+  it('a row that appeared since the last read (duplicate key) is stale; other errors fail', async () => {
+    h.insert.error = { code: '23505' };
+    await expect(saveRemoteFoodPreferences('a', prefs, null)).resolves.toEqual({ status: 'stale' });
+    h.insert.error = { code: '500' };
+    await expect(saveRemoteFoodPreferences('a', prefs, null)).resolves.toEqual({ status: 'failed' });
   });
 
   it('a save scheduled by A never writes after the session becomes B', async () => {

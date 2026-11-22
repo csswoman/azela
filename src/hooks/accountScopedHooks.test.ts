@@ -171,6 +171,101 @@ describe('useFoodPreferences', () => {
     clearPersonalKeys();
     expect(storage.getItem(userKey(null, 'food_preferences'))).toContain('arroz');
   });
+
+  describe('offline edits (plan 005)', () => {
+    const P = (likes: string[], avoid: string[] = []) => ({ likes, avoid, sun: null, activity: null });
+    const dirtyEnv = (owner: string, value: unknown, base: unknown) =>
+      JSON.stringify({ owner, value, base, baseAt: 't1', dirty: true, editedAt: 't2' });
+    const row = (user_id: string, likes: string[], avoid: string[], updated_at: string) =>
+      ({ user_id, likes, avoid, sun: null, activity: null, updated_at });
+    const envOf = (id: string) => JSON.parse(storage.getItem(userKey(id, 'food_preferences'))!);
+
+    it('S7: a dirty local edit over an unchanged remote is uploaded as A, with no conflict', async () => {
+      switchTo('a');
+      storage.setItem(userKey('a', 'food_preferences'), dirtyEnv('a', P(['pollo', 'res']), P(['pollo'])));
+      fake().state.tables.user_food_preferences = [row('a', ['pollo'], [], 't1')];
+      const hook = renderHook(() => useFoodPreferences());
+      await flush(40);
+      expect(hook.result.current.conflict).toBeNull();
+      expect(hook.result.current.prefs.likes).toEqual(['pollo', 'res']);
+      const w = fake().state.writes.filter((x) => x.table === 'user_food_preferences');
+      expect(w.map((x) => [x.row.user_id, x.sessionUser, x.row.likes])).toEqual([['a', 'a', ['pollo', 'res']]]);
+      expect(envOf('a').dirty).toBe(false);
+      expect(hook.result.current.unsynced).toBe(false);
+    });
+    it('a remote change that does not clash is merged and uploaded', async () => {
+      switchTo('a');
+      storage.setItem(userKey('a', 'food_preferences'), dirtyEnv('a', P(['pollo', 'res']), P(['pollo'])));
+      fake().state.tables.user_food_preferences = [row('a', ['pollo', 'arroz'], [], 't5')];
+      const hook = renderHook(() => useFoodPreferences());
+      await flush(40);
+      expect(hook.result.current.prefs.likes.slice().sort()).toEqual(['arroz', 'pollo', 'res']);
+      expect(fake().state.writes).toHaveLength(1);
+    });
+    it('S8: a real conflict uploads nothing until she chooses; each choice gives its result', async () => {
+      const setup = async () => {
+        fake().state.writes = [];
+        switchTo('a');
+        storage.setItem(userKey('a', 'food_preferences'), dirtyEnv('a', P(['res']), P(['pollo'])));
+        fake().state.tables.user_food_preferences = [row('a', [], ['pollo'], 't5')];
+        const hook = renderHook(() => useFoodPreferences());
+        await flush(40);
+        return hook;
+      };
+      let hook = await setup();
+      expect(hook.result.current.conflict?.conflicts[0]).toMatchObject({ field: 'food:pollo', local: 'none', remote: 'avoid' });
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(fake().state.writes).toEqual([]);
+      expect(envOf('a').dirty).toBe(true);
+      hook.result.current.resolveConflict('remote');
+      await flush(40);
+      expect(hook.result.current.prefs).toMatchObject({ likes: [], avoid: ['pollo'] });
+      expect(envOf('a').dirty).toBe(false);
+      expect(fake().state.writes).toEqual([]);
+      cleanupHooks();
+      storage.keys().forEach((k) => storage.removeItem(k));
+      hook = await setup();
+      hook.result.current.resolveConflict('local');
+      await flush(40);
+      expect(fake().state.writes.map((w) => w.row.likes)).toEqual([['res']]);
+      expect(hook.result.current.conflict).toBeNull();
+    });
+    it('a write that finds the row changed in between re-reads, merges and uploads once', async () => {
+      switchTo('a');
+      fake().state.tables.user_food_preferences = [row('a', ['pollo'], [], 't1')];
+      const hook = renderHook(() => useFoodPreferences());
+      await flush(40);
+      // Another device saves after our read.
+      Object.assign(fake().state.tables.user_food_preferences[0], { likes: ['pollo', 'arroz'], updated_at: 't9' });
+      hook.result.current.setFood('res', 'like');
+      await vi.advanceTimersByTimeAsync(1000);
+      await flush(60);
+      const w = fake().state.writes.filter((x) => x.table === 'user_food_preferences');
+      expect(w).toHaveLength(1);
+      expect(w[0].row.likes.slice().sort()).toEqual(['arroz', 'pollo', 'res']);
+      expect(hook.result.current.conflict).toBeNull();
+      expect(envOf('a').dirty).toBe(false);
+    });
+    it('a failed read keeps the dirty edit and uploads nothing', async () => {
+      switchTo('a');
+      storage.setItem(userKey('a', 'food_preferences'), dirtyEnv('a', P(['res']), P([])));
+      fake().state.failReads = true;
+      const hook = renderHook(() => useFoodPreferences());
+      await flush(40);
+      expect(hook.result.current.prefs.likes).toEqual(['res']);
+      expect(hook.result.current.unsynced).toBe(true);
+      expect(fake().state.writes).toEqual([]);
+    });
+    it("A's dirty edit is not read or sent when B signs in", async () => {
+      storage.setItem(userKey('a', 'food_preferences'), dirtyEnv('a', P(['res']), P([])));
+      switchTo('b');
+      const hook = renderHook(() => useFoodPreferences());
+      await flush(40);
+      expect(hook.result.current.prefs.likes).toEqual([]);
+      expect(fake().state.writes).toEqual([]);
+      expect(envOf('a').dirty).toBe(true);
+    });
+  });
 });
 
 describe('useDisplayPrefs', () => {
@@ -269,8 +364,23 @@ describe('useBodyProfile', () => {
     const hook = renderHook(() => useBodyProfile());
     await flush(10);
     expect(await hook.result.current.save({ heightCm: 171 })).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    await flush(20);
     expect(fake().state.writes).toHaveLength(1);
     expect(fake().foreignWrites()).toEqual([]);
+  });
+  it('an edit made offline survives a reload and is uploaded when the row is unchanged (S7)', async () => {
+    switchTo('a');
+    storage.setItem(userKey('a', 'body_profile'), JSON.stringify({ heightCm: 171, startWeightKg: 60, startDate: '2026-01-01', mealsPerDay: null, firstMealTime: null, goalWeightKg: null, focusHabits: [] }));
+    storage.setItem(userKey('a', 'body_profile_sync'), JSON.stringify({ owner: 'a', base: null, baseAt: 't1', dirty: true, editedAt: 't2' }));
+    fake().state.tables.cycle_config = [{ ...row('a', 160), updated_at: 't1' }];
+    const hook = renderHook(() => useBodyProfile());
+    expect(hook.result.current.profile.heightCm).toBe(171);
+    await flush(40);
+    expect(hook.result.current.profile.heightCm).toBe(171);
+    const w = fake().state.writes.filter((x) => x.table === 'cycle_config');
+    expect(w.map((x) => x.row.height_cm)).toEqual([171]);
+    expect(JSON.parse(storage.getItem(userKey('a', 'body_profile_sync'))!).dirty).toBe(false);
   });
 });
 

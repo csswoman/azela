@@ -1,6 +1,10 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { createConfigSync, listenForRetry } from '@/lib/sync/configSync';
+import { clearSyncStatus, publishSyncStatus } from '@/lib/sync/syncStatus';
+import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
+import { fetchConfigRow, saveConfigRow } from '@/services/cycleConfigService';
 import { useAppStore } from '@/stores/appStore';
 
 export interface BodyProfile {
@@ -64,11 +68,40 @@ function writeLocalGoals(userId: string, patch: Partial<BodyProfile>) {
   }
 }
 
+const STORAGE_NAME = 'body_profile';
+const TIME = /^\d{2}:\d{2}$/;
+
+/** Reads whatever shape came from storage or the database (`cycle_config` columns or a stored profile). */
+function parseProfile(raw: unknown, local: Partial<LocalGoals> = {}): BodyProfile {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const pick = (camel: string, snake: string) => (camel in o ? o[camel] : o[snake]);
+  const meals = Number(pick('mealsPerDay', 'meals_per_day'));
+  const time = pick('firstMealTime', 'first_meal_time');
+  const date = pick('startDate', 'start_date');
+  const habits = pick('focusHabits', 'focus_habits');
+  return {
+    heightCm: num(pick('heightCm', 'height_cm')),
+    startWeightKg: num(pick('startWeightKg', 'start_weight_kg')),
+    startDate: typeof date === 'string' ? date : null,
+    mealsPerDay: meals === 3 || meals === 4 ? meals : null,
+    firstMealTime: typeof time === 'string' && TIME.test(time) ? time : null,
+    // Database first; the device copy covers a missing goals migration or a save that failed.
+    goalWeightKg: num(pick('goalWeightKg', 'goal_weight_kg')) ?? local.goalWeightKg ?? null,
+    focusHabits: Array.isArray(habits) && habits.length > 0 ? habits.filter((h): h is string => typeof h === 'string') : local.focusHabits ?? [],
+  };
+}
+
+const toColumns = (p: BodyProfile, optional: boolean): Record<string, unknown> => ({
+  height_cm: p.heightCm, start_weight_kg: p.startWeightKg, start_date: p.startDate,
+  ...(optional && { meals_per_day: p.mealsPerDay, first_meal_time: p.firstMealTime, goal_weight_kg: p.goalWeightKg, focus_habits: p.focusHabits }),
+});
+
 /**
- * Height, starting weight and meal settings, stored on `cycle_config`.
+ * Height, starting weight and meal settings, stored on `cycle_config` and kept on this device.
+ * An edit made offline stays "unsynced", is retried, and is merged with the remote copy on load (plan 005).
  * `available` is false when the body migration is not applied yet; the page then
- * keeps working with local values only. Meal settings need the journal migration and
- * are skipped silently without it.
+ * keeps working with local values only. Meal and goal columns need later migrations and
+ * are skipped silently without them.
  */
 export function useBodyProfile() {
   const [profile, setProfile] = useState<BodyProfile>(EMPTY);
@@ -78,87 +111,86 @@ export function useBodyProfile() {
   const userId = useAppStore((s) => s.user?.id ?? null);
   const authReady = useAppStore((s) => s.authReady);
   const live = useRef<string | null | undefined>(undefined);
+  const current = useRef<BodyProfile>(EMPTY);
+  const engine = useRef<ReturnType<typeof createConfigSync<BodyProfile>> | null>(null);
+  const show = useCallback((v: BodyProfile) => { current.current = v; setProfile(v); }, []);
   useEffect(() => {
     if (!authReady) return;
     live.current = userId;
     let isLive = true;
     // A previous account's profile never shows while this one loads.
-    setProfile(EMPTY);
+    show(EMPTY);
     setSignedIn(false);
     setAvailable(true);
     setLoading(true);
+    if (!userId) { setLoading(false); return () => { isLive = false; live.current = undefined; }; }
+    const goals = readLocalGoals(userId);
+    const stored = readUserJson(userId, STORAGE_NAME);
+    show(stored ? parseProfile(stored, goals) : parseProfile(null, goals));
+    const columns = [`${BODY_COLUMNS}, ${MEAL_COLUMNS}, ${GOAL_COLUMNS}`, `${BODY_COLUMNS}, ${MEAL_COLUMNS}`, BODY_COLUMNS];
+    const s = createConfigSync<BodyProfile>({
+      userId,
+      name: STORAGE_NAME,
+      empty: EMPTY,
+      getLocal: () => current.current,
+      setLocal: (v) => { writeUserJson(userId, STORAGE_NAME, v); if (isLive) show(v); },
+      fetch: async () => {
+        let last: unknown;
+        for (const cols of columns) {
+          try {
+            const r = await fetchConfigRow(userId, cols);
+            if (isLive) setAvailable(true);
+            return r && { value: parseProfile(r.row, goals), updatedAt: r.updatedAt };
+          } catch (e) {
+            last = e;
+            if (!isMissingColumn(e as { code?: string })) throw e;
+          }
+        }
+        if (isLive) setAvailable(false);
+        throw last;
+      },
+      push: async (value, baseAt) => {
+        let r = await saveConfigRow(userId, toColumns(value, true), baseAt);
+        // Meal and goal columns come from later migrations: a missing one must not hide the body profile.
+        if (r.status === 'failed' && isMissingColumn(r.error ?? null)) r = await saveConfigRow(userId, toColumns(value, false), baseAt);
+        if (r.status === 'failed') console.warn('body profile not saved:', r.error?.message);
+        return r;
+      },
+      isLive: () => isLive && live.current === userId,
+      onState: (st) => publishSyncStatus(STORAGE_NAME, { ...st, resolve: (c) => s.resolve(c) }),
+    });
+    engine.current = s;
     (async () => {
       try {
-        if (!userId) return;
         const { data: { session } } = await supabase.auth.getSession();
         if (session?.user?.id !== userId) return;
         if (isLive) setSignedIn(true);
-        const query = (columns: string) => supabase.from('cycle_config').select(columns).eq('user_id', userId).maybeSingle();
-        let { data, error } = await query(`${BODY_COLUMNS}, ${MEAL_COLUMNS}, ${GOAL_COLUMNS}`);
-        if (error && isMissingColumn(error)) ({ data, error } = await query(`${BODY_COLUMNS}, ${MEAL_COLUMNS}`));
-        if (error && isMissingColumn(error)) ({ data, error } = await query(BODY_COLUMNS));
-        if (!isLive) return;
-        const local = readLocalGoals(userId);
-        if (local.goalWeightKg != null || local.focusHabits) setProfile((p) => ({ ...p, ...local }));
-        if (error) { if (isMissingColumn(error)) setAvailable(false); return; }
-        const row = data as {
-          height_cm?: unknown; start_weight_kg?: unknown; start_date?: string | null;
-          meals_per_day?: unknown; first_meal_time?: string | null;
-          goal_weight_kg?: unknown; focus_habits?: unknown;
-        } | null;
-        if (row) {
-          const meals = Number(row.meals_per_day);
-          setProfile({
-            heightCm: num(row.height_cm),
-            startWeightKg: num(row.start_weight_kg),
-            startDate: row.start_date ?? null,
-            mealsPerDay: meals === 3 || meals === 4 ? meals : null,
-            firstMealTime: typeof row.first_meal_time === 'string' && /^\d{2}:\d{2}$/.test(row.first_meal_time) ? row.first_meal_time : null,
-            // Database first; the device copy covers a missing goals migration or a save that failed.
-            goalWeightKg: num(row.goal_weight_kg) ?? local.goalWeightKg ?? null,
-            focusHabits: Array.isArray(row.focus_habits) && row.focus_habits.length > 0
-              ? row.focus_habits.filter((h): h is string => typeof h === 'string')
-              : local.focusHabits ?? [],
-          });
-        }
+        await s.sync();
       } catch {
         // Offline: keep local values.
       } finally {
         if (isLive) setLoading(false);
       }
     })();
-    return () => { isLive = false; live.current = undefined; };
-  }, [authReady, userId]);
-
+    const stopRetry = listenForRetry(() => void s.sync());
+    return () => {
+      isLive = false;
+      stopRetry();
+      s.flush();
+      s.dispose();
+      clearSyncStatus(STORAGE_NAME);
+      engine.current = null;
+      live.current = undefined;
+    };
+  }, [authReady, userId, show]);
   const save = useCallback(async (patch: Partial<BodyProfile>): Promise<boolean> => {
-    if (!authReady || !userId || live.current !== userId) return false;
-    setProfile((prev) => ({ ...prev, ...patch }));
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      // The session moved to another account since this edit started: write nothing as them.
-      if (session?.user?.id !== userId || live.current !== userId) return false;
-      writeLocalGoals(userId, patch);
-      const row: Record<string, unknown> = { user_id: userId, updated_at: new Date().toISOString() };
-      if ('heightCm' in patch) row.height_cm = patch.heightCm;
-      if ('startWeightKg' in patch) row.start_weight_kg = patch.startWeightKg;
-      if ('startDate' in patch) row.start_date = patch.startDate;
-      if ('mealsPerDay' in patch) row.meals_per_day = patch.mealsPerDay;
-      if ('firstMealTime' in patch) row.first_meal_time = patch.firstMealTime;
-      if ('goalWeightKg' in patch) row.goal_weight_kg = patch.goalWeightKg;
-      if ('focusHabits' in patch) row.focus_habits = patch.focusHabits;
-      const { error } = await supabase.from('cycle_config').upsert(row, { onConflict: 'user_id' });
-      if (error) {
-        // Meal and goal columns come from later migrations: a missing one there must not hide the body profile.
-        const optionalOnly = !('heightCm' in patch) && !('startWeightKg' in patch) && !('startDate' in patch);
-        if (isMissingColumn(error) && !optionalOnly) setAvailable(false);
-        console.warn('body profile not saved:', error.message);
-        return false;
-      }
-      return true;
-    } catch {
-      return false;
-    }
-  }, [authReady, userId]);
-
+    if (!authReady || !userId || live.current !== userId || !engine.current) return false;
+    const next = { ...current.current, ...patch };
+    show(next);
+    writeUserJson(userId, STORAGE_NAME, next);
+    writeLocalGoals(userId, patch);
+    engine.current.edited();
+    return true;
+  }, [authReady, userId, show]);
   return { profile, loading, available, signedIn, save };
 }

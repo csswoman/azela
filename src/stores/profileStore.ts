@@ -7,6 +7,9 @@ import {
   type OnboardingAnswers,
 } from '@/features/setup/onboarding';
 import { pruneOtherAccountKeys, removeLegacyGlobalKeys } from '@/lib/privacy/userStorage';
+import { createConfigSync, listenForRetry } from '@/lib/sync/configSync';
+import { clearSyncStatus, publishSyncStatus } from '@/lib/sync/syncStatus';
+import { fetchConfigRow, saveConfigRow } from '@/services/cycleConfigService';
 
 interface ProfileState {
   answers: OnboardingAnswers;
@@ -33,9 +36,47 @@ export const useProfileStore = create<ProfileState>((set) => ({
   setAnswers: (answers) => set({ answers }),
 }));
 
-let inflight: { userId: string; promise: Promise<void> } | null = null;
+const SYNC_NAME = 'onboarding_answers';
+// The answers depend on each other, so they sync as ONE value: any change on both sides is a conflict.
+type Wrapped = { answers: OnboardingAnswers };
+let engine: { userId: string; s: ReturnType<typeof createConfigSync<Wrapped>>; stopRetry: () => void } | null = null;
 
-/** Reads the local copy for `userId` (null = guest) and, once per user, the remote one. Safe to call from many components. */
+function stopEngine() {
+  if (!engine) return;
+  engine.stopRetry();
+  engine.s.dispose();
+  engine = null;
+  clearSyncStatus(SYNC_NAME);
+}
+
+function startEngine(userId: string) {
+  if (engine?.userId === userId) return engine;
+  stopEngine();
+  const s: ReturnType<typeof createConfigSync<Wrapped>> = createConfigSync<Wrapped>({
+    userId,
+    name: SYNC_NAME,
+    empty: { answers: {} },
+    getLocal: () => ({ answers: useProfileStore.getState().answers }),
+    setLocal: (v) => {
+      saveOnboardingAnswers(userId, v.answers);
+      useProfileStore.setState({ answers: v.answers });
+    },
+    fetch: async () => {
+      const r = await fetchConfigRow(userId, 'onboarding_answers');
+      if (!r) return null;
+      const remote = r.row.onboarding_answers;
+      return { value: { answers: remote && typeof remote === 'object' ? (remote as OnboardingAnswers) : {} }, updatedAt: r.updatedAt };
+    },
+    push: ({ answers }, baseAt) => saveConfigRow(userId, { archetype: deriveArchetype(answers), onboarding_answers: answers }, baseAt),
+    isLive: () => useProfileStore.getState().owner === userId,
+    debounceMs: 0,
+    onState: (st) => publishSyncStatus(SYNC_NAME, { ...st, resolve: (c) => s.resolve(c) }),
+  });
+  engine = { userId, s, stopRetry: listenForRetry(() => void s.sync()) };
+  return engine;
+}
+
+/** Reads the local copy for `userId` (null = guest) and, once per user, syncs it with the remote one. Safe to call from many components. */
 export function ensureProfileLoaded(userId: string | null): Promise<void> {
   const state = useProfileStore.getState();
   if (!state.loaded || state.owner !== userId) {
@@ -43,46 +84,24 @@ export function ensureProfileLoaded(userId: string | null): Promise<void> {
     removeLegacyGlobalKeys();
     // Only when an account is signed in: a signed-out start (offline, expired token) must not erase the account's own unsent edits.
     if (userId) pruneOtherAccountKeys(userId);
+    stopEngine();
     useProfileStore.setState({ answers: loadOnboardingAnswers(userId), loaded: true, owner: userId, fetchedFor: null });
   }
-  if (!userId) return Promise.resolve();
-  if (inflight?.userId === userId) return inflight.promise;
-  const promise = (async () => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user?.id !== userId || useProfileStore.getState().fetchedFor === userId) return;
-      const { data, error } = await supabase
-        .from('cycle_config')
-        .select('onboarding_answers')
-        .eq('user_id', userId)
-        .maybeSingle();
-      // The account changed while the answer was on its way: drop it.
-      if (error || useProfileStore.getState().owner !== userId) return;
-      useProfileStore.setState({ fetchedFor: userId });
-      const remote = (data as { onboarding_answers?: OnboardingAnswers | null } | null)?.onboarding_answers;
-      if (remote && typeof remote === 'object') {
-        saveOnboardingAnswers(userId, remote);
-        useProfileStore.setState({ answers: remote });
-      }
-    } catch {
-      // Offline or column missing: keep the local copy.
-    } finally {
-      if (inflight?.promise === promise) inflight = null;
-    }
-  })();
-  inflight = { userId, promise };
-  return promise;
+  if (!userId || useProfileStore.getState().fetchedFor === userId) return Promise.resolve();
+  useProfileStore.setState({ fetchedFor: userId });
+  return startEngine(userId).s.sync();
 }
 
 /** Forget the loaded profile (e.g. on sign-out) so the next user starts clean. */
 export function resetProfile(): void {
-  inflight = null;
+  stopEngine();
   useProfileStore.setState({ answers: {}, loaded: false, owner: undefined, fetchedFor: null });
 }
 
 /**
  * Saves answers locally (under the signed-in account, or guest), in the store and in `cycle_config`
- * (with the derived archetype). Returns false when the remote save failed; the local copy is kept either way.
+ * (with the derived archetype). The local copy is always kept; if the upload fails the answers stay
+ * "unsynced" and are retried. Returns false only when no signed-in account could take them.
  */
 export async function persistOnboardingAnswers(answers: OnboardingAnswers): Promise<boolean> {
   let userId: string | null = useProfileStore.getState().owner ?? null;
@@ -95,13 +114,8 @@ export async function persistOnboardingAnswers(answers: OnboardingAnswers): Prom
   saveOnboardingAnswers(userId, answers);
   useProfileStore.setState({ answers, loaded: true, owner: userId });
   if (!userId) return true;
-  try {
-    const { error } = await supabase.from('cycle_config').upsert(
-      { user_id: userId, archetype: deriveArchetype(answers), onboarding_answers: answers, updated_at: new Date().toISOString() },
-      { onConflict: 'user_id' },
-    );
-    return !error;
-  } catch {
-    return false;
-  }
+  const e = startEngine(userId);
+  e.s.edited();
+  e.s.flush();
+  return true;
 }

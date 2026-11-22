@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clearPersonalKeys, pruneOtherAccountKeys, removeLegacyGlobalKeys, userKey, readUserJson, writeUserJson, type KeyStore } from './userStorage';
+import { clearPersonalKeys, countDirtyEnvelopes, pruneOtherAccountKeys, removeLegacyGlobalKeys, userKey, readUserJson, writeUserJson, type KeyStore } from './userStorage';
 import { PIN_STORAGE_KEY } from './pin';
 import { parseDisplayPrefs, loadDisplayPrefs, saveDisplayPrefs } from '../displayPrefs';
 
@@ -102,5 +102,16 @@ describe('weight, height, meals and onboarding keys', () => {
     const b = memoryStore(old);
     clearPersonalKeys(b);
     expect(b.keys()).toEqual([]);
+  });
+});
+describe('countDirtyEnvelopes', () => {
+  it('counts only the account\'s own unconfirmed envelopes', () => {
+    const s = memoryStore({
+      [userKey('a', 'food_preferences')]: JSON.stringify({ owner: 'a', value: {}, dirty: true }),
+      [userKey('a', 'display_prefs')]: JSON.stringify({ owner: 'a', value: {}, dirty: false }),
+      [userKey('a', 'plain')]: '{"likes":[]}',
+      [userKey('b', 'food_preferences')]: JSON.stringify({ owner: 'b', value: {}, dirty: true }),
+    });
+    expect(countDirtyEnvelopes('a', s)).toBe(1);
   });
 });

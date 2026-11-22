@@ -1,6 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { supabase } from '@/lib/supabase';
+import { clearSyncStatus, publishSyncStatus } from '@/lib/sync/syncStatus';
+import { createConfigSync, listenForRetry } from '@/lib/sync/configSync';
+import { fetchConfigRow, saveConfigRow } from '@/services/cycleConfigService';
 import {
   DEFAULT_DISPLAY_PREFS, loadDisplayPrefs, parseDisplayPrefs, saveDisplayPrefs, subscribeDisplayPrefs,
   type DisplayPrefs,
@@ -19,14 +21,42 @@ function snapshotFor(userId: string | null): DisplayPrefs {
   return cacheValue;
 }
 
-/** Account whose remote copy was already requested; reset when the account changes or the request fails. */
-let remoteLoadedFor: string | null = null;
-const stillSignedInAs = (userId: string) => useAppStore.getState().user?.id === userId;
-
+// Many components call this hook; one sync engine per account serves them all.
+type Engine = ReturnType<typeof createConfigSync<DisplayPrefs>>;
+let shared: { userId: string; s: Engine; refs: number; stopRetry: () => void } | null = null;
+function acquire(userId: string) {
+  if (shared?.userId === userId) { shared.refs++; return shared; }
+  shared?.stopRetry();
+  shared?.s.dispose();
+  const s: Engine = createConfigSync<DisplayPrefs>({
+    userId,
+    name: 'display_prefs',
+    empty: DEFAULT_DISPLAY_PREFS,
+    getLocal: () => loadDisplayPrefs(userId),
+    setLocal: (v) => saveDisplayPrefs(userId, v),
+    fetch: async () => {
+      const r = await fetchConfigRow(userId, 'display_prefs');
+      return r && { value: parseDisplayPrefs(r.row.display_prefs), updatedAt: r.updatedAt };
+    },
+    push: (value, baseAt) => saveConfigRow(userId, { display_prefs: value }, baseAt),
+    isLive: () => useAppStore.getState().user?.id === userId,
+    onState: (st) => publishSyncStatus('display_prefs', { ...st, resolve: (c) => s.resolve(c) }),
+  });
+  shared = { userId, s, refs: 1, stopRetry: listenForRetry(() => void s.sync()) };
+  void s.sync();
+  return shared;
+}
+function release(h: NonNullable<typeof shared>) {
+  if (--h.refs > 0) return;
+  h.stopRetry();
+  h.s.flush();
+  h.s.dispose();
+  if (shared === h) { shared = null; clearSyncStatus('display_prefs'); }
+}
 /**
- * Display preferences. The local copy of the current account is returned right away; the copy in
- * `cycle_config.display_prefs` replaces it once it arrives, so a new device keeps the choice.
- * If the column does not exist yet the local copy is used.
+ * Display preferences. The local copy of the current account is returned right away. An edit made
+ * offline stays "unsynced" and is retried; on load it is merged with `cycle_config.display_prefs`
+ * (plan 005). If the column does not exist yet the local copy is used.
  */
 export function useDisplayPrefs() {
   const userId = useAppStore((s) => s.user?.id ?? null);
@@ -35,44 +65,17 @@ export function useDisplayPrefs() {
   const owner = authReady ? userId : null;
   const getSnapshot = useMemo(() => () => (authReady ? snapshotFor(owner) : DEFAULT_DISPLAY_PREFS), [authReady, owner]);
   const prefs = useSyncExternalStore(subscribeDisplayPrefs, getSnapshot, () => DEFAULT_DISPLAY_PREFS);
-
   useEffect(() => {
     if (!authReady) return;
     removeLegacyGlobalKeys();
-    if (!userId) { remoteLoadedFor = null; return; }
-    if (remoteLoadedFor === userId) return;
-    remoteLoadedFor = userId;
-    (async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user?.id !== userId) { if (remoteLoadedFor === userId) remoteLoadedFor = null; return; }
-        const { data, error } = await supabase.from('cycle_config').select('display_prefs').eq('user_id', userId).maybeSingle();
-        if (error || !stillSignedInAs(userId)) return;
-        const remote = (data as { display_prefs?: unknown } | null)?.display_prefs;
-        if (remote && typeof remote === 'object' && Object.keys(remote).length > 0) saveDisplayPrefs(userId, parseDisplayPrefs(remote));
-      } catch {
-        if (remoteLoadedFor === userId) remoteLoadedFor = null;
-      }
-    })();
+    if (!userId) return;
+    const h = acquire(userId);
+    return () => release(h);
   }, [authReady, userId]);
-
   const update = useCallback(async (patch: Partial<DisplayPrefs>) => {
     if (!authReady) return;
-    const next = { ...loadDisplayPrefs(owner), ...patch };
-    saveDisplayPrefs(owner, next);
-    if (!owner) return;
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user?.id !== owner) return;
-      const { error } = await supabase.from('cycle_config').upsert(
-        { user_id: owner, display_prefs: next, updated_at: new Date().toISOString() },
-        { onConflict: 'user_id' },
-      );
-      if (error) console.warn('display_prefs not saved remotely:', error.message);
-    } catch {
-      // Offline: the local copy still applies.
-    }
+    saveDisplayPrefs(owner, { ...loadDisplayPrefs(owner), ...patch });
+    if (owner && shared?.userId === owner) shared.s.edited();
   }, [authReady, owner]);
-
   return { prefs, hideNumbers: prefs.hideNumbers, update };
 }

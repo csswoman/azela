@@ -7,6 +7,7 @@ import HealthWebhookSettings from './HealthWebhookSettings';
 import PrivacySettings from './PrivacySettings';
 import GoalSettings from './GoalSettings';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
+import { SyncNotice } from '@/components/ui/SyncNotice';
 const Settings: React.FC = () => {
     const { t, language } = useLanguage();
     const { hideNumbers, update: updateDisplayPrefs } = useDisplayPrefs();
@@ -231,10 +232,12 @@ const Settings: React.FC = () => {
                     </form>
                 </SettingsSection>
                 <SettingsSection id="settings-goal" title={es ? 'Mi objetivo y perfil' : 'My goal and profile'} icon="flag">
+                    <SyncNotice name="onboarding_answers" language={language} />
                     <GoalSettings language={language} />
                 </SettingsSection>
                 {/* Display: hide calories, macros, weight and waist */}
                 <SettingsSection id="settings-display" title={es ? 'Cómo ver tus datos' : 'How you see your data'} icon="visibility_off">
+                    <SyncNotice name="display_prefs" language={language} />
                     <label className="flex items-start gap-4 cursor-pointer">
                         <span className="relative mt-0.5 shrink-0">
                         <input

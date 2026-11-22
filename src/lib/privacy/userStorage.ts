@@ -103,3 +103,18 @@ export function readUserJson(userId: string | null, name: string, store: KeyStor
 export function writeUserJson(userId: string | null, name: string, value: unknown, store: KeyStore | undefined = defaultStore()): void {
   try { store?.setItem(userKey(userId, name), JSON.stringify(value)); } catch { /* storage full or blocked */ }
 }
+
+/** Envelopes (plan 005) of `userId` whose last edit the server has not confirmed. */
+export function countDirtyEnvelopes(userId: string, store: KeyStore | undefined = defaultStore()): number {
+  if (!store) return 0;
+  try {
+    const prefix = `${ACCOUNT_PREFIX}${userId}:`;
+    return keysOf(store).filter((k) => {
+      if (!k.startsWith(prefix)) return false;
+      const v = JSON.parse(store.getItem(k) ?? 'null');
+      return v?.owner === userId && v?.dirty === true;
+    }).length;
+  } catch {
+    return 0;
+  }
+}

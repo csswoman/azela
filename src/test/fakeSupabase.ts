@@ -1,5 +1,5 @@
 /** In-memory Supabase stand-in: one session, per-table rows, held reads, and a ledger of every write. */
-export interface Write { table: string; op: 'upsert' | 'insert' | 'delete'; row: any; sessionUser: string | null }
+export interface Write { table: string; op: 'upsert' | 'insert' | 'update' | 'delete'; row: any; sessionUser: string | null }
 
 export function createFakeSupabase() {
   const state = {
@@ -9,6 +9,7 @@ export function createFakeSupabase() {
     hold: false,
     held: [] as (() => void)[],
     failReads: false,
+    clock: 0,
     reads: [] as { table: string; sessionUser: string | null }[],
   };
   const gate = <T,>(make: () => T) => new Promise<T>((resolve) => {
@@ -19,7 +20,21 @@ export function createFakeSupabase() {
   const from = (table: string) => {
     const filters: [string, unknown][] = [];
     const rows = () => (state.tables[table] ?? []).filter((r) => filters.every(([c, v]) => r[c] === v));
-    const result = () => (state.failReads ? { data: null, error: { message: 'read failed' } } : { data: rows(), error: null });
+    let patch: any = null;
+    // Stands in for the server trigger: every write gets a fresh updated_at.
+    const stamp = () => `srv-${++state.clock}`;
+    const result = () => {
+      if (patch) {
+        const hit = rows();
+        const p = patch;
+        patch = null;
+        if (hit.length) state.writes.push({ table, op: 'update', row: { ...p, user_id: filters.find(([c]) => c === 'user_id')?.[1] }, sessionUser: state.sessionUserId });
+        hit.forEach((r) => Object.assign(r, p, { updated_at: stamp() }));
+        return { data: hit, error: null };
+      }
+      return plainResult();
+    };
+    const plainResult = () => (state.failReads ? { data: null, error: { message: 'read failed' } } : { data: rows(), error: null });
     const chain: any = {
       select: () => { state.reads.push({ table, sessionUser: state.sessionUserId }); return chain; },
       eq: (c: string, v: unknown) => { filters.push([c, v]); return chain; },
@@ -32,10 +47,11 @@ export function createFakeSupabase() {
       insert: (row: any) => {
         const r = Array.isArray(row) ? row[0] : row;
         state.writes.push({ table, op: 'insert', row: r, sessionUser: state.sessionUserId });
-        (state.tables[table] ??= []).push({ id: `row-${state.writes.length}`, created_at: '2026-01-01', ...r });
+        (state.tables[table] ??= []).push({ id: `row-${state.writes.length}`, created_at: '2026-01-01', updated_at: stamp(), ...r });
         filters.push(['id', `row-${state.writes.length}`]);
         return chain;
       },
+      update: (row: any) => { patch = row; return chain; },
       delete: () => { state.writes.push({ table, op: 'delete', row: null, sessionUser: state.sessionUserId }); return chain; },
     };
     return chain;

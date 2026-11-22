@@ -23,6 +23,8 @@ import { PlateBuilder } from './components/PlateBuilder';
 import { MealAnalysisResult } from './components/MealAnalysisResult';
 import { MacroWaterCalculator } from './components/MacroWaterCalculator';
 import { FoodPreferencesPanel } from './components/FoodPreferencesPanel';
+import { SyncNotice } from '@/components/ui/SyncNotice';
+import { FoodSyncNotice } from './components/FoodSyncNotice';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { calculateNutritionTargets, buildProteinMealPlan, type MealsPerDay } from '@/lib/nutrition/targets';
@@ -619,6 +621,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
         {/* === BODY PROGRESS TAB === */}
         {shownTab === 'progress' && (
           <section role="tabpanel" id="nutrition-panel-progress" aria-labelledby="nutrition-tab-progress" tabIndex={0} className="w-full">
+            <SyncNotice name="body_profile" language={language} />
             <BodyProgress
               entries={metrics.entries}
               loading={metrics.loading}
@@ -636,6 +639,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
         {/* === MY TASTES TAB === */}
         {shownTab === 'tastes' && (
           <div role="tabpanel" id="nutrition-panel-tastes" aria-labelledby="nutrition-tab-tastes" className="w-full">
+          <FoodSyncNotice language={language} unsynced={foodPrefs.unsynced} conflict={foodPrefs.conflict} onResolve={foodPrefs.resolveConflict} />
           <FoodPreferencesPanel
             prefs={foodPrefs.prefs}
             language={language}
