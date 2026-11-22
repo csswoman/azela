@@ -18,7 +18,7 @@ type Lang = 'es' | 'en';
 const COPY = {
     es: {
         title: 'Tu día',
-        example: 'Ejemplo. Con tu check-in y tu fase, el plan cambia cada día según tu energía:',
+        example: 'Ejemplo: el plan se ajusta cada día a tu check-in y a tu fase.',
         mode: 'Modo de hoy',
         phase: 'Para tu fase',
         classes: 'Clases',
@@ -39,7 +39,7 @@ const COPY = {
     },
     en: {
         title: 'Your day',
-        example: 'Example. With your check-in and phase, the plan changes every day with your energy:',
+        example: 'Example: the plan adjusts every day to your check-in and phase.',
         mode: 'Mode today',
         phase: 'For your phase',
         classes: 'Classes',
@@ -142,14 +142,7 @@ export const DailyGuide: React.FC<{ state: TodayCheckinState; overview: CycleOve
                 <InfoTooltip label={copy.helpLabel}><p>{copy.help}</p></InfoTooltip>
             </div>
             {isGuest ? (
-                <div className="px-1 flex flex-col gap-2">
-                    <p className="text-sm text-muted-foreground text-pretty">{copy.example}</p>
-                    <ul className="flex flex-wrap gap-1.5" aria-hidden>
-                        {(Object.keys(copy.modes) as MoveMode[]).map((m) => (
-                            <li key={m} className={`px-2.5 py-0.5 rounded-full text-sm font-semibold ${m === plan.mode ? MODE_STYLE[m] : 'bg-secondary/40 text-muted-foreground'}`}>{copy.modes[m]}</li>
-                        ))}
-                    </ul>
-                </div>
+                <p className="px-1 text-sm text-muted-foreground text-pretty">{copy.example}</p>
             ) : <p className="px-1 text-sm text-muted-foreground text-pretty">{plan.why[lang]}</p>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:[&>*:last-child:nth-child(odd)]:col-span-2">
                 <Tile lead icon="fitness_center" label={copy.move} tip={`${plan.move[lang]} ${plan.why[lang]}`}>
