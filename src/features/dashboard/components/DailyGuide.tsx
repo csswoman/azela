@@ -18,6 +18,12 @@ type Lang = 'es' | 'en';
 const COPY = {
     es: {
         title: 'Tu día',
+        byEnergy: 'Si hoy te sientes…',
+        energyRows: [
+            { mode: 'full', level: 3, feel: 'Con energía', move: '30 min de fuerza' },
+            { mode: 'light', level: 2, feel: 'Normal', move: '20 min de caminata, yoga o fuerza suave' },
+            { mode: 'minimum', level: 1, feel: 'Cansada o con molestias', move: '10 min de caminata o estiramientos' },
+        ] as { mode: MoveMode; level: number; feel: string; move: string }[],
         example: 'Ejemplo: el plan se ajusta cada día a tu check-in y a tu fase.',
         mode: 'Modo de hoy',
         phase: 'Para tu fase',
@@ -39,6 +45,12 @@ const COPY = {
     },
     en: {
         title: 'Your day',
+        byEnergy: 'If today you feel…',
+        energyRows: [
+            { mode: 'full', level: 3, feel: 'Energetic', move: '30 min of strength' },
+            { mode: 'light', level: 2, feel: 'Okay', move: '20 min of walking, yoga or gentle strength' },
+            { mode: 'minimum', level: 1, feel: 'Tired or in discomfort', move: '10 min of walking or stretching' },
+        ] as { mode: MoveMode; level: number; feel: string; move: string }[],
         example: 'Example: the plan adjusts every day to your check-in and phase.',
         mode: 'Mode today',
         phase: 'For your phase',
@@ -187,6 +199,24 @@ export const DailyGuide: React.FC<{ state: TodayCheckinState; overview: CycleOve
                     </Tile>
                 )}
             </div>
+            {/* Guests: how the same day changes with energy, which is what the check-in adds. */}
+            {isGuest && (
+                <div className="flex flex-col gap-1 px-1 pt-1 motion-safe:group-data-[active=true]/panel:animate-rise" style={{ animationDelay: '200ms' }}>
+                    <p className="text-sm font-semibold text-foreground">{copy.byEnergy}</p>
+                    <ul className="flex flex-col divide-y divide-border/50">
+                        {copy.energyRows.map((r) => (
+                            <li key={r.mode} className="flex items-center gap-3 py-2">
+                                <span className="flex gap-0.5 shrink-0" aria-hidden>
+                                    {[1, 2, 3].map((n) => <Icon key={n} name="bolt" size={14} weight={n <= r.level ? 'fill' : 'regular'} className={n <= r.level ? 'text-blossom' : 'text-muted-foreground/40'} />)}
+                                </span>
+                                <span className="text-sm text-foreground sm:w-44 shrink-0 max-sm:flex-1">{r.feel}</span>
+                                <span className="text-sm text-muted-foreground flex-1 min-w-0 max-sm:hidden">{r.move}</span>
+                                <span className={`shrink-0 px-2.5 py-0.5 rounded-full text-sm font-semibold ${MODE_STYLE[r.mode]}`}>{copy.modes[r.mode]}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
         </section>
     );
 };
