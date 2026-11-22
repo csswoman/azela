@@ -42,6 +42,14 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
     useEffect(() => setNow(new Date()), []);
     const today = now ? new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long' }).format(now) : '';
 
+    // One line under the hero on phones, under both top cards on desktop, so it does not push the first card down.
+    const trustLine = (cls: string) => (
+        <p className={`text-sm text-muted-foreground text-pretty ${cls}`}>
+            <Icon name="lock" size={16} className="inline align-[-3px] mr-1.5" />
+            {TRUST[lang].text}{' '}
+            <Link href="/privacy" className="font-medium text-foreground underline underline-offset-2 hover:text-primary">{TRUST[lang].link}</Link>
+        </p>
+    );
     return (
         <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
             <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 pb-32">
@@ -50,11 +58,6 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                         {text.greeting(userName?.split(' ')[0])}
                     </h1>
                     <p className="text-muted-foreground text-sm sm:text-base text-pretty first-letter:uppercase">{today ? `${today}. ` : ''}{text.subtitle}</p>
-                    <p className="text-sm text-muted-foreground text-pretty">
-                        <Icon name="lock" size={16} className="inline align-[-3px] mr-1.5" />
-                        {TRUST[lang].text}{' '}
-                        <Link href="/privacy" className="font-medium text-foreground underline underline-offset-2 hover:text-primary">{TRUST[lang].link}</Link>
-                    </p>
                 </header>
 
                 <AppointmentBanner />
@@ -65,9 +68,11 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                             ? <PregnancyHero overview={overview} lang={lang} />
                             : <CycleHero overview={overview} />}
                         <FertilityWindowCard overview={overview} lang={lang} />
+                        {trustLine('lg:hidden')}
                     </div>
                     <TrackingCard />
                 </div>
+                {trustLine('max-lg:hidden')}
                 <TodayRhythm overview={overview} />
                 {explore
                     ? <PhaseExplorer answers={overview.answers} />
