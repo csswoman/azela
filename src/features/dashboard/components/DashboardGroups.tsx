@@ -36,7 +36,7 @@ export const TodayTabs: React.FC<{ guide?: React.ReactNode; header?: React.React
             stretch
             tabs={[
                 { id: 'plan', label: c.plan, content: <TodayPlanCard embedded /> },
-                { id: 'today', label: c.today, badge: !loading && left > 0 ? String(left) : undefined, content: <div className="flex flex-col gap-2">{guide}<TodayChecklist embedded /></div> },
+                { id: 'today', label: c.today, badge: !loading && left > 0 ? String(left) : undefined, content: <div className="flex flex-col flex-1 gap-3">{guide}<TodayChecklist embedded /></div> },
             ]}
         />
     );
@@ -49,10 +49,8 @@ const TodayView: React.FC = () => {
     const checkin = useTodayCheckin();
     return (
         <div className="flex flex-col gap-3">
-            <div className="grid sm:grid-cols-[3fr_2fr] gap-3">
-                <HealthConnectWidget bare />
-                <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-col sm:gap-3"><SideRings checkin={checkin} lang={lang} /></div>
-            </div>
+            <HealthConnectWidget bare />
+            <div className="grid grid-cols-3 gap-2"><SideRings checkin={checkin} lang={lang} /></div>
             <div id="checkin-strip"><QuickCheckin state={checkin} lang={lang} strip /></div>
         </div>
     );

@@ -63,7 +63,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                 <AppointmentBanner />
                 <ProfileNudge overview={overview} lang={lang} />
                 <div className="grid gap-6 lg:grid-cols-2">
-                    <div className="flex flex-col gap-6 min-w-0 [&>*:first-child]:flex-1 [&>*:first-child]:justify-between">
+                    <div className="flex flex-col gap-6 min-w-0 [&>*:first-child]:flex-1">
                         {overview.paused
                             ? <PregnancyHero overview={overview} lang={lang} />
                             : <CycleHero overview={overview} />}

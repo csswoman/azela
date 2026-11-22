@@ -107,6 +107,8 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
   const [summary, setSummary] = useState<HealthSummary | null>(null);
   const [tokenConfigured, setTokenConfigured] = useState<boolean | null>(null);
   const [syncing, setSyncing] = useState(false);
+  /** Lets a user without a watch still log steps, sleep and activity by hand. */
+  const [manual, setManual] = useState(false);
   /** Why the last load failed, so the widget can say so instead of showing empty metrics. */
   const [loadError, setLoadError] = useState<'offline' | 'failed' | null>(null);
 
@@ -200,6 +202,7 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
   const heartRate = summary?.resting_heart_rate ?? summary?.avg_heart_rate ?? null;
   const showSync = summary?.source === 'health_connect' && summary.synced_at;
   const guestCopy = COPY[es ? 'es' : 'en'];
+  const noWatch = !isGuest && tokenConfigured === false && !stepsToday && !sleepSeconds && !activityMinutes;
 
   const goalLine = (progress: number | null, goal: string) =>
     progress === null ? (es ? `Meta: ${goal}` : `Goal: ${goal}`) : `${Math.round(progress * 100)} % ${es ? 'de' : 'of'} ${goal}`;
@@ -262,7 +265,7 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
     >
       {/* Inside a tab the title is redundant, so the sync controls share the bottom row with the connect hint. */}
       <div className={`flex gap-3 justify-between ${bare ? 'order-last items-center -my-1' : 'items-start'}`}>
-        {bare && (footerStart ?? (tokenConfigured === false ? (
+        {bare && (footerStart ?? (tokenConfigured === false && !noWatch ? (
           <Link href="/settings" title={t.bodyConnectHint} className="inline-flex items-center gap-1.5 text-sm font-semibold text-blossom hover:underline min-h-9 min-w-0">
             <Icon name="watch" size={16} className="shrink-0" />
             <span className="truncate">{es ? 'Conecta tu reloj' : 'Connect your watch'}</span>
@@ -324,10 +327,22 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
         </div>
       )}
 
-      {bare ? (
-        <div className="rounded-2xl border border-border/70 bg-secondary/40 p-3 sm:p-3.5 flex flex-col items-center gap-2 sm:gap-3 flex-1 min-w-0 motion-safe:group-data-[active=true]/panel:animate-rise">
+      {bare && noWatch && !manual ? (
+        <div className="rounded-2xl border border-dashed border-blossom/40 bg-secondary/40 p-3 sm:p-3.5 flex items-center gap-3 min-w-0 motion-safe:group-data-[active=true]/panel:animate-rise">
+          <span className="grid place-items-center size-10 shrink-0 rounded-full bg-blossom/15 text-blossom"><Icon name="watch" size={20} /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-foreground">{es ? 'Conecta tu reloj' : 'Connect your watch'}</p>
+            <p className="text-xs text-foreground/75 text-pretty">{es ? 'Pasos, sueño y actividad se llenan solos y ajustan tu plan.' : 'Steps, sleep and activity fill in on their own and tune your plan.'}</p>
+          </div>
+          <div className="flex flex-col items-end gap-0.5 shrink-0">
+            <Link href="/settings" className="inline-flex items-center gap-1 rounded-full bg-primary px-3 min-h-9 text-sm font-semibold text-primary-foreground">{es ? 'Conectar' : 'Connect'}</Link>
+            <button type="button" onClick={() => setManual(true)} className="text-xs text-muted-foreground hover:text-foreground hover:underline min-h-6 cursor-pointer">{es ? 'Registrar a mano' : 'Log by hand'}</button>
+          </div>
+        </div>
+      ) : bare ? (
+        <div className="rounded-2xl border border-border/70 bg-secondary/40 p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-3 sm:gap-5 min-w-0 motion-safe:group-data-[active=true]/panel:animate-rise">
           <Rings
-            size={160} stroke={11} className="max-w-52 sm:max-w-36"
+            size={160} stroke={9} className="max-w-52 sm:max-w-28 sm:shrink-0"
             rings={[
               { value: stepsToday / STEPS_GOAL, color: 'var(--leaf-fresh)' },
               { value: sleepSeconds / (SLEEP_GOAL_H * 3600), color: 'var(--petal)' },
@@ -335,11 +350,11 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
             ]}
           >
             <p className="text-center leading-tight">
-              <span className="block text-2xl sm:text-xl font-semibold tabular-nums text-foreground">{stepsToday ? fmtNumber(stepsToday) : '—'}</span>
+              <span className="block text-2xl sm:text-lg font-semibold tabular-nums text-foreground">{stepsToday ? fmtNumber(stepsToday) : '—'}</span>
               <span className="block text-xs text-foreground/75">{es ? 'pasos' : 'steps'}</span>
             </p>
           </Rings>
-          <div className="w-full flex flex-col">{metrics(true)}</div>
+          <div className="w-full flex flex-col sm:flex-1 min-w-0">{metrics(true)}</div>
         </div>
       ) : (
         <div className="rounded-2xl border border-border/70 bg-secondary/40 divide-y divide-border/50 overflow-hidden min-w-0">{metrics(false)}</div>

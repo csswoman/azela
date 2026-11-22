@@ -101,7 +101,7 @@ export const TodayChecklist: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     const pendingTotal = (logged ? 0 : 1) + (totalDoses - takenDoses);
 
     return (
-        <div className={embedded ? 'flex flex-col gap-2' : 'bg-card rounded-3xl border border-border shadow-sm p-5 sm:p-6 flex flex-col gap-5'}>
+        <div className={embedded ? 'flex flex-col gap-3' : 'bg-card rounded-3xl border border-border shadow-sm p-5 sm:p-6 flex flex-col gap-5'}>
             {!embedded && (
                 <div className="flex items-baseline justify-between gap-3">
                     <h3 className="text-foreground text-lg font-semibold tracking-tight">{text.todayTitle}</h3>

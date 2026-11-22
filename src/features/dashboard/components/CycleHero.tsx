@@ -33,6 +33,49 @@ const SampleRing: React.FC<{ es: boolean }> = ({ es }) => (
     </div>
 );
 
+const PHASES = ['Menstrual', 'Follicular', 'Ovulation', 'Luteal'] as const;
+/** Cycle bar split into the four phases. Ovulation is only ~2 days, so every segment gets a minimum visual weight. */
+const PhaseBar: React.FC<{
+    cycleDay: number; cycleLength: number; periodLength: number; ovulationDay: number;
+    names: string[]; current: string; label: string;
+}> = ({ cycleDay, cycleLength, periodLength, ovulationDay, names, current, label }) => {
+    const m = Math.max(1, Math.min(periodLength, cycleLength - 3));
+    const o = 2;
+    const f = Math.max(1, ovulationDay - 1 - m);
+    const lens = [m, f, o, Math.max(1, cycleLength - m - f - o)];
+    const weights = lens.map((l) => Math.max(l, cycleLength * 0.17));
+    const total = weights.reduce((a, b) => a + b, 0);
+    let start = 0;
+    let marker = 0;
+    const segs = lens.map((len, i) => {
+        const filled = Math.max(0, Math.min(1, (cycleDay - start) / len));
+        if (filled > 0) marker = (weights.slice(0, i).reduce((a, b) => a + b, 0) + weights[i] * filled) / total;
+        start += len;
+        return { filled, w: weights[i] };
+    });
+    return (
+        <div className="relative flex flex-col gap-2.5 py-1" role="progressbar" aria-valuenow={Math.min(cycleDay, cycleLength)} aria-valuemin={1} aria-valuemax={cycleLength} aria-label={label}>
+            <div className="relative flex gap-1 h-2.5">
+                {segs.map((sg, i) => (
+                    <div key={i} className="h-full overflow-hidden rounded-full bg-secondary/70" style={{ flexGrow: sg.w, flexBasis: 0 }}>
+                        <div className="h-full bg-phase transition-all duration-700" style={{ width: `${sg.filled * 100}%` }} />
+                    </div>
+                ))}
+                <span
+                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 size-4 rounded-full bg-card border-2 shadow-sm transition-all duration-700"
+                    style={{ left: `${marker * 100}%`, borderColor: 'var(--phase)' }}
+                    aria-hidden="true"
+                />
+            </div>
+            <div className="flex gap-1 text-xs leading-tight" aria-hidden="true">
+                {segs.map((sg, i) => (
+                    <span key={i} className={`truncate text-center ${PHASES[i] === current ? 'font-semibold text-foreground' : 'text-muted-foreground'}`} style={{ flexGrow: sg.w, flexBasis: 0 }}>{names[i]}</span>
+                ))}
+            </div>
+        </div>
+    );
+};
+
 export const CycleHero: React.FC<{ overview: CycleOverview }> = ({ overview }) => {
     const router = useRouter();
     const { language } = useLanguage();
@@ -92,7 +135,6 @@ export const CycleHero: React.FC<{ overview: CycleOverview }> = ({ overview }) =
     }
 
     const phase = text.phases[phaseKey(info.phase)];
-    const progress = Math.min(100, Math.round((info.cycleDay / info.cycleLength) * 100));
     const hormonal = usesHormonalContraception(answers);
     const inFertile = !!info.fertileStartDay && !!info.fertileEndDay
         && info.cycleDay >= info.fertileStartDay && info.cycleDay <= info.fertileEndDay;
@@ -112,34 +154,43 @@ export const CycleHero: React.FC<{ overview: CycleOverview }> = ({ overview }) =
     const growth = bloomGrowth(info.cycleDay, estimate.ovulationDay, overdue);
 
     return (
-        <div data-phase={tone} className="phase-wash relative isolate overflow-hidden rounded-3xl border border-border/80 shadow-sm p-4 sm:p-5 flex flex-col gap-3">
+        <div data-phase={tone} className="phase-wash relative isolate overflow-hidden rounded-3xl border border-border/80 shadow-sm p-5 sm:p-6 flex flex-col gap-5">
             <CardFlowers variant="heroData" />
             <Bloom growth={growth} tone={tone} className="absolute -top-2 right-0 h-24 sm:h-28 w-auto opacity-90" />
-            <div className="relative flex flex-col gap-1 pr-20 sm:pr-32">
+            <div className="relative flex flex-col gap-1.5 pr-20 sm:pr-32">
                 <h2 className="text-foreground text-2xl sm:text-3xl font-semibold tracking-tight text-balance">{late ? text.lateTitle : phase.focus}</h2>
                 <p className="text-sm sm:text-base font-semibold text-phase">
                     {overdue ? text.overdueDay(info.cycleDay) : `${phase.name} · ${text.dayOf(info.cycleDay, info.cycleLength)}`}
-                    {!late && <span className="font-normal text-muted-foreground"> · {phase.hormones}</span>}
                 </p>
-                {late && <p className="text-sm text-muted-foreground max-w-2xl text-pretty">{text.lateBody}</p>}
+                {late
+                    ? <p className="text-sm text-muted-foreground max-w-2xl text-pretty">{text.lateBody}</p>
+                    : <p className="text-sm text-foreground/80 max-w-2xl text-pretty">{phase.why}</p>}
             </div>
-            <div
-                role="progressbar"
-                aria-valuenow={progress}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label={overdue ? text.overdueDay(info.cycleDay) : `${phase.name} · ${text.dayOf(info.cycleDay, info.cycleLength)}`}
-                className="relative h-2.5 w-full bg-secondary/70 rounded-full"
-            >
-                <div className="h-full bg-phase rounded-full transition-all duration-700" style={{ width: `${progress}%` }} />
-                <span
-                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 size-4 rounded-full bg-card border-2 shadow-sm transition-all duration-700"
-                    style={{ left: `${progress}%`, borderColor: 'var(--phase)' }}
-                    aria-hidden="true"
-                />
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 relative text-sm text-muted-foreground">
+                {(estimate.irregular || hormonal) && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-sun/15 px-2.5 py-0.5 font-medium text-sun-ink">
+                        <Icon name="info" size={14} />
+                        {estimate.irregular ? text.irregularShort : text.hormonalShort}
+                    </span>
+                )}
+                <span>{text.confidence}: <b className="font-semibold text-foreground">{text.confidenceLevels[estimate.confidence]}</b></span>
+                <InfoTooltip label={text.estimateInfo}>
+                    {estimate.irregular && <p>{text.irregularNote}</p>}
+                    {hormonal && <p>{text.hormonalNote}</p>}
+                    <p className="text-muted-foreground">{text.approx}</p>
+                </InfoTooltip>
             </div>
+            <PhaseBar
+                cycleDay={info.cycleDay}
+                cycleLength={info.cycleLength}
+                periodLength={estimate.periodLength}
+                ovulationDay={estimate.ovulationDay}
+                names={[text.phases.Menstrual.name, text.phases.Follicular.name, text.phases.Ovulation.name, text.phases.Luteal.name]}
+                current={phaseKey(info.phase)}
+                label={overdue ? text.overdueDay(info.cycleDay) : `${phase.name} · ${text.dayOf(info.cycleDay, info.cycleLength)}`}
+            />
             <div className="relative grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="bg-secondary/40 rounded-2xl px-3 py-2.5">
+                <div className="bg-secondary/40 rounded-2xl px-3.5 py-3">
                     <p className="text-sm font-medium text-muted-foreground">{text.nextPeriod}</p>
                     <p className="text-foreground font-bold text-xl xl:text-lg 2xl:text-xl mt-1">{periodText}</p>
                     {next && (
@@ -150,18 +201,18 @@ export const CycleHero: React.FC<{ overview: CycleOverview }> = ({ overview }) =
                         </p>
                     )}
                 </div>
-                <div className="bg-secondary/40 rounded-2xl px-3 py-2.5">
+                <div className="bg-secondary/40 rounded-2xl px-3.5 py-3">
                     <p className="text-sm font-medium text-muted-foreground">{text.ovulation}</p>
                     <p className="text-foreground font-bold text-xl xl:text-lg 2xl:text-xl mt-1">{ovulationText}</p>
                 </div>
-                <div className="bg-secondary/40 rounded-2xl px-3 py-2.5">
+                <div className="bg-secondary/40 rounded-2xl px-3.5 py-3">
                     <p className="text-sm font-medium text-muted-foreground">{text.fertileWindow}</p>
                     {next && (
                         <p className="text-foreground font-bold text-xl xl:text-lg 2xl:text-xl mt-1">{overdue ? '-' : `${fmt(next.fertileStart)} – ${fmt(next.fertileEnd)}`}</p>
                     )}
                 </div>
             </div>
-            <div className="relative flex flex-col gap-1 text-sm">
+            <div className="relative flex flex-col gap-2 text-sm">
                 {inFertile && !hormonal && answers.goal === 'fertility' && <p className="text-foreground font-semibold">{text.fertileNow} {text.fertileTip}</p>}
                 {flags.includes('noPeriod90') && (
                     <p className="text-sun-ink font-semibold">
@@ -169,20 +220,6 @@ export const CycleHero: React.FC<{ overview: CycleOverview }> = ({ overview }) =
                         <button onClick={() => router.push('/period-history')} className="underline font-bold">{text.logPeriodCta}</button>
                     </p>
                 )}
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-                    {(estimate.irregular || hormonal) && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-sun/15 px-2.5 py-0.5 font-medium text-sun-ink">
-                            <Icon name="info" size={14} />
-                            {estimate.irregular ? text.irregularShort : text.hormonalShort}
-                        </span>
-                    )}
-                    <span>{text.confidence}: <b className="font-semibold text-foreground">{text.confidenceLevels[estimate.confidence]}</b></span>
-                    <InfoTooltip label={text.estimateInfo}>
-                        {estimate.irregular && <p>{text.irregularNote}</p>}
-                        {hormonal && <p>{text.hormonalNote}</p>}
-                        <p className="text-muted-foreground">{text.approx}</p>
-                    </InfoTooltip>
-                </div>
             </div>
         </div>
     );

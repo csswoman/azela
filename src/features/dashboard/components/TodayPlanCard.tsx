@@ -8,7 +8,7 @@ import { MEAL_SLOTS, toISODate } from '@/lib/planner/week';
 import { useGuest } from '@/hooks/useGuest';
 import { loadDay, setDone, type MealEntry, type WorkoutEntry } from '@/services/plannerService';
 import { listLibrary } from '@/services/recipesService';
-import { CATALOG_RECIPES } from '@/data/seedRecipes';
+import { CATALOG_RECIPES, CATALOG_ORIGINAL_TITLES } from '@/data/seedRecipes';
 import { PROGRAMS } from '@/lib/planner/programs';
 import { titleKey, isSimilarTitle } from '@/lib/recipes/normalize';
 import { TODAY_CHANGED_EVENT } from '@/hooks/useTodayCheckin';
@@ -98,9 +98,10 @@ interface MealTileProps {
     onBroken: (url: string) => void;
     onToggle: () => void;
 }
+const SLOT_ICON: Record<string, string> = { breakfast: 'free_breakfast', lunch: 'meal_ideas', snack: 'cookie', dinner: 'soup_kitchen' };
 const MealTile: React.FC<MealTileProps> = ({ slotLabel, meal, image, onBroken, onToggle }) => (
     <li className="min-w-0 flex flex-col gap-2 max-sm:w-[34%] max-sm:shrink-0 snap-start">
-        <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-muted">
+        <div className="relative aspect-[16/10] lg:aspect-auto lg:flex-1 lg:min-h-36 rounded-2xl overflow-hidden bg-muted">
             {image ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -108,11 +109,11 @@ const MealTile: React.FC<MealTileProps> = ({ slotLabel, meal, image, onBroken, o
                     alt=""
                     loading="lazy"
                     onError={() => onBroken(image)}
-                    className={`size-full object-cover transition-opacity ${meal.done ? 'opacity-50' : ''}`}
+                    className={`absolute inset-0 size-full object-cover transition-opacity ${meal.done ? 'opacity-50' : ''}`}
                 />
             ) : (
-                <span className="size-full flex items-center justify-center text-muted-foreground/60">
-                    <Icon name="restaurant" size={28} weight="duotone" />
+                <span className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-petal/30 to-leaf/20 text-foreground/60">
+                    <Icon name={SLOT_ICON[meal.slot] ?? 'restaurant'} size={32} weight="duotone" />
                 </span>
             )}
             <button
@@ -148,12 +149,12 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
     const [meals, setMeals] = useState<MealEntry[]>([]);
     const [workout, setWorkout] = useState<WorkoutEntry | null>(null);
     const [loading, setLoading] = useState(true);
-    const [photos, setPhotos] = useState<Photo[]>(() => collectPhotos(CATALOG_RECIPES));
+    const [photos, setPhotos] = useState<Photo[]>(() => collectPhotos([...CATALOG_RECIPES, ...CATALOG_ORIGINAL_TITLES]));
     const [broken, setBroken] = useState<Set<string>>(new Set());
     useEffect(() => {
         // Library recipes first (planner meals usually come from there); the bundled catalog stays as fallback and for guests.
         listLibrary()
-            .then((lib) => setPhotos(collectPhotos([...lib, ...CATALOG_RECIPES])))
+            .then((lib) => setPhotos(collectPhotos([...lib, ...CATALOG_RECIPES, ...CATALOG_ORIGINAL_TITLES])))
             .catch(() => { /* keep catalog photos */ });
     }, []);
     useEffect(() => {
@@ -219,7 +220,7 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                 {!isGuest && <p className="text-sm text-muted-foreground">{copy.empty}</p>}
                 <div className="flex flex-col gap-2 opacity-90" aria-label={copy.example}>
                     <p className="text-sm font-medium text-muted-foreground">{copy.example}</p>
-                    <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:overflow-visible sm:grid sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4 sm:gap-x-3 sm:gap-y-4">
+                    <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:overflow-visible sm:grid sm:grid-cols-4 lg:flex-1 xl:grid-cols-2 2xl:grid-cols-4 sm:gap-x-3 sm:gap-y-4">
                         {sample.map(({ slot, recipe }) => recipe && (
                             <li key={slot} className="min-w-0 flex flex-col gap-2 max-sm:w-[34%] max-sm:shrink-0 snap-start">
                                 <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-muted">
@@ -268,7 +269,7 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
     const ordered = [...meals].sort((a, b) => MEAL_SLOTS.indexOf(a.slot) - MEAL_SLOTS.indexOf(b.slot));
 
     return (
-        <div className={embedded ? '' : 'bg-card rounded-3xl border border-border shadow-sm p-5 sm:p-6'}>
+        <div className={embedded ? 'flex flex-col flex-1' : 'bg-card rounded-3xl border border-border shadow-sm p-5 sm:p-6'}>
             {!embedded && (
                 <div className="flex items-center justify-between mb-1">
                     <h3 className="text-foreground font-semibold text-lg">{copy.title}</h3>

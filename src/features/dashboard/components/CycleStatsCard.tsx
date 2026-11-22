@@ -14,6 +14,11 @@ const COPY = {
         variation: 'Variación',
         days: 'días',
         recent: 'Últimos ciclos',
+        avg: (n: number) => `promedio ${n}`,
+        current: (n: number) => `Ciclo en curso: día ${n}`,
+        range: (a: number, b: number) => `Tus ciclos duran entre ${a} y ${b} días.`,
+        outside: ' Algunos quedan fuera del rango habitual (21 a 35 días).',
+        inside: ' Están dentro del rango habitual (21 a 35 días).',
         needMore: 'Registra dos o más reglas para comparar la duración de tus ciclos.',
         history: 'Ver historial',
         dayLabel: (n: number) => `${n} días`,
@@ -26,6 +31,11 @@ const COPY = {
         variation: 'Variation',
         days: 'days',
         recent: 'Recent cycles',
+        avg: (n: number) => `average ${n}`,
+        current: (n: number) => `Current cycle: day ${n}`,
+        range: (a: number, b: number) => `Your cycles last between ${a} and ${b} days.`,
+        outside: ' Some fall outside the usual range (21 to 35 days).',
+        inside: ' They sit inside the usual range (21 to 35 days).',
         needMore: 'Log two or more periods to compare your cycle lengths.',
         history: 'See history',
         dayLabel: (n: number) => `${n} days`,
@@ -38,8 +48,9 @@ export const CycleStatsCard: React.FC<{ overview: CycleOverview; lang: 'es' | 'e
     if (!estimate) return null;
     const c = COPY[lang];
     const lengths = estimate.lengths.slice(-6);
-    const max = Math.max(...lengths, estimate.cycleLength, 35);
-    const min = Math.min(...lengths, 21);
+    const day = overview.info?.cycleDay;
+    const max = Math.max(...lengths, estimate.cycleLength, day ?? 0);
+    const pct = (n: number) => Math.max(8, (n / max) * 100);
 
     const stats = [
         { label: c.cycle, value: `${estimate.cycleLength}`, unit: c.days },
@@ -49,7 +60,7 @@ export const CycleStatsCard: React.FC<{ overview: CycleOverview; lang: 'es' | 'e
     ];
 
     return (
-        <section aria-labelledby="cycle-stats-title" className={embedded ? 'flex flex-col gap-4' : 'relative isolate overflow-hidden bg-card rounded-3xl border border-border shadow-sm p-5 flex flex-col gap-4'}>
+        <section aria-labelledby="cycle-stats-title" className={embedded ? 'flex flex-col gap-4 h-full' : 'relative isolate overflow-hidden bg-card rounded-3xl border border-border shadow-sm p-5 flex flex-col gap-4'}>
             {!embedded && <CardFlowers variant="stats" />}
             <div className="flex items-center justify-between gap-2">
                 <h3 id="cycle-stats-title" className="flex items-center gap-2 text-foreground text-base font-semibold">
@@ -72,24 +83,37 @@ export const CycleStatsCard: React.FC<{ overview: CycleOverview; lang: 'es' | 'e
             </dl>
 
             {lengths.length > 1 ? (
-                <div>
-                    <p className="text-sm font-semibold text-muted-foreground mb-2">{c.recent}</p>
-                    <ul className={`flex items-end gap-1.5 ${embedded ? 'h-16' : 'h-20'}`} aria-label={c.recent}>
-                        {lengths.map((len, i) => {
-                            const out = len < 21 || len > 35;
-                            const h = 25 + 75 * ((len - min) / Math.max(1, max - min));
-                            return (
-                                <li key={i} className="flex-1 min-w-0 h-full flex flex-col items-center justify-end gap-1" aria-label={c.dayLabel(len)}>
-                                    <span className="text-xs tabular-nums text-muted-foreground" aria-hidden="true">{len}</span>
-                                    <span
-                                        aria-hidden="true"
-                                        className={`w-full max-w-8 rounded-t-lg ${out ? 'bg-sun' : i === lengths.length - 1 ? 'bg-blossom' : 'bg-petal'}`}
-                                        style={{ height: `${h}%` }}
-                                    />
+                <div className="flex flex-col flex-1 min-h-0">
+                    <div className="flex items-baseline justify-between gap-2 mb-2">
+                        <p className="text-sm font-semibold text-muted-foreground">{c.recent}</p>
+                        <p className="text-xs text-muted-foreground">{c.avg(estimate.cycleLength)}</p>
+                    </div>
+                    <div className="relative h-40 mt-5 lg:h-auto lg:flex-1 lg:min-h-36 lg:max-h-60">
+                        <div className="absolute inset-x-0 border-t border-dashed border-foreground/40 pointer-events-none" style={{ bottom: `${pct(estimate.cycleLength)}%` }} aria-hidden="true" />
+                        <ul className="relative h-full flex items-end gap-1.5" aria-label={c.recent}>
+                            {lengths.map((len, i) => {
+                                const out = len < 21 || len > 35;
+                                return (
+                                    <li key={i} className="flex-1 min-w-0 h-full flex items-end justify-center" aria-label={c.dayLabel(len)}>
+                                        <span aria-hidden="true" className={`relative w-full max-w-10 rounded-t-lg ${out ? 'bg-sun' : 'bg-petal'}`} style={{ height: `${pct(len)}%` }}>
+                                            <span className="absolute -top-4 inset-x-0 text-center text-xs tabular-nums text-muted-foreground">{len}</span>
+                                        </span>
+                                    </li>
+                                );
+                            })}
+                            {day != null && (
+                                <li className="flex-1 min-w-0 h-full flex items-end justify-center" aria-label={c.current(day)}>
+                                    <span aria-hidden="true" className="relative w-full max-w-10 rounded-t-lg border-2 border-dashed border-blossom bg-blossom/20" style={{ height: `${pct(day)}%` }}>
+                                        <span className="absolute -top-4 inset-x-0 text-center text-xs tabular-nums text-blossom font-semibold">{day}</span>
+                                    </span>
                                 </li>
-                            );
-                        })}
-                    </ul>
+                            )}
+                        </ul>
+                    </div>
+                    <p className="text-sm text-foreground/80 text-pretty mt-3">
+                        {c.range(Math.min(...lengths), Math.max(...lengths))}
+                        {lengths.some((n) => n < 21 || n > 35) ? c.outside : c.inside}
+                    </p>
                 </div>
             ) : (
                 <p className="text-sm text-muted-foreground">{c.needMore}</p>

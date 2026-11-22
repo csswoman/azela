@@ -50,7 +50,7 @@ export const Rings: React.FC<{
     );
 };
 
-const TILE = 'motion-safe:group-data-[active=true]/panel:animate-rise [animation-delay:80ms] [&:nth-child(2)]:[animation-delay:160ms] [&:nth-child(3)]:[animation-delay:240ms] relative rounded-2xl border bg-secondary/40 p-2.5 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-3 min-w-0 flex-1';
+const TILE = 'motion-safe:group-data-[active=true]/panel:animate-rise [animation-delay:80ms] [&:nth-child(2)]:[animation-delay:160ms] [&:nth-child(3)]:[animation-delay:240ms] relative rounded-2xl border bg-secondary/40 p-2.5 flex flex-col items-center text-center gap-1.5 min-w-0 flex-1';
 
 const COPY = {
     es: {
@@ -80,21 +80,22 @@ const COLOR: Record<string, string> = { water: '#7cc4e4', mindfulness: 'var(--le
 
 const HabitTile: React.FC<{
     name: string; sub: string; done: number; goal: number; color: string;
-    onTap: () => void; onUndo?: () => void; tapLabel: string; undoLabel: string;
-}> = ({ name, sub, done, goal, color, onTap, onUndo, tapLabel, undoLabel }) => (
+    onTap: () => void; onUndo?: () => void; tapLabel: string; undoLabel: string; plus: string;
+}> = ({ name, sub, done, goal, color, onTap, onUndo, tapLabel, undoLabel, plus }) => (
     <div className={`${TILE} border-border/70`}>
         <button type="button" onClick={onTap} aria-label={tapLabel} className="absolute inset-0 rounded-2xl cursor-pointer hover:bg-secondary/50 transition-colors" />
-        <div className="w-12 shrink-0 pointer-events-none">
+        <div className="relative w-12 shrink-0 pointer-events-none">
             <Rings rings={[{ value: goal ? done / goal : 0, color }]} size={48} stroke={6} className="max-w-12">
                 <span className="text-[11px] font-semibold tabular-nums text-foreground">{done}/{goal}</span>
             </Rings>
+            <span aria-hidden className="absolute -bottom-1 -right-3 grid place-items-center min-w-6 h-6 px-1 rounded-full bg-primary text-primary-foreground text-[11px] font-bold shadow-sm">{plus}</span>
         </div>
-        <div className="min-w-0 max-sm:w-full pointer-events-none">
+        <div className="min-w-0 w-full pointer-events-none">
             <p className="text-sm font-semibold text-foreground truncate">{name}</p>
             <p className="text-xs text-foreground/75 truncate">{sub}</p>
         </div>
         {onUndo && done > 0 && (
-            <button type="button" onClick={onUndo} aria-label={undoLabel} className="absolute top-0.5 right-0.5 sm:relative sm:top-auto sm:right-auto sm:ml-auto grid place-items-center size-8 shrink-0 rounded-lg text-muted-foreground hover:bg-card hover:text-foreground cursor-pointer">
+            <button type="button" onClick={onUndo} aria-label={undoLabel} className="absolute top-0.5 right-0.5 grid place-items-center size-8 shrink-0 rounded-lg text-muted-foreground hover:bg-card hover:text-foreground cursor-pointer">
                 <Icon name="remove" size={16} />
             </button>
         )}
@@ -117,7 +118,7 @@ export const SideRings: React.FC<{ checkin: TodayCheckinState; lang: 'es' | 'en'
     return (
         <>
             {isGuest ? c.sample.map(([type, done, goal, sub]) => (
-                <HabitTile key={type} name={c.names[type]} sub={sub} done={done} goal={goal} color={COLOR[type]} onTap={promptSignup} tapLabel={c.add(c.names[type])} undoLabel="" />
+                <HabitTile key={type} name={c.names[type]} sub={sub} done={done} goal={goal} color={COLOR[type]} plus={`+${STEP[type]}`} onTap={promptSignup} tapLabel={c.add(c.names[type])} undoLabel="" />
             )) : loading ? (
                 <div className="flex-1 min-h-16 rounded-2xl bg-secondary/40 animate-pulse" aria-hidden />
             ) : shown.map((h) => {
@@ -128,7 +129,7 @@ export const SideRings: React.FC<{ checkin: TodayCheckinState; lang: 'es' | 'en'
                 return (
                     <HabitTile
                         key={h.id} name={name} sub={h.unit ? (c.units[h.unit] ?? h.unit) : ''}
-                        done={current} goal={goal} color={COLOR[h.type] ?? 'var(--sun)'}
+                        done={current} goal={goal} color={COLOR[h.type] ?? 'var(--sun)'} plus={STEP[h.type] ? `+${STEP[h.type]}` : '✓'}
                         onTap={() => set(h, current >= goal && !STEP[h.type] ? 0 : current + step)}
                         onUndo={() => set(h, current - step)}
                         tapLabel={c.add(name)} undoLabel={c.sub(name)}
@@ -147,7 +148,7 @@ export const SideRings: React.FC<{ checkin: TodayCheckinState; lang: 'es' | 'en'
                         <Icon name="bolt" size={16} weight={bucket < 0 ? 'regular' : 'fill'} className="text-blossom" />
                     </Rings>
                 </div>
-                <div className="min-w-0 max-sm:w-full pointer-events-none">
+                <div className="min-w-0 w-full pointer-events-none">
                     <p className="text-sm font-semibold text-foreground truncate">{c.energy}</p>
                     <p className={`text-xs truncate ${bucket < 0 ? 'text-blossom font-medium' : 'text-foreground/75'}`}>{bucket < 0 ? c.ask : c.opts[bucket]}</p>
                 </div>

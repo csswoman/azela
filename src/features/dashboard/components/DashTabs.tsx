@@ -30,7 +30,7 @@ export const DashTabs: React.FC<{ tabs: DashTab[]; storageKey: string; label: st
         document.getElementById(`${uid}-tab-${next.id}`)?.focus();
     };
     return (
-        <div className="flex flex-col gap-3 min-w-0 flex-1">
+        <div className="flex flex-col gap-4 min-w-0 flex-1">
             <div className={header ? 'flex items-center justify-between gap-3 flex-wrap' : undefined}>
             {typeof header === 'function' ? header(active) : header}
             <div role="tablist" aria-label={label} className={`flex gap-1 p-1 rounded-xl bg-secondary/50 max-w-full overflow-x-auto scrollbar-hide ${stretch ? 'w-full sm:w-auto sm:self-start' : 'self-start'}`}>
@@ -58,7 +58,7 @@ export const DashTabs: React.FC<{ tabs: DashTab[]; storageKey: string; label: st
             </div>
             <div className="grid flex-1">
             {tabs.map((t) => (
-                <div key={t.id} id={`${uid}-panel-${t.id}`} role="tabpanel" aria-labelledby={`${uid}-tab-${t.id}`} aria-hidden={t.id !== active} data-active={t.id === active} className={`group/panel min-w-0 col-start-1 row-start-1 ${t.id !== active ? 'max-lg:hidden invisible' : ''}`}>
+                <div key={t.id} id={`${uid}-panel-${t.id}`} role="tabpanel" aria-labelledby={`${uid}-tab-${t.id}`} aria-hidden={t.id !== active} data-active={t.id === active} className={`group/panel flex flex-col min-w-0 col-start-1 row-start-1 ${t.id !== active ? 'max-lg:hidden invisible' : ''}`}>
                     {t.content}
                 </div>
             ))}

@@ -36,12 +36,12 @@ export const TodayRhythm: React.FC<{ overview: CycleOverview }> = ({ overview })
         >
             <CardFlowers variant="rhythm" />
             {/* Left: title + Hoy/Plan/Registro tabs. Right: cycle numbers as a compact side column. */}
-            <div className={`flex flex-col gap-5 ${overview.estimate ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-6 lg:items-start' : ''}`}>
-                <div className="min-w-0">
+            <div className={`flex flex-col gap-5 ${overview.estimate ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-6 lg:items-stretch' : ''}`}>
+                <div className="min-w-0 flex flex-col">
                     <TodayTabs
                         header={(id) => (
                             <div className="flex flex-col gap-0.5 min-w-0 w-full sm:w-auto sm:flex-1">
-                                <div className="flex items-center justify-between gap-x-4 gap-y-1">
+                                <div className="flex items-center flex-wrap gap-x-4 gap-y-1">
                                     <h2 id="today-rhythm-title" className="text-foreground text-lg sm:text-xl font-semibold tracking-tight">{id === 'plan' ? copy.planTitle : copy.title}</h2>
                                     {/* Guests get a single sign-up pill at the top of the page. */}
                                     {id === 'plan' && !isGuest && (
