@@ -9,6 +9,7 @@ import { useGuest } from '@/hooks/useGuest';
 import { loadDay, setDone, type MealEntry, type WorkoutEntry } from '@/services/plannerService';
 import { listLibrary } from '@/services/recipesService';
 import { CATALOG_RECIPES } from '@/data/seedRecipes';
+import { PROGRAMS } from '@/lib/planner/programs';
 import { titleKey, isSimilarTitle } from '@/lib/recipes/normalize';
 import { TODAY_CHANGED_EVENT } from '@/hooks/useTodayCheckin';
 
@@ -20,9 +21,11 @@ const COPY = {
         workout: 'Ejercicio',
         empty: 'Aún no hay nada planeado para hoy.',
         emptyCta: 'Planear mi día',
-        guestEmpty: 'Con una cuenta organizas comidas y entrenos de la semana según tu fase.',
-        example: 'Ejemplo de un día',
-        sampleWorkout: 'Fuerza suave 30 min',
+        guestEmpty: 'Planea comidas y entrenos según tu fase, un día a la vez.',
+        guestCta: 'Crear cuenta para planear',
+        example: 'Así se vería un día',
+        exampleWorkouts: 'Entrenos para elegir',
+        exercises: (n: number) => `${n} ejercicios`,
         slotHint: 'Sin plan',
         minutes: 'min',
         slots: { breakfast: 'Desayuno', lunch: 'Almuerzo', snack: 'Snack', dinner: 'Cena' },
@@ -34,9 +37,11 @@ const COPY = {
         workout: 'Workout',
         empty: 'Nothing planned for today yet.',
         emptyCta: 'Plan my day',
-        guestEmpty: "With an account you can plan the week's meals and workouts around your phase.",
-        example: 'Example day',
-        sampleWorkout: 'Gentle strength, 30 min',
+        guestEmpty: 'Plan meals and workouts around your phase, one day at a time.',
+        guestCta: 'Create account to plan',
+        example: 'What a day could look like',
+        exampleWorkouts: 'Workouts to pick from',
+        exercises: (n: number) => `${n} exercises`,
         slotHint: 'Not planned',
         minutes: 'min',
         slots: { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snack', dinner: 'Dinner' },
@@ -213,6 +218,8 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
         const open = () => (isGuest ? promptSignup() : router.push('/planner'));
         const tags = { breakfast: 'Desayuno', lunch: 'Almuerzo', snack: 'Snack', dinner: 'Cena' } as const;
         const sample = MEAL_SLOTS.map((slot) => ({ slot, recipe: CATALOG_RECIPES.find((r) => r.imageUrl && r.tags.includes(tags[slot])) }));
+        const sampleRoutines = PROGRAMS.filter((p) => p.category === 'home' && p.routines[0]).slice(0, 5)
+            .map((p) => ({ id: p.id, name: p.name, minutes: p.routines[0].minutes, exerciseCount: p.routines[0].exerciseCount }));
         return (
             <div className={embedded ? 'flex flex-col gap-4' : 'bg-card rounded-3xl border border-border shadow-sm p-5 sm:p-6 flex flex-col gap-4'}>
                 <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -221,7 +228,7 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                         onClick={open}
                         className="shrink-0 inline-flex items-center gap-1 px-3.5 min-h-10 rounded-full text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer"
                     >
-                        <Icon name="add" size={14} />{copy.emptyCta}
+                        <Icon name="add" size={14} />{isGuest ? copy.guestCta : copy.emptyCta}
                     </button>
                 </div>
                 <div className="flex flex-col gap-2 opacity-90" aria-label={copy.example}>
@@ -240,15 +247,16 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                             </li>
                         ))}
                     </ul>
-                    <div className="flex items-center gap-3 pt-1">
-                        <div className="size-9 rounded-full bg-blossom-soft text-blossom flex items-center justify-center shrink-0">
-                            <Icon name="fitness_center" size={18} weight="duotone" />
-                        </div>
-                        <div>
-                            <p className="text-sm text-muted-foreground">{copy.workout}</p>
-                            <p className="text-sm font-medium text-foreground">{copy.sampleWorkout}</p>
-                        </div>
-                    </div>
+                    <p className="text-sm font-medium text-muted-foreground pt-1">{copy.exampleWorkouts}</p>
+                    <ul className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide">
+                        {sampleRoutines.map(({ id, name, minutes, exerciseCount }) => (
+                            <li key={id} className="w-40 shrink-0 snap-start rounded-xl bg-secondary/40 p-3 flex flex-col gap-1.5">
+                                <Icon name="fitness_center" size={18} weight="duotone" className="text-blossom" />
+                                <p className="text-sm font-medium text-foreground leading-snug line-clamp-2 text-pretty">{name}</p>
+                                <p className="text-sm text-muted-foreground">{minutes ? `${minutes} min · ` : ''}{copy.exercises(exerciseCount)}</p>
+                            </li>
+                        ))}
+                    </ul>
                 </div>
             </div>
         );
