@@ -173,7 +173,12 @@ const Routines: React.FC = () => {
   const { isGuest, promptSignup } = useGuest();
   const { t, language } = useLanguage();
   const isEs = language === 'es';
-  const TABS = useMemo(() => getTabs(isEs), [isEs]);
+  // Guests get one "Mi espacio" tab (single lock) instead of three locked ones.
+  const TABS = useMemo(() => {
+    const all = getTabs(isEs);
+    if (!isGuest) return all;
+    return [...all.filter((tab) => !MEMBER_TABS.includes(tab.id)), { id: 'builder' as RoutineTab, label: isEs ? 'Mi espacio' : 'My space', icon: 'calendar_month' }];
+  }, [isEs, isGuest]);
   const CATEGORIES = useMemo(() => getCategories(isEs), [isEs]);
   const INTENSITIES = useMemo(() => getIntensities(isEs), [isEs]);
   const showPmos = usePmosToolsVisible();
@@ -380,12 +385,12 @@ const Routines: React.FC = () => {
         {/* Hero Section */}
         <section className="flex flex-col gap-3 sm:gap-4">
           {/* Compact header: the routines are the content, the header only orients */}
-          <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+          <header className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2 xl:gap-6">
             <div className="flex flex-col gap-1 min-w-0">
               <h1 className="text-foreground text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-balance">
                 <TitleSprig />{isEs ? 'Rutinas y Entrenamiento' : 'Workouts & Training'}
               </h1>
-              <p className={`text-muted-foreground text-sm leading-relaxed text-pretty max-w-2xl ${isGuest ? '' : 'max-sm:hidden'}`}>
+              <p className={`text-muted-foreground text-sm leading-relaxed text-pretty max-w-2xl xl:hidden ${isGuest ? '' : 'max-sm:hidden'}`}>
                 {isGuest
                   ? (isEs ? 'Programas por lugar y nivel. Con una cuenta, tu fase y tu energía ajustan la sugerencia.' : 'Programs by location and level. With an account, your phase and energy adjust suggestions.')
                   : (isEs ? 'Tu fase orienta y tu energía de hoy decide.' : 'Your phase guides and today’s energy decides.')}
@@ -396,6 +401,53 @@ const Routines: React.FC = () => {
                 {periodLate ? (isEs ? 'Regla con retraso' : 'Late period') : phaseName}{cycleInfo?.cycleDay ? ` · ${isEs ? 'Día' : 'Day'} ${cycleInfo.cycleDay}` : ''}
               </span>
             )}
+        <div data-phase={phaseKey} className="px-1.5 sm:px-4 rounded-2xl bg-card border border-border shadow-sm min-w-0 xl:shrink-0 max-w-full">
+          <div
+            role="tablist"
+            aria-label="Secciones de rutinas"
+            className="flex overflow-x-auto scrollbar-hide gap-0.5 sm:gap-1 -mb-px max-[380px]:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] sm:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] xl:[mask-image:none]"
+          >
+            {TABS.map((tab) => {
+              const isActive = activeTab === tab.id;
+              const locked = isGuest && MEMBER_TABS.includes(tab.id);
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`routines-tab-${tab.id}`}
+                  aria-selected={isActive}
+                  aria-controls={`routines-panel-${tab.id}`}
+                  onClick={() => (locked ? promptSignup() : setActiveTab(tab.id))}
+                  className={`relative flex items-center justify-center gap-1.5 px-1.5 sm:px-3 lg:px-4 min-h-12 shrink-0 max-sm:flex-1 max-sm:px-1 max-sm:text-[13px] text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'border-primary text-foreground'
+                      : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
+                  }`}
+                >
+                  <span aria-hidden className={`material-symbols-outlined text-lg shrink-0 max-lg:!hidden ${isActive ? 'text-primary' : 'text-muted-foreground'}`}>
+                    {tab.icon}
+                  </span>
+                  <span className="lg:hidden">{tab.shortLabel ?? tab.label}</span>
+                  <span className="max-lg:hidden">{tab.label}</span>
+                  {locked && (
+                    <>
+                      <span aria-hidden className="material-symbols-outlined text-sm text-muted-foreground shrink-0 max-lg:!absolute max-lg:top-1 max-lg:right-0 max-lg:!text-[11px]">lock</span>
+                      <span className="sr-only">(requiere cuenta)</span>
+                    </>
+                  )}
+                  {tab.id === 'builder' && userRoutines.length > 0 && (
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
+                      isActive ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
+                    }`}>
+                      {userRoutines.length}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
           </header>
 
           {!isGuest && (
@@ -563,57 +615,6 @@ const Routines: React.FC = () => {
             {toast}
           </div>
         )}
-        {/* Sticky Tab Navigation */}
-        {/* Opaque strip behind the card so scrolled content never shows around it */}
-        <div className="sticky top-0 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-2 max-sm:bg-transparent bg-background">
-        <div data-phase={phaseKey} className="px-1.5 sm:px-4 rounded-2xl bg-card border border-border shadow-sm">
-          <div
-            role="tablist"
-            aria-label="Secciones de rutinas"
-            className="flex overflow-x-auto scrollbar-hide gap-0.5 sm:gap-1 -mb-px max-[380px]:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] sm:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] xl:[mask-image:none]"
-          >
-            {TABS.map((tab) => {
-              const isActive = activeTab === tab.id;
-              const locked = isGuest && MEMBER_TABS.includes(tab.id);
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  id={`routines-tab-${tab.id}`}
-                  aria-selected={isActive}
-                  aria-controls={`routines-panel-${tab.id}`}
-                  onClick={() => (locked ? promptSignup() : setActiveTab(tab.id))}
-                  className={`relative flex items-center justify-center gap-1.5 px-1.5 sm:px-3 lg:px-4 min-h-12 shrink-0 max-sm:flex-1 max-sm:px-1 max-sm:text-[13px] text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
-                    isActive
-                      ? 'border-primary text-foreground'
-                      : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
-                  }`}
-                >
-                  <span aria-hidden className={`material-symbols-outlined text-lg shrink-0 max-lg:!hidden ${isActive ? 'text-primary' : 'text-muted-foreground'}`}>
-                    {tab.icon}
-                  </span>
-                  <span className="lg:hidden">{tab.shortLabel ?? tab.label}</span>
-                  <span className="max-lg:hidden">{tab.label}</span>
-                  {locked && (
-                    <>
-                      <span aria-hidden className="material-symbols-outlined text-sm text-muted-foreground shrink-0 max-lg:!absolute max-lg:top-1 max-lg:right-0 max-lg:!text-[11px]">lock</span>
-                      <span className="sr-only">(requiere cuenta)</span>
-                    </>
-                  )}
-                  {tab.id === 'builder' && userRoutines.length > 0 && (
-                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
-                      isActive ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
-                    }`}>
-                      {userRoutines.length}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        </div>
         {/* Tab 0: Programas Casa & Gym */}
         <div role="tabpanel" id="routines-panel-programs" aria-labelledby="routines-tab-programs" className={activeTab === 'programs' ? 'flex flex-col gap-6' : 'hidden'}>
           <ProgramsExplorer

@@ -1,40 +1,51 @@
 'use client';
-
+import { useEffect, useState } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useGuest } from '@/hooks/useGuest';
-import { Icon } from '@/components/ui/Icon';
-
+import { userKey } from '@/lib/privacy/userStorage';
 interface GuestPreviewBannerProps {
-  /** What the guest can unlock on this page, already in the current language. */
+  /** What an account adds on this page, already in the current language. */
   message: string;
   className?: string;
 }
-
-/** Tells guests they are in read-only mode and what an account adds. Renders nothing for members. */
+const DISMISS_KEY = userKey(null, 'guestBannerDismissedAt');
+const REAPPEAR_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+/** One-line, dismissible hint for guests. Hidden for members and for a week after being closed. */
 export default function GuestPreviewBanner({ message, className = '' }: GuestPreviewBannerProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { isGuest, promptSignup } = useGuest();
-  if (!isGuest) return null;
-
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => {
+    try {
+      const at = Number(localStorage.getItem(DISMISS_KEY));
+      setHidden(Boolean(at) && Date.now() - at < REAPPEAR_AFTER_MS);
+    } catch {
+      setHidden(false);
+    }
+  }, []);
+  if (!isGuest || hidden) return null;
+  const close = () => {
+    setHidden(true);
+    try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { /* storage blocked: hides for this visit only */ }
+  };
   return (
-    <section
-      className={`w-full flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 rounded-2xl border border-primary/25 bg-primary/5 px-4 py-3.5 sm:px-5 ${className}`}
-    >
-      <div className="flex items-start gap-3 flex-1 min-w-0">
-        <span className="size-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-          <Icon name="visibility" size={20} weight="duotone" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-foreground">{t.guestPreviewTitle}</p>
-          <p className="text-sm text-muted-foreground leading-relaxed max-sm:line-clamp-2">{message}</p>
-        </div>
-      </div>
+    // Right padding keeps the buttons clear of the floating chat button.
+    <section className={`w-full flex items-center gap-3 rounded-2xl border border-primary/25 bg-primary/5 pl-4 pr-20 py-2 min-h-12 ${className}`}>
+      <p className="flex-1 min-w-0 text-sm text-muted-foreground max-sm:line-clamp-2">{message}</p>
       <button
         type="button"
         onClick={promptSignup}
-        className="shrink-0 self-stretch sm:self-auto bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold px-4 min-h-10 py-2 rounded-xl transition-colors"
+        className="shrink-0 border border-primary/40 text-primary hover:bg-primary/10 text-sm font-bold px-3.5 min-h-10 rounded-xl transition-colors cursor-pointer"
       >
         {t.createAccount}
+      </button>
+      <button
+        type="button"
+        onClick={close}
+        aria-label={language === 'en' ? 'Dismiss' : 'Cerrar'}
+        className="shrink-0 size-10 -mr-2 rounded-full text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
+      >
+        <span aria-hidden className="material-symbols-outlined text-xl">close</span>
       </button>
     </section>
   );

@@ -1,14 +1,20 @@
 'use client';
 
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo } from 'react';
 import programsData from '@/data/programsDataset.json';
 import { Icon } from '@/components/ui/Icon';
 import type { Exercise } from '@/types/exercises';
 import type { AddToRoutineRequest } from './AddToRoutineDialog';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { programExerciseDisplayName } from '@/data/exerciseNamesEs';
+import {
+  programDisplayName,
+  programDisplayDescription,
+  routineDisplayName,
+} from '@/data/programTranslations';
 import { AccountScope } from '@/components/AccountScope';
 import { userKey } from '@/lib/privacy/userStorage';
+import { useGuest } from '@/hooks/useGuest';
 const SESSION_NAME = 'routines_session';
 const PROGRAM_ICONS: Record<string, string> = {
   'home-abdomen': 'local_fire_department',
@@ -88,9 +94,11 @@ const toSavedExercise = (ex: ExerciseItem, lang: 'es' | 'en' = 'es'): Exercise =
   reps: ex.reps,
   restSeconds: ex.restSeconds,
 });
-const routineLabel = (routine: RoutineItem, all: RoutineItem[]) => {
-  const [head, ...rest] = routine.name.split(' - ');
-  const sharedHead = all.length > 1 && all.every((r) => r.name.split(' - ')[0] === head);
+const routineLabel = (routine: RoutineItem, all: RoutineItem[], lang: 'es' | 'en' = 'es') => {
+  const name = routineDisplayName(routine, lang);
+  const [head, ...rest] = name.split(' - ');
+  const allNames = all.map((r) => routineDisplayName(r, lang));
+  const sharedHead = allNames.length > 1 && allNames.every((n) => n.split(' - ')[0] === head);
   return sharedHead && rest.length ? rest.join(' - ') : head;
 };
 
@@ -279,9 +287,9 @@ const ExercisePreviewCard: React.FC<{ exercise: ExerciseItem; index: number; onO
       onPointerLeave={stop}
       onFocus={play}
       onBlur={stop}
-      className="w-full h-full text-left rounded-xl border border-border bg-background overflow-hidden flex flex-col max-sm:flex-row hover:border-primary/50 hover:shadow-sm transition-all cursor-pointer"
+      className="group w-full h-full text-left rounded-xl border border-border bg-background overflow-hidden flex flex-col max-sm:flex-row hover:border-primary/50 hover:shadow-sm transition-all cursor-pointer"
     >
-      <span className="relative block aspect-video max-sm:aspect-square max-sm:w-28 max-sm:shrink-0 bg-black">
+      <span className="relative block overflow-hidden aspect-[2/1] max-sm:aspect-square max-sm:w-28 max-sm:shrink-0 bg-black">
         {src && near ? (
           <video
             ref={videoRef}
@@ -292,7 +300,7 @@ const ExercisePreviewCard: React.FC<{ exercise: ExerciseItem; index: number; onO
             preload="metadata"
             onError={onError}
             aria-hidden
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
           <span className="absolute inset-0 garden-wash wash-leaf flex items-center justify-center text-primary">
@@ -304,14 +312,11 @@ const ExercisePreviewCard: React.FC<{ exercise: ExerciseItem; index: number; onO
           <span className="material-symbols-outlined text-lg">open_in_full</span>
         </span>
       </span>
-      <span className="p-3 flex flex-col gap-1.5 max-sm:flex-1 max-sm:min-w-0 max-sm:justify-center">
-        <span className="text-sm font-bold text-foreground leading-snug line-clamp-2 sm:min-h-[2.5rem]">{displayName}</span>
-        <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 tabular-nums">
-          <span className="text-sm font-bold text-primary">{exercise.sets} × {exercise.reps}</span>
-          <span className="inline-flex items-center gap-1 text-xs text-foreground/70">
-            <span aria-hidden className="material-symbols-outlined text-sm">hourglass_empty</span>
-            {isEn ? 'Rest' : 'Descanso'} {exercise.restSeconds}s
-          </span>
+      <span className="p-3 flex flex-col gap-1 max-sm:flex-1 max-sm:min-w-0 max-sm:justify-center">
+        <span className="text-sm font-bold text-foreground leading-snug line-clamp-2">{displayName}</span>
+        <span className="text-sm tabular-nums">
+          <span className="font-bold text-primary">{exercise.sets} × {exercise.reps}</span>
+          <span className="text-xs text-foreground/70"> · {isEn ? 'Rest' : 'Descanso'} {exercise.restSeconds}s</span>
         </span>
       </span>
     </button>
@@ -495,8 +500,11 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
   const isEn = language === 'en';
   const [activeCategory, setActiveCategory] = useState<'home' | 'gym'>('home');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('all');
-  const stripRef = useRef<HTMLOListElement>(null);
-  const scrollStrip = (dir: 1 | -1) => stripRef.current?.scrollBy({ left: dir * 440, behavior: 'smooth' });
+  // Below lg the program list and the program detail are separate screens.
+  const [mobileDetail, setMobileDetail] = useState(false);
+  const isGuest = !onLogWorkout;
+  const { promptSignup } = useGuest();
+  const [savePanelOpen, setSavePanelOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedProgramId, setSelectedProgramId] = useState<string>('home-abdomen');
   const [selectedRoutineIndex, setSelectedRoutineIndex] = useState<number>(0);
@@ -568,10 +576,14 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
     return currentProgramList.filter((p) => {
       const matchDiff = selectedDifficulty === 'all' || p.difficulty.toLowerCase() === selectedDifficulty.toLowerCase();
       const q = searchQuery.toLowerCase().trim();
-      const matchSearch = !q || p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q);
+      const name = programDisplayName(p, language).toLowerCase();
+      const desc = programDisplayDescription(p, language).toLowerCase();
+      const origName = p.name.toLowerCase();
+      const origDesc = p.description.toLowerCase();
+      const matchSearch = !q || name.includes(q) || desc.includes(q) || origName.includes(q) || origDesc.includes(q);
       return matchDiff && matchSearch;
     });
-  }, [currentProgramList, selectedDifficulty, searchQuery]);
+  }, [currentProgramList, selectedDifficulty, searchQuery, language]);
 
   // Selected program object
   const activeProgram = useMemo(() => {
@@ -606,15 +618,17 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
     const detail = rows
       .map((r) => `${r.reps ?? '–'}${r.weight != null ? ` × ${r.weight} kg` : ''}`)
       .join(' · ');
+    const programName = programDisplayName(activeProgram, language);
+    const label = routineLabel(activeRoutine, activeProgram.routines, language);
     const id = await onLogWorkout({
       exercise: name.slice(0, 80),
       sets: rows.length,
       weightKg: weights.length ? Math.max(...weights) : null,
       durationMinutes: null,
-      notes: `${detail} — ${activeProgram.name}, ${routineLabel(activeRoutine, activeProgram.routines)}`.slice(0, 300),
+      notes: `${detail} — ${programName}, ${label}`.slice(0, 300),
       source: 'program',
       refId: activeRoutine.id,
-      refName: `${activeProgram.name} · ${routineLabel(activeRoutine, activeProgram.routines)}`,
+      refName: `${programName} · ${label}`,
       sessionId: session.sessionId,
       setDetails: rows,
     });
@@ -643,7 +657,9 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
     setSavedKeys(new Set());
     setElapsed(0);
     setCurrentIdx(0);
-    setSession({ label: `${activeProgram.name}: ${routineLabel(activeRoutine, activeProgram.routines)}`, startedAt: Date.now(), sessionId: crypto.randomUUID() });
+    const pName = programDisplayName(activeProgram, language);
+    const rName = routineLabel(activeRoutine, activeProgram.routines, language);
+    setSession({ label: `${pName}: ${rName}`, startedAt: Date.now(), sessionId: crypto.randomUUID() });
     setPlayerOpen(true);
   };
   const savedInRoutine = activeRoutine ? activeRoutine.exercises.filter((ex, i) => savedKeys.has(exerciseKey(ex, i))).length : 0;
@@ -737,12 +753,16 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
                     </div>
   );
   return (
-    <div data-phase={phaseKey} className="w-full flex flex-col gap-6 max-sm:gap-0">
-      {/* ── TOOLBAR: mode, search, level ── */}
-      <div className="flex flex-wrap xl:flex-nowrap gap-2.5 xl:items-center max-sm:bg-card max-sm:border max-sm:border-b-0 max-sm:border-border max-sm:rounded-t-2xl max-sm:p-3 max-sm:pb-2.5">
-        <div className="contents">
-        {/* Home vs Gym: neutral segments, so pink stays reserved for the main action */}
-        <div role="group" aria-label={isEn ? 'Training location' : 'Lugar de entrenamiento'} className="flex bg-secondary/60 p-1 rounded-xl border border-border gap-0.5 sm:gap-1 shrink-0 max-sm:w-full">
+    <div data-phase={phaseKey} className="w-full flex flex-col gap-4">
+      {loggedMsg && (
+        <div className="p-3 bg-leaf/10 border border-leaf/30 text-leaf text-xs font-bold rounded-xl text-center">
+          {loggedMsg}
+        </div>
+      )}
+      <div className="grid gap-5 lg:gap-5 xl:gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+      {/* ── LEFT: filters + vertical program list with days as sub-items ── */}
+      <div className={`flex flex-col gap-3 lg:gap-4 ${mobileDetail ? 'max-lg:hidden' : ''}`}>
+        <div role="group" aria-label={isEn ? 'Training location' : 'Lugar de entrenamiento'} className="flex bg-secondary/60 p-1 rounded-xl border border-border gap-1">
           {([
             { id: 'home', label: isEn ? 'At home' : 'En casa', first: 'home-abdomen' },
             { id: 'gym', label: isEn ? 'Gym' : 'Gimnasio', first: 'gym-ppl' },
@@ -760,160 +780,136 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
                   setSelectedRoutineIndex(0);
                   setCurrentIdx(0);
                 }}
-                className={`max-sm:flex-1 flex items-center justify-center gap-1.5 px-2.5 sm:px-4 min-h-10 rounded-lg text-sm font-semibold transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+                className={`flex-1 flex items-center justify-center min-h-10 rounded-lg text-sm font-semibold transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
                   active ? 'bg-card text-foreground shadow-sm border border-border' : 'text-muted-foreground hover:text-foreground border border-transparent'
                 }`}
               >
-                {opt.id === 'home'
-                  ? <span aria-hidden className="material-symbols-outlined text-[18px] max-sm:!hidden">home</span>
-                  : <span className="inline-flex max-sm:hidden"><Icon name="barbell" size={18} weight="bold" /></span>}
                 {opt.label}
               </button>
             );
           })}
         </div>
-        <select
-          aria-label={isEn ? 'Level' : 'Nivel'}
-          value={selectedDifficulty}
-          onChange={(e) => setSelectedDifficulty(e.target.value)}
-          className="xl:hidden shrink-0 max-sm:w-[8.5rem] min-h-11 px-3 max-sm:px-2.5 bg-card border border-border rounded-xl text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-        >
-          {['all', 'principiante', 'intermedio', 'avanzado'].map((d) => {
-            const label = d === 'all'
-              ? (isEn ? 'All' : 'Todos')
-              : formatDifficulty(d, isEn);
-            const capLabel = label.charAt(0).toUpperCase() + label.slice(1);
-            return (
-              <option key={d} value={d}>
-                {(isEn ? 'Level: ' : 'Nivel: ') + capLabel}
-              </option>
-            );
-          })}
-        </select>
-        </div>
-        <div className="relative flex-1 min-w-[6rem]">
-          <span aria-hidden className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-[18px]">
-            search
-          </span>
-          <input
-            type="search"
-            aria-label={isEn ? 'Search programs' : 'Buscar programas'}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={isEn ? 'Search…' : 'Buscar…'}
-            className="w-full pl-10 pr-4 min-h-11 py-2 bg-card border border-border rounded-xl text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-          />
-        </div>
-        <div role="group" aria-label={isEn ? 'Level' : 'Nivel'} className="hidden xl:flex bg-secondary/60 p-1 rounded-xl border border-border gap-1 overflow-x-auto scrollbar-hide shrink-0">
-          {['all', 'principiante', 'intermedio', 'avanzado'].map((diff) => {
-            const active = selectedDifficulty === diff;
-            const label = diff === 'all' ? (isEn ? 'All' : 'Todos') : formatDifficulty(diff, isEn);
-            return (
-              <button
-                key={diff}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setSelectedDifficulty(diff)}
-                className={`flex-1 px-3 min-h-10 rounded-lg text-sm font-semibold transition-all whitespace-nowrap capitalize cursor-pointer ${
-                  active ? 'bg-card text-foreground shadow-sm border border-border' : 'text-muted-foreground hover:text-foreground border border-transparent'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      {loggedMsg && (
-        <div className="p-3 bg-leaf/10 border border-leaf/30 text-leaf text-xs font-bold rounded-xl text-center">
-          {loggedMsg}
-        </div>
-      )}
-
-      {/* ── PROGRAM STRIP + FULL-WIDTH DETAIL ── */}
-      <div className="flex flex-col gap-5 max-sm:gap-0">
-        <div className="flex flex-col gap-2 max-sm:bg-card max-sm:border max-sm:border-t-0 max-sm:border-border max-sm:rounded-b-2xl max-sm:p-3 max-sm:pt-0 max-sm:mb-3">
-          <div className="flex items-baseline justify-between gap-3 px-0.5">
-            <h2 className="text-sm font-bold text-foreground">{isEn ? 'Programs' : 'Programas'}</h2>
-            <span className="flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
-              <span className="md:hidden">{isEn ? 'Swipe for more' : 'Desliza para ver más'}</span>
-              <span className="hidden md:flex gap-2">
-                {([
-                  [isEn ? 'Previous programs' : 'Programas anteriores', 'chevron_left', -1],
-                  [isEn ? 'Next programs' : 'Programas siguientes', 'chevron_right', 1],
-                ] as const).map(([label, icon, dir]) => (
-                  <button key={icon} type="button" aria-label={label} onClick={() => scrollStrip(dir)} className="size-10 -my-2 rounded-full border border-border bg-card text-foreground flex items-center justify-center hover:border-primary/50 cursor-pointer">
-                    <span aria-hidden className="material-symbols-outlined text-xl">{icon}</span>
-                  </button>
-                ))}
-              </span>
-            </span>
-          </div>
-          {filteredPrograms.length === 0 ? (
-            <div className="bg-card rounded-xl p-8 text-center text-muted-foreground text-sm border border-border">
-              {isEn ? 'No programs found matching criteria.' : 'No se encontraron programas con ese criterio.'}
+        <div className="flex gap-2">
+          <select
+            aria-label={isEn ? 'Level' : 'Nivel'}
+            value={selectedDifficulty}
+            onChange={(e) => setSelectedDifficulty(e.target.value)}
+            className={`min-h-11 px-3 bg-card border border-border rounded-xl text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary ${currentProgramList.length > 8 ? 'w-[8.5rem] shrink-0' : 'w-full'}`}
+          >
+            {['all', 'principiante', 'intermedio', 'avanzado'].map((d) => {
+              const label = d === 'all' ? (isEn ? 'All' : 'Todos') : formatDifficulty(d, isEn);
+              const capLabel = label.charAt(0).toUpperCase() + label.slice(1);
+              return <option key={d} value={d}>{(isEn ? 'Level: ' : 'Nivel: ') + capLabel}</option>;
+            })}
+          </select>
+          {/* Search only earns its row once the list is long */}
+          {currentProgramList.length > 8 && (
+            <div className="relative min-w-0 flex-1">
+              <span aria-hidden className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-[18px]">search</span>
+              <input
+                type="search"
+                aria-label={isEn ? 'Search programs' : 'Buscar programas'}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={isEn ? 'Search…' : 'Buscar…'}
+                className="w-full pl-10 pr-4 min-h-11 py-2 bg-card border border-border rounded-xl text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              />
             </div>
-          ) : (
-            <ol ref={stripRef} className="flex gap-3 overflow-x-auto snap-x scroll-px-3 py-3 -my-1.5 px-3 scrollbar-hide">
-              {filteredPrograms.map((program) => {
-                const isSelected = activeProgram?.id === program.id;
-                const totalExercises = program.routines.reduce((sum, r) => sum + r.exercises.length, 0);
-                const diff = difficultyStyle(program.difficulty);
-                const formattedDiff = formatDifficulty(program.difficulty, isEn);
-                return (
-                  <li key={program.id} className="snap-start shrink-0 w-56 lg:w-60 first:ml-0.5">
-                    <button
-                      type="button"
-                      onClick={() => handleSelectProgram(program.id)}
-                      aria-pressed={isSelected}
-                      className={`w-full h-full text-left p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 cursor-pointer ${
-                        isSelected
-                          ? 'bg-card border-primary ring-1 ring-primary shadow-md'
-                          : 'bg-card max-sm:bg-background hover:bg-secondary/60 border-border'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <span aria-hidden className={`size-9 rounded-lg flex items-center justify-center shrink-0 ${diff.tile}`}>
-                          <span className="material-symbols-outlined text-xl">{programIcon(program.id)}</span>
-                        </span>
-                        <span className="font-bold text-sm text-foreground leading-snug line-clamp-2 text-balance">{program.name}</span>
-                      </span>
-                      <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
-                        <span className="whitespace-nowrap" title={isEn ? `${totalExercises} exercises · ${program.durationWeeks} weeks` : `${totalExercises} ejercicios · ${program.durationWeeks} semanas`}>
-                          {totalExercises} {isEn ? 'ex.' : 'ej.'} · {program.durationWeeks} {isEn ? 'wks' : 'sem'}
-                        </span>
-                        <span className={`font-semibold px-2 py-0.5 rounded-full capitalize ${diff.chip}`}>{formattedDiff}</span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
           )}
         </div>
-        {/* Selected program */}
-        <section aria-label={isEn ? 'Selected program' : 'Programa seleccionado'} className="bg-card rounded-3xl border border-border shadow-sm overflow-hidden">
-          {activeProgram && (
-            <div className="flex flex-col">
-              {/* Program Overview */}
-              <header className="flex items-start gap-3 sm:gap-4 p-4 sm:p-6 garden-wash wash-leaf border-b border-border">
-                <span aria-hidden className={`size-10 sm:size-14 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 ${difficultyStyle(activeProgram.difficulty).tile}`}>
-                  <span className="material-symbols-outlined text-2xl sm:text-3xl">{programIcon(activeProgram.id)}</span>
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-lg sm:text-2xl font-bold text-foreground text-balance leading-tight">{activeProgram.name}</h3>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2 sm:mt-2.5 text-xs sm:text-sm text-muted-foreground tabular-nums">
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-semibold capitalize ${difficultyStyle(activeProgram.difficulty).chip}`}>{formatDifficulty(activeProgram.difficulty, isEn)}</span>
-                    <span>{activeCategory === 'home' ? (isEn ? 'At home' : 'En casa') : (isEn ? 'Gym' : 'Gimnasio')} · {activeProgram.durationWeeks} {isEn ? 'weeks' : 'semanas'} · {activeProgram.routines.length} {activeProgram.routines.length === 1 ? (isEn ? 'routine' : 'rutina') : (isEn ? 'routines' : 'rutinas')}</span>
-                  </div>
-                  <p className="text-sm sm:text-base text-muted-foreground mt-2 sm:mt-3 text-pretty max-w-prose leading-relaxed max-sm:hidden">{activeProgram.description}</p>
-                </div>
-              </header>
+        {filteredPrograms.length === 0 ? (
+          <div className="bg-card rounded-xl p-8 text-center text-muted-foreground text-sm border border-border">
+            {isEn ? 'No programs found matching criteria.' : 'No se encontraron programas con ese criterio.'}
+          </div>
+        ) : (
+          <ol aria-label={isEn ? 'Programs' : 'Programas'} className="flex flex-col gap-2 lg:gap-2.5 lg:max-h-[40rem] overflow-y-auto -m-1 p-1">
+            {filteredPrograms.map((program) => {
+              const isSelected = activeProgram?.id === program.id;
+              const diff = difficultyStyle(program.difficulty);
+              return (
+                <li key={program.id}>
+                  <button
+                    type="button"
+                    onClick={() => { handleSelectProgram(program.id); setMobileDetail(true); }}
+                    aria-pressed={isSelected}
+                    className={`w-full text-left p-3 lg:p-3.5 rounded-xl border transition-all flex items-center gap-3 lg:gap-3.5 cursor-pointer ${
+                      isSelected ? 'bg-card border-primary ring-1 ring-primary shadow-md' : 'bg-card hover:bg-secondary/60 border-border'
+                    }`}
+                  >
+                    <span aria-hidden className={`size-10 rounded-lg flex items-center justify-center shrink-0 ${diff.tile}`}>
+                      <span className="material-symbols-outlined text-xl">{programIcon(program.id)}</span>
+                    </span>
+                    <span className="min-w-0 flex-1 flex flex-col gap-1">
+                      <span className="font-bold text-sm text-foreground leading-snug line-clamp-2">{programDisplayName(program, language)}</span>
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
+                        <span className="capitalize">{formatDifficulty(program.difficulty, isEn)}</span>
+                        <span aria-hidden>·</span>
+                        <span className="whitespace-nowrap">{program.durationWeeks} {isEn ? 'wks' : 'sem'}</span>
+                      </span>
+                    </span>
+                    <span aria-hidden className="material-symbols-outlined text-xl text-muted-foreground lg:hidden">chevron_right</span>
+                  </button>
+                  {isSelected && program.routines.length > 1 && (
+                    <ul aria-label={isEn ? 'Program days' : 'Días del programa'} className="max-lg:hidden mt-1.5 mb-2 ml-7 pl-3 border-l border-border flex flex-col gap-1">
+                      {program.routines.map((rot, idx) => {
+                        const active = selectedRoutineIndex === idx;
+                        return (
+                          <li key={rot.id}>
+                            <button
+                              type="button"
+                              aria-current={active ? 'true' : undefined}
+                              disabled={!!session && !active}
+                              title={routineDisplayName(rot, language)}
+                              onClick={() => { setSelectedRoutineIndex(idx); setCurrentIdx(0); }}
+                              className={`w-full min-h-10 px-2.5 rounded-lg flex items-center gap-2 text-left text-sm transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+                                active ? 'bg-primary/10 text-foreground font-bold' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60 font-medium'
+                              }`}
+                            >
+                              <span aria-hidden className={`size-2 rounded-full shrink-0 ${active ? 'bg-primary' : 'border border-muted-foreground/60'}`} />
+                              <span className="min-w-0 flex-1 truncate">{isEn ? 'Day' : 'Día'} {idx + 1} · {routineLabel(rot, program.routines, language)}</span>
+                              <span className="text-xs tabular-nums text-muted-foreground shrink-0">{rot.estimatedMinutes || 30} min</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
 
-              <div className="flex flex-col gap-4 sm:gap-5 p-3 sm:p-6">
-              {/* Routine days: a real tab list with distinguishable names */}
+      {/* ── RIGHT: selected program and routine ── */}
+      <section aria-label={isEn ? 'Selected program' : 'Programa seleccionado'} className={`bg-card rounded-3xl border border-border shadow-sm overflow-hidden min-w-0 ${mobileDetail ? '' : 'max-lg:hidden'}`}>
+        {activeProgram && (
+          <div className="flex flex-col">
+            <header className="flex flex-col gap-1.5 px-4 py-3 sm:px-6 xl:px-8 xl:py-6 border-b border-border">
+              <button
+                type="button"
+                onClick={() => setMobileDetail(false)}
+                disabled={!!session}
+                className="lg:hidden self-start -ml-2 mb-1 min-h-10 px-2 inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground cursor-pointer disabled:opacity-60"
+              >
+                <span aria-hidden className="material-symbols-outlined text-xl">arrow_back</span>
+                {isEn ? 'All programs' : 'Todos los programas'}
+              </button>
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
+                <span aria-hidden className={`size-9 xl:size-11 rounded-lg flex items-center justify-center shrink-0 ${difficultyStyle(activeProgram.difficulty).tile}`}>
+                  <span className="material-symbols-outlined text-xl">{programIcon(activeProgram.id)}</span>
+                </span>
+                <h3 className="text-lg sm:text-xl font-bold text-foreground text-balance leading-tight">{programDisplayName(activeProgram, language)}</h3>
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${difficultyStyle(activeProgram.difficulty).chip}`}>{formatDifficulty(activeProgram.difficulty, isEn)}</span>
+                <span className="text-xs sm:text-sm text-muted-foreground tabular-nums">{activeProgram.durationWeeks} {isEn ? 'wks' : 'sem'} · {activeProgram.routines.length} {activeProgram.routines.length === 1 ? (isEn ? 'routine' : 'rutina') : (isEn ? 'routines' : 'rutinas')}</span>
+              </div>
+              <p title={programDisplayDescription(activeProgram, language)} className="text-sm text-muted-foreground truncate">{programDisplayDescription(activeProgram, language)}</p>
+            </header>
+
+            <div className="grid gap-5 p-3 sm:p-5 xl:p-8">
+              {/* Below lg the days are pills here; from lg they live under the program in the left list */}
               {activeProgram.routines.length > 1 && (
-                <div role="tablist" aria-label={isEn ? 'Program routines' : 'Rutinas del programa'} className="grid grid-flow-col auto-cols-[minmax(max-content,1fr)] gap-2 sm:gap-1.5 overflow-x-auto snap-x scrollbar-hide -mx-1 px-1 sm:-mb-2">
+                <div role="tablist" aria-label={isEn ? 'Program routines' : 'Rutinas del programa'} className="lg:hidden flex gap-1.5 overflow-x-auto scrollbar-hide -mx-1 px-1">
                   {activeProgram.routines.map((rot, idx) => {
                     const active = selectedRoutineIndex === idx;
                     return (
@@ -923,81 +919,73 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
                         role="tab"
                         aria-selected={active}
                         disabled={!!session && !active}
-                        title={rot.name}
+                        title={routineDisplayName(rot, language)}
                         onClick={() => { setSelectedRoutineIndex(idx); setCurrentIdx(0); }}
-                        className={`snap-start min-w-[6.5rem] sm:min-w-28 flex flex-col items-start px-3 sm:px-4 py-2 min-h-12 rounded-xl text-left border transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
-                          active
-                            ? 'bg-primary/10 border-primary/50 text-foreground'
-                            : 'bg-secondary/50 border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary'
+                        className={`shrink-0 min-h-10 px-3.5 rounded-full text-sm font-semibold whitespace-nowrap border transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+                          active ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border text-muted-foreground hover:text-foreground'
                         }`}
                       >
-                        <span className={`text-xs font-bold tabular-nums ${active ? 'text-primary' : ''}`}>{isEn ? 'Day' : 'Día'} {idx + 1}</span>
-                        <span className="text-sm font-semibold whitespace-nowrap">{routineLabel(rot, activeProgram.routines)}</span>
+                        {isEn ? 'Day' : 'Día'} {idx + 1}
                       </button>
                     );
                   })}
                 </div>
               )}
-
-              {/* Routine summary, start button and session bar */}
               {activeRoutine && (
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 rounded-2xl bg-secondary/40 border border-border/60 p-3.5 sm:p-4">
+                <div className="flex flex-col gap-5 xl:gap-7 min-w-0">
+                  <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 xl:gap-6">
                     <div className="min-w-0">
-                      <h4 className="font-bold text-foreground text-base sm:text-lg leading-snug text-balance">{activeRoutine.name}</h4>
-                      {activeRoutine.description && (
-                        <p className="text-sm text-muted-foreground mt-0.5 text-pretty max-sm:line-clamp-2">{activeRoutine.description}</p>
-                      )}
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-2.5 sm:mt-3 text-[13px] sm:text-sm font-semibold tabular-nums">
-                        <span className="inline-flex items-center gap-1 text-muted-foreground">
-                          <span aria-hidden className="material-symbols-outlined text-base text-primary">timer</span>
-                          ~{activeRoutine.estimatedMinutes || 30} min
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-muted-foreground mr-1">
-                          <span aria-hidden className="material-symbols-outlined text-base text-primary">format_list_numbered</span>
-                          {activeRoutine.exercises.length} {isEn ? 'exercises' : 'ejercicios'}
-                        </span>
+                      <h4 className="font-bold text-foreground text-base sm:text-lg leading-snug text-balance">{routineDisplayName(activeRoutine, language)}</h4>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] font-semibold text-muted-foreground tabular-nums">
+                        <span>~{activeRoutine.estimatedMinutes || 30} min · {activeRoutine.exercises.length} {isEn ? 'exercises' : 'ejercicios'}</span>
                         {musclesI18n(activeRoutine.targetMuscles, isEn).map((m) => (
-                          <span key={m} className="max-sm:hidden px-2.5 py-1 rounded-full bg-leaf-soft text-leaf text-xs">{m}</span>
+                          <span key={m} className="max-sm:hidden px-2.5 py-0.5 rounded-full bg-leaf-soft text-leaf text-xs">{m}</span>
                         ))}
                       </div>
                     </div>
-                    <div className="flex flex-row md:flex-wrap gap-2 xl:shrink-0 max-md:sticky max-md:bottom-20 max-md:z-10 max-md:-mx-1 max-md:p-1 max-md:rounded-2xl max-md:bg-background/90 max-md:backdrop-blur-md">
+                    <div className="flex flex-row gap-2 shrink-0 max-md:sticky max-md:bottom-20 max-md:z-10 max-md:-mx-1 max-md:p-1 max-md:rounded-2xl max-md:bg-background/90 max-md:backdrop-blur-md">
                       {onAddToRoutine && (
-                        <button
-                          type="button"
-                          onClick={() => onAddToRoutine({
-                            label: activeRoutine.name,
-                            suggestedName: `${activeProgram.name}: ${routineLabel(activeRoutine, activeProgram.routines)}`,
-                            exercises: activeRoutine.exercises.map((e) => toSavedExercise(e, language)),
-                          })}
-                          aria-label={isEn ? 'Save to my routines' : 'Guardar en mis rutinas'}
-                          className="min-h-12 px-4 max-md:shrink-0 rounded-xl border border-border bg-card text-foreground text-sm font-semibold flex items-center justify-center gap-2 hover:border-primary/50 transition-colors cursor-pointer"
-                        >
-                          <span aria-hidden className="material-symbols-outlined text-xl">playlist_add</span>
-                          <span className="max-md:hidden whitespace-nowrap">{isEn ? 'Save to my routines' : 'Guardar en mis rutinas'}</span>
-                        </button>
+                        <div className="relative" onKeyDown={(e) => { if (e.key === 'Escape') setSavePanelOpen(false); }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isGuest) { setSavePanelOpen((o) => !o); return; }
+                              onAddToRoutine({
+                                label: routineDisplayName(activeRoutine, language),
+                                suggestedName: `${programDisplayName(activeProgram, language)}: ${routineLabel(activeRoutine, activeProgram.routines, language)}`,
+                                exercises: activeRoutine.exercises.map((e) => toSavedExercise(e, language)),
+                              });
+                            }}
+                            aria-label={isEn ? 'Save to my routines' : 'Guardar en mis rutinas'}
+                            aria-expanded={isGuest ? savePanelOpen : undefined}
+                            title={isEn ? 'Save' : 'Guardar'}
+                            className="size-11 rounded-xl border border-border bg-card text-foreground flex items-center justify-center hover:border-primary/50 transition-colors cursor-pointer"
+                          >
+                            <span aria-hidden className="material-symbols-outlined text-xl">bookmark_add</span>
+                          </button>
+                          {isGuest && savePanelOpen && (
+                            <div role="dialog" aria-label={isEn ? 'Save routine' : 'Guardar rutina'} className="absolute right-0 top-full mt-2 z-30 w-64 max-md:bottom-full max-md:top-auto max-md:mb-2 max-md:mt-0 rounded-xl border border-border bg-card p-3.5 shadow-lg flex flex-col gap-3">
+                              <p className="text-sm text-foreground text-pretty">{isEn ? 'Create a free account to save this routine.' : 'Crea una cuenta gratis para guardar esta rutina.'}</p>
+                              <button type="button" onClick={() => { setSavePanelOpen(false); promptSignup(); }} className="min-h-10 rounded-lg border border-primary/40 bg-primary/10 text-primary text-sm font-bold cursor-pointer hover:bg-primary/15">
+                                {isEn ? 'Create account' : 'Crear cuenta'}
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       )}
                       <button
                         type="button"
                         onClick={session ? () => setPlayerOpen(true) : startSession}
-                        className="max-md:flex-1 max-md:min-w-0 min-h-12 px-4 sm:px-6 rounded-xl bg-primary text-primary-foreground text-sm font-bold flex items-center justify-center gap-2 shadow-md hover:bg-primary/90 hover:shadow-lg transition-all cursor-pointer"
+                        title={isEn ? 'Step-by-step guide' : 'Guía paso a paso'}
+                        className="max-md:flex-1 max-md:min-w-0 min-h-11 px-4 sm:px-5 rounded-xl bg-primary text-primary-foreground text-sm font-bold flex items-center justify-center gap-2 shadow-md hover:bg-primary/90 hover:shadow-lg transition-all cursor-pointer"
                       >
                         <span aria-hidden className="material-symbols-outlined text-xl">{session ? 'resume' : 'play_arrow'}</span>
-                        <span className="whitespace-nowrap truncate">{session ? (isEn ? 'Back to session' : 'Volver a la sesión') : onLogWorkout ? (isEn ? 'Start routine' : 'Comenzar rutina') : (<><span className="min-[400px]:hidden">{isEn ? 'Guide' : 'Ver guía'}</span><span className="max-[399px]:hidden">{isEn ? 'Step-by-step guide' : 'Ver guía paso a paso'}</span></>)}</span>
+                        <span className="whitespace-nowrap truncate">{session ? (isEn ? 'Back to session' : 'Volver a la sesión') : (isEn ? 'Start routine' : 'Empezar rutina')}</span>
                       </button>
                     </div>
                   </div>
-                </div>
-              )}
-              {/* Preview of the routine. Training itself happens in the full-screen player below. */}
-              {activeRoutine && (
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <h4 className="text-base font-bold text-foreground">{isEn ? 'Routine exercises' : 'Ejercicios de la rutina'}</h4>
-                    <p className="text-xs text-foreground/70">{isEn ? 'Tap an exercise to view demonstration.' : 'Toca un ejercicio para ver la demostración.'}</p>
-                  </div>
-                  <ol className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3">
+                  <h4 className="-mb-2 xl:-mb-3 text-base font-bold text-foreground">{isEn ? 'Routine exercises' : 'Ejercicios de la rutina'}</h4>
+                  <ol className="grid grid-cols-1 sm:grid-cols-2 min-[1400px]:grid-cols-4 gap-3 xl:gap-4">
                     {activeRoutine.exercises.map((ex, idx) => (
                       <li key={ex.id || idx}>
                         <ExercisePreviewCard exercise={ex} index={idx} onOpen={() => setVideoModalExercise(ex)} />
@@ -1006,10 +994,10 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
                   </ol>
                 </div>
               )}
-              </div>
             </div>
-          )}
-        </section>
+          </div>
+        )}
+      </section>
       </div>
 
       {/* ── WORKOUT PLAYER: training happens on its own screen, away from the catalog ── */}
