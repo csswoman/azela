@@ -22,7 +22,6 @@ const COPY = {
         empty: 'Aún no hay nada planeado para hoy.',
         emptyCta: 'Planear mi día',
         guestEmpty: 'Planea comidas y entrenos según tu fase, un día a la vez.',
-        guestCta: 'Crear cuenta para planear',
         example: 'Así se vería un día',
         exampleWorkouts: 'Entrenos para elegir',
         slotHint: 'Sin plan',
@@ -37,7 +36,6 @@ const COPY = {
         empty: 'Nothing planned for today yet.',
         emptyCta: 'Plan my day',
         guestEmpty: 'Plan meals and workouts around your phase, one day at a time.',
-        guestCta: 'Create account to plan',
         example: 'What a day could look like',
         exampleWorkouts: 'Workouts to pick from',
         slotHint: 'Not planned',
@@ -213,21 +211,12 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
 
     // No plan yet (guests and new accounts): a sample day (catalog recipes) so the card shows what the planner gives them.
     if (!workout && meals.length === 0) {
-        const open = () => (isGuest ? promptSignup() : router.push('/planner'));
         const tags = { breakfast: 'Desayuno', lunch: 'Almuerzo', snack: 'Snack', dinner: 'Cena' } as const;
         const sample = MEAL_SLOTS.map((slot) => ({ slot, recipe: CATALOG_RECIPES.find((r) => r.imageUrl && r.tags.includes(tags[slot])) }));
         const sampleRoutines = PROGRAMS.filter((p) => p.category === 'home').slice(0, 5);
         return (
             <div className={embedded ? 'flex flex-col gap-4' : 'bg-card rounded-3xl border border-border shadow-sm p-5 sm:p-6 flex flex-col gap-4'}>
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                    <p className="text-sm text-muted-foreground">{isGuest ? copy.guestEmpty : copy.empty}</p>
-                    <button
-                        onClick={open}
-                        className="shrink-0 inline-flex items-center gap-1 px-3.5 min-h-10 rounded-full text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer"
-                    >
-                        <Icon name="add" size={14} />{isGuest ? copy.guestCta : copy.emptyCta}
-                    </button>
-                </div>
+                <p className="text-sm text-muted-foreground">{isGuest ? copy.guestEmpty : copy.empty}</p>
                 <div className="flex flex-col gap-2 opacity-90" aria-label={copy.example}>
                     <p className="text-sm font-medium text-muted-foreground">{copy.example}</p>
                     <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:overflow-visible sm:grid sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 sm:gap-x-3 sm:gap-y-4">

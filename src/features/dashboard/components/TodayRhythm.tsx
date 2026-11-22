@@ -8,12 +8,13 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { TodayTabs } from './DashboardGroups';
 import { DailyGuide, PhaseSubtitle } from './DailyGuide';
 import { CycleStatsCard } from './CycleStatsCard';
+import { useGuest } from '@/hooks/useGuest';
 import { useTodayCheckin } from '@/hooks/useTodayCheckin';
 import type { CycleOverview } from '@/hooks/useCycleOverview';
 
 const COPY = {
-    es: { planTitle: 'Tu plan de hoy', planLink: 'Ver plan semanal', planSub: 'Tus comidas y entrenamiento de hoy.', title: 'Ritmo de hoy', subtitle: 'Tu guía, tu plan y tus pendientes de hoy.' },
-    en: { planTitle: "Today's plan", planLink: 'Open planner', planSub: 'Your meals and workout for today.', title: "Today's rhythm", subtitle: 'Your guide, plan and to-dos for today.' },
+    es: { planTitle: 'Tu plan de hoy', planLink: 'Ver plan semanal', signup: 'Crear cuenta', planSub: 'Tus comidas y entrenamiento de hoy.', title: 'Ritmo de hoy', subtitle: 'Tu guía, tu plan y tus pendientes de hoy.' },
+    en: { planTitle: "Today's plan", planLink: 'Open planner', signup: 'Create account', planSub: 'Your meals and workout for today.', title: "Today's rhythm", subtitle: 'Your guide, plan and to-dos for today.' },
 };
 
 /**
@@ -26,6 +27,7 @@ export const TodayRhythm: React.FC<{ overview: CycleOverview }> = ({ overview })
     const lang = language === 'es' ? 'es' : 'en';
     const copy = COPY[lang];
     const checkin = useTodayCheckin();
+    const { isGuest, promptSignup } = useGuest();
 
     return (
         <section
@@ -39,13 +41,17 @@ export const TodayRhythm: React.FC<{ overview: CycleOverview }> = ({ overview })
                     <TodayTabs
                         header={(id) => (
                             <div className="flex flex-col gap-0.5 min-w-0">
-                                <div className="flex items-baseline gap-x-4 gap-y-0 flex-wrap">
+                                <div className="flex items-center justify-between gap-x-4 gap-y-1">
                                     <h2 id="today-rhythm-title" className="text-foreground text-lg sm:text-xl font-semibold tracking-tight">{id === 'plan' ? copy.planTitle : copy.title}</h2>
-                                    {id === 'plan' && (
-                                        <Link href="/planner" className="text-blossom text-sm font-semibold inline-flex items-center gap-1 py-2.5 -my-2.5 sm:py-0 sm:my-0 hover:text-blossom/80 transition-colors">
+                                    {id === 'plan' && (isGuest ? (
+                                        <button type="button" onClick={promptSignup} className="shrink-0 px-3.5 min-h-10 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors cursor-pointer">
+                                            {copy.signup}
+                                        </button>
+                                    ) : (
+                                        <Link href="/planner" className="shrink-0 text-blossom text-sm font-semibold inline-flex items-center gap-1 py-2.5 -my-2.5 sm:py-0 sm:my-0 hover:text-blossom/80 transition-colors">
                                             {copy.planLink}<Icon name="arrow_forward" size={14} />
                                         </Link>
-                                    )}
+                                    ))}
                                 </div>
                                 {id === 'plan' && !overview.paused
                                     ? <PhaseSubtitle overview={overview} lang={lang} fallback={copy.planSub} />
