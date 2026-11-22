@@ -91,7 +91,7 @@ export const TrackingCard: React.FC = () => {
         <section aria-labelledby="tracking-title" className="bg-card rounded-2xl sm:rounded-3xl border border-border shadow-sm p-4 sm:p-5 flex flex-col gap-3">
             <DashTabs
                 label={c.trackTitle}
-                storageKey="dash-tab-tracking"
+                storageKey="dash-tab-tracking" stretch
                 header={(id) => <h2 id="tracking-title" className="text-foreground text-lg sm:text-xl font-semibold tracking-tight">{c.titles[id] ?? c.trackTitle}</h2>}
                 tabs={[
                     { id: 'habits', label: c.habits, badge: shown.length ? `${done}/${shown.length}` : undefined, content: <HabitsProgress embedded /> },
@@ -117,7 +117,7 @@ export const InsightsCard: React.FC<{ overview: CycleOverview; showCycle: boolea
     if (tabs.length === 0) return null;
     return (
         <section className="bg-card rounded-2xl sm:rounded-3xl border border-border shadow-sm p-4 sm:p-6">
-            {tabs.length === 1 ? tabs[0].content : <DashTabs tabs={tabs} label={c.cycle} storageKey="dash-tab-insights" />}
+            {tabs.length === 1 ? tabs[0].content : <DashTabs tabs={tabs} label={c.cycle} storageKey="dash-tab-insights" stretch />}
         </section>
     );
 };
