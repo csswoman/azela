@@ -28,11 +28,11 @@ export const CycleHero: React.FC<{ overview: CycleOverview }> = ({ overview }) =
             <div data-phase="follicular" className="phase-wash relative isolate overflow-hidden rounded-2xl sm:rounded-3xl border border-border/80 shadow-sm p-5 sm:p-8 flex flex-col gap-4 sm:gap-5">
                 <CardFlowers variant="hero" />
                 <GrowingBloom className="absolute -bottom-1 right-0 sm:right-4 h-32 sm:h-44 w-auto" />
-                <div className="relative flex flex-col gap-1 sm:pr-32">
+                <div className="relative flex flex-col gap-1">
                     <h2 className="text-foreground text-2xl sm:text-3xl font-semibold tracking-tight text-balance">
                         {isGuest ? (es ? 'Tu ciclo, explicado día a día' : 'Your cycle, explained day by day') : text.noDataTitle}
                     </h2>
-                    <p className="text-muted-foreground text-sm sm:text-base mt-1 max-w-xl">
+                    <p className="text-muted-foreground text-sm sm:text-base mt-1 max-w-xl sm:pr-28">
                         {isGuest
                             ? (es ? 'Crea una cuenta gratis para guardar tus reglas y ver tus predicciones.' : 'Create a free account to save your periods and see your predictions.')
                             : text.noDataBody}
