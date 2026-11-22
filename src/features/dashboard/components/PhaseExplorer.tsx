@@ -1,17 +1,15 @@
 'use client';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useGuest } from '@/hooks/useGuest';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
 import { Bloom } from '@/components/ui/Bloom';
 import { CardFlowers } from '@/components/ui/CardFlowers';
-import { computeCycleInfo } from '@/hooks/useCycleInfo';
-import { toISODate } from '@/lib/cycle/cycleEngine';
-import { CyclePhase, type CycleConfig } from '@/types';
+import { CyclePhase } from '@/types';
 import type { OnboardingAnswers } from '@/features/setup/onboarding';
 import { PhaseRecommendations } from './PhaseRecommendations';
 import { dashboardText, phaseKey } from '../dashboardText';
-
-const PREVIEW_KEY = 'cs_dashboard_preview_period';
 
 /** Reference ranges for a 28-day cycle, only to orient someone with no data yet. */
 const PHASES = [
@@ -27,32 +25,24 @@ const COPY = {
         subtitle: 'Toca una fase para ver cómo cambian tu energía, el movimiento y la comida. Rangos de referencia para un ciclo de 28 días.',
         days: (a: number, b: number) => `Días ${a}–${b}`,
         energy: 'Energía',
-        tryTitle: '¿Cuándo empezó tu última regla?',
-        tryBody: 'Te mostramos en qué fase estarías hoy. Es solo una vista previa: no se guarda.',
-        youAre: (day: number, phase: string) => `Hoy estarías en el día ${day}, fase ${phase}.`,
-        clear: 'Borrar',
+        stripTitle: 'Un ciclo de 28 días',
+        stripDay: (a: number, b: number) => `Estás viendo los días ${a} a ${b}.`,
+        stripBody: 'Con la fecha de tu última regla, esta línea se ajusta a tu ciclo real: verías en qué día vas, tu ovulación y tu próxima regla.',
+        cta: 'Registrar mi última regla',
+        ctaGuest: 'Crear cuenta gratis',
     },
     en: {
         title: 'Get to know your cycle phases',
         subtitle: 'Tap a phase to see how energy, movement and food change. Reference ranges for a 28-day cycle.',
         days: (a: number, b: number) => `Days ${a}–${b}`,
         energy: 'Energy',
-        tryTitle: 'When did your last period start?',
-        tryBody: 'We will show which phase you would be in today. It is only a preview: nothing is saved.',
-        youAre: (day: number, phase: string) => `Today you would be on day ${day}, ${phase} phase.`,
-        clear: 'Clear',
+        stripTitle: 'A 28-day cycle',
+        stripDay: (a: number, b: number) => `You are looking at days ${a} to ${b}.`,
+        stripBody: 'With your last period date, this line adjusts to your real cycle: you would see which day you are on, your ovulation and your next period.',
+        cta: 'Log my last period',
+        ctaGuest: 'Create free account',
     },
 };
-
-function readPreview(): string {
-    try { return window.localStorage.getItem(PREVIEW_KEY) ?? ''; } catch { return ''; }
-}
-function writePreview(v: string) {
-    try {
-        if (v) window.localStorage.setItem(PREVIEW_KEY, v);
-        else window.localStorage.removeItem(PREVIEW_KEY);
-    } catch { /* storage blocked */ }
-}
 
 /**
  * Shown while there is no period history (guests and new accounts): an interactive
@@ -65,29 +55,11 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers }> = ({ answer
     const text = dashboardText[lang];
     const copy = COPY[lang];
     const [selected, setSelected] = useState<CyclePhase>(CyclePhase.FOLLICULAR);
-    const [lastStart, setLastStart] = useState('');
-    const today = toISODate(new Date());
-
-    useEffect(() => { setLastStart(readPreview()); }, []);
-
-    const preview = useMemo(() => {
-        if (!lastStart || lastStart > today) return null;
-        const cfg: CycleConfig = {
-            id: '', user_id: '', cycle_length: 28, last_period_start: lastStart,
-            workout_prefs: [], dietary_prefs: [], archetype: null, created_at: '', updated_at: '',
-        };
-        return computeCycleInfo(cfg, []);
-    }, [lastStart, today]);
-
-    // A preview inside one typical cycle picks its phase; a stale date would only show "late".
-    useEffect(() => {
-        if (preview && preview.cycleDay <= preview.cycleLength) setSelected(preview.phase);
-    }, [preview]);
-
+    const router = useRouter();
+    const { isGuest, promptSignup } = useGuest();
     const current = PHASES.find((p) => p.phase === selected) ?? PHASES[1];
     const phaseCopy = text.phases[phaseKey(selected)];
 
-    const onDate = (v: string) => { setLastStart(v); writePreview(v); };
 
     return (
         <section aria-labelledby="phase-explorer-title" className="flex flex-col gap-4">
@@ -144,35 +116,28 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers }> = ({ answer
                         </div>
                     </div>
 
-                    {/* Unsaved preview: a date gives a phase today, nothing is stored server side. */}
-                    <div className="rounded-2xl bg-secondary/40 p-4 flex flex-col gap-2">
+                    {/* What an account adds: the same 28 days, placed on her real dates. */}
+                    <div className="rounded-2xl bg-secondary/40 p-4 flex flex-col gap-3">
                         <div className="flex items-center gap-2">
                             <Icon name="calendar_today" size={18} className="text-blossom" />
-                            <p className="text-sm font-semibold text-foreground">{copy.tryTitle}</p>
+                            <p className="text-sm font-semibold text-foreground">{copy.stripTitle}</p>
                         </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed">{copy.tryBody}</p>
-                        <div className="flex items-center gap-2">
-                            <input
-                                type="date"
-                                value={lastStart}
-                                max={today}
-                                onChange={(e) => onDate(e.target.value)}
-                                aria-label={copy.tryTitle}
-                                className="flex-1 min-w-0 h-11 rounded-xl border border-border bg-card px-3 text-sm text-foreground"
-                            />
-                            {lastStart && (
-                                <button type="button" onClick={() => onDate('')} className="shrink-0 px-3 h-11 rounded-xl text-sm font-semibold text-muted-foreground hover:text-foreground cursor-pointer">
-                                    {copy.clear}
-                                </button>
-                            )}
+                        <div className="flex gap-0.5" aria-hidden="true">
+                            {Array.from({ length: 28 }, (_, i) => {
+                                const day = i + 1;
+                                const p = PHASES.find((x) => day >= x.days[0] && day <= x.days[1]) ?? PHASES[3];
+                                return <span key={day} data-phase={p.tone} className={`h-7 flex-1 rounded-sm bg-phase transition-opacity duration-300 ${p.phase === selected ? 'opacity-100' : 'opacity-25'}`} />;
+                            })}
                         </div>
-                        {preview && (
-                            <p className="text-sm font-semibold text-foreground" aria-live="polite">
-                                {preview.cycleDay > preview.cycleLength
-                                    ? text.overdueDay(preview.cycleDay)
-                                    : copy.youAre(preview.cycleDay, text.phases[phaseKey(preview.phase)].name)}
-                            </p>
-                        )}
+                        <p className="text-sm font-semibold text-foreground">{copy.stripDay(current.days[0], current.days[1])}</p>
+                        <p className="text-sm text-muted-foreground leading-relaxed text-pretty">{copy.stripBody}</p>
+                        <button
+                            type="button"
+                            onClick={() => (isGuest ? promptSignup() : router.push('/period-history'))}
+                            className="self-start px-4 min-h-11 sm:min-h-10 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
+                        >
+                            {isGuest ? copy.ctaGuest : copy.cta}
+                        </button>
                     </div>
                 </div>
             </div>
