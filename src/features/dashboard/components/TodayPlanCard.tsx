@@ -25,7 +25,6 @@ const COPY = {
         guestCta: 'Crear cuenta para planear',
         example: 'Así se vería un día',
         exampleWorkouts: 'Entrenos para elegir',
-        exercises: (n: number) => `${n} ejercicios`,
         slotHint: 'Sin plan',
         minutes: 'min',
         slots: { breakfast: 'Desayuno', lunch: 'Almuerzo', snack: 'Snack', dinner: 'Cena' },
@@ -41,7 +40,6 @@ const COPY = {
         guestCta: 'Create account to plan',
         example: 'What a day could look like',
         exampleWorkouts: 'Workouts to pick from',
-        exercises: (n: number) => `${n} exercises`,
         slotHint: 'Not planned',
         minutes: 'min',
         slots: { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snack', dinner: 'Dinner' },
@@ -103,7 +101,7 @@ interface MealTileProps {
     onToggle: () => void;
 }
 const MealTile: React.FC<MealTileProps> = ({ slotLabel, meal, image, onBroken, onToggle }) => (
-    <li className="min-w-0 flex flex-col gap-2 max-sm:w-[46%] max-sm:shrink-0 snap-start">
+    <li className="min-w-0 flex flex-col gap-2 max-sm:w-[34%] max-sm:shrink-0 snap-start">
         <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-muted">
             {image ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -218,8 +216,7 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
         const open = () => (isGuest ? promptSignup() : router.push('/planner'));
         const tags = { breakfast: 'Desayuno', lunch: 'Almuerzo', snack: 'Snack', dinner: 'Cena' } as const;
         const sample = MEAL_SLOTS.map((slot) => ({ slot, recipe: CATALOG_RECIPES.find((r) => r.imageUrl && r.tags.includes(tags[slot])) }));
-        const sampleRoutines = PROGRAMS.filter((p) => p.category === 'home' && p.routines[0]).slice(0, 5)
-            .map((p) => ({ id: p.id, name: p.name, minutes: p.routines[0].minutes, exerciseCount: p.routines[0].exerciseCount }));
+        const sampleRoutines = PROGRAMS.filter((p) => p.category === 'home').slice(0, 5);
         return (
             <div className={embedded ? 'flex flex-col gap-4' : 'bg-card rounded-3xl border border-border shadow-sm p-5 sm:p-6 flex flex-col gap-4'}>
                 <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -235,7 +232,7 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                     <p className="text-sm font-medium text-muted-foreground">{copy.example}</p>
                     <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:overflow-visible sm:grid sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 sm:gap-x-3 sm:gap-y-4">
                         {sample.map(({ slot, recipe }) => recipe && (
-                            <li key={slot} className="min-w-0 flex flex-col gap-2 max-sm:w-[46%] max-sm:shrink-0 snap-start">
+                            <li key={slot} className="min-w-0 flex flex-col gap-2 max-sm:w-[34%] max-sm:shrink-0 snap-start">
                                 <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-muted">
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
                                     <img src={recipe.imageUrl as string} alt="" loading="lazy" className="size-full object-cover" />
@@ -249,11 +246,10 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                     </ul>
                     <p className="text-sm font-medium text-muted-foreground pt-1">{copy.exampleWorkouts}</p>
                     <ul className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide">
-                        {sampleRoutines.map(({ id, name, minutes, exerciseCount }) => (
-                            <li key={id} className="w-40 shrink-0 snap-start rounded-xl bg-secondary/40 p-3 flex flex-col gap-1.5">
-                                <Icon name="fitness_center" size={18} weight="duotone" className="text-blossom" />
+                        {sampleRoutines.map(({ id, name }) => (
+                            <li key={id} className="shrink-0 snap-start max-w-44 rounded-xl bg-secondary/40 px-3 py-2 flex items-center gap-2">
+                                <Icon name="fitness_center" size={16} weight="duotone" className="text-blossom shrink-0" />
                                 <p className="text-sm font-medium text-foreground leading-snug line-clamp-2 text-pretty">{name}</p>
-                                <p className="text-sm text-muted-foreground">{minutes ? `${minutes} min · ` : ''}{copy.exercises(exerciseCount)}</p>
                             </li>
                         ))}
                     </ul>
