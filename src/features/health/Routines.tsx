@@ -13,6 +13,7 @@ import { FEELINGS } from './components/journal/shared';
 import WorkoutJournal from './components/journal/WorkoutJournal';
 import { computeStreak, dayTotals, lastSetsFor } from '@/lib/exercise/trainingStats';
 import WeeklyGoalCard from './components/WeeklyGoalCard';
+import { PHASE_WHY, COPY, pick } from './phaseTabCopy';
 import PhasePlaylists from './components/PhasePlaylists';
 import RoutineBuilder from './components/RoutineBuilder';
 import { ProgramsExplorer } from './components/ProgramsExplorer';
@@ -37,6 +38,8 @@ const PHASE_KEY_MAP: Record<string, string> = {
   Luteal: 'luteal',
 };
 
+// Intensity out of 5 per phase, shown as dots.
+const PHASE_INTENSITY_LEVEL: Record<string, number> = { menstrual: 2, follicular: 4, ovulation: 5, luteal: 3 };
 const PHASE_NAMES_ES: Record<string, string> = {
   menstrual: 'Fase Menstrual',
   follicular: 'Fase Folicular',
@@ -198,6 +201,8 @@ const Routines: React.FC = () => {
   const [onlyPhaseVideos, setOnlyPhaseVideos] = useState(false);
   const [videosShown, setVideosShown] = useState(VIDEOS_PAGE);
   const [showAllPhaseEx, setShowAllPhaseEx] = useState(false);
+  // Phase explored in the "Tu fase" tab; null means the user's own phase.
+  const [viewPhase, setViewPhase] = useState<string | null>(null);
   const [todayLogOpen, setTodayLogOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -211,6 +216,10 @@ const Routines: React.FC = () => {
   // the follicular phase as an example.
   const phaseKey = !isGuest && cycleInfo ? PHASE_KEY_MAP[cycleInfo.phase] || 'follicular' : 'follicular';
   const phaseName = isEs ? (PHASE_NAMES_ES[phaseKey] || 'Fase Folicular') : (PHASE_NAMES_EN[phaseKey] || 'Follicular Phase');
+  const viewKey = viewPhase ?? phaseKey;
+  const viewName = isEs ? (PHASE_NAMES_ES[viewKey] || phaseName) : (PHASE_NAMES_EN[viewKey] || phaseName);
+  const vg = PHASE_GUIDANCE[viewKey] || PHASE_GUIDANCE.follicular;
+  const viewGuidance = { title: isEs ? vg.title.es : vg.title.en, desc: isEs ? vg.desc.es : vg.desc.en, intensity: isEs ? vg.intensity.es : vg.intensity.en, focus: isEs ? vg.focus.es : vg.focus.en, icon: vg.icon };
   const g = PHASE_GUIDANCE[phaseKey] || PHASE_GUIDANCE.follicular;
   const guidance = {
     title: isEs ? g.title.es : g.title.en,
@@ -237,6 +246,8 @@ const Routines: React.FC = () => {
   // Saved routines carry a weekday (0 = Monday): the one for today is the real answer to "what do I do today".
   const todayWeekday = (new Date().getDay() + 6) % 7;
   const todayRoutine = userRoutines.find((r) => r.weekday === todayWeekday) ?? null;
+  const inRoutineIds = useMemo(() => new Set(userRoutines.flatMap((r) => r.exercises.map((e) => e.id))), [userRoutines]);
+  const phaseAddedCount = recommendedExercises.filter((e) => inRoutineIds.has(e.id)).length;
   const mainCtaTab: RoutineTab = todayRoutine ? 'builder' : 'phase';
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickMinutes, setQuickMinutes] = useState('');
@@ -279,7 +290,7 @@ const Routines: React.FC = () => {
     const loadData = async () => {
       try {
         setLoading(true);
-        const currentPhaseData = (phaseData as any)[phaseKey];
+        const currentPhaseData = (phaseData as any)[viewKey];
         if (currentPhaseData) {
           setRecommendedExercises(getExercisesByIds(currentPhaseData.exerciseIds));
         }
@@ -297,7 +308,7 @@ const Routines: React.FC = () => {
 
     if (!cycleLoading) loadData();
     fetchUserRoutines();
-  }, [cycleLoading, phaseKey, reloadKey]);
+  }, [cycleLoading, viewKey, reloadKey]);
 
   const fetchUserRoutines = async () => {
     try {
@@ -616,7 +627,7 @@ const Routines: React.FC = () => {
           </div>
         )}
         {/* Tab 0: Programas Casa & Gym */}
-        <div role="tabpanel" id="routines-panel-programs" aria-labelledby="routines-tab-programs" className={activeTab === 'programs' ? 'flex flex-col gap-6' : 'hidden'}>
+        <div role="tabpanel" id="routines-panel-programs" aria-labelledby="routines-tab-programs" className={activeTab === 'programs' ? 'flex flex-col gap-6 tab-panel-in' : 'hidden'}>
           <ProgramsExplorer
             onAddToRoutine={openAddToRoutine}
             phaseKey={phaseKey}
@@ -642,36 +653,92 @@ const Routines: React.FC = () => {
         </div>
 
         {/* Tab 1: Para tu Fase */}
-        <div role="tabpanel" id="routines-panel-phase" aria-labelledby="routines-tab-phase" className={activeTab === 'phase' ? 'flex flex-col gap-10' : 'hidden'}>
+        <div role="tabpanel" id="routines-panel-phase" aria-labelledby="routines-tab-phase" className={activeTab === 'phase' ? 'flex flex-col gap-10 tab-panel-in' : 'hidden'}>
           {/* Phase guidance (read-only: the phase comes from the cycle) */}
           {/* Members see this guidance inside the "Hoy" card at the top */}
-          {!paused && isGuest && (
-            <div data-phase={phaseKey} className="bg-card rounded-2xl border border-border p-4 sm:p-5 shadow-sm flex items-start gap-3">
-              <div className="size-11 rounded-xl bg-phase-soft flex items-center justify-center text-phase shrink-0">
-                <span aria-hidden className="material-symbols-outlined text-2xl">{guidance.icon}</span>
+          {/* Desktop: phase context in a sticky left rail, exercises on the right */}
+          <div className={`grid gap-6 xl:gap-8 items-start ${paused ? '' : 'xl:grid-cols-[21rem_minmax(0,1fr)]'}`}>
+          {!paused && (
+            <div className="flex flex-col gap-3 xl:sticky xl:top-4">
+              <div role="group" aria-label={isEs ? 'Ver otra fase' : 'View another phase'} className="grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
+                {Object.keys(PHASE_NAMES_ES).map((k) => {
+                  const selected = k === viewKey;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => { setViewPhase(k === phaseKey ? null : k); setShowAllPhaseEx(false); }}
+                      className={`min-h-10 px-1 sm:px-3.5 rounded-full text-[13px] sm:text-sm font-semibold border cursor-pointer transition-colors truncate ${selected ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-foreground border-border hover:border-primary/50'}`}
+                    >
+                      {(isEs ? PHASE_NAMES_ES[k] : PHASE_NAMES_EN[k]).replace(/^Fase /, '').replace(/ Phase$/, '')}
+                      {!isGuest && k === phaseKey && <span className="ml-1.5 text-xs opacity-80">{isEs ? '· tu fase' : '· yours'}</span>}
+                    </button>
+                  );
+                })}
               </div>
-              <div className="min-w-0 flex flex-col gap-2">
-                <div>
-                  <h2 className="text-lg font-bold text-foreground text-balance">{guidance.title}</h2>
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    {isGuest ? (isEs ? `Ejemplo: ${phaseName}. Con una cuenta se adapta a tu ciclo.` : `Example: ${phaseName}. With an account it adapts to your cycle.`) : phaseName}
-                  </p>
+              <div data-phase={viewKey} className="bg-card rounded-2xl border border-border p-4 sm:p-5 shadow-sm flex items-start gap-3">
+                <div className="size-11 rounded-xl bg-phase-soft flex items-center justify-center text-phase shrink-0">
+                  <span aria-hidden className="material-symbols-outlined text-2xl">{viewGuidance.icon}</span>
                 </div>
-                <p className="text-sm text-muted-foreground leading-relaxed text-pretty">{guidance.desc}</p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold px-3 py-1 rounded-full bg-phase-soft text-phase">{isEs ? `Intensidad: ${guidance.intensity}` : `Intensity: ${guidance.intensity}`}</span>
-                  <span className="text-xs font-semibold px-3 py-1 rounded-full bg-secondary text-foreground">{guidance.focus}</span>
+                <div className="min-w-0 flex flex-col gap-2.5">
+                  <div>
+                    <h2 className="text-base font-bold leading-snug text-foreground text-pretty">
+                      {viewGuidance.title}
+                      <InfoTooltip label={`${isEs ? 'Sobre esta fase' : 'About this phase'}: ${viewName}`} className="ml-1.5 -translate-y-0.5">
+                        <p className="font-bold">{viewName}</p>
+                        <p className="text-muted-foreground">{viewGuidance.desc}</p>
+                        <p className="font-semibold pt-1">{isEs ? 'Intensidad' : 'Intensity'}: {viewGuidance.intensity}</p>
+                      </InfoTooltip>
+                    </h2>
+                    <p className="text-sm font-semibold text-muted-foreground">
+                      {viewName}
+                      {!isGuest && viewKey === phaseKey && cycleInfo?.cycleDay ? ` · ${isEs ? 'Día' : 'Day'} ${cycleInfo.cycleDay}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-phase" title={viewGuidance.intensity}>
+                    <span>{isEs ? 'Intensidad' : 'Intensity'}</span>
+                    <span role="img" aria-label={`${PHASE_INTENSITY_LEVEL[viewKey]}/5 · ${viewGuidance.intensity}`} className="tracking-widest">{'●'.repeat(PHASE_INTENSITY_LEVEL[viewKey])}<span className="opacity-30">{'●'.repeat(5 - PHASE_INTENSITY_LEVEL[viewKey])}</span></span>
+                  </div>
+                  <p className="text-xs font-semibold text-muted-foreground">{viewGuidance.focus}</p>
+                  {isGuest && (
+                    <div className="flex flex-col items-start gap-2 pt-2.5 border-t border-border">
+                      <p className="text-sm text-muted-foreground">
+                        {isEs ? 'Estás viendo un ejemplo. Con tu cuenta se adapta a tu ciclo.' : 'You are viewing an example. With an account it adapts to your cycle.'}
+                      </p>
+                      <button type="button" onClick={() => promptSignup()} className="min-h-10 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-semibold cursor-pointer">
+                        {isEs ? 'Crear cuenta' : 'Create account'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
           )}
           {/* Recommended Movements for Current Phase */}
           <RoutineSection
-            title={isEs ? `Ejercicios recomendados para ${phaseName.toLowerCase()}` : `Recommended exercises for ${phaseName.toLowerCase()}`}
-            description={guidance.focus}
+            title={isEs ? `Ejercicios recomendados para ${viewName.toLowerCase()}` : `Recommended exercises for ${viewName.toLowerCase()}`}
+            description={viewGuidance.focus}
+            compactOnMobile
             icon="fitness_center"
           >
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {!loading && recommendedExercises.length > 0 && (
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
+                <p className="text-sm font-bold text-foreground">{pick(COPY.session, language)} · {recommendedExercises.length} {pick(COPY.exercises, language)}</p>
+                <button
+                  type="button"
+                  onClick={() => openAddToRoutine({
+                    label: viewName,
+                    suggestedName: language === 'en' ? `Routine ${viewKey}` : `Rutina ${viewName}`,
+                    exercises: recommendedExercises.map((ex) => ({ ...ex, name: exerciseDisplayName(ex, language) })),
+                  })}
+                  className="min-h-11 px-4 sm:px-5 shrink-0 rounded-xl bg-primary text-primary-foreground text-sm font-semibold cursor-pointer"
+                >
+                  {pick(COPY.addAll, language)}
+                </button>
+              </div>
+            )}
+            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2 gap-4">
               {loading ? (
                 [...Array(2)].map((_, i) => (
                   <div key={i} className="h-44 rounded-2xl bg-card animate-pulse border border-border" />
@@ -682,13 +749,15 @@ const Routines: React.FC = () => {
                 </p>
               ) : (
                 recommendedExercises.map((ex, i) => (
-                  <div key={ex.id} className={i >= 3 && !showAllPhaseEx ? 'max-sm:hidden' : ''}>
+                  <div key={ex.id} className={i >= 4 && !showAllPhaseEx ? 'hidden' : ''}>
                     <ExerciseCard
                       exercise={ex}
                       variant="horizontal"
+                      added={inRoutineIds.has(ex.id)}
+                      note={PHASE_WHY[viewKey] ? pick(PHASE_WHY[viewKey], language) : undefined}
                       onSave={() => openAddToRoutine({
                         label: exerciseDisplayName(ex, language),
-                        suggestedName: language === 'en' ? `Routine ${phaseKey}` : `Rutina ${phaseName}`,
+                        suggestedName: language === 'en' ? `Routine ${viewKey}` : `Rutina ${viewName}`,
                         exercises: [{ ...ex, name: exerciseDisplayName(ex, language) }],
                       })}
                     />
@@ -696,18 +765,25 @@ const Routines: React.FC = () => {
                 ))
               )}
             </div>
-            {!loading && recommendedExercises.length > 3 && (
+            {!loading && recommendedExercises.length > 4 && (
               <button
                 type="button"
                 aria-expanded={showAllPhaseEx}
                 onClick={() => setShowAllPhaseEx((v) => !v)}
-                className="sm:hidden self-center min-h-11 px-5 rounded-xl border border-border bg-card text-sm font-semibold cursor-pointer"
+                className="self-center min-h-11 px-5 rounded-xl border border-border bg-card text-sm font-semibold cursor-pointer"
               >
-                {showAllPhaseEx ? (isEs ? 'Ver menos' : 'Show less') : (isEs ? `Ver los ${recommendedExercises.length} ejercicios` : `Show all ${recommendedExercises.length} exercises`)}
+                {pick(showAllPhaseEx ? COPY.showLess : COPY.showMore, language)}
               </button>
             )}
           </RoutineSection>
+          </div>
 
+          {phaseAddedCount > 0 && (
+            <div className="sticky bottom-4 z-20 self-center flex items-center gap-3 rounded-full bg-foreground text-background pl-5 pr-2 py-2 shadow-lg text-sm font-semibold">
+              <span className="tabular-nums">{phaseAddedCount} {pick(COPY.inRoutine, language)}</span>
+              <button type="button" onClick={() => setActiveTab('builder')} className="min-h-9 px-4 rounded-full bg-background text-foreground cursor-pointer">{pick(COPY.view, language)}</button>
+            </div>
+          )}
           {/* Automatic phase playlists */}
           <RoutineSection
             title={isEs ? 'Playlists por fase' : 'Playlists by phase'}
@@ -720,20 +796,10 @@ const Routines: React.FC = () => {
         </div>
 
         {/* Tab 2: Videos Guiados */}
-        <div role="tabpanel" id="routines-panel-videos" aria-labelledby="routines-tab-videos" className={activeTab === 'videos' ? 'flex flex-col gap-10' : 'hidden'}>
-          <RoutineSection
-            compactOnMobile
-            title={isEs ? 'Catálogo de videos de entrenamiento' : 'Workout video catalog'}
-            description={isEs ? 'Sesiones completas en video adaptadas para realizar en casa o en el gimnasio.' : 'Full video workouts suited for home or gym.'}
-            icon="videocam"
-            rightElement={
-              <span className="self-start md:self-auto text-xs font-bold px-3 py-1 rounded-full bg-secondary text-foreground">
-                {visibleVideos.length} {visibleVideos.length === 1 ? (isEs ? 'video disponible' : 'video available') : (isEs ? 'videos disponibles' : 'videos available')}
-              </span>
-            }
-          >
+        <div role="tabpanel" id="routines-panel-videos" aria-labelledby="routines-tab-videos" className={activeTab === 'videos' ? 'flex flex-col gap-10 tab-panel-in' : 'hidden'}>
+          <section className="flex flex-col gap-5 w-full">
             {/* Controls & Filter Bar */}
-            <div className="flex flex-col gap-3 bg-card/60 p-3 sm:p-4 rounded-2xl border border-border max-sm:bg-card max-sm:rounded-t-none max-sm:-mt-4">
+            <div className="flex flex-col gap-3 bg-card/60 p-3 sm:p-4 rounded-2xl border border-border max-sm:bg-card">
               <div role="group" aria-label={isEs ? 'Disciplina' : 'Discipline'} className="flex gap-1.5 overflow-x-auto scrollbar-hide -mx-1 px-1 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] sm:[mask-image:none] sm:flex-wrap sm:overflow-visible sm:mx-0 sm:px-0">
                 {CATEGORIES.map((cat) => (
                   <button
@@ -765,7 +831,10 @@ const Routines: React.FC = () => {
                     ))}
                   </select>
                 </label>
-                {!isGuest && <label className="flex items-center gap-2 text-sm font-semibold text-foreground cursor-pointer sm:ml-auto min-h-10">
+                <span className="text-sm text-muted-foreground tabular-nums sm:ml-auto" aria-live="polite">
+                  {visibleVideos.length} {visibleVideos.length === 1 ? (isEs ? 'video' : 'video') : 'videos'}
+                </span>
+                {!isGuest && <label className="flex items-center gap-2 text-sm font-semibold text-foreground cursor-pointer min-h-10">
                   <input
                     type="checkbox"
                     checked={onlyPhaseVideos}
@@ -825,11 +894,11 @@ const Routines: React.FC = () => {
                 </button>
               </div>
             )}
-          </RoutineSection>
+          </section>
         </div>
 
         {/* Tab 3: Mis Rutinas (members only) */}
-        {!isGuest && <div role="tabpanel" id="routines-panel-builder" aria-labelledby="routines-tab-builder" className={activeTab === 'builder' ? 'flex flex-col gap-10' : 'hidden'}>
+        {!isGuest && <div role="tabpanel" id="routines-panel-builder" aria-labelledby="routines-tab-builder" className={activeTab === 'builder' ? 'flex flex-col gap-10 tab-panel-in' : 'hidden'}>
           {/* Saved Routines (if any exist) */}
           <RoutineSection
               title={isEs ? 'Mis Rutinas Guardadas' : 'My Saved Routines'}
@@ -857,7 +926,7 @@ const Routines: React.FC = () => {
         </div>}
 
         {/* Tab: Crear rutina (members only) */}
-        {!isGuest && <div role="tabpanel" id="routines-panel-create" aria-labelledby="routines-tab-create" className={activeTab === 'create' ? 'flex flex-col gap-10' : 'hidden'}>
+        {!isGuest && <div role="tabpanel" id="routines-panel-create" aria-labelledby="routines-tab-create" className={activeTab === 'create' ? 'flex flex-col gap-10 tab-panel-in' : 'hidden'}>
           {/* Custom routine builder */}
           <RoutineSection
             title={isEs ? 'Crea tu Rutina Semanal' : 'Create your Weekly Routine'}
@@ -880,7 +949,7 @@ const Routines: React.FC = () => {
           <OneRepMaxCalculator currentPhaseKey={phaseKey} />
         </div>}
         {/* Tab 4: Diario y Registro (members only) */}
-        {!isGuest && <div role="tabpanel" id="routines-panel-log" aria-labelledby="routines-tab-log" className={activeTab === 'log' ? 'flex flex-col gap-10' : 'hidden'}>
+        {!isGuest && <div role="tabpanel" id="routines-panel-log" aria-labelledby="routines-tab-log" className={activeTab === 'log' ? 'flex flex-col gap-10 tab-panel-in' : 'hidden'}>
           <RoutineSection
             title={isEs ? 'Diario de entrenamiento' : 'Workout journal'}
             description={isEs ? 'Registra tus rutinas, días de programa o ejercicio libre, y revisa en el calendario qué días entrenaste. Todo se guarda en tu cuenta.' : 'Log your routines, program days, or free workouts, and review on the calendar which days you trained. Everything is saved to your account.'}

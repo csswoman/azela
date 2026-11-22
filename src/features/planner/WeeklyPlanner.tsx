@@ -8,7 +8,7 @@ import { TitleSprig, WeekSprouts } from '@/components/ui/Botanical';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useCycleInfo } from '@/hooks/useCycleInfo';
 import { listLibrary } from '@/services/recipesService';
-import { CATALOG_RECIPES } from '@/data/seedRecipes';
+import { CATALOG_RECIPES, CATALOG_ORIGINAL_TITLES } from '@/data/seedRecipes';
 import { foodImageFor } from '@/lib/planner/foodImage';
 import WorkoutPicker from './WorkoutPicker';
 import MealPicker from './MealPicker';
@@ -380,9 +380,9 @@ const WeeklyPlanner: React.FC = () => {
         listLibrary()
             .then((lib) => {
                 setLibrary(lib);
-                setRecipePhotos(collectPhotos([...lib, ...CATALOG_RECIPES]));
+                setRecipePhotos(collectPhotos([...lib, ...CATALOG_RECIPES, ...CATALOG_ORIGINAL_TITLES]));
             })
-            .catch(() => setRecipePhotos(collectPhotos(CATALOG_RECIPES)));
+            .catch(() => setRecipePhotos(collectPhotos([...CATALOG_RECIPES, ...CATALOG_ORIGINAL_TITLES])));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 

@@ -3,6 +3,14 @@
 import React, { useMemo, useState } from 'react';
 import { WorkoutVideo, VideoCategory } from '@/types/exercises';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { COPY, pick } from '../phaseTabCopy';
+
+const DURATIONS = [
+  { id: 'all', test: () => true },
+  { id: '≤10', test: (m: number) => m <= 10 },
+  { id: '10–20', test: (m: number) => m > 10 && m <= 20 },
+  { id: '20+', test: (m: number) => m > 20 },
+] as const;
 
 const getCategoryLabel = (category: VideoCategory, isEn: boolean): string => {
   if (isEn) {
@@ -28,6 +36,8 @@ const getPhases = (isEn: boolean) => [
   { key: 'luteal', label: isEn ? 'Luteal' : 'Lútea' },
 ];
 
+const isFausto = (v: WorkoutVideo) => /fausto/i.test(v.channelName);
+
 interface Playlist {
   id: string;
   title: string;
@@ -48,7 +58,8 @@ export function buildPhasePlaylist(videos: WorkoutVideo[], phaseKey: string, pha
   const order = { low: 0, medium: 1, high: 2 } as const;
   const picked = inPhase
     .filter((v) => top.includes(v.category))
-    .sort((a, b) => order[a.intensity] - order[b.intensity]);
+    // Fausto's videos go after the female trainers'; Array.sort is stable.
+    .sort((a, b) => Number(isFausto(a)) - Number(isFausto(b)) || order[a.intensity] - order[b.intensity]);
   return {
     id: phaseKey,
     title: `${phaseLabel}: ${top.map((c) => getCategoryLabel(c, isEn).toLowerCase()).join(' + ')}`,
@@ -90,22 +101,34 @@ const PhasePlaylists: React.FC<Props> = ({ videos, currentPhaseKey, onPlay }) =>
   // One playlist at a time can be opened as a full grid; the rest stay as rows.
   const [expanded, setExpanded] = useState<string | null>(null);
   const [gridShown, setGridShown] = useState(GRID_PAGE);
+  // Other phases start collapsed so the user's own phase leads.
+  const [duration, setDuration] = useState<(typeof DURATIONS)[number]['id']>('all');
+  const [opened, setOpened] = useState<string | null>(null);
   const phases = useMemo(() => getPhases(isEn), [isEn]);
   const playlists = useMemo(
     () =>
       phases.map((p) => ({ phase: p.key, playlist: buildPhasePlaylist(videos, p.key, p.label, isEn) }))
-        .filter((x): x is { phase: string; playlist: Playlist } => x.playlist !== null)
+        .map((x) => (x.playlist ? { ...x, playlist: { ...x.playlist, videos: x.playlist.videos.filter((v) => DURATIONS.find((d) => d.id === duration)!.test(v.durationMinutes)) } } : x))
+        .filter((x): x is { phase: string; playlist: Playlist } => x.playlist !== null && x.playlist.videos.length > 0)
         // The current phase leads; Array.sort is stable, so the rest keep cycle order.
         .sort((a, b) => Number(b.phase === currentPhaseKey) - Number(a.phase === currentPhaseKey)),
-    [videos, phases, isEn, currentPhaseKey],
+    [videos, phases, isEn, currentPhaseKey, duration],
   );
 
   if (playlists.length === 0) return null;
 
   return (
     <div className="flex flex-col gap-5">
+      <div role="group" aria-label="min" className="flex flex-wrap gap-2">
+        {DURATIONS.map((d) => (
+          <button key={d.id} type="button" aria-pressed={duration === d.id} onClick={() => setDuration(d.id)}
+            className={`min-h-9 px-3.5 rounded-full text-sm font-semibold border cursor-pointer ${duration === d.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border'}`}>
+            {d.id === 'all' ? pick(COPY.anyLength, isEn ? 'en' : 'es') : `${d.id} min`}
+          </button>
+        ))}
+      </div>
       {playlists.map(({ phase, playlist }) => {
-        const totalMin = playlist.videos.reduce((s, v) => s + v.durationMinutes, 0);
+        const collapsed = phase !== currentPhaseKey && opened !== phase;
         return (
           <div key={phase} className={`rounded-2xl border p-4 ${phase === currentPhaseKey ? 'border-primary/40 bg-primary/5' : 'border-border bg-card'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -115,7 +138,7 @@ const PhasePlaylists: React.FC<Props> = ({ videos, currentPhaseKey, onPlay }) =>
               </h3>
               <span className="flex items-center gap-3 shrink-0">
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  {playlist.videos.length} videos · {Math.round(totalMin / 60 * 10) / 10} h
+                  {playlist.videos.length} videos
                 </span>
                 {playlist.videos.length > ROW && (
                   <button
@@ -124,7 +147,11 @@ const PhasePlaylists: React.FC<Props> = ({ videos, currentPhaseKey, onPlay }) =>
                     onClick={() => { setExpanded(expanded === phase ? null : phase); setGridShown(GRID_PAGE); }}
                     className="min-h-9 px-3 rounded-lg text-sm font-semibold text-primary hover:bg-primary/10 cursor-pointer"
                   >
-                    {expanded === phase ? (isEn ? 'Show less' : 'Ver menos') : (isEn ? 'View all' : 'Ver todos')}
+                    {collapsed ? (
+              <button type="button" onClick={() => setOpened(phase)} className="min-h-9 text-sm font-semibold text-primary cursor-pointer">
+                {isEn ? 'Show videos' : 'Ver videos'}
+              </button>
+            ) : expanded === phase ? (isEn ? 'Show less' : 'Ver menos') : (isEn ? 'View all' : 'Ver todos')}
                   </button>
                 )}
               </span>

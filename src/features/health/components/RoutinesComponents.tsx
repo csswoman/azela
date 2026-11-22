@@ -2,7 +2,14 @@ import React from 'react';
 import { Exercise, Routine, WorkoutVideo } from '@/types/exercises';
 import { youtubeEmbedUrl, youtubeThumbnailUrl } from '@/lib/youtube';
 import { exerciseDisplayName } from '@/data/exerciseNamesEs';
-import { BODY_PART_LABELS_ES, EQUIPMENT_LABELS_ES } from '@/services/exercisesService';
+import {
+    BODY_PART_LABELS_ES,
+    BODY_PART_LABELS_EN,
+    EQUIPMENT_LABELS_ES,
+    EQUIPMENT_LABELS_EN,
+    formatBodyPartLocalized,
+    formatEquipmentLocalized,
+} from '@/services/exercisesService';
 import { useLanguage } from '@/i18n/LanguageContext';
 
 export const TARGET_LABELS_ES: Record<string, string> = {
@@ -28,29 +35,85 @@ export const TARGET_LABELS_ES: Record<string, string> = {
     'upper back': 'Espalda alta',
 };
 
-const formatBodyPart = (bp: string): string => BODY_PART_LABELS_ES[bp] || bp;
-const formatEquipment = (eq: string): string => EQUIPMENT_LABELS_ES[eq] || eq;
-const formatTarget = (t: string): string => TARGET_LABELS_ES[t.toLowerCase()] || t;
+export const TARGET_LABELS_EN: Record<string, string> = {
+    abs: 'Abs',
+    abductors: 'Abductors',
+    adductors: 'Adductors',
+    biceps: 'Biceps',
+    calves: 'Calves',
+    cardiovascular: 'Cardio',
+    'cardiovascular system': 'Cardio System',
+    delts: 'Deltoids',
+    forearms: 'Forearms',
+    glutes: 'Glutes',
+    hamstrings: 'Hamstrings',
+    lats: 'Lats',
+    'levator scapulae': 'Levator Scapulae',
+    pectorals: 'Pectorals',
+    quads: 'Quads',
+    'serratus anterior': 'Serratus Anterior',
+    spine: 'Spine',
+    traps: 'Traps',
+    triceps: 'Triceps',
+    'upper back': 'Upper Back',
+};
+
+export const formatTargetLocalized = (t: string, lang: 'es' | 'en' = 'es'): string => {
+    const key = t.toLowerCase();
+    if (lang === 'en') return TARGET_LABELS_EN[key] || t;
+    return TARGET_LABELS_ES[key] || t;
+};
+
+const PHASE_DISPLAY_EN: Record<string, string> = {
+    menstrual: 'Menstrual Phase',
+    follicular: 'Follicular Phase',
+    ovulation: 'Ovulatory Phase',
+    luteal: 'Luteal Phase',
+    'Fase Menstrual': 'Menstrual Phase',
+    'Fase Folicular': 'Follicular Phase',
+    'Fase Ovulatoria': 'Ovulatory Phase',
+    'Fase Lútea': 'Luteal Phase',
+};
+
+const PHASE_DISPLAY_ES: Record<string, string> = {
+    menstrual: 'Fase Menstrual',
+    follicular: 'Fase Folicular',
+    ovulation: 'Fase Ovulatoria',
+    luteal: 'Fase Lútea',
+    'Menstrual Phase': 'Fase Menstrual',
+    'Follicular Phase': 'Fase Folicular',
+    'Ovulatory Phase': 'Fase Ovulatoria',
+    'Luteal Phase': 'Fase Lútea',
+};
+
+export const formatPhaseLocalized = (phase: string, lang: 'es' | 'en' = 'es'): string => {
+    if (lang === 'en') return PHASE_DISPLAY_EN[phase] || phase;
+    return PHASE_DISPLAY_ES[phase] || phase;
+};
 
 interface ExerciseCardProps {
     exercise: Exercise;
     onSave?: () => void;
     saving?: boolean;
     variant?: 'default' | 'horizontal';
+    /** Already part of a saved routine: the + button shows a check. */
+    added?: boolean;
+    /** Short reason shown under the name. */
+    note?: string;
 }
 
-export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, onSave, saving, variant = 'default' }) => {
+export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, onSave, saving, variant = 'default', added, note }) => {
     const { language } = useLanguage();
     const isEn = language === 'en';
     const displayName = exerciseDisplayName(exercise, language);
-    const bodyPartLabel = isEn ? exercise.bodyPart : formatBodyPart(exercise.bodyPart);
-    const equipmentLabel = isEn ? exercise.equipment : formatEquipment(exercise.equipment);
-    const targetLabel = isEn ? exercise.target : formatTarget(exercise.target);
+    const bodyPartLabel = formatBodyPartLocalized(exercise.bodyPart, language);
+    const equipmentLabel = formatEquipmentLocalized(exercise.equipment, language);
+    const targetLabel = formatTargetLocalized(exercise.target, language);
 
     if (variant === 'horizontal') {
         return (
             <div className="flex flex-row items-stretch rounded-2xl shadow-sm bg-card overflow-hidden hover:shadow-md transition-all border border-border group h-full">
-                <div className="w-24 sm:w-40 md:w-48 h-auto overflow-hidden bg-white dark:brightness-90 shrink-0">
+                <div className="w-24 sm:w-32 min-h-32 self-stretch overflow-hidden bg-white dark:brightness-90 shrink-0">
                     <img
                         src={exercise.gifUrl || '/exercise-fallback.png'}
                         alt={displayName}
@@ -58,32 +121,29 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, onSave, sa
                         className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
                     />
                 </div>
-                <div className="flex flex-1 min-w-0 flex-col justify-between p-3 sm:p-5 gap-3 sm:gap-4">
+                <div className="flex flex-1 min-w-0 flex-col justify-between p-3 sm:p-4 gap-2 sm:gap-3">
                     <div>
-                        <h3 className="text-foreground text-base sm:text-xl font-bold leading-tight line-clamp-2 mb-2">{displayName}</h3>
+                        <h3 className="text-foreground text-base sm:text-lg font-bold leading-tight line-clamp-2 mb-2">{displayName}</h3>
                         <p className="max-sm:hidden text-muted-foreground text-sm mb-3 line-clamp-2">
-                            {exercise.instructions[0] || (isEn ? `Focus on your ${targetLabel} using ${equipmentLabel}.` : `Enfócate en tu ${targetLabel} usando ${equipmentLabel}.`)}
+                            {note ?? (exercise.instructions[0] || (isEn ? `Focus on your ${targetLabel} using ${equipmentLabel}.` : `Enfócate en tu ${targetLabel} usando ${equipmentLabel}.`))}
                         </p>
                         <div className="flex flex-wrap gap-2">
-                            <span className="px-2 py-1 rounded-lg bg-secondary text-xs text-muted-foreground font-bold">{bodyPartLabel}</span>
+                            <span className="px-2 py-1 rounded-lg bg-secondary text-xs text-muted-foreground font-bold">{targetLabel}</span>
                             <span className="px-2 py-1 rounded-lg bg-secondary text-xs text-muted-foreground font-bold">{equipmentLabel}</span>
                         </div>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
-                        <div className="flex items-center gap-1 text-muted-foreground text-xs font-semibold">
-                            <span aria-hidden className="material-symbols-outlined text-[16px]">target</span>
-                            <span>{targetLabel}</span>
-                        </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-primary" aria-live="polite">{added ? (isEn ? 'Added' : 'Añadido') : ''}</span>
                         {onSave && (
                             <button
                                 type="button"
                                 disabled={saving}
                                 onClick={() => onSave()}
                                 aria-label={isEn ? 'Add to my routine' : 'Agregar a mi rutina'}
-                                className="cursor-pointer flex items-center justify-center gap-1.5 rounded-xl min-h-11 max-sm:min-w-11 px-4 max-sm:px-2.5 bg-secondary hover:bg-accent text-foreground border border-border text-sm font-semibold transition-colors disabled:opacity-50"
+                                title={isEn ? 'Add to my routine' : 'Agregar a mi rutina'}
+                                className={`cursor-pointer flex items-center justify-center rounded-full size-11 border transition-colors disabled:opacity-50 ${added ? 'bg-primary text-primary-foreground border-primary' : 'bg-secondary hover:bg-primary hover:text-primary-foreground text-foreground border-border'}`}
                             >
-                                <span aria-hidden className="material-symbols-outlined text-lg">playlist_add</span>
-                                <span className="max-sm:hidden">{isEn ? 'Add to my routine' : 'Agregar a mi rutina'}</span>
+                                <span aria-hidden className="material-symbols-outlined text-xl">{added ? 'check' : 'add'}</span>
                             </button>
                         )}
                     </div>
@@ -239,7 +299,7 @@ export const SavedRoutineCard: React.FC<SavedRoutineCardProps> = ({ routine, onW
                     ) : (
                         hasDay && <span className="px-2 py-0.5 rounded-lg bg-primary text-white text-xs font-bold w-fit">{weekdays[routine.weekday!]}</span>
                     )}
-                    <span className="px-2 py-0.5 rounded-lg bg-primary/10 text-primary text-xs font-bold w-fit">{routine.phase}</span>
+                    <span className="px-2 py-0.5 rounded-lg bg-primary/10 text-primary text-xs font-bold w-fit">{formatPhaseLocalized(routine.phase, language)}</span>
                 </div>
                 {error && <p role="alert" className="text-xs text-destructive">{isEn ? 'Could not save day. Please try again.' : 'No se pudo guardar el día. Inténtalo de nuevo.'}</p>}
             </div>

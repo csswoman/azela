@@ -16,6 +16,8 @@ import {
 import {
   BODY_PART_LABELS_ES,
   EQUIPMENT_LABELS_ES,
+  formatBodyPartLocalized,
+  formatEquipmentLocalized,
   listBodyParts,
   listEquipment,
   queryExercises,
@@ -65,8 +67,8 @@ interface Props {
 const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phaseKey, onSaved, userId }) => {
   const { language } = useLanguage();
   const isEn = language === 'en';
-  const bodyPartLabel = (bp: string) => (isEn ? bp : (BODY_PART_LABELS_ES[bp] ?? bp));
-  const equipmentLabel = (eq: string) => (isEn ? eq : (EQUIPMENT_LABELS_ES[eq] ?? eq));
+  const bodyPartLabel = (bp: string) => formatBodyPartLocalized(bp, language);
+  const equipmentLabel = (eq: string) => formatEquipmentLocalized(eq, language);
 
   const bodyParts = useMemo(() => listBodyParts(), []);
   const equipments = useMemo(() => listEquipment(), []);
