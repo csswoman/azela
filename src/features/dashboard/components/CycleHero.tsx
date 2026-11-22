@@ -28,10 +28,10 @@ export const CycleHero: React.FC<{ overview: CycleOverview }> = ({ overview }) =
             ? ['Próxima regla y ovulación estimadas', 'Consejos de movimiento y comida por fase', 'Patrones de energía, sueño y síntomas']
             : ['Estimated next period and ovulation', 'Movement and food tips by phase', 'Patterns in energy, sleep and symptoms'];
         return (
-            <div data-phase="follicular" className="phase-wash relative isolate overflow-hidden rounded-3xl border border-border/80 shadow-sm p-6 sm:p-8 flex flex-col gap-5">
+            <div data-phase="follicular" className="phase-wash relative isolate overflow-hidden rounded-2xl sm:rounded-3xl border border-border/80 shadow-sm p-5 sm:p-8 flex flex-col gap-4 sm:gap-5">
                 <CardFlowers variant="hero" />
                 <GrowingBloom className="absolute -bottom-1 right-0 sm:right-6 h-32 sm:h-60 w-auto" />
-                <div className="relative flex flex-col gap-1 pr-24 sm:pr-44">
+                <div className="relative flex flex-col gap-1 sm:pr-44">
                     <h2 className="text-foreground text-2xl sm:text-3xl font-semibold tracking-tight text-balance">
                         {isGuest ? (es ? 'Tu ciclo, explicado día a día' : 'Your cycle, explained day by day') : text.noDataTitle}
                     </h2>
@@ -41,7 +41,7 @@ export const CycleHero: React.FC<{ overview: CycleOverview }> = ({ overview }) =
                             : text.noDataBody}
                     </p>
                 </div>
-                <ul className="relative flex flex-col sm:flex-row sm:flex-wrap gap-2 pr-24 sm:pr-44">
+                <ul className="relative flex flex-col sm:flex-row sm:flex-wrap gap-2 pr-20 sm:pr-44">
                     {points.map((p, i) => (
                         <li key={p} className={`${i > 0 ? 'hidden sm:inline-flex' : 'inline-flex'}  items-center gap-2 rounded-full bg-card/70 border border-border/60 px-3 py-1.5 text-sm text-foreground`}>
                             <span className="size-1.5 rounded-full bg-phase" aria-hidden="true" />{p}
