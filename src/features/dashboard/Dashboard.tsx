@@ -73,10 +73,18 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                     <TrackingCard />
                 </div>
                 {trustLine('max-lg:hidden')}
-                <TodayRhythm overview={overview} />
-                {explore
-                    ? <PhaseExplorer answers={overview.answers} />
-                    : <InsightsCard overview={overview} showCycle={false} />}
+                {explore ? (
+                    // Desktop: today's plan beside the phase explorer; the explorer's suggestions span both below.
+                    <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
+                        <TodayRhythm overview={overview} />
+                        <PhaseExplorer answers={overview.answers} />
+                    </div>
+                ) : (
+                    <>
+                        <TodayRhythm overview={overview} />
+                        <InsightsCard overview={overview} showCycle={false} />
+                    </>
+                )}
                 <footer className="pt-4 border-t border-border/60 text-center">
                     <p className="text-sm text-muted-foreground max-w-lg mx-auto leading-relaxed text-pretty">{text.disclaimer}</p>
                 </footer>

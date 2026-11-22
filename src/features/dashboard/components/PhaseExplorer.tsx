@@ -79,7 +79,7 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers }> = ({ answer
 
 
     return (
-        <section aria-labelledby="phase-explorer-title" className="flex flex-col gap-4">
+        <section aria-labelledby="phase-explorer-title" className="flex flex-col gap-4 xl:contents">
             <div data-phase={current.tone} className="relative isolate overflow-hidden bg-card rounded-3xl border border-border shadow-sm p-5 sm:p-6 flex flex-col gap-5">
                 <CardFlowers variant="explorer" />
                 <header>
@@ -88,7 +88,7 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers }> = ({ answer
                 </header>
 
                 {/* Phase selector: one segment per phase, sized by its reference length. */}
-                <div role="tablist" aria-label={copy.title} className="grid grid-cols-2 xl:flex gap-1.5">
+                <div role="tablist" aria-label={copy.title} className="grid grid-cols-2 gap-1.5">
                     {PHASES.map((p) => {
                         const active = p.phase === selected;
                         const len = p.days[1] - p.days[0] + 1;
@@ -116,7 +116,7 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers }> = ({ answer
                     })}
                 </div>
 
-                <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] gap-5">
+                <div className="grid grid-cols-1 gap-4">
                     <div className="phase-wash relative overflow-hidden rounded-2xl border border-border/60 p-5 flex flex-col justify-center gap-3">
                         <Bloom growth={current.growth} tone={current.tone} className="absolute -bottom-1 right-1 h-28 w-auto opacity-90" />
                         <div className="relative pr-20">
@@ -163,7 +163,7 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers }> = ({ answer
                 </div>
             </div>
 
-            <PhaseRecommendations phase={selected} answers={answers} />
+            <div className="xl:col-span-2"><PhaseRecommendations phase={selected} answers={answers} /></div>
         </section>
     );
 };
