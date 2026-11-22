@@ -58,7 +58,7 @@ const HabitGarden: React.FC<{ items: GardenItem[] }> = ({ items }) => {
     ? items
     : ['water', 'sleep', 'mindfulness'].map((type) => ({ key: type, type, ratio: 0, complete: false }));
   return (
-    <div className={`absolute right-3 bottom-3 flex items-end ${items.length ? "hidden" : "h-40"}`} aria-hidden="true">
+    <div className={`absolute right-3 bottom-3 flex items-end ${items.length ? "hidden" : "h-40 max-sm:hidden"}`} aria-hidden="true">
       {stems.map((item, i) => (
         <Stem
           key={item.key}
@@ -173,7 +173,7 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     return (
       <div className={embedded ? 'flex flex-col gap-3 lg:h-full' : 'bg-card rounded-3xl border border-border shadow-sm p-4 sm:p-5 flex flex-col gap-4'}>
         <div className="relative rounded-2xl bg-leaf-soft/70 overflow-hidden min-h-20 flex-1 p-4 pb-5 flex flex-col justify-between gap-2">
-          <div className="relative z-10 flex flex-col pr-24">
+          <div className="relative z-10 flex flex-col sm:pr-24">
             <h3 className="text-foreground text-base font-semibold tracking-tight leading-snug text-balance">{isGuest ? copy.guestTitle : copy.title}</h3>
             <p className="text-sm text-foreground/80 text-pretty max-w-[16rem]">{isGuest ? copy.guestBody : copy.emptyBody}</p>
           </div>
