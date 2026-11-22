@@ -1,6 +1,5 @@
 'use client';
 import React, { useState } from 'react';
-import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useHabits } from '@/hooks/useHabits';
@@ -18,8 +17,8 @@ import { CycleStatsCard } from './CycleStatsCard';
 import { WeeklySummaryCard } from './WeeklySummaryCard';
 
 const COPY = {
-    es: { today: 'Hoy', plan: 'Plan', pending: 'Registro', habits: 'Hábitos', body: 'Cuerpo', week: 'Semana', cycle: 'Mi ciclo', summary: 'Resumen semanal', trackTitle: 'Seguimiento', titles: { habits: 'Hábitos de hoy', body: 'Tu cuerpo hoy', week: 'Esta semana' } as Record<string, string>, trackSub: 'Hábitos, pasos, sueño y actividad.', checkin: 'Cómo me siento', fullLog: 'Registro completo' },
-    en: { today: 'Today', plan: 'Plan', pending: 'Log', habits: 'Habits', body: 'Body', week: 'Week', cycle: 'My cycle', summary: 'Weekly summary', trackTitle: 'Tracking', titles: { habits: "Today's habits", body: 'Your body today', week: 'This week' } as Record<string, string>, trackSub: 'Habits, steps, sleep and activity.', checkin: 'How I feel', fullLog: 'Full log' },
+    es: { today: 'Hoy', plan: 'Plan', pending: 'Registro', habits: 'Hábitos', body: 'Cuerpo', week: 'Semana', cycle: 'Mi ciclo', summary: 'Resumen semanal', trackTitle: 'Seguimiento', titles: { habits: 'Hábitos de hoy', body: 'Tu cuerpo hoy', week: 'Esta semana' } as Record<string, string>, trackSub: 'Hábitos, pasos, sueño y actividad.', checkin: 'Cómo me siento' },
+    en: { today: 'Today', plan: 'Plan', pending: 'Log', habits: 'Habits', body: 'Body', week: 'Week', cycle: 'My cycle', summary: 'Weekly summary', trackTitle: 'Tracking', titles: { habits: "Today's habits", body: 'Your body today', week: 'This week' } as Record<string, string>, trackSub: 'Habits, steps, sleep and activity.', checkin: 'How I feel' },
 };
 const useCopy = () => COPY[useLanguage().language === 'es' ? 'es' : 'en'];
 
@@ -56,11 +55,6 @@ const BodyTab: React.FC = () => {
         <HealthConnectWidget
             bare
             swap={open ? <QuickCheckin state={checkin} lang={lang} paged onClose={() => setOpen(false)} /> : null}
-            footerStart={open ? (
-                <Link href="/log" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground min-h-9">
-                    {c.fullLog}<Icon name="arrow_forward" size={14} />
-                </Link>
-            ) : undefined}
             footerAction={
                 <button
                     type="button"
