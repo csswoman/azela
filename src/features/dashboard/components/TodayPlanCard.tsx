@@ -98,7 +98,7 @@ interface MealTileProps {
     onToggle: () => void;
 }
 const MealTile: React.FC<MealTileProps> = ({ slotLabel, meal, image, onBroken, onToggle }) => (
-    <li className="min-w-0 flex flex-col gap-2">
+    <li className="min-w-0 flex flex-col gap-2 max-sm:w-[46%] max-sm:shrink-0 snap-start">
         <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-muted">
             {image ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -225,10 +225,10 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                     </button>
                 </div>
                 <div className="flex flex-col gap-2 opacity-90" aria-label={copy.example}>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{copy.example}</p>
-                    <ul className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-x-3 gap-y-4">
+                    <p className="text-sm font-medium text-muted-foreground">{copy.example}</p>
+                    <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:overflow-visible sm:grid sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 sm:gap-x-3 sm:gap-y-4">
                         {sample.map(({ slot, recipe }) => recipe && (
-                            <li key={slot} className="min-w-0 flex flex-col gap-2">
+                            <li key={slot} className="min-w-0 flex flex-col gap-2 max-sm:w-[46%] max-sm:shrink-0 snap-start">
                                 <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-muted">
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
                                     <img src={recipe.imageUrl as string} alt="" loading="lazy" className="size-full object-cover" />
@@ -300,7 +300,7 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                 </div>
             )}
             {ordered.length > 0 && (
-                <ul className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-x-3 gap-y-4 mt-3">
+                <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:overflow-visible sm:grid sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 sm:gap-x-3 sm:gap-y-4 mt-3">
                     {ordered.map((meal) => {
                         const url = photoFor(photos, meal.title);
                         return (
