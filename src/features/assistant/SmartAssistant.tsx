@@ -25,6 +25,8 @@ const SmartAssistant: React.FC<SmartAssistantProps> = ({ onClose }) => {
     isChatLoading,
     isImageLoading,
     isVideoLoading,
+    contextCategories,
+    changeContextCategories,
     handleSendMessage,
     handleImageAnalysis,
     handleVideoAnalysis
@@ -185,6 +187,8 @@ const SmartAssistant: React.FC<SmartAssistantProps> = ({ onClose }) => {
             isChatLoading={isChatLoading}
             onSend={onSend}
             onFileSelect={handleUnifiedFileSelect}
+            contextCategories={contextCategories}
+            onChangeContextCategories={changeContextCategories}
           />
         )}
 

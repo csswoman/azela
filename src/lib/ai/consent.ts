@@ -23,6 +23,9 @@ export class AiConsentDeclinedError extends Error {
   }
 }
 
+/** Fired when consent is withdrawn (here or detected on another device) so open chats drop their history. */
+export const AI_CONSENT_REVOKED_EVENT = 'cyclesync:ai-consent-revoked';
+
 let waiting: Array<(ok: boolean) => void> = [];
 
 export async function hasAiConsent(): Promise<boolean> {
@@ -53,6 +56,7 @@ export async function answerAiConsent(accepted: boolean): Promise<void> {
 /** Withdraws consent: AI features will ask again before sending anything. */
 export async function revokeAiConsent(): Promise<boolean> {
   const { error } = await supabase.auth.updateUser({ data: { [AI_CONSENT_KEY]: null } });
+  if (!error) window.dispatchEvent(new Event(AI_CONSENT_REVOKED_EVENT));
   return !error;
 }
 
@@ -64,6 +68,7 @@ export async function aiFetch(input: string, init?: RequestInit): Promise<Respon
     // Consent was withdrawn on another device: ask again once.
     const data = await res.clone().json().catch(() => ({}));
     if (data?.code === 'ai_consent_required') {
+      window.dispatchEvent(new Event(AI_CONSENT_REVOKED_EVENT));
       await supabase.auth.refreshSession().catch(() => undefined);
       if (!(await ensureAiConsent())) throw new AiConsentDeclinedError();
       return fetch(input, init);

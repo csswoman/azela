@@ -47,8 +47,8 @@ export default function AiConsentDialog() {
               : 'AI features (assistant, lab report reading, photo and video analysis, and recipe and plan generation) send Google Gemini what it needs to answer you:'}
           </p>
           <ul className="list-disc pl-5 space-y-1">
-            <li>{es ? 'Tus mensajes y un resumen de tu ciclo, síntomas, estado de ánimo y bienestar, embarazos, medicación, análisis y métricas (peso, glucosa, presión).' : 'Your messages and a summary of your cycle, symptoms, mood and wellbeing, pregnancies, medication, labs and metrics (weight, glucose, blood pressure).'}</li>
-            <li>{es ? 'Las fotos, videos o PDF que elijas analizar.' : 'The photos, videos or PDFs you choose to analyze.'}</li>
+            <li>{es ? 'Tus mensajes y, solo si lo eliges en cada conversación del chat, un resumen de las categorías que marques (ciclo, síntomas, ánimo, embarazo, medicación, análisis, métricas, alimentación, perfil). Por defecto no se adjunta ninguna.' : 'Your messages and, only if you choose it in each chat conversation, a summary of the categories you tick (cycle, symptoms, mood, pregnancy, medication, labs, metrics, food, profile). None is attached by default.'}</li>
+            <li>{es ? 'Las fotos, videos o PDF que elijas analizar, y lo que escribas en tus mensajes (no se filtra).' : 'The photos, videos or PDFs you choose to analyze, and whatever you type in your messages (it is not filtered).'}</li>
           </ul>
           <p>
             {es

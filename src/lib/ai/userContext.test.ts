@@ -1,9 +1,31 @@
 import { describe, it, expect } from 'vitest';
+import { CONTEXT_CATEGORIES, type ContextCategory } from './contextSelection';
 import {
   buildClinicalContext, formatUserContext, loadUserContext, validCycleDay, validDate, validPhase,
   type ClinicalRaw, type UserContextData,
 } from './userContext.server';
 
+
+/** Fake Supabase client that records the tables and select() columns used and answers with `rows` per table. */
+function spySupabase(rows: Record<string, unknown> = {}) {
+  const tables: string[] = [];
+  const selects: Record<string, string[]> = {};
+  const supabase: any = {
+    from: (table: string) => {
+      tables.push(table);
+      const q: any = new Proxy(() => q, {
+        get: (_t, prop) => {
+          if (prop === 'then') return (res: (v: unknown) => void) => res({ data: rows[table] ?? null, error: null });
+          if (prop === 'select') return (cols: string) => { (selects[table] ??= []).push(cols); return q; };
+          return q;
+        },
+        apply: () => q,
+      });
+      return q;
+    },
+  };
+  return { tables, selects, supabase };
+}
 const empty: UserContextData = { dietary: [], logs: [], pcos: null, medications: [], pantry: [], plannedMeals: [], plannedWorkout: null };
 
 describe('formatUserContext', () => {
@@ -123,27 +145,61 @@ describe('clinical context', () => {
     expect(formatUserContext({ ...empty, ...buildClinicalContext(rawEmpty) }, 'en')).toBe('');
   });
   it('never queries sexual activity or progress photos', async () => {
-    const tables: string[] = [];
-    const selects: Record<string, string[]> = {};
-    const chain: any = new Proxy(() => chain, {
-      get: (_t, prop) => (prop === 'then' ? (res: (v: unknown) => void) => res({ data: null, error: null }) : chain),
-      apply: () => chain,
-    });
-    const supabase: any = {
-      from: (table: string) => {
-        tables.push(table);
-        return new Proxy(chain, {
-          get: (t, prop) => (prop === 'select'
-            ? (cols: string) => { (selects[table] ??= []).push(cols); return chain; }
-            : (t as any)[prop]),
-        });
-      },
-    };
-    await loadUserContext(supabase, 'u1', { today: '2026-11-16' });
+    const { tables, selects, supabase } = spySupabase();
+    await loadUserContext(supabase, 'u1', { today: '2026-11-16' }, CONTEXT_CATEGORIES);
     expect(tables).toContain('lab_results');
     expect(tables).not.toContain('progress_photos');
     // cycle_signs is read only for flow, clots and pain, never the sex_* columns or notes.
     expect(selects.cycle_signs).toEqual(['date, flow, clots, pain']);
+    expect(Object.values(selects).flat().some((c) => c.includes('*'))).toBe(false);
+  });
+  it('reads no health table with an empty selection', async () => {
+    const { tables, selects, supabase } = spySupabase();
+    await loadUserContext(supabase, 'u1', { today: '2026-11-16', phase: 'Luteal', cycleDay: 3 }, []);
+    expect(tables).toEqual(['cycle_config']);
+    expect(selects.cycle_config).toEqual(['display_prefs']);
+  });
+  it.each(CONTEXT_CATEGORIES.map((c) => [c]))('reads only its own tables for %s', async (cat) => {
+    const { tables, selects, supabase } = spySupabase();
+    await loadUserContext(supabase, 'u1', { today: '2026-11-16' }, [cat as ContextCategory]);
+    const allowed: Record<string, string[]> = {
+      cycle: ['periods', 'cycle_signs'], symptoms: ['daily_logs', 'pcos_symptoms'], wellbeing: ['daily_logs', 'wellbeing_checks', 'hirsutism_scores'],
+      medications: ['medications', 'medication_logs'], labs: ['lab_results'], metrics: ['pmos_metrics'], pregnancy: ['pregnancies'],
+      nutrition: ['cycle_config', 'pantry_items', 'meal_plan_entries', 'workout_plan_entries'], profile: ['cycle_config'],
+    };
+    expect(tables.filter((t) => !allowed[cat as string].includes(t))).toEqual(cat === 'nutrition' || cat === 'profile' ? [] : ['cycle_config']); // display_prefs only
+    if (cat === 'symptoms') expect(selects.daily_logs[0]).not.toContain('mood');
+    if (cat === 'wellbeing') expect(selects.daily_logs[0]).toBe('date, mood');
+    if (cat !== 'nutrition' && cat !== 'profile') expect(selects.cycle_config).toEqual(['display_prefs']);
+  });
+  it('keeps pregnancy, contraception, medication, wellbeing and sex markers out unless selected', async () => {
+    const rowsByTable: Record<string, unknown> = {
+      pregnancies: [{ start_date: '2026-09-01', end_date: null }],
+      cycle_config: { onboarding_answers: { contraception: 'MARK_CONTRA', goal: 'pmos' }, display_prefs: {} },
+      medications: [{ name: 'MARK_MED', times: [] }],
+      wellbeing_checks: [{ date: '2026-11-01', phq_interest: 1, phq_mood: 1, gad_nervous: 0, gad_worry: 0, snoring: false, daytime_tiredness: false, observed_apnea: false }],
+      daily_logs: [{ date: '2026-11-15', mood: 'MARK_MOOD', symptoms: ['MARK_SYMPTOM'], energy_level: 5, sex_activity: 'MARK_SEX' }],
+      periods: [{ start_date: '2026-10-01' }],
+    };
+    const text = async (sel: ContextCategory[]) => {
+      const { supabase } = spySupabase(rowsByTable);
+      return formatUserContext(await loadUserContext(supabase, 'u1', { today: '2026-11-16', phase: 'Luteal', cycleDay: 4 }, sel), 'en', sel);
+    };
+    const none = await text([]);
+    for (const m of ['MARK_CONTRA', 'MARK_MED', 'MARK_MOOD', 'MARK_SYMPTOM', 'MARK_SEX', 'Pregnancy mode', 'Luteal', 'PHQ']) expect(none).not.toContain(m);
+    expect(none).toContain('No health records attached');
+    const cycleOnly = await text(['cycle']);
+    expect(cycleOnly).not.toMatch(/pregnancy mode/i);
+    expect(cycleOnly).toContain('You do not know whether she is pregnant');
+    const symptoms = await text(['symptoms']);
+    expect(symptoms).toContain('MARK_SYMPTOM');
+    expect(symptoms).not.toContain('MARK_MOOD');
+    expect(symptoms).not.toContain('MARK_SEX');
+    expect(await text(['wellbeing'])).toContain('MARK_MOOD');
+    expect(await text(['pregnancy'])).toContain('Pregnancy mode is on');
+    expect(await text(['profile'])).not.toContain('MARK_MED');
+    const profile = await text(['profile']);
+    expect(profile).toContain('contraception');
   });
 });
 describe('input validation', () => {

@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import { ChatMessage } from '@/types';
 import { Icon } from '@/components/ui/Icon';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { CONTEXT_CATEGORIES, type ContextCategory } from '@/lib/ai/contextSelection';
 
 interface ChatTabProps {
   messages: ChatMessage[];
@@ -11,7 +12,21 @@ interface ChatTabProps {
   isChatLoading: boolean;
   onSend: () => void;
   onFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  contextCategories: ContextCategory[];
+  onChangeContextCategories: (next: ContextCategory[]) => boolean;
 }
+
+const CATEGORY_LABELS: Record<ContextCategory, { es: string; en: string }> = {
+  cycle: { es: 'Ciclo (fechas y sangrado)', en: 'Cycle (dates and bleeding)' },
+  symptoms: { es: 'Síntomas físicos', en: 'Physical symptoms' },
+  wellbeing: { es: 'Ánimo y cuestionarios', en: 'Mood and questionnaires' },
+  medications: { es: 'Medicación y adherencia', en: 'Medication and adherence' },
+  labs: { es: 'Análisis de laboratorio', en: 'Lab results' },
+  metrics: { es: 'Peso, glucosa y presión', en: 'Weight, glucose and blood pressure' },
+  pregnancy: { es: 'Embarazo', en: 'Pregnancy' },
+  nutrition: { es: 'Alimentación, despensa y plan', en: 'Food, pantry and plan' },
+  profile: { es: 'Diagnóstico, objetivo y anticoncepción', en: 'Diagnosis, goal and contraception' },
+};
 
 const markdownStyles = [
   '[&_p]:my-0 [&_p+p]:mt-2 [&_p+ul]:mt-2 [&_p+ol]:mt-2',
@@ -33,8 +48,11 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   isChatLoading,
   onSend,
   onFileSelect,
+  contextCategories,
+  onChangeContextCategories,
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const lang = language === 'es' ? 'es' : 'en';
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -141,6 +159,32 @@ export const ChatTab: React.FC<ChatTabProps> = ({
         )}
       </div>
 
+      {/* Health records attached to this conversation: none by default */}
+      <details className="border-t border-border/50 pt-2 text-xs">
+        <summary className="cursor-pointer font-semibold text-foreground/80 rounded focus-visible:outline-2 focus-visible:outline-primary">
+          {contextCategories.length === 0
+            ? (lang === 'es' ? 'Sin registros de salud adjuntos' : 'No health records attached')
+            : (lang === 'es' ? 'Se enviarán a Google: ' : 'Sent to Google: ') + contextCategories.map((c) => CATEGORY_LABELS[c][lang]).join(', ')}
+        </summary>
+        <fieldset disabled={isChatLoading} className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5 min-w-0">
+          <legend className="sr-only">{lang === 'es' ? 'Registros de salud que se adjuntan a este chat' : 'Health records attached to this chat'}</legend>
+          {CONTEXT_CATEGORIES.map((c) => (
+            <label key={c} className="flex items-center gap-2 text-foreground/90">
+              <input
+                type="checkbox"
+                checked={contextCategories.includes(c)}
+                onChange={(e) => onChangeContextCategories(e.target.checked ? [...contextCategories, c] : contextCategories.filter((x) => x !== c))}
+              />
+              {CATEGORY_LABELS[c][lang]}
+            </label>
+          ))}
+          <p className="sm:col-span-2 text-muted-foreground">
+            {lang === 'es'
+              ? 'Solo vale para esta conversación. Lo que escribas o subas en el mensaje también se envía. Quitar categorías reinicia el chat.'
+              : 'Applies to this conversation only. What you type or upload in a message is also sent. Removing categories restarts the chat.'}
+          </p>
+        </fieldset>
+      </details>
       {/* Input toolbar */}
       <div className="pt-2.5 border-t border-border/50 flex items-center gap-2">
         {/* Upload media button */}

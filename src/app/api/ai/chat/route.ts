@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAiUser, missingKey } from '@/lib/api/requireUser';
 import { chat, type ChatHistory } from '@/lib/ai/gemini.server';
+import { parseContextSelection } from '@/lib/ai/contextSelection';
 import { createClient } from '@/lib/supabase/server';
 import { formatUserContext, loadUserContext, validCycleDay, validDate, validPhase } from '@/lib/ai/userContext.server';
 
@@ -20,6 +21,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'message is required' }, { status: 400 });
   }
 
+  const selection = parseContextSelection(body?.contextCategories);
+  if (!selection.ok) {
+    return NextResponse.json({ error: 'invalid contextCategories' }, { status: 400 });
+  }
   try {
     // Personal context is optional: if loading it fails the chat still answers.
     let userContext = '';
@@ -29,8 +34,8 @@ export async function POST(request: Request) {
         phase: validPhase(body?.cycle?.phase),
         cycleDay: validCycleDay(body?.cycle?.cycleDay),
         today: validDate(body?.today),
-      });
-      userContext = formatUserContext(data, language);
+      }, selection.value);
+      userContext = formatUserContext(data, language, selection.value);
     } catch (err) {
       console.warn('Could not load chat context:', err);
     }

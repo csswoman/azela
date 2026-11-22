@@ -8,6 +8,7 @@ import {
   FAI_HIGH, LAB_MARKERS, bloodPressureCategory, derivedSeries, freeAndrogenIndex, homaIr, markerInfo, markerStatus,
   type LabMarker,
 } from '@/lib/pmos/metrics';
+import type { ContextCategory } from '@/lib/ai/contextSelection';
 import { adherence, medicationStart, toLocalISO, type DoseLog, type SchedulableMedication } from '@/lib/medications/schedule';
 
 // Server-only: reads the signed-in user's own rows (RLS applies) to give the chat assistant context.
@@ -66,9 +67,21 @@ export const validDate = (v: unknown): string | undefined => (typeof v === 'stri
 const clip = (s: unknown, n: number) => (typeof s === 'string' ? s.trim().slice(0, n) : '');
 
 /** Turns the loaded data into a compact text block appended to the system instruction. Returns '' when there is nothing to say. */
-export function formatUserContext(d: UserContextData, language: 'en' | 'es'): string {
+export function formatUserContext(d: UserContextData, language: 'en' | 'es', selection?: readonly ContextCategory[]): string {
   const es = language === 'es';
   const lines: string[] = [];
+  if (selection) {
+    if (selection.length === 0) {
+      lines.push(es
+        ? 'Sin registros de salud adjuntos: no tienes sus datos. No supongas su estado de salud ni su ciclo; si lo necesitas, pídele que adjunte esa categoría o que te lo cuente.'
+        : 'No health records attached: you do not have her data. Do not assume her health or cycle status; if you need it, ask her to attach that category or tell you.');
+    }
+    if (!selection.includes('pregnancy')) {
+      lines.push(es
+        ? 'No sabes si está embarazada. No infieras fertilidad, ovulación ni la seguridad de un tratamiento o suplemento con datos incompletos; si es relevante, recomienda confirmarlo con su profesional de salud.'
+        : 'You do not know whether she is pregnant. Do not infer fertility, ovulation or the safety of a treatment or supplement from incomplete data; if relevant, recommend confirming with her healthcare professional.');
+    }
+  }
 
   if (d.hideNumbers) {
     lines.push(es
@@ -343,11 +356,17 @@ export function buildClinicalContext(raw: ClinicalRaw): Pick<UserContextData, 'c
     : null;
   return { cycle, labs, measures: hasMeasures ? measures : null, wellbeing, treatment, profile, pregnancy };
 }
-/** Loads the data the assistant can use. Each query fails soft: a missing table or error just leaves that part out. */
+/**
+ * Loads only the categories the user attached to this chat. Nothing is read for a category that is not
+ * selected, and with an empty selection no health table is queried. The single exception is
+ * cycle_config.display_prefs: a presentation preference (no-numbers mode), never sent as health data.
+ * Each query fails soft: a missing table or error just leaves that part out.
+ */
 export async function loadUserContext(
   supabase: SupabaseClient,
   userId: string,
   hints: { phase?: string; cycleDay?: number; today?: string },
+  selection: readonly ContextCategory[],
 ): Promise<UserContextData> {
   const soft = async <T>(q: PromiseLike<{ data: T | null; error: unknown }>): Promise<T | null> => {
     try {
@@ -357,6 +376,8 @@ export async function loadUserContext(
       return null;
     }
   };
+  const has = (c: ContextCategory) => selection.includes(c);
+  const when = <T>(c: ContextCategory, q: () => PromiseLike<{ data: T | null; error: unknown }>) => (has(c) ? soft(q()) : Promise.resolve(null));
 
   const today = hints.today;
   const clinicalToday = today ?? toLocalISO(new Date());
@@ -364,30 +385,32 @@ export async function loadUserContext(
     const n = parseLocalDate(clinicalToday);
     return toLocalISO(new Date(n.getFullYear(), n.getMonth(), n.getDate() - days));
   };
+  const own = (table: string, cols: string) => supabase.from(table).select(cols).eq('user_id', userId);
+  // daily_logs holds both physical symptoms and mood: ask only for the columns of the selected categories.
+  const logCols = [
+    ...(has('symptoms') ? ['energy_level', 'sleep_hours', 'symptoms', 'cravings', 'motivation'] : []),
+    ...(has('wellbeing') ? ['mood'] : []),
+  ].join(', ');
   const [cfg, logs, pcos, meds, pantry, meals, workout, periods, bleedingRows, labRows, metricRows, wellbeingRows, fgRows, onboardingRow, medRows, medLogRows, pregnancyRows, displayRow] = await Promise.all([
-    soft(supabase.from('cycle_config').select('dietary_prefs').eq('user_id', userId).maybeSingle()),
-    // '*' so the check-in columns (cravings, motivation) come along once their migration is applied.
-    soft(supabase.from('daily_logs').select('*').eq('user_id', userId).order('date', { ascending: false }).limit(5)),
-    soft(supabase.from('pcos_symptoms').select('date, acne, fatigue, hirsutism, hair_loss, mood_swings, bloating').eq('user_id', userId).order('date', { ascending: false }).limit(1)),
-    soft(supabase.from('medications').select('name, dose, times').eq('user_id', userId).eq('active', true).limit(20)),
-    soft(supabase.from('pantry_items').select('name').eq('user_id', userId).order('name').limit(60)),
-    today ? soft(supabase.from('meal_plan_entries').select('slot, title, done').eq('user_id', userId).eq('plan_date', today)) : Promise.resolve(null),
-    today ? soft(supabase.from('workout_plan_entries').select('title, kind, done').eq('user_id', userId).eq('plan_date', today).maybeSingle()) : Promise.resolve(null),
-    soft(supabase.from('periods').select('start_date, end_date').eq('user_id', userId).order('start_date', { ascending: false }).limit(13)),
+    when('nutrition', () => own('cycle_config', 'dietary_prefs').maybeSingle()),
+    logCols ? soft(own('daily_logs', `date, ${logCols}`).order('date', { ascending: false }).limit(5)) : Promise.resolve(null),
+    when('symptoms', () => own('pcos_symptoms', 'date, acne, fatigue, hirsutism, hair_loss, mood_swings, bloating').order('date', { ascending: false }).limit(1)),
+    when('medications', () => own('medications', 'name, dose, times').eq('active', true).limit(20)),
+    when('nutrition', () => own('pantry_items', 'name').order('name').limit(60)),
+    today ? when('nutrition', () => own('meal_plan_entries', 'slot, title, done').eq('plan_date', today)) : Promise.resolve(null),
+    today ? when('nutrition', () => own('workout_plan_entries', 'title, kind, done').eq('plan_date', today).maybeSingle()) : Promise.resolve(null),
+    when('cycle', () => own('periods', 'start_date, end_date').order('start_date', { ascending: false }).limit(13)),
     // Explicit columns on purpose: cycle_signs also holds sexual activity, which the assistant must not see.
-    soft(supabase.from('cycle_signs').select('date, flow, clots, pain').eq('user_id', userId).gte('date', since(400)).or('flow.not.is.null,pain.not.is.null').limit(200)),
-    // '*' so the lab's own range comes along once its migration is applied.
-    soft(supabase.from('lab_results').select('*').eq('user_id', userId).order('date', { ascending: false }).limit(300)),
-    soft(supabase.from('pmos_metrics').select('date, glucose_mg_dl, glucose_context, insulin_uiu_ml, weight_kg, waist_cm, systolic, diastolic').eq('user_id', userId).gte('date', since(90)).order('date', { ascending: false }).limit(300)),
-    soft(supabase.from('wellbeing_checks').select('date, phq_interest, phq_mood, gad_nervous, gad_worry, snoring, daytime_tiredness, observed_apnea').eq('user_id', userId).order('date', { ascending: false }).limit(1)),
-    soft(supabase.from('hirsutism_scores').select('date, total').eq('user_id', userId).order('date', { ascending: false }).limit(2)),
-    // Separate query: the column comes from a later migration and must not break the dietary one.
-    soft(supabase.from('cycle_config').select('onboarding_answers').eq('user_id', userId).maybeSingle()),
-    soft(supabase.from('medications').select('id, name, times, days_of_week, start_date, created_at, pack_active_days, pack_break_days, pack_start_date').eq('user_id', userId).eq('active', true).limit(20)),
-    soft(supabase.from('medication_logs').select('medication_id, date, scheduled_time, taken, taken_at').eq('user_id', userId).gte('date', since(30)).limit(1500)),
-    soft(supabase.from('pregnancies').select('start_date, end_date').eq('user_id', userId).limit(10)),
-    // Separate query: the column comes from a later migration.
-    soft(supabase.from('cycle_config').select('display_prefs').eq('user_id', userId).maybeSingle()),
+    when('cycle', () => own('cycle_signs', 'date, flow, clots, pain').gte('date', since(400)).or('flow.not.is.null,pain.not.is.null').limit(200)),
+    when('labs', () => own('lab_results', 'marker, value, date, ref_low, ref_high').order('date', { ascending: false }).limit(300)),
+    when('metrics', () => own('pmos_metrics', 'date, glucose_mg_dl, glucose_context, insulin_uiu_ml, weight_kg, waist_cm, systolic, diastolic').gte('date', since(90)).order('date', { ascending: false }).limit(300)),
+    when('wellbeing', () => own('wellbeing_checks', 'date, phq_interest, phq_mood, gad_nervous, gad_worry, snoring, daytime_tiredness, observed_apnea').order('date', { ascending: false }).limit(1)),
+    when('wellbeing', () => own('hirsutism_scores', 'date, total').order('date', { ascending: false }).limit(2)),
+    when('profile', () => own('cycle_config', 'onboarding_answers').maybeSingle()),
+    when('medications', () => own('medications', 'id, name, times, days_of_week, start_date, created_at, pack_active_days, pack_break_days, pack_start_date').eq('active', true).limit(20)),
+    when('medications', () => own('medication_logs', 'medication_id, date, scheduled_time, taken, taken_at').gte('date', since(30)).limit(1500)),
+    when('pregnancy', () => own('pregnancies', 'start_date, end_date').limit(10)),
+    soft(own('cycle_config', 'display_prefs').maybeSingle()),
   ]);
 
   const pcosRow: any = (pcos as any[] | null)?.[0];
@@ -410,21 +433,30 @@ export async function loadUserContext(
     pregnancies: ((pregnancyRows as any[] | null) ?? []).map((p) => ({ start_date: String(p.start_date).slice(0, 10), end_date: p.end_date ? String(p.end_date).slice(0, 10) : null })),
   });
   const hideNumbers = (displayRow as any)?.display_prefs?.hideNumbers === true;
+  // Derived values can mix sources (HOMA-IR uses metrics, pregnancy needs periods): keep only the selected categories.
+  const pregnancy = has('pregnancy') ? clinical.pregnancy : null;
+  const rows = (v: unknown) => (v as any[] | null) ?? [];
   return {
-    ...clinical,
+    cycle: has('cycle') ? clinical.cycle : null,
+    labs: has('labs') ? clinical.labs : [],
+    measures: has('metrics') ? clinical.measures : null,
+    wellbeing: has('wellbeing') ? clinical.wellbeing : null,
+    treatment: has('medications') ? clinical.treatment : [],
+    profile: has('profile') ? clinical.profile : null,
+    pregnancy,
     hideNumbers,
-    phase: hints.phase,
-    cycleDay: hints.cycleDay,
+    phase: has('cycle') ? hints.phase : undefined,
+    cycleDay: has('cycle') ? hints.cycleDay : undefined,
     today,
     dietary: ((cfg as any)?.dietary_prefs ?? []) as string[],
-    logs: ((logs as any[] | null) ?? []).map((l) => ({
+    logs: rows(logs).map((l) => ({
       date: String(l.date).slice(0, 10),
-      mood: l.mood,
-      energy: l.energy_level,
-      sleepHours: l.sleep_hours != null ? Number(l.sleep_hours) : null,
-      symptoms: (l.symptoms ?? []) as string[],
-      cravings: (l.cravings ?? []) as string[],
-      motivation: (l.motivation ?? null) as number | null,
+      mood: has('wellbeing') ? l.mood : undefined,
+      energy: has('symptoms') ? l.energy_level : undefined,
+      sleepHours: has('symptoms') && l.sleep_hours != null ? Number(l.sleep_hours) : null,
+      symptoms: (has('symptoms') ? l.symptoms ?? [] : []) as string[],
+      cravings: (has('symptoms') ? l.cravings ?? [] : []) as string[],
+      motivation: has('symptoms') ? (l.motivation ?? null) as number | null : null,
     })),
     pcos: pcosRow
       ? {
@@ -435,9 +467,9 @@ export async function loadUserContext(
           },
         }
       : null,
-    medications: ((meds as any[] | null) ?? []).map((m) => ({ name: m.name, dose: m.dose, times: (m.times ?? []) as string[] })),
-    pantry: ((pantry as any[] | null) ?? []).map((p) => p.name as string),
-    plannedMeals: ((meals as any[] | null) ?? []).map((m) => ({ slot: m.slot, title: m.title, done: !!m.done })),
+    medications: rows(meds).map((m) => ({ name: m.name, dose: m.dose, times: (m.times ?? []) as string[] })),
+    pantry: rows(pantry).map((p) => p.name as string),
+    plannedMeals: rows(meals).map((m) => ({ slot: m.slot, title: m.title, done: !!m.done })),
     plannedWorkout: workout ? { title: (workout as any).title, kind: (workout as any).kind, done: !!(workout as any).done } : null,
   };
 }

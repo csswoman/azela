@@ -1,5 +1,6 @@
 // Client-side wrapper: calls our own API routes, which hold the Gemini key on the server.
 
+import type { ContextCategory } from '@/lib/ai/contextSelection';
 import { aiFetch } from '@/lib/ai/consent';
 async function postAI(path: string, body: unknown): Promise<string> {
   const response = await aiFetch(path, {
@@ -27,8 +28,9 @@ export const sendChatMessage = (
   history: { role: 'user' | 'model'; parts: { text: string }[] }[],
   language: 'en' | 'es' = 'en',
   cycle?: { phase: string; cycleDay: number },
-  today?: string
-): Promise<string> => postAI('/api/ai/chat', { message, history, language, cycle, today });
+  today?: string,
+  contextCategories: ContextCategory[] = []
+): Promise<string> => postAI('/api/ai/chat', { message, history, language, cycle, today, contextCategories });
 
 /**
  * Analyzes an image (data URL) with a text prompt. `format: 'json'` asks the model for a JSON reply.
