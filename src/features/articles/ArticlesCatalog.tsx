@@ -6,7 +6,76 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { getInAppArticles, getInAppArticleById } from '@/services/articlesService';
 import { IN_APP_ARTICLES } from '@/data/articlesData';
 import { InAppArticle, ArticleCategory, ArticleAudience } from '@/types/articles';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import { Flower } from '@/components/ui/Flower';
+
+// Article paragraphs are plain strings that often pack "1) Title: text 2) Title: text" into one block.
+// Split those into a real list and bold the "Title:" lead so the text can be scanned.
+const LEAD_RE = /^([^:.!?]{3,60}):\s+([\s\S]+)$/;
+
+function splitNumbered(text: string): { intro: string; items: string[] } | null {
+  const marks: { at: number; end: number }[] = [];
+  let expected = 1;
+  for (const m of text.matchAll(/(?:^|\s)(\d{1,2})[).]\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/g)) {
+    if (Number(m[1]) !== expected) continue;
+    marks.push({ at: m.index!, end: m.index! + m[0].length });
+    expected++;
+  }
+  if (marks.length < 1) return null;
+  const items = marks.map((m, i) => text.slice(m.end, marks[i + 1]?.at ?? text.length).trim());
+  return { intro: text.slice(0, marks[0].at).trim(), items };
+}
+
+// Plain paragraphs -> markdown: "Label:" leads in bold, numbered phases as ### headings, "1. 2. 3." runs as ordered lists.
+function toMarkdown(text: string): string {
+  const lead = (t: string) => t.replace(LEAD_RE, '**$1:** $2');
+  const list = splitNumbered(text);
+  if (list) {
+    const titled = list.items.every((it) => LEAD_RE.test(it));
+    const body = titled
+      ? list.items.map((it, i) => `### ${i + 1}. ${it.replace(LEAD_RE, '$1\n\n$2')}`).join('\n\n')
+      : list.items.map((it, i) => `${i + 1}. ${lead(it)}`).join('\n');
+    return [list.intro && lead(list.intro), body].filter(Boolean).join('\n\n');
+  }
+  const single = text.match(/^(\d{1,2})[).]\s+([\s\S]+)$/);
+  if (single && LEAD_RE.test(single[2])) return `### ${single[1]}. ${single[2].replace(LEAD_RE, '$1\n\n$2')}`;
+  return lead(text);
+}
+
+// Explicit element styles (not descendant selectors) so spacing and sizes cannot be overridden by global resets.
+const articleComponents: Components = {
+  p: ({ children }) => <p className="text-lg leading-[1.7] text-pretty mb-4 last:mb-0">{children}</p>,
+  strong: ({ children }) => <strong className="font-bold text-foreground">{children}</strong>,
+  h3: ({ children }) => {
+    const raw = React.Children.toArray(children).join('');
+    const m = raw.match(/^(\d{1,2})\.\s+([\s\S]+)$/);
+    return (
+      <h3 className="flex items-center gap-3 mt-10 mb-3 font-display font-bold text-2xl leading-snug text-foreground text-balance">
+        {m && (
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-blossom-soft text-blossom text-base font-bold">
+            {m[1]}
+          </span>
+        )}
+        <span>{m ? m[2] : children}</span>
+      </h3>
+    );
+  },
+  ol: ({ children }) => <ol className="my-5 space-y-4 list-none p-0 [counter-reset:step]">{children}</ol>,
+  ul: ({ children }) => <ul className="my-5 space-y-3 list-disc pl-6 marker:text-blossom">{children}</ul>,
+  li: ({ children }) => (
+    <li className="text-lg leading-[1.7] relative pl-11 [counter-increment:step] before:content-[counter(step)] before:absolute before:left-0 before:top-0.5 before:grid before:size-8 before:place-items-center before:rounded-full before:bg-blossom-soft before:text-blossom before:text-sm before:font-bold [ul_&]:pl-0 [ul_&]:before:hidden">
+      {children}
+    </li>
+  ),
+};
+
+function ArticleBlock({ text }: { text: string }) {
+  return (
+    <div>
+      <ReactMarkdown components={articleComponents}>{toMarkdown(text)}</ReactMarkdown>
+    </div>
+  );
+}
 
 export default function ArticlesCatalog() {
   const router = useRouter();
@@ -94,7 +163,7 @@ export default function ArticlesCatalog() {
 
       {/* ARTICLE READER VIEW (In-page full reader with native scroll) */}
       {activeArticle ? (
-        <main className="max-w-3xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 space-y-8 animate-fade-in relative">
+        <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-8 space-y-8 animate-fade-in relative">
           {/* Back navigation */}
           <button
             onClick={handleBackToCatalog}
@@ -107,7 +176,7 @@ export default function ArticlesCatalog() {
           </button>
 
           {/* Article header */}
-          <header className="space-y-4">
+          <header className="space-y-4 max-w-3xl">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-muted-foreground">
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blossom-soft text-foreground">
                 {categories.find((c) => c.key === activeArticle.category)?.label ?? activeArticle.category}
@@ -123,17 +192,17 @@ export default function ArticlesCatalog() {
               </span>
             </p>
 
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight leading-[1.15] font-display text-balance">
+            <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-extrabold text-foreground tracking-tight leading-[1.15] pb-1 break-words font-display text-balance">
               {activeArticle[language].title}
             </h1>
 
-            <p className="text-lg text-muted-foreground leading-relaxed text-pretty">
+            <p className="text-lg lg:text-xl text-muted-foreground leading-relaxed text-pretty">
               {activeArticle[language].summary}
             </p>
           </header>
 
           {/* Hero image */}
-          <div className="rounded-3xl overflow-hidden border border-border/60 bg-muted aspect-[16/9] sm:aspect-[2/1] w-full">
+          <div className="rounded-3xl overflow-hidden border border-border/60 bg-muted aspect-[16/9] lg:aspect-[3/1] w-full">
             <img
               src={activeArticle.imageUrl}
               alt=""
@@ -145,120 +214,133 @@ export default function ArticlesCatalog() {
             />
           </div>
 
-          <article className="space-y-10">
-            {/* Key takeaway */}
-            <aside className="p-5 sm:p-6 rounded-2xl bg-blossom-soft/40 border border-blossom/30 space-y-2">
-              <h2 className="flex items-center gap-2 text-foreground font-bold text-base">
-                <span aria-hidden="true" className="material-symbols-outlined text-blossom text-xl">lightbulb</span>
-                {t.keyTakeaway}
-              </h2>
-              <p className="text-base text-foreground/90 font-medium leading-relaxed text-pretty">
-                {activeArticle[language].keyTakeaway}
-              </p>
-            </aside>
-
-            {/* Prose body */}
-            <div className="space-y-5 text-lg leading-[1.75] text-foreground/90 text-pretty">
-              {activeArticle[language].fullText.map((paragraph, index) => (
-                <p key={index}>{paragraph}</p>
-              ))}
-            </div>
-
-            {/* Guidance by cycle type */}
-            <section className="space-y-4">
-              <h2 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight text-balance">
-                {language === 'es'
-                  ? 'Guía personalizada según tu patrón biológico'
-                  : 'Personalized guidance for your biological rhythm'}
-              </h2>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-5 rounded-2xl bg-card border border-border/80 space-y-2">
-                  <h3 className="flex items-center gap-2 font-bold text-base text-foreground">
-                    <span aria-hidden="true" className="material-symbols-outlined text-xl text-blossom">local_florist</span>
-                    {t.forRegularCycle}
-                  </h3>
-                  <p className="text-base text-muted-foreground leading-relaxed text-pretty">
-                    {activeArticle[language].regularCycleTips}
-                  </p>
-                </div>
-
-                <div className="p-5 rounded-2xl bg-leaf/5 border border-leaf/25 space-y-2">
-                  <h3 className="flex items-center gap-2 font-bold text-base text-leaf">
-                    <span aria-hidden="true" className="material-symbols-outlined text-xl">spa</span>
-                    {t.forPmos}
-                  </h3>
-                  <p className="text-base text-muted-foreground leading-relaxed text-pretty">
-                    {activeArticle[language].pmosTips}
-                  </p>
-                </div>
+          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-14 space-y-8 lg:space-y-0">
+            {/* Side column on desktop: takeaway + app action stay in view while reading */}
+            <aside className="space-y-4 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-6 lg:self-start">
+              <div className="p-5 rounded-2xl bg-blossom-soft/40 border border-blossom/30 space-y-2">
+                <h2 className="flex items-center gap-2 text-foreground font-bold text-base">
+                  <span aria-hidden="true" className="material-symbols-outlined text-blossom text-xl">lightbulb</span>
+                  {t.keyTakeaway}
+                </h2>
+                <p className="text-base text-foreground/90 font-medium leading-relaxed text-pretty">
+                  {activeArticle[language].keyTakeaway}
+                </p>
               </div>
-            </section>
-
-            {/* Action in CycleSync */}
-            <section className="p-5 rounded-2xl bg-card border border-border/80 flex items-start gap-4">
-              <div className="size-10 rounded-full bg-blossom-soft grid place-items-center shrink-0">
-                <span aria-hidden="true" className="material-symbols-outlined text-xl text-blossom">touch_app</span>
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-base font-bold text-foreground">{t.actionInApp}</h2>
+              <div className="hidden lg:flex p-5 rounded-2xl bg-card border border-border/80 flex-col gap-2">
+                <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
+                  <span aria-hidden="true" className="material-symbols-outlined text-xl text-blossom">touch_app</span>
+                  {t.actionInApp}
+                </h2>
                 <p className="text-base text-muted-foreground leading-relaxed text-pretty">
                   {activeArticle[language].appAction}
                 </p>
               </div>
-            </section>
+            </aside>
 
-            {/* Tags + disclaimer */}
-            <footer className="pt-6 border-t border-border/40 space-y-4">
-              <ul className="flex flex-wrap gap-2">
-                {activeArticle.tags.map((tag) => (
-                  <li key={tag} className="text-xs px-2.5 py-1 rounded-md bg-secondary text-muted-foreground">
-                    #{tag}
-                  </li>
+            <article className="space-y-10 min-w-0 lg:col-start-1 lg:row-start-1">
+              {/* Prose body */}
+              <div className="space-y-8 text-lg text-foreground/90 max-w-[68ch]">
+                {activeArticle[language].fullText.map((paragraph, index) => (
+                  <ArticleBlock key={index} text={paragraph} />
                 ))}
-              </ul>
-              <p className="text-xs text-muted-foreground leading-relaxed flex items-start gap-2.5">
-                <span aria-hidden="true" className="material-symbols-outlined text-base shrink-0">info</span>
-                <span>{t.medicalDisclaimer}</span>
-              </p>
-            </footer>
+              </div>
 
-            {/* Previous / next */}
-            <nav
-              aria-label={language === 'es' ? 'Más artículos' : 'More articles'}
-              className="grid grid-cols-1 sm:grid-cols-2 gap-4"
-            >
-              {prevArticle ? (
-                <button
-                  onClick={() => handleSelectArticle(prevArticle)}
-                  className="p-4 rounded-2xl bg-card border border-border/70 hover:border-border text-left space-y-1 group transition-all"
-                >
-                  <span className="text-sm font-medium text-muted-foreground flex items-center gap-1">
-                    <span aria-hidden="true" className="material-symbols-outlined text-base group-hover:-translate-x-0.5 transition-transform">arrow_back</span>
-                    {language === 'es' ? 'Anterior' : 'Previous'}
-                  </span>
-                  <p className="text-base font-bold text-foreground line-clamp-2 text-balance">
-                    {prevArticle[language].title}
-                  </p>
-                </button>
-              ) : <div />}
+              {/* Guidance by cycle type */}
+              <section className="space-y-4 max-w-[68ch]">
+                <h2 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight text-balance">
+                  {language === 'es'
+                    ? 'Guía personalizada según tu patrón biológico'
+                    : 'Personalized guidance for your biological rhythm'}
+                </h2>
 
-              {nextArticle ? (
-                <button
-                  onClick={() => handleSelectArticle(nextArticle)}
-                  className="p-4 rounded-2xl bg-card border border-border/70 hover:border-border text-right space-y-1 group transition-all sm:col-start-2"
-                >
-                  <span className="text-sm font-medium text-muted-foreground flex items-center justify-end gap-1">
-                    {language === 'es' ? 'Siguiente' : 'Next'}
-                    <span aria-hidden="true" className="material-symbols-outlined text-base group-hover:translate-x-0.5 transition-transform">arrow_forward</span>
-                  </span>
-                  <p className="text-base font-bold text-foreground line-clamp-2 text-balance">
-                    {nextArticle[language].title}
+                <div className="space-y-4">
+                  <div className="p-5 rounded-2xl bg-card border border-border/80 space-y-2">
+                    <h3 className="flex items-center gap-2 font-bold text-base text-foreground">
+                      <span aria-hidden="true" className="material-symbols-outlined text-xl text-blossom">local_florist</span>
+                      {t.forRegularCycle}
+                    </h3>
+                    <p className="text-base text-muted-foreground leading-relaxed text-pretty">
+                      {activeArticle[language].regularCycleTips}
+                    </p>
+                  </div>
+
+                  <div className="p-5 rounded-2xl bg-leaf/5 border border-leaf/25 space-y-2">
+                    <h3 className="flex items-center gap-2 font-bold text-base text-leaf">
+                      <span aria-hidden="true" className="material-symbols-outlined text-xl">spa</span>
+                      {t.forPmos}
+                    </h3>
+                    <p className="text-base text-muted-foreground leading-relaxed text-pretty">
+                      {activeArticle[language].pmosTips}
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              {/* Action in CycleSync (mobile/tablet; on desktop it lives in the side column) */}
+              <section className="lg:hidden p-5 rounded-2xl bg-card border border-border/80 flex items-start gap-4">
+                <div className="size-10 rounded-full bg-blossom-soft grid place-items-center shrink-0">
+                  <span aria-hidden="true" className="material-symbols-outlined text-xl text-blossom">touch_app</span>
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-base font-bold text-foreground">{t.actionInApp}</h2>
+                  <p className="text-base text-muted-foreground leading-relaxed text-pretty">
+                    {activeArticle[language].appAction}
                   </p>
-                </button>
-              ) : null}
-            </nav>
-          </article>
+                </div>
+              </section>
+
+              {/* Tags + disclaimer */}
+              <footer className="pt-6 border-t border-border/40 space-y-4 max-w-[68ch]">
+                <ul className="flex flex-wrap gap-2">
+                  {activeArticle.tags.map((tag) => (
+                    <li key={tag} className="text-xs px-2.5 py-1 rounded-md bg-secondary text-muted-foreground">
+                      #{tag}
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-muted-foreground leading-relaxed flex items-start gap-2.5">
+                  <span aria-hidden="true" className="material-symbols-outlined text-base shrink-0">info</span>
+                  <span>{t.medicalDisclaimer}</span>
+                </p>
+              </footer>
+            </article>
+          </div>
+
+          {/* Previous / next */}
+          <nav
+            aria-label={language === 'es' ? 'Más artículos' : 'More articles'}
+            className="grid grid-cols-1 sm:grid-cols-2 gap-4"
+          >
+            {prevArticle ? (
+              <button
+                onClick={() => handleSelectArticle(prevArticle)}
+                className="p-4 rounded-2xl bg-card border border-border/70 hover:border-border text-left space-y-1 group transition-all"
+              >
+                <span className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                  <span aria-hidden="true" className="material-symbols-outlined text-base group-hover:-translate-x-0.5 transition-transform">arrow_back</span>
+                  {language === 'es' ? 'Anterior' : 'Previous'}
+                </span>
+                <p className="text-base font-bold text-foreground line-clamp-2 text-balance">
+                  {prevArticle[language].title}
+                </p>
+              </button>
+            ) : <div />}
+
+            {nextArticle ? (
+              <button
+                onClick={() => handleSelectArticle(nextArticle)}
+                className="p-4 rounded-2xl bg-card border border-border/70 hover:border-border text-right space-y-1 group transition-all sm:col-start-2"
+              >
+                <span className="text-sm font-medium text-muted-foreground flex items-center justify-end gap-1">
+                  {language === 'es' ? 'Siguiente' : 'Next'}
+                  <span aria-hidden="true" className="material-symbols-outlined text-base group-hover:translate-x-0.5 transition-transform">arrow_forward</span>
+                </span>
+                <p className="text-base font-bold text-foreground line-clamp-2 text-balance">
+                  {nextArticle[language].title}
+                </p>
+              </button>
+            ) : null}
+          </nav>
         </main>
       ) : (
         /* CATALOG LIST VIEW */
