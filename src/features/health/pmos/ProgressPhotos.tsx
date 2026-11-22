@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { supabase } from '@/lib/supabase';
+import { deleteProgressPhoto } from '@/services/progressPhotosService';
 import { toLocalISO, parseLocalDate } from '@/lib/medications/schedule';
 
 type Lang = 'es' | 'en';
@@ -18,14 +19,14 @@ const T = {
     areas: { face: 'Cara (acné)', chin: 'Mentón y cuello', scalp: 'Cuero cabelludo', body: 'Cuerpo', other: 'Otra' } as Record<Area, string>,
     add: 'Agregar foto', uploading: 'Subiendo…', note: 'Nota (opcional)', first: 'Primera', latest: 'Más reciente', none: 'Aún no hay fotos de esta zona.',
     reveal: 'Toca para ver', hide: 'Ocultar',
-    del: 'Eliminar', confirmDel: '¿Eliminar esta foto?', error: 'No se pudo subir. Revisa que sea JPG, PNG o WebP y que esté aplicada la migración.', all: (n: number) => `Ver todas (${n})`,
+    del: 'Eliminar', confirmDel: '¿Eliminar esta foto?', delError: 'No se pudo eliminar la foto. Inténtalo de nuevo.', retryDel: 'Reintentar eliminación', error: 'No se pudo subir. Revisa que sea JPG, PNG o WebP y que esté aplicada la migración.', all: (n: number) => `Ver todas (${n})`,
   },
   en: {
     title: 'Progress photos', sub: 'Private: only you can see them; they are never included in reports or the assistant. Take them in the same light and angle each month.',
     areas: { face: 'Face (acne)', chin: 'Chin and neck', scalp: 'Scalp', body: 'Body', other: 'Other' } as Record<Area, string>,
     add: 'Add photo', uploading: 'Uploading…', note: 'Note (optional)', first: 'First', latest: 'Latest', none: 'No photos of this area yet.',
     reveal: 'Tap to view', hide: 'Hide',
-    del: 'Delete', confirmDel: 'Delete this photo?', error: 'Upload failed. Use JPG, PNG or WebP and make sure the migration is applied.', all: (n: number) => `See all (${n})`,
+    del: 'Delete', confirmDel: 'Delete this photo?', delError: 'Could not delete the photo. Please try again.', retryDel: 'Retry deletion', error: 'Upload failed. Use JPG, PNG or WebP and make sure the migration is applied.', all: (n: number) => `See all (${n})`,
   },
 };
 
@@ -48,6 +49,8 @@ export const ProgressPhotos: React.FC<{ lang: Lang }> = ({ lang }) => {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [deleting, setDeleting] = useState<Set<string>>(new Set());
+  const [delFailed, setDelFailed] = useState<Set<string>>(new Set());
   const [showAll, setShowAll] = useState(false);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const input = useRef<HTMLInputElement>(null);
@@ -86,13 +89,16 @@ export const ProgressPhotos: React.FC<{ lang: Lang }> = ({ lang }) => {
     }
   };
 
+  const mark = (set: React.Dispatch<React.SetStateAction<Set<string>>>, id: string, on: boolean) =>
+    set((prev) => { const next = new Set(prev); if (on) next.add(id); else next.delete(id); return next; });
   const remove = async (p: Photo) => {
-    if (!window.confirm(t.confirmDel)) return;
-    await supabase.storage.from(BUCKET).remove([p.path]);
-    await supabase.from('progress_photos').delete().eq('id', p.id);
-    setPhotos((prev) => prev.filter((x) => x.id !== p.id));
+    if (deleting.has(p.id) || (!delFailed.has(p.id) && !window.confirm(t.confirmDel))) return;
+    mark(setDeleting, p.id, true);
+    const res = await deleteProgressPhoto(supabase, BUCKET, p.id).catch(() => ({ ok: false as const }));
+    mark(setDeleting, p.id, false);
+    mark(setDelFailed, p.id, !res.ok);
+    if (res.ok) setPhotos((prev) => prev.filter((x) => x.id !== p.id));
   };
-
   const toggle = (id: string) => setRevealed((prev) => {
     const next = new Set(prev);
     if (!next.delete(id)) next.add(id);
@@ -118,7 +124,8 @@ export const ProgressPhotos: React.FC<{ lang: Lang }> = ({ lang }) => {
       <figcaption className="text-sm text-muted-foreground text-pretty">
         {label && <strong className="text-foreground">{label} · </strong>}{fmt(p.date)}{p.note ? ` · ${p.note}` : ''}
       </figcaption>
-      <button onClick={() => remove(p)} aria-label={t.del} className="absolute top-1.5 right-1.5 size-10 inline-flex items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white">
+      {delFailed.has(p.id) && <p role="alert" className="text-sm text-destructive">{t.delError}</p>}
+      <button onClick={() => remove(p)} disabled={deleting.has(p.id)} aria-label={delFailed.has(p.id) ? t.retryDel : t.del} className="absolute top-1.5 right-1.5 size-10 inline-flex items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/75 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-white">
         <Icon name="delete" size={18} />
       </button>
     </figure>

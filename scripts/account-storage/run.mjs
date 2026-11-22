@@ -399,6 +399,22 @@ for (const choice of ['Usar los guardados', 'Mantener los de este dispositivo'])
   await ctx.close();
 }
 
+console.log('\n# S9 display prefs edited offline are kept and uploaded as A');
+db.log.length = 0; db.tables.cycle_config = [{ user_id: A, cycle_length: 28, updated_at: 'srv-seed', display_prefs: { hideNumbers: false } }];
+({ ctx, page } = await newCtx());
+await login(page, 'a@test.local');
+await goto(page, '/settings', 2500);
+await ctx.setOffline(true);
+await page.locator('input[type=checkbox]').first().evaluate((el) => el.click()); await sleep(1800);
+check('S9: offline, the switch is on and "Sin sincronizar" shows', (await shown.hideNumbers(page)) && (await page.getByText('Sin sincronizar').count()) >= 1);
+m = db.log.length;
+await ctx.setOffline(false); await sleep(3000);
+const cfg = db.tables.cycle_config.find((r) => r.user_id === A);
+check('S9: back online the server has it, written as A, with the row\'s other columns intact', cfg.display_prefs?.hideNumbers === true && cfg.cycle_length === 28 && writes(m).every((l) => l.user === A) && writes(m).some((l) => l.table === 'cycle_config'), JSON.stringify(cfg));
+await goto(page, '/settings', 2500);
+check('S9: after reload it is still on and nothing is unsynced', (await shown.hideNumbers(page)) && (await page.getByText('Sin sincronizar').count()) === 0);
+await ctx.close();
+
 console.log(`INFO  third-party hosts contacted (public GET only): ${[...otherHosts].join(', ') || 'none'}`);
 check('no request to a hosted Supabase project and no data-carrying request to any third party', foreign.length === 0, foreign.slice(0, 5).join(' | '));
 await browser.close();

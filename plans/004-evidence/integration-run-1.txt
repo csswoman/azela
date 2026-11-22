@@ -1,0 +1,15 @@
+PASS B cannot delete A (row kept)
+PASS B cannot delete A (object kept)
+PASS A deletes own photo
+PASS object and row gone
+PASS storage failure reported
+PASS row and object kept after storage failure
+PASS retry completes
+PASS sql failure reported
+PASS row kept, object gone
+PASS retry with missing object completes
+before { avatars: 205, photos: 6 }
+after { avatars: 0, photos: 0 }
+PASS 205 avatars and 6 photos present before
+PASS zero user objects after
+PASS other users avatars preserved

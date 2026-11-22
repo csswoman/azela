@@ -1,0 +1,40 @@
+
+# S1 A -> B (sign out in the UI, sign in as B)
+PASS  A: remote writes go out as A for tastes, display prefs and recipe favorite  [POST habits, POST user_food_preferences, POST cycle_config, POST user_recipes]
+FAIL  A: local keys live under A's namespace (food, display, recipes, symptoms, draft) and no old global key exists  [cycle_sync_local_recipe_state | cycle_sync_food_preferences | language | cycle_sync_display_prefs | cs:u:aaaaaaaa-0000-4000-8000-00000000000a:configured_symptoms | cyclesync.routineB
+PASS  A: displays own liked food  [Pollo]
+PASS  A: displays hide-numbers on
+FAIL  A: displays own configured symptoms (1 row)  [rows=3]
+FAIL  sign-out: no key of A remains, theme/language kept  [cs:u:aaaaaaaa-0000-4000-8000-00000000000a:configured_symptoms | cyclesync.routineBuilder.draft.v1 | cycle_sync_local_recipe_state | cycle_sync_food_preferences | language | cycle_sync_display_prefs]
+FAIL  B: sees none of A's liked foods
+FAIL  B: hide-numbers is off
+FAIL  B: sees no favorites of A
+PASS  B: sees default symptoms, not A's single one  [rows=3]
+FAIL  B: routine draft is empty  [Rutina de A (ficticia)]
+FAIL  B after reload: still none of A's foods
+FAIL  B after reload: hide-numbers off
+FAIL  B: no local value mentions A  [cs:u:aaaaaaaa-0000-4000-8000-00000000000a:configured_symptoms | cyclesync.routineBuilder.draft.v1 | cycle_sync_local_recipe_state | cycle_sync_food_preferences | language | cycle_sync_display_prefs]
+FAIL  B: no remote write on tastes/display/recipes and none carrying A's id  [POST user_food_preferences as B]
+PASS  B: remote reads were B's own
+
+# S2 legacy keys of unknown owner
+FAIL  legacy: B sees no liked food from the old global key
+FAIL  legacy: B hide-numbers off despite old global value
+FAIL  legacy: B sees default symptoms, not the old single one  [rows=1]
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.fill: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('input[placeholder*="Buscar recetas"]').first()[22m
+
+    at recipeSearch (D:\proyectos\cycle-sync\.agents\iso-control\scripts\account-storage\run.mjs:88:67)
+    at D:\proyectos\cycle-sync\.agents\iso-control\scripts\account-storage\run.mjs:180:21 {
+  log: [
+    `  - waiting for locator('input[placeholder*="Buscar recetas"]').first()`
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.18.0
