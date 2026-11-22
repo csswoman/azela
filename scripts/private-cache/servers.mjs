@@ -1,0 +1,99 @@
+// Fake Supabase (http for the Next server, https for the browser) and a reverse proxy in front of `next start`.
+// No hosted Supabase project is contacted. Accounts A and B exist only in this file.
+import http from 'node:http';
+import https from 'node:https';
+import fs from 'node:fs';
+
+export const USERS = {
+  'a@test.local': { id: 'aaaaaaaa-0000-4000-8000-00000000000a', steps: 1111 },
+  'b@test.local': { id: 'bbbbbbbb-0000-4000-8000-00000000000b', steps: 2222 },
+};
+const byId = (id) => Object.entries(USERS).find(([, u]) => u.id === id);
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const jwt = (email) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: USERS[email].id, email, role: 'authenticated', aud: 'authenticated', exp: 4102444800 })}.sig`;
+const userOf = (email) => ({ id: USERS[email].id, aud: 'authenticated', role: 'authenticated', email, app_metadata: {}, user_metadata: {}, created_at: '2024-01-01T00:00:00Z' });
+const session = (email) => ({ access_token: jwt(email), refresh_token: `r-${USERS[email].id}`, token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, user: userOf(email) });
+const emailFromBearer = (req) => {
+  const t = (req.headers.authorization ?? '').replace('Bearer ', '').split('.')[1];
+  try { return JSON.parse(Buffer.from(t, 'base64url').toString()).email; } catch { return null; }
+};
+export const log = { deletedUsers: [] };
+
+function mock(req, res) {
+  if (proxy.offline) return req.destroy(); // offline means Supabase is unreachable too
+  const cors = { 'access-control-allow-origin': req.headers.origin ?? '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  const send = (status, body, type = 'application/json') => { res.writeHead(status, { ...cors, 'content-type': type }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
+  if (req.method === 'OPTIONS') return send(204, '');
+  const url = new URL(req.url, 'http://x');
+  let raw = '';
+  req.on('data', (c) => (raw += c));
+  req.on('end', () => {
+    const p = url.pathname;
+    const email = emailFromBearer(req);
+    if (process.env.MOCK_DEBUG) console.log('MOCK', req.method, req.url, req.headers.accept, email);
+    if (p === '/auth/v1/token') {
+      const body = JSON.parse(raw || '{}');
+      const e = url.searchParams.get('grant_type') === 'password' ? body.email : byId(String(body.refresh_token).slice(2))?.[0];
+      return e && USERS[e] ? send(200, session(e)) : send(400, { code: 'invalid_credentials', message: 'Invalid login credentials' });
+    }
+    if (p === '/auth/v1/user') return email && USERS[email] ? send(200, userOf(email)) : send(401, { code: 'bad_jwt', message: 'invalid' });
+    if (p === '/auth/v1/logout') return send(204, '');
+    if (p.startsWith('/auth/v1/admin/users/') && req.method === 'GET') { const u = byId(p.split('/').pop()); return u ? send(200, userOf(u[0])) : send(404, {}); }
+    if (p.startsWith('/auth/v1/admin/users/') && req.method === 'DELETE') { log.deletedUsers.push(p.split('/').pop()); return send(200, {}); }
+    if (p.startsWith('/storage/v1/object/sign/')) return send(200, `private-photo-of:${p}`, 'image/jpeg');
+    if (p.startsWith('/storage/v1/')) return send(200, []);
+    if (p.startsWith('/rest/v1/')) {
+      const wantsObject = (req.headers.accept ?? '').includes('vnd.pgrst.object');
+      const row = p.endsWith('/health_data') && email ? { user_id: USERS[email].id, date: '2025-01-01', steps: USERS[email].steps } : null;
+      if (!wantsObject) return send(200, row ? [row] : []);
+      if (row) return send(200, row);
+      return send(406, { code: 'PGRST116', details: 'The result contains 0 rows', message: 'JSON object requested, multiple (or no) rows returned' });
+    }
+    send(404, {});
+  });
+}
+
+export function startMock(certDir) {
+  http.createServer(mock).listen(8444, '127.0.0.1');
+  https.createServer({ key: fs.readFileSync(`${certDir}/key.pem`), cert: fs.readFileSync(`${certDir}/cert.pem`) }, mock).listen(8443, '127.0.0.1');
+}
+
+/** Proxy state the test flips: `phase` picks which worker script is served, `offline` kills connections, `hold` delays ?hold=1 responses. */
+export const proxy = { phase: 'real', offline: false, release: null, held: 0 };
+const LEGACY_SW = `
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+// Same behaviour as the old defaultCache rule for same-origin GET /api/*: NetworkFirst into the "apis" cache.
+self.addEventListener('fetch', (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith('/api/')) return;
+  e.respondWith((async () => {
+    try { const r = await fetch(e.request); const c = await caches.open('apis'); await c.put(e.request, r.clone()); return r; }
+    catch (err) { const hit = await caches.match(e.request); if (hit) return hit; throw err; }
+  })());
+});`;
+
+export function startProxy(upstreamPort = 3000, port = 3100) {
+  http.createServer((req, res) => {
+    if (proxy.offline) return req.destroy();
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/serwist/sw.js' && proxy.phase === 'legacy') {
+      res.writeHead(200, { 'content-type': 'application/javascript', 'service-worker-allowed': '/', 'cache-control': 'no-store' });
+      return res.end(LEGACY_SW);
+    }
+    const up = http.request({ host: '127.0.0.1', port: upstreamPort, path: req.url, method: req.method, headers: req.headers }, async (r) => {
+      if (url.searchParams.get('hold') === '1') {
+        const chunks = [];
+        for await (const c of r) chunks.push(c);
+        proxy.held++;
+        await new Promise((resolve) => (proxy.release = resolve));
+        res.writeHead(r.statusCode, r.headers);
+        return res.end(Buffer.concat(chunks));
+      }
+      res.writeHead(r.statusCode, r.headers);
+      r.pipe(res);
+    });
+    up.on('error', () => req.destroy());
+    req.pipe(up);
+  }).listen(port, '127.0.0.1');
+}

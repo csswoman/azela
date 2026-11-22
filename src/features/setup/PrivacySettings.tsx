@@ -1,5 +1,5 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { supabase } from '@/lib/supabase';
 import { db } from '@/lib/offlineDb';
@@ -7,6 +7,7 @@ import { hasAiConsent, revokeAiConsent } from '@/lib/ai/consent';
 import { SettingsSection } from './components/SettingsComponents';
 import { PIN_CHANGED_EVENT } from '@/components/layout/PinLock';
 import { EXPORT_TABLES, buildExport } from '@/lib/privacy/export';
+import { purgeOrMarkPending } from '@/lib/privacy/pendingCleanup';
 import {
   DEFAULT_IDLE_MINUTES, IDLE_OPTIONS, PIN_PATTERN, clearPinRecord, createPinRecord, loadPinRecord, savePinRecord,
 } from '@/lib/privacy/pin';
@@ -33,6 +34,7 @@ const PrivacySettings: React.FC = () => {
   const [pin2, setPin2] = useState('');
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const accountDeleted = useRef(false);
   const [word, setWord] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const confirmWord = es ? 'BORRAR' : 'DELETE';
@@ -90,16 +92,26 @@ const PrivacySettings: React.FC = () => {
   const deleteAccount = async () => {
     setDeleting(true); setMsg(null);
     try {
-      const res = await fetch('/api/account/delete', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: true }),
-      });
-      if (!res.ok) throw new Error(String(res.status));
+      if (!accountDeleted.current) {
+        const res = await fetch('/api/account/delete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: true }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        accountDeleted.current = true;
+      }
       // Local copies: browser storage and the offline queue.
       window.localStorage.clear();
       window.sessionStorage.clear();
       db.close();
       await db.delete().catch(() => undefined);
       await supabase.auth.signOut().catch(() => undefined);
+      try {
+        await purgeOrMarkPending();
+      } catch {
+        setMsg({ ok: false, text: es ? 'Cuenta eliminada, limpieza local pendiente. Pulsa de nuevo para reintentar la limpieza.' : 'Account deleted, local cleanup pending. Press again to retry the cleanup.' });
+        setDeleting(false);
+        return;
+      }
       // Full reload: db is an in-memory singleton and is now closed/deleted.
       window.location.href = '/login';
     } catch {

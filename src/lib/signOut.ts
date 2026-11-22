@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { db } from '@/lib/offlineDb';
 import { syncAll } from '@/hooks/useOfflineSync';
 import { getPendingSyncCount } from '@/lib/offlineHelpers';
+import { purgeOrMarkPending } from '@/lib/privacy/pendingCleanup';
 
 /** localStorage keys that hold health data (theme and language stay). */
 const PERSONAL_STORAGE_KEYS = [
@@ -23,10 +24,11 @@ function clearPersonalStorage() {
   }
 }
 
-/** Removes every offline row and personal browser key from this device. */
+/** Removes every offline row and personal browser key from this device. Rejects if the cache purge fails. */
 export async function clearAllLocalData() {
   await Promise.all(db.tables.map((t) => t.clear())).catch(() => undefined);
   clearPersonalStorage();
+  await purgeOrMarkPending();
 }
 
 /** Removes rows already saved on the server; unsynced rows are kept so nothing is lost. */
@@ -35,6 +37,8 @@ export async function clearSyncedLocalData() {
     db.tables.map((t) => t.filter((row: { synced?: boolean }) => row.synced !== false).delete()),
   ).catch(() => undefined);
   clearPersonalStorage();
+  // Called fire-and-forget: a failed purge sets the pending flag and startCleanupRetries retries it.
+  await purgeOrMarkPending().catch((e) => console.warn('cache purge failed, retrying in background', e));
 }
 
 /**
@@ -54,6 +58,15 @@ export async function signOutAndClearDevice(es: boolean): Promise<boolean> {
     if (!ok) return false;
   }
   await supabase.auth.signOut().catch(() => undefined);
-  await clearAllLocalData();
+  try {
+    await clearAllLocalData();
+  } catch {
+    window.alert(
+      es
+        ? 'Cerraste sesión, pero no se pudo borrar la copia en caché de este dispositivo. Vuelve a cerrar sesión o borra los datos del sitio en el navegador.'
+        : 'You signed out, but this device’s cached copy could not be cleared. Sign out again or clear this site’s data in your browser.',
+    );
+    return false;
+  }
   return true;
 }
