@@ -138,16 +138,14 @@ export const DailyGuide: React.FC<{ state: TodayCheckinState; overview: CycleOve
         <section aria-label={copy.title} className="flex flex-col gap-2">
             <div className="flex items-start sm:items-center gap-2 px-1 pt-1">
                 <span className={`shrink-0 px-2.5 py-0.5 rounded-full text-sm font-semibold ${MODE_STYLE[plan.mode]}`}>{copy.modes[plan.mode]}</span>
-                <p className="min-w-0 text-sm font-semibold text-foreground text-pretty">{plan.focus[lang]}</p>
+                <p className="min-w-0 text-sm font-semibold text-foreground text-pretty">{isGuest ? copy.example : plan.focus[lang]}</p>
                 <InfoTooltip label={copy.helpLabel}><p>{copy.help}</p></InfoTooltip>
             </div>
-            {isGuest ? (
-                <p className="px-1 text-sm text-muted-foreground text-pretty">{copy.example}</p>
-            ) : <p className="px-1 text-sm text-muted-foreground text-pretty">{plan.why[lang]}</p>}
+            {!isGuest && <p className="px-1 text-sm text-muted-foreground text-pretty">{plan.why[lang]}</p>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:[&>*:last-child:nth-child(odd)]:col-span-2">
                 <Tile lead icon="fitness_center" label={copy.move} tip={`${plan.move[lang]} ${plan.why[lang]}`}>
                     <div className="flex flex-1 flex-col justify-between gap-3">
-                        <p className="text-base text-foreground leading-snug text-pretty">{plan.move[lang]}</p>
+                        <p className="text-sm text-foreground leading-snug text-pretty">{plan.move[lang]}</p>
                         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                         {plan.minutes != null && !isGuest && (
                             <button
