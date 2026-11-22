@@ -73,13 +73,15 @@ export function useFoodPreferences() {
     setUnsynced(localEnv?.dirty ?? false);
     show(localEnv ? localEnv.value : parseFoodPreferences(raw));
     setLoaded(true);
+    let staleRun = 0; // caps the re-read loop if the server keeps rejecting the condition
     const mySaver = userId
       ? createFoodPreferencesSaver(userId, 600, () => env.current?.baseAt ?? null, (sent, result) => {
           const e = env.current;
           if (cancelled || !e) return;
           // Someone else wrote first: read again and apply the load rule. A failure leaves the edit dirty for the next retry.
-          if (result.status === 'stale') syncAgain.current?.();
-          else if (result.status === 'saved') store({ ...e, base: sent, baseAt: result.updatedAt, dirty: !same(e.value, sent) });
+          if (result.status === 'stale') { if (++staleRun <= 3) syncAgain.current?.(); return; }
+          staleRun = 0;
+          if (result.status === 'saved') store({ ...e, base: sent, baseAt: result.updatedAt, dirty: !same(e.value, sent) });
         })
       : null;
     saver.current = mySaver;

@@ -89,6 +89,8 @@ export function createConfigSync<T extends object>(b: SyncBinding<T>) {
   let open: { conflicts: FlatConflict[]; remote: { value: T; updatedAt: string | null } } | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
+  // Consecutive 'stale' answers; caps the re-read loop if the server keeps rejecting the condition.
+  let staleRun = 0;
   const alive = () => !disposed && b.isLive();
   const setMeta = (m: SyncMeta<T>) => {
     meta = m;
@@ -102,8 +104,13 @@ export function createConfigSync<T extends object>(b: SyncBinding<T>) {
     setMeta({ ...meta, base, baseAt, dirty: true });
     const r = await b.push(value, baseAt).catch((): SaveResult => ({ status: 'failed' }));
     if (!alive()) return;
-    if (r.status === 'stale') void sync(); // someone wrote first: read again and apply the rule
-    else if (r.status === 'saved') setMeta({ ...meta, base: value, baseAt: r.updatedAt, dirty: !same(b.getLocal(), value) });
+    if (r.status === 'stale') {
+      // Someone wrote first: read again and apply the rule. After 3 in a row, wait for the next retry event.
+      if (++staleRun <= 3) void sync();
+      return;
+    }
+    staleRun = 0;
+    if (r.status === 'saved') setMeta({ ...meta, base: value, baseAt: r.updatedAt, dirty: !same(b.getLocal(), value) });
     // 'failed': stays dirty for the next retry.
   }
 

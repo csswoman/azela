@@ -57,3 +57,5 @@ export const CATALOG_RECIPES: Recipe[] = (catalogData as any[]).map((r, idx) => 
     createdAt: new Date('2026-01-01T00:00:00Z').toISOString(),
   };
 });
+/** Original (pre-translation) catalog titles: planner entries saved before the rename still carry them, so photo lookups need them too. */
+export const CATALOG_ORIGINAL_TITLES: { title: string; imageUrl: string | null }[] = (catalogData as any[]).map((r) => ({ title: r.title, imageUrl: r.imageUrl || null }));

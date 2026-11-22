@@ -170,14 +170,85 @@ export const EQUIPMENT_LABELS_ES: Record<string, string> = {
     'body weight': 'Sin equipo',
     dumbbell: 'Mancuernas',
     band: 'Banda elástica',
+    'resistance band': 'Banda de resistencia',
     kettlebell: 'Pesa rusa',
     'stability ball': 'Pelota de estabilidad',
+    'bosu ball': 'Bosu',
+    'medicine ball': 'Balón medicinal',
     barbell: 'Barra',
-    cable: 'Polea',
-    'leverage machine': 'Máquina',
-    'smith machine': 'Máquina Smith',
+    'olympic barbell': 'Barra olímpica',
     'ez barbell': 'Barra EZ',
+    'trap bar': 'Barra hexagonal (Trap bar)',
+    cable: 'Polea',
+    'leverage machine': 'Máquina de palanca',
+    'smith machine': 'Máquina Smith',
+    'sled machine': 'Trineo',
+    'skierg machine': 'Máquina SkiErg',
+    'elliptical machine': 'Elíptica',
+    'stepmill machine': 'Escaladora (Stepmill)',
+    'stationary bike': 'Bicicleta estática',
+    'upper body ergometer': 'Ergómetro de brazos',
+    'wheel roller': 'Rueda abdominal',
+    roller: 'Rodillo de espuma',
+    rope: 'Cuerda',
+    hammer: 'Martillo',
+    tire: 'Neumático / Llanta',
+    assisted: 'Asistido',
     weighted: 'Con peso',
+};
+
+export const BODY_PART_LABELS_EN: Record<string, string> = {
+    back: 'Back',
+    cardio: 'Cardio',
+    chest: 'Chest',
+    'lower arms': 'Forearms',
+    'lower legs': 'Calves',
+    neck: 'Neck',
+    shoulders: 'Shoulders',
+    'upper arms': 'Arms',
+    'upper legs': 'Legs & Glutes',
+    waist: 'Abs & Core',
+};
+
+export const EQUIPMENT_LABELS_EN: Record<string, string> = {
+    'body weight': 'Bodyweight',
+    dumbbell: 'Dumbbell',
+    band: 'Resistance Band',
+    'resistance band': 'Resistance Band',
+    kettlebell: 'Kettlebell',
+    'stability ball': 'Stability Ball',
+    'bosu ball': 'Bosu Ball',
+    'medicine ball': 'Medicine Ball',
+    barbell: 'Barbell',
+    'olympic barbell': 'Olympic Barbell',
+    'ez barbell': 'EZ Barbell',
+    'trap bar': 'Trap Bar',
+    cable: 'Cable',
+    'leverage machine': 'Leverage Machine',
+    'smith machine': 'Smith Machine',
+    'sled machine': 'Sled Machine',
+    'skierg machine': 'SkiErg Machine',
+    'elliptical machine': 'Elliptical Machine',
+    'stepmill machine': 'Stepmill Machine',
+    'stationary bike': 'Stationary Bike',
+    'upper body ergometer': 'Upper Body Ergometer',
+    'wheel roller': 'Ab Wheel',
+    roller: 'Foam Roller',
+    rope: 'Rope',
+    hammer: 'Sledgehammer',
+    tire: 'Tire',
+    assisted: 'Assisted',
+    weighted: 'Weighted',
+};
+
+export const formatBodyPartLocalized = (bp: string, lang: 'es' | 'en' = 'es'): string => {
+    if (lang === 'en') return BODY_PART_LABELS_EN[bp] || bp;
+    return BODY_PART_LABELS_ES[bp] || bp;
+};
+
+export const formatEquipmentLocalized = (eq: string, lang: 'es' | 'en' = 'es'): string => {
+    if (lang === 'en') return EQUIPMENT_LABELS_EN[eq] || eq;
+    return EQUIPMENT_LABELS_ES[eq] || eq;
 };
 
 export const listBodyParts = (): string[] =>
