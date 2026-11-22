@@ -1,3 +1,5 @@
+import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
+
 /** Display preferences kept in localStorage and mirrored in `cycle_config.display_prefs`. */
 export interface DisplayPrefs {
   /** Hides calories, macros, weight and waist everywhere in the app and in the report. */
@@ -5,7 +7,7 @@ export interface DisplayPrefs {
 }
 
 export const DEFAULT_DISPLAY_PREFS: DisplayPrefs = { hideNumbers: false };
-const KEY = 'cycle_sync_display_prefs';
+const NAME = 'display_prefs';
 const EVENT = 'cycle-sync-display-prefs';
 
 /** Reads whatever shape came from storage or the database and returns a safe object. */
@@ -14,18 +16,14 @@ export function parseDisplayPrefs(raw: unknown): DisplayPrefs {
   return { hideNumbers: o.hideNumbers === true };
 }
 
-export function loadDisplayPrefs(): DisplayPrefs {
+/** `userId` null is the guest. Each account reads and writes only its own key. */
+export function loadDisplayPrefs(userId: string | null): DisplayPrefs {
   if (typeof window === 'undefined') return DEFAULT_DISPLAY_PREFS;
-  try {
-    return parseDisplayPrefs(JSON.parse(localStorage.getItem(KEY) ?? '{}'));
-  } catch {
-    return DEFAULT_DISPLAY_PREFS;
-  }
+  return parseDisplayPrefs(readUserJson(userId, NAME));
 }
-
-export function saveDisplayPrefs(prefs: DisplayPrefs): void {
+export function saveDisplayPrefs(userId: string | null, prefs: DisplayPrefs): void {
   if (typeof window === 'undefined') return;
-  try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* storage full or blocked */ }
+  writeUserJson(userId, NAME, prefs);
   window.dispatchEvent(new Event(EVENT));
 }
 

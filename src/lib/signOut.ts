@@ -5,19 +5,11 @@ import { db } from '@/lib/offlineDb';
 import { syncAll } from '@/hooks/useOfflineSync';
 import { getPendingSyncCount } from '@/lib/offlineHelpers';
 import { purgeOrMarkPending } from '@/lib/privacy/pendingCleanup';
-
-/** localStorage keys that hold health data (theme and language stay). */
-const PERSONAL_STORAGE_KEYS = [
-  'cycle_sync_first_meal_time',
-  'cycle_sync_meals_per_day',
-  'cycle_sync_user_height_cm',
-  'cycle_sync_user_weight_kg',
-  'cs_onboarding_answers',
-];
+import { clearPersonalKeys } from '@/lib/privacy/userStorage';
 
 function clearPersonalStorage() {
+  clearPersonalKeys();
   try {
-    PERSONAL_STORAGE_KEYS.forEach((k) => window.localStorage.removeItem(k));
     window.sessionStorage.clear();
   } catch {
     // Storage blocked: nothing stored there either.

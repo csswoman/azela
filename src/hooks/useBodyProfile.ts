@@ -1,6 +1,7 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { useAppStore } from '@/stores/appStore';
 
 export interface BodyProfile {
   heightCm: number | null;
@@ -74,20 +75,30 @@ export function useBodyProfile() {
   const [loading, setLoading] = useState(true);
   const [available, setAvailable] = useState(true);
   const [signedIn, setSignedIn] = useState(false);
-
+  const userId = useAppStore((s) => s.user?.id ?? null);
+  const authReady = useAppStore((s) => s.authReady);
+  const live = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    let live = true;
+    if (!authReady) return;
+    live.current = userId;
+    let isLive = true;
+    // A previous account's profile never shows while this one loads.
+    setProfile(EMPTY);
+    setSignedIn(false);
+    setAvailable(true);
+    setLoading(true);
     (async () => {
       try {
+        if (!userId) return;
         const { data: { session } } = await supabase.auth.getSession();
-        if (!session?.user) return;
-        if (live) setSignedIn(true);
-        const query = (columns: string) => supabase.from('cycle_config').select(columns).eq('user_id', session.user.id).maybeSingle();
+        if (session?.user?.id !== userId) return;
+        if (isLive) setSignedIn(true);
+        const query = (columns: string) => supabase.from('cycle_config').select(columns).eq('user_id', userId).maybeSingle();
         let { data, error } = await query(`${BODY_COLUMNS}, ${MEAL_COLUMNS}, ${GOAL_COLUMNS}`);
         if (error && isMissingColumn(error)) ({ data, error } = await query(`${BODY_COLUMNS}, ${MEAL_COLUMNS}`));
         if (error && isMissingColumn(error)) ({ data, error } = await query(BODY_COLUMNS));
-        if (!live) return;
-        const local = readLocalGoals(session.user.id);
+        if (!isLive) return;
+        const local = readLocalGoals(userId);
         if (local.goalWeightKg != null || local.focusHabits) setProfile((p) => ({ ...p, ...local }));
         if (error) { if (isMissingColumn(error)) setAvailable(false); return; }
         const row = data as {
@@ -113,19 +124,21 @@ export function useBodyProfile() {
       } catch {
         // Offline: keep local values.
       } finally {
-        if (live) setLoading(false);
+        if (isLive) setLoading(false);
       }
     })();
-    return () => { live = false; };
-  }, []);
+    return () => { isLive = false; live.current = undefined; };
+  }, [authReady, userId]);
 
   const save = useCallback(async (patch: Partial<BodyProfile>): Promise<boolean> => {
+    if (!authReady || !userId || live.current !== userId) return false;
     setProfile((prev) => ({ ...prev, ...patch }));
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user) return false;
-      writeLocalGoals(session.user.id, patch);
-      const row: Record<string, unknown> = { user_id: session.user.id, updated_at: new Date().toISOString() };
+      // The session moved to another account since this edit started: write nothing as them.
+      if (session?.user?.id !== userId || live.current !== userId) return false;
+      writeLocalGoals(userId, patch);
+      const row: Record<string, unknown> = { user_id: userId, updated_at: new Date().toISOString() };
       if ('heightCm' in patch) row.height_cm = patch.heightCm;
       if ('startWeightKg' in patch) row.start_weight_kg = patch.startWeightKg;
       if ('startDate' in patch) row.start_date = patch.startDate;
@@ -145,7 +158,7 @@ export function useBodyProfile() {
     } catch {
       return false;
     }
-  }, []);
+  }, [authReady, userId]);
 
   return { profile, loading, available, signedIn, save };
 }

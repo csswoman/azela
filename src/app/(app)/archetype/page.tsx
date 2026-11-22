@@ -4,15 +4,19 @@ import { useRouter } from 'next/navigation';
 import ArchetypeSelection from '@/features/setup/ArchetypeSelection';
 import { loadOnboardingAnswers, pruneAnswers, type OnboardingAnswers } from '@/features/setup/onboarding';
 import { persistOnboardingAnswers } from '@/stores/profileStore';
+import { useAppStore } from '@/stores/appStore';
 
 export default function ArchetypePage() {
   const router = useRouter();
   const [initialAnswers, setInitialAnswers] = useState<OnboardingAnswers | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const userId = useAppStore((s) => s.user?.id ?? null);
+  const authReady = useAppStore((s) => s.authReady);
   useEffect(() => {
-    setInitialAnswers(loadOnboardingAnswers());
-  }, []);
+    if (!authReady) return;
+    setInitialAnswers(loadOnboardingAnswers(userId));
+  }, [authReady, userId]);
 
   const handleComplete = async (answers: OnboardingAnswers) => {
     setSaving(true);

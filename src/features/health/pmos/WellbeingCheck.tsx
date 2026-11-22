@@ -5,10 +5,13 @@ import { supabase } from '@/lib/supabase';
 import { toLocalISO, parseLocalDate } from '@/lib/medications/schedule';
 import { isCheckDue, isScoffDue, scoreScoff, scoreWellbeing, SCOFF_CUTOFF, SCOFF_QUESTIONS, type ScoffAnswers, type ScoffKey, type WellbeingAnswers } from '@/lib/pmos/wellbeing';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
+import { useAppStore } from '@/stores/appStore';
+import { AccountScope } from '@/components/AccountScope';
+import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
 
 type Lang = 'es' | 'en';
 interface Row extends WellbeingAnswers { id: string; date: string; scoff?: number | null }
-const SCOFF_SKIP_KEY = 'cycle_sync_scoff_skipped';
+const SCOFF_SKIP_NAME = 'scoff_skipped';
 
 const T = {
   es: {
@@ -83,7 +86,7 @@ const EMPTY: WellbeingAnswers = { phq_interest: 0, phq_mood: 0, gad_nervous: 0, 
 const Q_KEYS = ['phq_interest', 'phq_mood', 'gad_nervous', 'gad_worry'] as const;
 const SLEEP_KEYS = ['snoring', 'daytime_tiredness', 'observed_apnea'] as const;
 
-export const WellbeingCheck: React.FC<{ lang: Lang }> = ({ lang }) => {
+const WellbeingCheckInner: React.FC<{ lang: Lang; userId: string | null }> = ({ lang, userId }) => {
   const t = T[lang];
   const today = toLocalISO(new Date());
   const [rows, setRows] = useState<Row[]>([]);
@@ -95,14 +98,14 @@ export const WellbeingCheck: React.FC<{ lang: Lang }> = ({ lang }) => {
   const [scoffMode, setScoffMode] = useState<'ask' | 'answering' | 'skipped'>('ask');
   const [scoffAnswers, setScoffAnswers] = useState<Partial<ScoffAnswers>>({});
   const [skippedOn, setSkippedOn] = useState<string | null>(null);
-  useEffect(() => { try { setSkippedOn(localStorage.getItem(SCOFF_SKIP_KEY)); } catch { /* storage blocked */ } }, []);
+  useEffect(() => { const v = readUserJson(userId, SCOFF_SKIP_NAME); setSkippedOn(typeof v === 'string' ? v : null); }, [userId]);
 
   const load = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.user) return;
-    const { data, error: err } = await supabase.from('wellbeing_checks').select('*').eq('user_id', session.user.id).order('date', { ascending: false }).limit(12);
-    if (!err) setRows((data as Row[]) ?? []);
-  }, []);
+    if (!userId || session?.user?.id !== userId) return;
+    const { data, error: err } = await supabase.from('wellbeing_checks').select('*').eq('user_id', userId).order('date', { ascending: false }).limit(12);
+    if (!err && useAppStore.getState().user?.id === userId) setRows((data as Row[]) ?? []);
+  }, [userId]);
   useEffect(() => { load(); }, [load]);
 
   const last = rows[0] ?? null;
@@ -114,7 +117,7 @@ export const WellbeingCheck: React.FC<{ lang: Lang }> = ({ lang }) => {
   const scoffDue = isScoffDue(lastScoffSeen, today);
   const scoffPositive = lastScoffRow != null && (lastScoffRow.scoff as number) >= SCOFF_CUTOFF;
   const skipScoff = () => {
-    try { localStorage.setItem(SCOFF_SKIP_KEY, today); } catch { /* storage blocked */ }
+    writeUserJson(userId, SCOFF_SKIP_NAME, today);
     setSkippedOn(today); setScoffMode('skipped');
   };
   const fmt = (iso: string) => parseLocalDate(iso).toLocaleDateString(lang === 'es' ? 'es-MX' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -122,7 +125,7 @@ export const WellbeingCheck: React.FC<{ lang: Lang }> = ({ lang }) => {
   const save = async () => {
     setSaving(true); setError(false);
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.user) { setSaving(false); return; }
+    if (!session?.user || session.user.id !== userId) { setSaving(false); return; }
     const { error: err } = await supabase.from('wellbeing_checks').insert({
       ...answers, user_id: session.user.id, date: today,
       ...(scoffMode === 'answering' ? { scoff: scoreScoff(scoffAnswers).score } : {}),
@@ -237,4 +240,8 @@ export const WellbeingCheck: React.FC<{ lang: Lang }> = ({ lang }) => {
   );
 };
 
+/** State, saved checks and the screening reminder belong to one account. */
+export const WellbeingCheck: React.FC<{ lang: Lang }> = ({ lang }) => (
+  <AccountScope>{(userId) => <WellbeingCheckInner lang={lang} userId={userId} />}</AccountScope>
+);
 export default WellbeingCheck;

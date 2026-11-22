@@ -1,23 +1,34 @@
 'use client';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { readUserJson, removeLegacyGlobalKeys, writeUserJson } from '@/lib/privacy/userStorage';
+import { useAppStore } from '@/stores/appStore';
 
-export const CONFIG_STORAGE_KEY = 'pmos_configured_symptoms';
+const STORAGE_NAME = 'configured_symptoms';
 const DEFAULT_SYMPTOMS = ['acne', 'fatigue', 'hirsutism', 'hair_loss', 'mood_swings', 'bloating'];
 
-/** Symptoms the user wants in their daily routine, persisted in localStorage. */
+/** Symptoms the user wants in their daily routine, kept on this device under the account's own key. */
 export function useConfiguredSymptoms(): [string[], (next: string[]) => void] {
-  const [configured, setConfiguredState] = useState<string[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(CONFIG_STORAGE_KEY) ?? 'null');
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch {}
-    }
-    return DEFAULT_SYMPTOMS;
-  });
+  const userId = useAppStore((s) => s.user?.id ?? null);
+  const authReady = useAppStore((s) => s.authReady);
+  const [configured, setConfiguredState] = useState<string[]>(DEFAULT_SYMPTOMS);
+  // Account whose list is on screen; a call from a stale closure of another account is ignored.
+  const live = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (!authReady) return;
+    live.current = userId;
+    removeLegacyGlobalKeys();
+    const parsed = readUserJson(userId, STORAGE_NAME);
+    setConfiguredState(
+      Array.isArray(parsed) && parsed.length > 0 ? parsed.filter((s): s is string => typeof s === 'string') : DEFAULT_SYMPTOMS,
+    );
+    return () => { live.current = undefined; };
+  }, [authReady, userId]);
+
   const setConfigured = useCallback((next: string[]) => {
+    if (!authReady || live.current !== userId) return;
     setConfiguredState(next);
-    try { localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(next)); } catch {}
-  }, []);
+    writeUserJson(userId, STORAGE_NAME, next);
+  }, [authReady, userId]);
   return [configured, setConfigured];
 }

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect } from 'react';
+import { useAppStore } from '@/stores/appStore';
 import { supabase } from '@/lib/supabase';
 import { localDateString, type Medication, type MedicationLog } from '@/hooks/useMedications';
 import { isScheduledOn, instructionLabel } from '@/lib/medications/schedule';
@@ -31,7 +32,11 @@ function purgeOldKeys(today: string) {
  * (that would need a server-side Web Push sender).
  */
 export function useMedicationReminders() {
+  const userId = useAppStore((s) => s.user?.id ?? null);
+  const authReady = useAppStore((s) => s.authReady);
   useEffect(() => {
+    // Timers belong to one account: they are cleared when it signs out or another one signs in.
+    if (!authReady || !userId) return;
     let cancelled = false;
     let timers: ReturnType<typeof setTimeout>[] = [];
     const clear = () => { timers.forEach(clearTimeout); timers = []; };
@@ -54,7 +59,7 @@ export function useMedicationReminders() {
       if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
       const { data: { session } } = await supabase.auth.getSession();
       const user = session?.user;
-      if (!user || cancelled) return;
+      if (!user || user.id !== userId || cancelled) return;
       const date = localDateString();
       const [medsRes, logsRes] = await Promise.all([
         supabase.from('medications').select('*').eq('user_id', user.id).eq('active', true).eq('reminders', true),
@@ -98,5 +103,5 @@ export function useMedicationReminders() {
       clear();
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, []);
+  }, [authReady, userId]);
 }

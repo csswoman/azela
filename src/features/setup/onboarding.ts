@@ -1,3 +1,4 @@
+import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
 export type Goal = 'performance' | 'pmos' | 'fertility' | 'wellness';
 
 export type Diagnosis = 'yes' | 'suspect' | 'no' | 'private';
@@ -191,17 +192,15 @@ export function profileNudge(
   return null;
 }
 
-const STORAGE_KEY = 'cs_onboarding_answers';
+const STORAGE_NAME = 'onboarding_answers';
 
-export function loadOnboardingAnswers(): OnboardingAnswers {
+/** Local copy of the answers for one account (`userId` null = guest). Never read before auth is resolved. */
+export function loadOnboardingAnswers(userId: string | null): OnboardingAnswers {
   if (typeof window === 'undefined') return {};
-  try {
-    return JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}') as OnboardingAnswers;
-  } catch {
-    return {};
-  }
+  const v = readUserJson(userId, STORAGE_NAME);
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as OnboardingAnswers) : {};
 }
 
-export function saveOnboardingAnswers(answers: OnboardingAnswers): void {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(answers));
+export function saveOnboardingAnswers(userId: string | null, answers: OnboardingAnswers): void {
+  writeUserJson(userId, STORAGE_NAME, answers);
 }

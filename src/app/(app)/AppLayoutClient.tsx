@@ -56,7 +56,7 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
-      if (_event === 'SIGNED_IN') void ensureProfileLoaded();
+      if (_event === 'SIGNED_IN') void ensureProfileLoaded(session?.user?.id ?? null);
       if (_event === 'SIGNED_OUT') {
         resetProfile();
         // Covers sign-outs that don't go through signOutAndClearDevice (expired session, other tab).
