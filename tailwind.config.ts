@@ -90,6 +90,8 @@ const config: Config = {
         full: '9999px',
       },
       keyframes: {
+        rise: { from: { opacity: '0', transform: 'translateY(8px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
+        'seg-fill': { from: { transform: 'scaleX(0)' }, to: { transform: 'scaleX(1)' } },
         'bar-grow': { from: { transform: 'scaleY(0)' }, to: { transform: 'scaleY(1)' } },
         'bar-flow': { from: { transform: 'translateY(100%)' }, to: { transform: 'translateY(-100%)' } },
         'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
@@ -103,6 +105,8 @@ const config: Config = {
         },
       },
       animation: {
+        rise: 'rise 450ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        'seg-fill': 'seg-fill 500ms cubic-bezier(0.22, 1, 0.36, 1) both',
         'bar-grow': 'bar-grow 700ms cubic-bezier(0.22, 1, 0.36, 1) both',
         'bar-flow': 'bar-flow 2.4s ease-in-out infinite',
         'fade-in': 'fade-in 300ms ease both',

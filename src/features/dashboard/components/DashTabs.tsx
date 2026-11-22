@@ -58,7 +58,7 @@ export const DashTabs: React.FC<{ tabs: DashTab[]; storageKey: string; label: st
             </div>
             <div className="grid flex-1">
             {tabs.map((t) => (
-                <div key={t.id} id={`${uid}-panel-${t.id}`} role="tabpanel" aria-labelledby={`${uid}-tab-${t.id}`} aria-hidden={t.id !== active} className={`min-w-0 col-start-1 row-start-1 ${t.id !== active ? 'max-lg:hidden invisible' : ''}`}>
+                <div key={t.id} id={`${uid}-panel-${t.id}`} role="tabpanel" aria-labelledby={`${uid}-tab-${t.id}`} aria-hidden={t.id !== active} data-active={t.id === active} className={`group/panel min-w-0 col-start-1 row-start-1 ${t.id !== active ? 'max-lg:hidden invisible' : ''}`}>
                     {t.content}
                 </div>
             ))}

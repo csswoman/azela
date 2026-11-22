@@ -193,13 +193,15 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         {isGuest && (
           // Sample rows (not real data) so guests see what the tracker looks like.
           <ul aria-hidden className="flex flex-col gap-1.5 opacity-70">
-            {([['water', 5, 8], ['sleep', 6, 8], ['mindfulness', 1, 3]] as const).map(([type, done, total]) => (
-              <li key={type} className="flex items-center gap-3 rounded-lg bg-secondary/40 px-3 py-2">
+            {([['water', 5, 8], ['sleep', 6, 8], ['mindfulness', 1, 3]] as const).map(([type, done, total], row) => (
+              <li key={type} className="flex items-center gap-3 rounded-lg bg-secondary/40 px-3 py-2 motion-safe:group-data-[active=true]/panel:animate-rise" style={{ animationDelay: `${row * 80}ms` }}>
                 <Icon name={HABIT_ICONS[type]} size={18} weight="duotone" className="text-leaf shrink-0" />
                 <span className="text-sm text-foreground w-24 truncate">{copy.names[type]}</span>
                 <span className="flex-1 flex gap-1">
                   {Array.from({ length: total }, (_, i) => (
-                    <span key={i} className={`h-2 flex-1 rounded-sm ${i < done ? 'bg-leaf' : 'bg-leaf/20'}`} />
+                    <span key={i} className="h-2 flex-1 rounded-sm bg-leaf/20 overflow-hidden">
+                      {i < done && <span className="block h-full bg-leaf origin-left motion-safe:group-data-[active=true]/panel:animate-seg-fill" style={{ animationDelay: `${200 + row * 80 + i * 60}ms` }} />}
+                    </span>
                   ))}
                 </span>
                 <span className="text-sm tabular-nums text-muted-foreground">{done}/{total}</span>
@@ -241,7 +243,7 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
       {/* One stat tile per habit; the segments are tappable to log progress. */}
       <ul className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3">
-        {visible.map((habit) => {
+        {visible.map((habit, idx) => {
           const log = getLogForHabit(habit.id);
           const isComplete = log?.completed ?? false;
           const current = log?.value ?? 0;
@@ -258,8 +260,8 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           return (
             <li
               key={habit.id}
-              className="rounded-2xl border border-border/70 px-3 py-2.5 flex flex-col gap-2 transition-colors duration-300"
-              style={{ background: `color-mix(in srgb, ${fill} ${isComplete ? 22 : 10}%, transparent)` }}
+              className="rounded-2xl border border-border/70 px-3 py-2.5 flex flex-col gap-2 transition-colors duration-300 motion-safe:group-data-[active=true]/panel:animate-rise"
+              style={{ background: `color-mix(in srgb, ${fill} ${isComplete ? 22 : 10}%, transparent)`, animationDelay: `${idx * 70}ms` }}
             >
               <div className="flex items-center gap-2 min-w-0">
                 <Icon
@@ -294,8 +296,8 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                         >
                           <span
                             aria-hidden
-                            className={`block w-full h-2 rounded-full transition-[background-color,transform] duration-300 ease-out group-hover:scale-y-125 ${on ? '' : 'bg-card/90 group-hover:bg-card'}`}
-                            style={on ? { background: fill } : undefined}
+                            className={`block w-full h-2 rounded-full transition-[background-color,transform] duration-300 ease-out group-hover:scale-y-125 ${on ? 'origin-left motion-safe:group-data-[active=true]/panel:animate-seg-fill' : 'bg-card/90 group-hover:bg-card'}`}
+                            style={on ? { background: fill, animationDelay: `${150 + idx * 70 + i * 40}ms` } : undefined}
                           />
                         </button>
                       );

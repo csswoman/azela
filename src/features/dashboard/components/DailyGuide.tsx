@@ -67,8 +67,8 @@ const MODE_STYLE: Record<MoveMode, string> = {
     rest: 'bg-secondary text-muted-foreground',
 };
 
-const Tile: React.FC<{ icon: string; label: string; tip?: string; wide?: boolean; lead?: boolean; children: React.ReactNode }> = ({ icon, label, tip, wide, lead, children }) => (
-    <div className={`flex flex-col gap-1.5 rounded-xl p-3 min-w-0 ${lead ? 'bg-leaf-soft/50 sm:col-span-2' : 'bg-secondary/30'} ${wide ? 'sm:col-span-2' : ''}`}>
+const Tile: React.FC<{ icon: string; label: string; tip?: string; wide?: boolean; lead?: boolean; delay?: number; children: React.ReactNode }> = ({ icon, label, tip, wide, lead, delay = 0, children }) => (
+    <div style={{ animationDelay: `${delay}ms` }} className={`flex flex-col gap-1.5 rounded-xl p-3 min-w-0 motion-safe:group-data-[active=true]/panel:animate-rise ${lead ? 'bg-leaf-soft/50 sm:col-span-2' : 'bg-secondary/30'} ${wide ? 'sm:col-span-2' : ''}`}>
         <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <span className="grid place-items-center size-6 rounded-lg bg-blossom-soft text-blossom shrink-0"><Icon name={icon} size={14} weight="duotone" /></span>
             {label}
@@ -178,11 +178,11 @@ export const DailyGuide: React.FC<{ state: TodayCheckinState; overview: CycleOve
                         </div>
                     </div>
                 </Tile>
-                <Tile icon="restaurant" label={copy.meal} tip={plan.meal[lang]}>
+                <Tile delay={80} icon="restaurant" label={copy.meal} tip={plan.meal[lang]}>
                     <p className={clamp}>{plan.meal[lang]}</p>
                 </Tile>
                 {plan.craving && (
-                    <Tile icon="local_fire_department" label={copy.craving} tip={plan.craving[lang]}>
+                    <Tile delay={160} icon="local_fire_department" label={copy.craving} tip={plan.craving[lang]}>
                         <p className={clamp}>{plan.craving[lang]}</p>
                     </Tile>
                 )}

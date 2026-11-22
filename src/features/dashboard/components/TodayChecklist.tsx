@@ -114,7 +114,7 @@ export const TodayChecklist: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             {/* Log and medication side by side as two tiles; the dose list spans both below. */}
             <div className="flex flex-col gap-2">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div className="rounded-xl bg-secondary/30 p-3">
+                    <div className="rounded-xl bg-secondary/30 p-3 motion-safe:group-data-[active=true]/panel:animate-rise" style={{ animationDelay: '240ms' }}>
                         <Head
                             icon="edit_note"
                             title={text.logTitle}
@@ -124,7 +124,7 @@ export const TodayChecklist: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                             onClick={() => router.push('/log')}
                         />
                     </div>
-                    <div className="rounded-xl bg-secondary/30 p-3">
+                    <div className="rounded-xl bg-secondary/30 p-3 motion-safe:group-data-[active=true]/panel:animate-rise" style={{ animationDelay: '320ms' }}>
                         <Head
                             icon="medication"
                             title={text.medsTitle}
