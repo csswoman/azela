@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { getLocalDailyLog } from '@/lib/offlineHelpers';
+import { useGuest } from '@/hooks/useGuest';
 import { useMedications, localDateString } from '@/hooks/useMedications';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
@@ -17,6 +18,8 @@ const COPY = {
         allDone: 'Todo al día',
         addMed: 'Añadir',
         section: 'Registro y medicación',
+        guestMeds: 'Marca tus tomas del día',
+        guestCta: 'Crear cuenta para registrar',
     },
     en: {
         markTaken: (name: string, time: string) => `Mark ${name} at ${time} as taken`,
@@ -25,6 +28,8 @@ const COPY = {
         allDone: 'All caught up',
         addMed: 'Add',
         section: 'Log and medication',
+        guestMeds: 'Check off your daily doses',
+        guestCta: 'Create account to log',
     },
 };
 
@@ -33,8 +38,8 @@ interface HeadProps {
     title: string;
     detail: string;
     done: boolean;
-    cta: string;
-    onClick: () => void;
+    cta?: string;
+    onClick?: () => void;
 }
 
 /** Section heading: status icon, title with one detail line, and a quiet link to the full page. */
@@ -47,7 +52,7 @@ const Head: React.FC<HeadProps> = ({ icon, title, detail, done, cta, onClick }) 
             <p className="text-foreground font-semibold text-sm leading-snug">{title}</p>
             <p className="text-muted-foreground text-sm leading-snug">{detail}</p>
         </div>
-        <button
+        {cta && <button
             type="button"
             onClick={onClick}
             className={`shrink-0 inline-flex items-center gap-1 px-3.5 min-h-11 sm:min-h-9 sm:px-3 rounded-full text-sm font-semibold transition-colors cursor-pointer ${done ? 'text-muted-foreground hover:bg-secondary hover:text-foreground' : 'bg-primary text-primary-foreground hover:bg-primary/90'
@@ -55,7 +60,7 @@ const Head: React.FC<HeadProps> = ({ icon, title, detail, done, cta, onClick }) 
         >
             {cta}
             {done && <Icon name="arrow_forward" size={14} />}
-        </button>
+        </button>}
     </div>
 );
 
@@ -66,6 +71,7 @@ export const TodayChecklist: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     const lang = language === 'es' ? 'es' : 'en';
     const text = dashboardText[lang];
     const copy = COPY[lang];
+    const { isGuest, promptSignup } = useGuest();
     const { todayDoses, isTaken, setTaken, loading: medsLoading } = useMedications();
     const [logged, setLogged] = useState(false);
 
@@ -114,7 +120,7 @@ export const TodayChecklist: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                             title={text.logTitle}
                             detail={logged ? text.logDone : text.logPending}
                             done={logged}
-                            cta={logged ? text.doneLabel : text.logCta}
+                            cta={isGuest ? undefined : logged ? text.doneLabel : text.logCta}
                             onClick={() => router.push('/log')}
                         />
                     </div>
@@ -122,14 +128,23 @@ export const TodayChecklist: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                         <Head
                             icon="medication"
                             title={text.medsTitle}
-                            detail={medsLoading ? '\u00A0' : totalDoses ? text.medsProgress(takenDoses, totalDoses) : text.medsNone}
+                            detail={isGuest ? copy.guestMeds : medsLoading ? '\u00A0' : totalDoses ? text.medsProgress(takenDoses, totalDoses) : text.medsNone}
                             done={medsDone}
-                            cta={totalDoses ? text.medsCta : copy.addMed}
+                            cta={isGuest ? undefined : totalDoses ? text.medsCta : copy.addMed}
                             onClick={() => router.push(totalDoses ? '/log?tab=meds' : '/medications')}
                         />
                     </div>
                 </div>
 
+                {isGuest && (
+                    <button
+                        type="button"
+                        onClick={promptSignup}
+                        className="self-start px-4 min-h-11 sm:min-h-9 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
+                    >
+                        {copy.guestCta}
+                    </button>
+                )}
                 {totalDoses > 0 && (
                     <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                         {todayDoses.map(({ med, time }) => {
