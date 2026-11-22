@@ -266,7 +266,7 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerAct
 
       {/* `swap` sits in the same grid cell as the tiles, so showing it never makes the card taller. */}
       <div className="grid">
-      <div className={`col-start-1 row-start-1 min-w-0 grid grid-cols-1 sm:grid-cols-3 gap-3 ${swap ? 'invisible' : ''}`} aria-hidden={swap ? true : undefined}>
+      <div className={`col-start-1 row-start-1 min-w-0 grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 ${swap ? 'invisible max-sm:hidden' : ''}`} aria-hidden={swap ? true : undefined}>
         <MetricCard
           icon="directions_walk"
           label={t.fitbitSteps}
@@ -452,7 +452,7 @@ function MetricCard({ icon, label, parts, progress, goalText, accent, kind, lang
         }
       }}
       className={
-        `group rounded-2xl border flex flex-col transition-colors duration-200 ${dense ? 'px-3.5 py-3 gap-2.5' : 'p-3 gap-2.5'} ` +
+        `group rounded-2xl border flex flex-col transition-colors duration-200 ${dense ? 'px-3 py-2.5 sm:px-3.5 sm:py-3 gap-1.5 sm:gap-2.5' : 'p-3 gap-2.5'} ` +
         (editing
           ? 'border-primary/60 bg-card'
           : 'border-border/70 bg-secondary/40 hover:bg-secondary/60 hover:border-border select-none ' + (locked ? 'cursor-pointer' : 'cursor-text'))
@@ -467,7 +467,7 @@ function MetricCard({ icon, label, parts, progress, goalText, accent, kind, lang
       </div>
 
       {/* Value, bar and goal stacked. */}
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2 sm:gap-2.5">
         {editing ? (
           <form
             onSubmit={(e) => {
@@ -498,7 +498,7 @@ function MetricCard({ icon, label, parts, progress, goalText, accent, kind, lang
                   cancel();
                 }
               }}
-              className={`w-full min-w-0 bg-transparent outline-none text-3xl font-semibold tracking-tight tabular-nums leading-none text-foreground placeholder:text-muted-foreground/40 disabled:opacity-60`}
+              className={`w-full min-w-0 bg-transparent outline-none text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums leading-none text-foreground placeholder:text-muted-foreground/40 disabled:opacity-60`}
             />
             <span className="text-sm font-medium text-muted-foreground shrink-0">{saving ? '…' : field.unit}</span>
           </form>
@@ -506,13 +506,13 @@ function MetricCard({ icon, label, parts, progress, goalText, accent, kind, lang
           <p className="flex items-baseline flex-wrap gap-x-1 text-foreground leading-none">
             {parts.map((part, i) => (
               <React.Fragment key={part.u}>
-                <span className={`text-3xl font-semibold tracking-tight tabular-nums ${i ? 'ml-1.5' : ''}`}>{part.n}</span>
+                <span className={`text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums ${i ? 'ml-1.5' : ''}`}>{part.n}</span>
                 <span className="text-sm font-medium text-muted-foreground">{part.u}</span>
               </React.Fragment>
             ))}
           </p>
         ) : (
-          <p className={`text-3xl font-semibold tracking-tight leading-none text-muted-foreground/50`} aria-label={lang === 'es' ? 'Sin datos' : 'No data'}>
+          <p className={`text-2xl sm:text-3xl font-semibold tracking-tight leading-none text-muted-foreground/50`} aria-label={lang === 'es' ? 'Sin datos' : 'No data'}>
             —
           </p>
         )}

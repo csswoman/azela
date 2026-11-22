@@ -84,7 +84,7 @@ const Chip: React.FC<ChipProps> = ({ selected, onClick, children, role = 'radio'
         role={role}
         aria-checked={selected}
         onClick={onClick}
-        className={`min-h-8 px-2.5 rounded-full text-[13px] font-medium whitespace-nowrap border transition-colors cursor-pointer active:scale-[0.98] ${selected
+        className={`min-h-10 sm:min-h-8 px-3 sm:px-2.5 rounded-full text-sm sm:text-[13px] font-medium whitespace-nowrap border transition-colors cursor-pointer active:scale-[0.98] ${selected
             ? 'bg-primary/15 border-primary/40 text-primary'
             : 'bg-card border-border/60 text-muted-foreground hover:border-border hover:text-foreground'
             }`}
@@ -195,20 +195,39 @@ export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; page
         const at = Math.min(page, steps.length - 1);
         const current = steps[at];
         const go = (d: number) => setPage((p) => Math.max(0, Math.min(last, p + d)));
-        const navBtn = 'grid place-items-center size-8 rounded-lg text-muted-foreground hover:bg-card hover:text-foreground transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none';
-        // Compact panel the size of the three body tiles: question + steps on top, answers below.
+        const navBtn = 'grid place-items-center size-10 sm:size-8 rounded-lg text-muted-foreground hover:bg-card hover:text-foreground transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none';
+        const navControls = (
+            <>
+                    <button type="button" onClick={() => go(-1)} disabled={at === 0} aria-label={copy.prev} className={navBtn}>
+                        <Icon name="chevron_left" size={16} />
+                    </button>
+                    <div className="flex items-center gap-1" aria-hidden>
+                        {steps.map((st, i) => (
+                            <span
+                                key={st.id}
+                                onClick={() => setPage(i)}
+                                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${i === at ? 'w-4 bg-blossom' : 'w-1.5 bg-foreground/20 hover:bg-foreground/40'}`}
+                            />
+                        ))}
+                    </div>
+                    <button type="button" onClick={() => go(1)} disabled={at === last} aria-label={copy.next} className={navBtn}>
+                        <Icon name="chevron_right" size={16} />
+                    </button>
+            </>
+        );
+        // Panel replaces the tiles: question on top, answers below; on phones it takes its own height and paging sits at the bottom.
         return (
-            <section aria-labelledby="quick-checkin-title" className="h-full rounded-2xl border border-border/70 bg-secondary/40 px-3 py-2.5 flex flex-col justify-center gap-2.5">
+            <section aria-labelledby="quick-checkin-title" className="h-full rounded-2xl border border-border/70 bg-secondary/40 p-3 sm:px-3 sm:py-2.5 flex flex-col sm:justify-center gap-3 sm:gap-2.5">
                 <div className="flex items-center gap-2 min-w-0">
                     <span className="grid place-items-center size-7 rounded-lg bg-blossom/10 text-blossom shrink-0">
                         <Icon name={current.icon} size={16} weight="duotone" />
                     </span>
                     <p className="min-w-0 flex-1 truncate leading-tight" aria-live="polite">
-                        <span id="quick-checkin-title" className="block text-xs text-muted-foreground">
+                        <span id="quick-checkin-title" className="block text-sm sm:text-xs text-muted-foreground">
                             {copy.title} · {at + 1}/{steps.length}
                             {logged && <span className="text-leaf font-medium"> · {copy.done}</span>}
                         </span>
-                        <span className="block text-sm font-semibold text-foreground truncate">{current.label}</span>
+                        <span className="block text-base sm:text-sm font-semibold text-foreground truncate">{current.label}</span>
                     </p>
                     {!logged && yesterday && (
                         <button
@@ -220,23 +239,7 @@ export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; page
                             <Icon name="history" size={14} /><span className="hidden sm:inline">{copy.same}</span>
                         </button>
                     )}
-                    <div className="flex items-center shrink-0">
-                        <button type="button" onClick={() => go(-1)} disabled={at === 0} aria-label={copy.prev} className={navBtn}>
-                            <Icon name="chevron_left" size={16} />
-                        </button>
-                        <div className="flex items-center gap-1" aria-hidden>
-                            {steps.map((st, i) => (
-                                <span
-                                    key={st.id}
-                                    onClick={() => setPage(i)}
-                                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${i === at ? 'w-4 bg-blossom' : 'w-1.5 bg-foreground/20 hover:bg-foreground/40'}`}
-                                />
-                            ))}
-                        </div>
-                        <button type="button" onClick={() => go(1)} disabled={at === last} aria-label={copy.next} className={navBtn}>
-                            <Icon name="chevron_right" size={16} />
-                        </button>
-                    </div>
+                    <div className="max-sm:hidden flex items-center shrink-0">{navControls}</div>
                     {onClose && (
                         <button type="button" onClick={onClose} aria-label={copy.close} title={copy.close} className={`${navBtn} -mr-1`}>
                             <Icon name="close" size={16} />
@@ -248,10 +251,11 @@ export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; page
                     key={current.id}
                     role={current.multi ? 'group' : 'radiogroup'}
                     aria-label={current.label}
-                    className="flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-hide [&>*]:shrink-0"
+                    className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-1.5 sm:overflow-x-auto scrollbar-hide sm:[&>*]:shrink-0"
                 >
                     {current.body}
                 </div>
+                <div className="sm:hidden flex items-center justify-between border-t border-border/50 pt-2">{navControls}</div>
             </section>
         );
     }
