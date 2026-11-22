@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { supabase } from '@/lib/supabase';
 import AuthLayout from './components/AuthLayout';
@@ -18,6 +18,8 @@ const Register: React.FC<RegisterProps> = ({ onRegister, onBackToLogin, isDarkMo
     confirmPassword: ''
   });
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const pending = useRef(false);
   const { t, language } = useLanguage();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -27,19 +29,22 @@ const Register: React.FC<RegisterProps> = ({ onRegister, onBackToLogin, isDarkMo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pending.current) return;
     if (formData.password !== formData.confirmPassword) {
       setError(t.passwordsDoNotMatch);
       return;
     }
-    
+    pending.current = true;
+    setLoading(true);
+    setError('');
     try {
       const { data, error } = await supabase.auth.signUp({
-        email: formData.email,
+        email: formData.email.trim(),
         password: formData.password,
         options: {
           emailRedirectTo: `${window.location.origin}/auth/callback`,
           data: {
-            full_name: formData.fullName,
+            full_name: formData.fullName.trim(),
           }
         }
       });
@@ -69,6 +74,9 @@ const Register: React.FC<RegisterProps> = ({ onRegister, onBackToLogin, isDarkMo
         console.error('signUp failed:', err);
         setError(t.registerError);
       }
+    } finally {
+      pending.current = false;
+      setLoading(false);
     }
   };
 
@@ -142,6 +150,8 @@ const Register: React.FC<RegisterProps> = ({ onRegister, onBackToLogin, isDarkMo
                   className="w-full bg-secondary border border-border rounded-xl py-2.5 pl-10 pr-4 text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-body"
                   id="password"
                   name="password"
+                  autoComplete="new-password"
+                  minLength={6}
                   placeholder="••••••••"
                   type="password"
                   value={formData.password}
@@ -161,6 +171,8 @@ const Register: React.FC<RegisterProps> = ({ onRegister, onBackToLogin, isDarkMo
                   className="w-full bg-secondary border border-border rounded-xl py-2.5 pl-10 pr-4 text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-body"
                   id="confirmPassword"
                   name="confirmPassword"
+                  autoComplete="new-password"
+                  minLength={6}
                   placeholder="••••••••"
                   type="password"
                   value={formData.confirmPassword}
@@ -171,16 +183,18 @@ const Register: React.FC<RegisterProps> = ({ onRegister, onBackToLogin, isDarkMo
             </div>
 
             {error && (
-              <p className="text-destructive text-xs font-bold animate-in fade-in slide-in-from-top-1">
+              <p role="alert" className="text-destructive text-xs font-bold animate-in fade-in slide-in-from-top-1">
                 {error}
               </p>
             )}
 
             <button
-              className="mt-2 w-full h-12 flex items-center justify-center rounded-xl bg-primary text-primary-foreground text-base font-bold shadow-lg shadow-primary/20 hover:bg-primary/90 hover:scale-[1.02] active:scale-[0.98] transition-all"
+              className="mt-2 w-full h-12 flex items-center justify-center rounded-xl bg-primary text-primary-foreground text-base font-bold shadow-lg shadow-primary/20 hover:bg-primary/90 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:pointer-events-none"
               type="submit"
+              disabled={loading}
+              aria-busy={loading}
             >
-              {t.registerButton}
+              {loading ? <span className="material-symbols-outlined animate-spin" aria-label={language === 'es' ? 'Creando cuenta' : 'Creating account'}>progress_activity</span> : t.registerButton}
             </button>
           </form>
 

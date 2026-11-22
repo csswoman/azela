@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { supabase } from '@/lib/supabase';
 import AuthLayout from './components/AuthLayout';
@@ -19,25 +19,32 @@ const Login: React.FC<LoginProps> = ({ onLogin, onSignUp, onUnconfirmedEmail, on
   const [magicLinkLoading, setMagicLinkLoading] = useState(false);
   const [magicLinkSent, setMagicLinkSent] = useState(false);
   const [error, setError] = useState('');
-  // Set by /auth/callback when the confirm link opened where the session could not be created.
-  const [confirmed, setConfirmed] = useState(false);
-  useEffect(() => setConfirmed(new URLSearchParams(window.location.search).has('confirmed')), []);
+  const pending = useRef(false);
+  const [loading, setLoading] = useState(false);
+  const [linkError, setLinkError] = useState('');
+  useEffect(() => {
+    const reason = new URLSearchParams(window.location.search).get('auth_error');
+    if (reason === 'invalid_link' || reason === 'recovery_failed') setLinkError(reason);
+  }, []);
   const { t, language } = useLanguage();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pending.current) return;
+    pending.current = true;
+    setLoading(true);
     setError('');
     try {
       const { error } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password,
       });
       if (error) {
-        if (error.message.includes('Email not confirmed')) {
+        if (error.code === 'email_not_confirmed' || error.message.includes('Email not confirmed')) {
           onUnconfirmedEmail();
           return;
         }
-        if (error.message.includes('Invalid login credentials')) {
+        if (error.code === 'invalid_credentials' || error.message.includes('Invalid login credentials')) {
           setError(t.invalidCredentials);
           return;
         }
@@ -51,19 +58,26 @@ const Login: React.FC<LoginProps> = ({ onLogin, onSignUp, onUnconfirmedEmail, on
       } else {
         setError(message);
       }
+    } finally {
+      pending.current = false;
+      setLoading(false);
     }
   };
 
   const handleMagicLink = async () => {
-    if (!email) {
+    if (pending.current) return;
+    const emailInput = document.getElementById('email') as HTMLInputElement | null;
+    if (emailInput && !emailInput.reportValidity()) return;
+    if (!email.trim()) {
       setError(language === 'es' ? 'Escribe tu correo para enviarte el enlace.' : 'Enter your email to receive the link.');
       return;
     }
+    pending.current = true;
     setMagicLinkLoading(true);
     setError('');
     try {
       const { error } = await supabase.auth.signInWithOtp({
-        email,
+        email: email.trim(),
         options: {
           emailRedirectTo: `${window.location.origin}/auth/callback`,
           shouldCreateUser: false,
@@ -85,6 +99,7 @@ const Login: React.FC<LoginProps> = ({ onLogin, onSignUp, onUnconfirmedEmail, on
         setError(message);
       }
     } finally {
+      pending.current = false;
       setMagicLinkLoading(false);
     }
   };
@@ -209,9 +224,11 @@ const Login: React.FC<LoginProps> = ({ onLogin, onSignUp, onUnconfirmedEmail, on
               </div>
             </div>
 
-            {confirmed && !error && (
-              <p role="status" className="rounded-xl bg-primary/10 px-3 py-2 text-foreground text-sm font-medium">
-                {language === 'es' ? 'Tu correo está confirmado. Inicia sesión para entrar.' : 'Your email is confirmed. Sign in to continue.'}
+            {linkError && !error && (
+              <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-destructive text-sm font-medium">
+                {linkError === 'recovery_failed'
+                  ? (language === 'es' ? 'No pudimos validar el enlace de recuperación. Solicita uno nuevo desde «¿Olvidaste tu contraseña?» y ábrelo en este navegador.' : 'We could not validate the recovery link. Request a new one using “Forgot password?” and open it in this browser.')
+                  : (language === 'es' ? 'No pudimos iniciar sesión con este enlace. Puede haber vencido, haberse usado o abierto en otro navegador. Intenta iniciar sesión con tu contraseña o solicita un nuevo enlace.' : 'We could not sign you in with this link. It may have expired, been used, or opened in another browser. Try your password or request a new link.')}
               </p>
             )}
             {error && (
@@ -222,10 +239,12 @@ const Login: React.FC<LoginProps> = ({ onLogin, onSignUp, onUnconfirmedEmail, on
             )}
 
             <button
-              className="mt-2 w-full h-12 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-base font-semibold hover:bg-primary/90 active:translate-y-px transition-colors"
+              className="mt-2 w-full h-12 flex items-center justify-center rounded-full bg-primary text-primary-foreground text-base font-semibold hover:bg-primary/90 active:translate-y-px transition-colors disabled:opacity-50 disabled:pointer-events-none"
               type="submit"
+              disabled={loading || magicLinkLoading}
+              aria-busy={loading}
             >
-              {t.loginButton}
+              {loading ? <span className="material-symbols-outlined animate-spin" aria-label={language === 'es' ? 'Iniciando sesión' : 'Signing in'}>progress_activity</span> : t.loginButton}
             </button>
           </form>
 
@@ -241,7 +260,7 @@ const Login: React.FC<LoginProps> = ({ onLogin, onSignUp, onUnconfirmedEmail, on
           <button
             type="button"
             onClick={handleMagicLink}
-            disabled={magicLinkLoading}
+            disabled={loading || magicLinkLoading}
             className="w-full h-12 flex items-center justify-center gap-2 rounded-full border border-border-emphasized/40 bg-transparent text-foreground text-base font-semibold hover:bg-secondary active:translate-y-px transition-colors disabled:opacity-50 disabled:pointer-events-none"
           >
             {magicLinkLoading ? (

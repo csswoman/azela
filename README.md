@@ -133,7 +133,7 @@ supabase/migrations/    # SQL migrations, RLS policies included
 scripts/                # Data import tools (recipes, images, videos)
 ```
 
-`middleware.ts` redirects visitors without a session to `/login`. That is a UX guard only: access control is enforced by RLS and by `getUser()` in every API route.
+`src/proxy.ts` validates the user with Supabase Auth, refreshes session cookies, and redirects unauthenticated visitors from private pages to `/login`. It preserves the public guest routes. This navigation guard complements access control enforced by RLS and by `getUser()` in API routes.
 
 ### Tech stack
 
