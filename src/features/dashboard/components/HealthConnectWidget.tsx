@@ -73,8 +73,8 @@ const COPY = {
     invalid: 'Valor no válido',
     failed: 'No se pudo guardar',
     edit: 'Escribir',
-    guestNote: 'Datos de ejemplo. Podrás registrar y editar los tuyos cuando crees una cuenta.',
-    guestCta: 'Crear cuenta',
+    guestNote: 'Datos de ejemplo.',
+    guestCta: 'Crear cuenta para registrar los tuyos',
     loadError: 'No pudimos cargar tus datos de salud.',
     offline: 'Sin conexión. Tus datos de salud se cargarán al volver.',
     retry: 'Reintentar',
@@ -87,8 +87,8 @@ const COPY = {
     invalid: 'Invalid value',
     failed: 'Could not save',
     edit: 'Type',
-    guestNote: 'Sample data. You can log and edit your own once you create an account.',
-    guestCta: 'Create account',
+    guestNote: 'Sample data.',
+    guestCta: 'Create an account to log yours',
     loadError: 'We could not load your health data.',
     offline: 'Offline. Your health data will load when you reconnect.',
     retry: 'Retry',
@@ -337,8 +337,8 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerAct
       )}
 
       {isGuest && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          <p className="text-pretty">{guestCopy.guestNote}</p>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0 text-sm text-muted-foreground">
+          <p>{guestCopy.guestNote}</p>
           <button
             type="button"
             onClick={promptSignup}

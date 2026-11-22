@@ -195,7 +195,7 @@ export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; page
         const at = Math.min(page, steps.length - 1);
         const current = steps[at];
         const go = (d: number) => setPage((p) => Math.max(0, Math.min(last, p + d)));
-        const navBtn = 'grid place-items-center size-10 sm:size-8 rounded-lg text-muted-foreground hover:bg-card hover:text-foreground transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none';
+        const navBtn = 'grid place-items-center size-10 sm:size-8 rounded-lg text-muted-foreground hover:bg-card hover:text-foreground transition-colors cursor-pointer disabled:opacity-0 disabled:pointer-events-none';
         const navControls = (
             <>
                     <button type="button" onClick={() => go(-1)} disabled={at === 0} aria-label={copy.prev} className={navBtn}>
@@ -217,9 +217,9 @@ export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; page
         );
         // Panel replaces the tiles: question on top, answers below; on phones it takes its own height and paging sits at the bottom.
         return (
-            <section aria-labelledby="quick-checkin-title" className="h-full rounded-2xl border border-border/70 bg-secondary/40 p-3 sm:px-3 sm:py-2.5 flex flex-col sm:justify-center gap-3 sm:gap-2.5">
+            <section aria-labelledby="quick-checkin-title" className="h-full sm:rounded-2xl sm:border sm:border-border/70 sm:bg-secondary/40 sm:px-3 sm:py-2.5 flex flex-col sm:justify-center gap-3 sm:gap-2.5">
                 <div className="flex items-center gap-2 min-w-0">
-                    <span className="grid place-items-center size-7 rounded-lg bg-blossom/10 text-blossom shrink-0">
+                    <span className="max-sm:hidden grid place-items-center size-7 rounded-lg bg-blossom/10 text-blossom shrink-0">
                         <Icon name={current.icon} size={16} weight="duotone" />
                     </span>
                     <p className="min-w-0 flex-1 truncate leading-tight" aria-live="polite">
@@ -255,7 +255,7 @@ export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; page
                 >
                     {current.body}
                 </div>
-                <div className="sm:hidden flex items-center justify-between border-t border-border/50 pt-2">{navControls}</div>
+                <div className="sm:hidden flex items-center justify-between">{navControls}</div>
             </section>
         );
     }
