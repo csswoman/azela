@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { LibraryRecipe } from '@/types/recipes';
 import { recipeTitle, recipeDescription } from '@/lib/recipes/normalize';
 import { TagEditor } from './TagEditor';
@@ -63,7 +64,8 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
 
   const iconBtn = 'size-11 inline-flex items-center justify-center rounded-full border border-border transition-colors';
 
-  return (
+  // Portal to body so the bottom nav and chat button cannot sit on top of the sheet.
+  return createPortal(
     <div
       className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center sm:p-6"
       onClick={onClose}
@@ -72,12 +74,12 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
       aria-label={displayTitle}
     >
       <div
-        className="bg-card border border-border sm:rounded-3xl rounded-t-3xl shadow-xl w-full max-w-4xl max-h-[92vh] overflow-y-auto scroll-hover"
+        className="bg-card border border-border sm:rounded-3xl rounded-t-3xl shadow-xl w-full max-w-4xl max-h-[92dvh] overflow-y-auto overscroll-contain scroll-hover"
         onClick={(e) => e.stopPropagation()}
       >
         {recipe.imageUrl && <img src={recipe.imageUrl} alt="" className="w-full h-36 sm:h-48 object-cover" />}
 
-        <div className="p-5 sm:p-7 flex flex-col gap-5">
+        <div className="p-5 sm:p-7 pb-[calc(1.25rem+env(safe-area-inset-bottom))] flex flex-col gap-5">
           <header className="flex items-start justify-between gap-4">
             <div className="flex flex-col gap-3 min-w-0">
               <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground leading-tight text-balance">{displayTitle}</h2>
@@ -203,6 +205,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

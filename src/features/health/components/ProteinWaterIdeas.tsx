@@ -160,6 +160,10 @@ const FoodThumb: React.FC<{ food: FoodItem; className?: string }> = ({ food, cla
   );
 };
 
+/** Mobile: horizontal snap rail that bleeds to the card edge. From sm up: the grid given in `cols`. */
+const RAIL = 'flex gap-3 items-start overflow-x-auto snap-x snap-mandatory scrollbar-hide scroll-px-4 -mx-4 px-4 py-1 sm:mx-0 sm:px-0 sm:py-0 sm:overflow-visible sm:snap-none sm:grid';
+const RAIL_ITEM = 'snap-start shrink-0 w-[82%] sm:w-auto';
+
 /** Bold lead-in (text before the first period or colon, when short) so tips can be scanned. */
 const splitLead = (item: string): [string, string] => {
   const m = item.match(/^(.{4,60}?[.:])\s+(.+)$/);
@@ -208,8 +212,7 @@ export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, p
   const [showAllEquivalents, setShowAllEquivalents] = useState(false);
   const equivalents = useMemo(() => proteinEquivalents(plan.perMealGrams), [plan.perMealGrams]);
   const water = useMemo(() => waterSchedule(plan, targets.waterGlasses), [plan, targets.waterGlasses]);
-  const shownEquivalents = showAllEquivalents ? equivalents : equivalents.slice(0, 6);
-  // Catalog recipes with the most protein per serving, only ones with a photo.
+    // Catalog recipes with the most protein per serving, only ones with a photo.
   const proteinRecipes = useMemo(
     () => recipes
       .filter((r) => r.imageUrl && (r.nutrition?.protein ?? 0) > 0)
@@ -267,14 +270,14 @@ export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, p
               <h4 className="text-base font-semibold text-foreground text-balance">
                 {isEn ? `A meal with ${plan.perMealGrams} g of protein can look like…` : `Una comida de ${plan.perMealGrams} g de proteína puede ser…`}
               </h4>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {shownEquivalents.map((e) => (
-                  <li key={e.food.id} className="rounded-xl sm:rounded-2xl bg-secondary/60 p-2 pr-3 sm:pr-4 flex items-center gap-3">
-                    <FoodThumb food={e.food} />
-                    <span className="flex-1 min-w-0 text-sm text-foreground font-medium text-balance">
+              <ul className={`${RAIL} sm:grid-cols-3 lg:grid-cols-6 sm:gap-3`}>
+                {equivalents.map((e, i) => (
+                  <li key={e.food.id} className={`snap-start shrink-0 w-36 sm:w-auto rounded-2xl bg-secondary/60 p-2.5 flex flex-col gap-2 ${!showAllEquivalents && i >= 6 ? 'sm:hidden' : ''}`}>
+                    <FoodThumb food={e.food} className="w-full aspect-[4/3]" />
+                    <span className="flex-1 min-w-0 text-sm text-foreground font-medium text-balance line-clamp-2">
                       {getFoodName(e.food, isEn ? 'en' : 'es')}
                     </span>
-                    <span className="text-sm text-primary font-semibold tabular-nums shrink-0">{e.grams} g</span>
+                    <span className="text-base text-primary font-semibold tabular-nums shrink-0">{e.grams} g</span>
                   </li>
                 ))}
               </ul>
@@ -283,7 +286,7 @@ export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, p
                   type="button"
                   onClick={() => setShowAllEquivalents((v) => !v)}
                   aria-expanded={showAllEquivalents}
-                  className="self-start min-h-11 sm:min-h-10 text-sm font-medium text-foreground underline underline-offset-4 hover:text-primary"
+                  className="max-sm:hidden self-start min-h-10 text-sm font-medium text-foreground underline underline-offset-4 hover:text-primary"
                 >
                   {showAllEquivalents ? (isEn ? 'Show less' : 'Ver menos') : (isEn ? `View ${equivalents.length - 6} more` : `Ver ${equivalents.length - 6} más`)}
                 </button>
@@ -301,19 +304,19 @@ export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, p
               <h4 className="text-base font-semibold text-foreground text-balance">
                 {isEn ? 'Highest-protein catalog recipes' : 'Recetas de tu catálogo con más proteína'}
               </h4>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <ul className={`${RAIL} sm:grid-cols-2 lg:grid-cols-3`}>
                 {proteinRecipes.map((r) => (
-                  <li key={r.id}>
+                  <li key={r.id} className="snap-start shrink-0 w-64 sm:w-auto">
                     <button
                       type="button"
                       onClick={() => onOpenRecipe(r)}
-                      className="w-full h-full text-left flex items-center gap-3 rounded-xl sm:rounded-2xl border border-border bg-background hover:border-primary/50 transition-colors p-2 pr-3 group"
+                      className="w-full h-full text-left flex sm:flex-col sm:items-stretch items-center gap-3 sm:gap-0 rounded-2xl border border-border bg-background hover:border-primary/50 transition-colors p-2 pr-3 sm:p-0 sm:overflow-hidden group"
                     >
-                      <div className="size-16 shrink-0 rounded-xl overflow-hidden garden-wash wash-leaf">
+                      <div className="size-16 sm:size-auto sm:w-full sm:aspect-[16/9] shrink-0 rounded-xl sm:rounded-none overflow-hidden garden-wash wash-leaf">
                         <img src={r.imageUrl as string} alt="" loading="lazy" className="w-full h-full object-cover" />
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-foreground leading-snug line-clamp-2 group-hover:text-primary transition-colors">{recipeTitle(r, isEn ? 'en' : 'es')}</p>
+                      <div className="min-w-0 flex-1 sm:px-3 sm:py-3">
+                        <p className="text-sm font-semibold text-foreground leading-snug line-clamp-2 text-balance break-words group-hover:text-primary transition-colors">{recipeTitle(r, isEn ? 'en' : 'es')}</p>
                         <p className="text-sm text-muted-foreground tabular-nums">
                           {[!hideNumbers && r.nutrition?.protein != null ? `${Math.round(r.nutrition.protein)} g ${isEn ? 'protein' : 'proteína'}` : null, r.readyInMinutes ? `${r.readyInMinutes} min` : null]
                             .filter(Boolean)
@@ -331,12 +334,12 @@ export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, p
               <Icon name="chevron_right" size={16} weight="bold" className="text-muted-foreground transition-transform group-open:rotate-90" />
               {isEn ? 'More meal ideas without recipes' : 'Más ideas de comidas sin receta'}
             </summary>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 pt-3">
-              {mealIdeas.map((g) => <IdeaList key={g.title} group={g} isEn={isEn} />)}
+            <div className={`${RAIL} sm:grid-cols-1 md:grid-cols-3 sm:gap-6 mt-3`}>
+              {mealIdeas.map((g) => <div key={g.title} className={RAIL_ITEM}><IdeaList group={g} isEn={isEn} /></div>)}
             </div>
           </details>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 pt-2 border-t border-border">
-            {proteinTricks.map((g) => <div key={g.title} className="sm:pt-4"><IdeaList group={g} isEn={isEn} /></div>)}
+          <div className={`${RAIL} sm:grid-cols-1 md:grid-cols-2 sm:gap-6 sm:pt-2 sm:border-t sm:border-border`}>
+            {proteinTricks.map((g) => <div key={g.title} className={`${RAIL_ITEM} sm:pt-4`}><IdeaList group={g} isEn={isEn} /></div>)}
           </div>
         </div>
       )}
@@ -372,8 +375,8 @@ export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, p
               )}
             </div>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            {waterTricks.map((g) => <IdeaList key={g.title} group={g} isEn={isEn} />)}
+          <div className={`${RAIL} sm:grid-cols-1 md:grid-cols-2 sm:gap-6`}>
+            {waterTricks.map((g) => <div key={g.title} className={RAIL_ITEM}><IdeaList group={g} isEn={isEn} /></div>)}
           </div>
           <p className="text-sm text-muted-foreground text-pretty">
             {isEn

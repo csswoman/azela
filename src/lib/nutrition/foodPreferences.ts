@@ -220,7 +220,6 @@ export function nextFoodState(state: FoodState): FoodState {
   return state === 'none' ? 'like' : state === 'like' ? 'avoid' : 'none';
 }
 
-export const FOOD_PREFERENCES_STORAGE_KEY = 'cycle_sync_food_preferences';
 
 const SUN: SunExposure[] = ['daily', 'sometimes', 'rarely'];
 const ACTIVITY: ActivityLevel[] = ['sedentary', 'light', 'active'];

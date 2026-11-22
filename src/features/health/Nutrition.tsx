@@ -1,7 +1,9 @@
 'use client';
 
+import { useAppStore } from '@/stores/appStore';
+import { readNutritionLocal, writeNutritionLocal } from './nutritionLocal';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { useRecipes, EMPTY_RECIPE_FILTERS } from '@/hooks/useRecipes';
+import { useRecipes, EMPTY_RECIPE_FILTERS, type RecipeSortOption } from '@/hooks/useRecipes';
 import { useNutritionAI } from '@/hooks/useNutritionAI';
 import { useMealAnalyses, makeThumbnail } from '@/hooks/useMealAnalyses';
 import { SavedMealAnalyses } from './components/SavedMealAnalyses';
@@ -22,6 +24,7 @@ import { MealAnalysisResult } from './components/MealAnalysisResult';
 import { MacroWaterCalculator } from './components/MacroWaterCalculator';
 import { FoodPreferencesPanel } from './components/FoodPreferencesPanel';
 import { Icon } from '@/components/ui/Icon';
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { calculateNutritionTargets, buildProteinMealPlan, type MealsPerDay } from '@/lib/nutrition/targets';
 import { ProteinMealPlanCard } from './components/ProteinMealPlanCard';
 import { ProteinWaterIdeas } from './components/ProteinWaterIdeas';
@@ -32,7 +35,6 @@ import { latestWeight } from '@/lib/body/progress';
 import { todayLocal } from '@/features/health/pmos/shared';
 import { GardenCorner } from '@/components/ui/Botanical';
 import { useGuest } from '@/hooks/useGuest';
-import GuestPreviewBanner from '@/components/layout/GuestPreviewBanner';
 import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
 
 const TAGS_COLLAPSED = 8;
@@ -41,7 +43,26 @@ type ActiveTab = 'plate' | 'calculator' | 'progress' | 'tastes' | 'recipes' | 'a
 // Guests can browse recipes and try the calculators; tabs that save data or call the AI are locked.
 const GUEST_TABS: ActiveTab[] = ['recipes', 'plate'];
 
-const Nutrition: React.FC = () => {
+const WhyStats: React.FC<{ items: { value: string; label: string }[] }> = ({ items }) => (
+  <ul className="grid grid-cols-2 gap-2">
+    {items.map((it) => (
+      <li key={it.value} className="rounded-xl bg-card border border-border/60 p-3 flex flex-col gap-0.5">
+        <span className="text-lg font-semibold text-primary tabular-nums leading-tight">{it.value}</span>
+        <span className="text-sm text-muted-foreground text-pretty">{it.label}</span>
+      </li>
+    ))}
+  </ul>
+);
+const WhyNote: React.FC<{ icon: string; title: string; children: React.ReactNode }> = ({ icon, title, children }) => (
+  <div className="flex gap-3 rounded-xl bg-card border border-border/60 p-3">
+    <Icon name={icon} size={18} weight="duotone" className="text-leaf shrink-0 mt-0.5" />
+    <div className="min-w-0 flex flex-col gap-0.5">
+      <span className="text-sm font-semibold text-foreground">{title}</span>
+      <span className="text-sm text-muted-foreground leading-relaxed text-pretty">{children}</span>
+    </div>
+  </div>
+);
+const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const foodPrefs = useFoodPreferences();
   const library = useRecipes(foodPrefs.prefs);
   const { hideNumbers } = useDisplayPrefs();
@@ -53,6 +74,7 @@ const Nutrition: React.FC = () => {
   const { language, t } = useLanguage();
   const isEs = language === 'es';
   const { isGuest, promptSignup } = useGuest();
+  const phaseTagsRef = useRef<HTMLDivElement>(null);
 
   const [openRecipeId, setOpenRecipeId] = useState<string | null>(null);
   const [showRecipeForm, setShowRecipeForm] = useState(false);
@@ -80,47 +102,32 @@ const Nutrition: React.FC = () => {
   const [userWeightKg, setUserWeightKg] = useState<number>(65);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('cycle_sync_user_weight_kg');
-      if (saved) {
-        const parsed = parseFloat(saved);
-        if (!isNaN(parsed) && parsed > 0) {
-          setUserWeightKg(parsed);
-        }
-      }
-    }
-  }, []);
+    const saved = readNutritionLocal(userId).weightKg;
+    if (saved) setUserWeightKg(saved);
+  }, [userId]);
 
   const handleWeightChange = (newWeight: number) => {
     setUserWeightKg(newWeight);
     // Guests can try the calculator, but nothing is stored for them.
-    if (typeof window !== 'undefined' && !isGuest) {
-      localStorage.setItem('cycle_sync_user_weight_kg', newWeight.toString());
-    }
+    if (!isGuest) writeNutritionLocal(userId, 'weightKg', newWeight);
   };
 
   // How the day's protein is split: meals per day and time of the first one.
   const [mealsPerDay, setMealsPerDay] = useState<MealsPerDay>(4);
   const [firstMealTime, setFirstMealTime] = useState('08:00');
   useEffect(() => {
-    try {
-      const meals = localStorage.getItem('cycle_sync_meals_per_day');
-      if (meals === '3' || meals === '4') setMealsPerDay(Number(meals) as MealsPerDay);
-      const time = localStorage.getItem('cycle_sync_first_meal_time');
-      if (time && /^\d{2}:\d{2}$/.test(time)) setFirstMealTime(time);
-      const height = parseFloat(localStorage.getItem('cycle_sync_user_height_cm') ?? '');
-      if (Number.isFinite(height) && height >= 120 && height <= 220) setUserHeightCm(height);
-    } catch { /* storage unavailable */ }
-  }, []);
+    const local = readNutritionLocal(userId);
+    if (local.mealsPerDay) setMealsPerDay(local.mealsPerDay);
+    if (local.firstMealTime) setFirstMealTime(local.firstMealTime);
+    if (local.heightCm) setUserHeightCm(local.heightCm);
+  }, [userId]);
   // Optional height: makes protein, water and energy realistic for larger bodies.
   const [userHeightCm, setUserHeightCm] = useState<number | undefined>(undefined);
   const handleHeightChange = (cm: number | undefined) => {
     setUserHeightCm(cm);
     if (isGuest) return;
-    try {
-      if (cm && cm >= 120 && cm <= 220) localStorage.setItem('cycle_sync_user_height_cm', String(cm));
-      else if (!cm) localStorage.removeItem('cycle_sync_user_height_cm');
-    } catch { /* storage unavailable */ }
+    if (cm && cm >= 120 && cm <= 220) writeNutritionLocal(userId, 'heightCm', cm);
+    else if (!cm) writeNutritionLocal(userId, 'heightCm', null);
   };
   // Weight and height also live in the profile: the latest logged weight and the
   // saved height prefill the calculator, so every device starts from real data.
@@ -188,10 +195,7 @@ const Nutrition: React.FC = () => {
     </div>
   );
 
-  const saveMealPref = (key: string, value: string) => {
-    if (isGuest) return;
-    try { localStorage.setItem(key, value); } catch { /* storage unavailable */ }
-  };
+
   // Meal settings also live in the account so every device splits the protein the same way.
   const prefilledMeals = useRef(false);
   useEffect(() => {
@@ -202,13 +206,13 @@ const Nutrition: React.FC = () => {
   }, [isGuest, body.loading, body.profile.mealsPerDay, body.profile.firstMealTime]);
   const handleMealsPerDayChange = (n: MealsPerDay) => {
     setMealsPerDay(n);
-    saveMealPref('cycle_sync_meals_per_day', String(n));
+    if (!isGuest) writeNutritionLocal(userId, 'mealsPerDay', n);
     if (!isGuest && body.signedIn) void saveBody({ mealsPerDay: n });
   };
   const firstMealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleFirstMealTimeChange = (time: string) => {
     setFirstMealTime(time);
-    saveMealPref('cycle_sync_first_meal_time', time);
+    if (!isGuest) writeNutritionLocal(userId, 'firstMealTime', time);
     if (isGuest || !body.signedIn || !/^\d{2}:\d{2}$/.test(time)) return;
     if (firstMealTimer.current) clearTimeout(firstMealTimer.current);
     firstMealTimer.current = setTimeout(() => { void saveBody({ firstMealTime: time }); }, 800);
@@ -238,7 +242,7 @@ const Nutrition: React.FC = () => {
     [library.recipes, avoid, phaseKey, isEs]
   );
   const filtersActive = library.filters.favoritesOnly || library.filters.mineOnly || library.filters.skipAvoided
-    || library.filters.withLiked || library.filters.tags.length > 0 || !!library.filters.text;
+    || library.filters.withLiked || library.filters.tags.length > 0 || !!library.filters.text || !!library.filters.category;
   const suggestions = suggestedTags(language);
   const nutritionTargets = useMemo(
     () => calculateNutritionTargets(userWeightKg, userHeightCm),
@@ -362,6 +366,10 @@ const Nutrition: React.FC = () => {
     ? 'recipes'
     : hideNumbers && (activeTab === 'calculator' || activeTab === 'progress') ? 'plate' : activeTab;
 
+  const L = (es: string, en: string) => (isEs ? es : en);
+  const heroText = hideNumbers
+    ? 'Diseña tus platos, explora recetas antiinflamatorias y cuida tu energía y tu glucosa.'
+    : 'Calcula tu proteína y tu agua, diseña tus platos en gramos y explora recetas antiinflamatorias para cuidar tu músculo, tu energía y tu glucosa.';
   return (
     <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
       <div className="flex flex-col items-center w-full max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 gap-4 sm:gap-8 pb-32">
@@ -370,15 +378,11 @@ const Nutrition: React.FC = () => {
         <section className="w-full rounded-2xl sm:rounded-3xl overflow-hidden relative garden-wash wash-sun border border-border shadow-sm">
           <GardenCorner variant="sun" className="size-28 md:size-52 opacity-75" />
           <div data-phase={phaseKey} className="flex flex-col gap-3 items-start justify-center px-4 py-4 sm:px-6 sm:py-6 md:px-10 md:py-8 relative z-20">
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-semibold leading-tight tracking-tight text-foreground text-balance max-w-2xl">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-w-3xl">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-semibold leading-tight tracking-tight text-foreground text-balance">
               {isEs ? 'Nutrición para tu ciclo' : 'Nutrition for your cycle'}
             </h1>
-            <p className="text-muted-foreground text-sm sm:text-base leading-relaxed max-w-prose text-pretty">
-              {hideNumbers
-                ? 'Diseña tus platos, explora recetas antiinflamatorias y cuida tu energía y tu glucosa.'
-                : 'Calcula tu proteína y tu agua, diseña tus platos en gramos y explora recetas antiinflamatorias para cuidar tu músculo, tu energía y tu glucosa.'}
-            </p>
-            <p className="inline-flex items-center gap-2 px-3.5 min-h-8 rounded-full bg-phase-soft text-phase text-sm font-medium">
+              <p className="inline-flex items-center gap-2 px-3.5 min-h-8 rounded-full bg-phase-soft text-phase text-sm font-medium">
               <Icon name="drop" size={16} weight="bold" />
               {cycleInfo?.paused
                 ? (isEs ? 'Modo embarazo' : 'Pregnancy mode')
@@ -386,10 +390,18 @@ const Nutrition: React.FC = () => {
                   ? `Fase ${phaseDisplay.toLowerCase()}${cycleInfo ? `, día ${cycleInfo.cycleDay}` : ''}`
                   : `${phase} phase${cycleInfo ? `, day ${cycleInfo.cycleDay}` : ''}`}
             </p>
+              <span className="sm:hidden"><InfoTooltip label={isEs ? 'Qué puedes hacer aquí' : 'What you can do here'}>{heroText}</InfoTooltip></span>
+            </div>
+            <p className="hidden sm:block text-muted-foreground text-base leading-relaxed max-w-prose text-pretty">{heroText}</p>
+            {isGuest && (
+              <p className="inline-flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5"><Icon name="visibility" size={16} />{t.guestPreviewTitle}.</span>
+                <button type="button" onClick={promptSignup} className="min-h-8 font-bold text-primary hover:underline underline-offset-4">{t.createAccount}</button>
+              </p>
+            )}
           </div>
         </section>
 
-        <GuestPreviewBanner message={t.guestNutritionPreview} />
 
         {/* Tab Switcher */}
         <div role="tablist" aria-label={isEs ? 'Secciones de nutrición' : 'Nutrition sections'} className="w-full flex gap-1 bg-card p-1.5 rounded-2xl border border-border shadow-sm overflow-x-auto scrollbar-hide sm:flex-wrap sm:overflow-visible">
@@ -475,11 +487,11 @@ const Nutrition: React.FC = () => {
                 {infoTab === 'ideas' && ideasCard}
                 {infoTab === 'why' && (
 
-            <section aria-labelledby="targets-why" className="bg-card rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-6 shadow-sm flex flex-col gap-2">
+            <section aria-labelledby="targets-why" className="bg-card rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-6 shadow-sm flex flex-col gap-3">
               <h3 id="targets-why" className="text-foreground text-lg sm:text-xl font-semibold text-balance">
                 {isEs ? 'Por qué estas metas' : 'Why these targets'}
               </h3>
-              <div className="divide-y divide-border">
+              <div className="flex flex-col gap-2">
                 {[
                   {
                     icon: 'barbell',
@@ -491,16 +503,20 @@ const Nutrition: React.FC = () => {
                       : (isEs
                           ? `Para ${userWeightKg} kg son ${nutritionTargets.proteinRange[0]} a ${nutritionTargets.proteinRange[1]} g al día.`
                           : `For ${userWeightKg} kg, that is ${nutritionTargets.proteinRange[0]} to ${nutritionTargets.proteinRange[1]} g per day.`),
-                    body: isEs ? (
-                      <>
-                        El músculo es el principal lugar donde tu cuerpo usa la glucosa, así que cuidarlo ayuda {showPmos ? 'con la resistencia a la insulina del PMOS' : 'a mantener estable tu glucosa'}. Si comes menos de lo que gastas y no recibes suficiente proteína, el cuerpo tiende a usar aminoácidos del músculo. Entre <strong>1.8 y 2.2 g/kg</strong> repara el músculo y gasta más energía al digerirse: entre 20 y 30% de las calorías de la proteína se queman al digerirla.
-                        {' '}Con más peso, multiplicar por cada kilo da metas difíciles de alcanzar y que tu cuerpo no necesita, porque el tejido graso usa muy poca proteína. Si nos das tu estatura, calculamos sobre el peso que tendrías con un IMC de 25, sin bajar nunca de unos 0.9 a 1 g por kilo de tu peso actual, que es lo que protege el músculo al bajar de peso.
-                      </>
-                    ) : (
-                      <>
-                        Muscle is the primary tissue where your body utilizes glucose, so preserving it helps {showPmos ? 'with PMOS insulin resistance' : 'keep blood sugar steady'}. If you eat fewer calories than you burn and do not get enough protein, your body draws amino acids from muscle tissue. Between <strong>1.8 and 2.2 g/kg</strong> repairs muscle and has a higher thermic effect: 20 to 30% of protein calories are burned during digestion.
-                        {' '}At higher body weights, multiplying by total weight results in unrealistically high targets that your body does not require, because adipose tissue needs very little protein. With your height, we calculate based on a reference weight at a BMI of 25, while never going below 0.9 to 1.0 g per kg of current body weight to safeguard muscle during weight loss.
-                      </>
+                    body: (
+                      <div className="flex flex-col gap-3">
+                        <p>{L('El músculo es el principal lugar donde tu cuerpo usa la glucosa, así que cuidarlo ayuda ', 'Muscle is where your body uses most of its glucose, so protecting it helps ')}{showPmos ? L('con la resistencia a la insulina del PMOS.', 'with PMOS insulin resistance.') : L('a mantener estable tu glucosa.', 'keep blood sugar steady.')}</p>
+                        <WhyStats items={[
+                          { value: '1.8 – 2.2 g/kg', label: L('Repara el músculo.', 'Repairs muscle.') },
+                          { value: '20 – 30%', label: L('de las calorías de la proteína se queman al digerirla.', 'of protein calories are burned during digestion.') },
+                        ]} />
+                        <WhyNote icon="warning" title={L('Si comes menos de lo que gastas', 'If you eat less than you burn')}>
+                          {L('Sin suficiente proteína, el cuerpo tiende a usar aminoácidos del músculo.', 'Without enough protein, your body tends to draw amino acids from muscle.')}
+                        </WhyNote>
+                        <WhyNote icon="info" title={L('Con más peso', 'At higher body weight')}>
+                          {L('Multiplicar por cada kilo da metas difíciles y que tu cuerpo no necesita, porque el tejido graso usa muy poca proteína. Con tu estatura calculamos sobre el peso de un IMC de 25, sin bajar de unos 0.9 a 1 g por kilo de tu peso actual, que protege el músculo al bajar de peso.', 'Multiplying by every kilo gives targets that are hard to reach and unnecessary, since fat tissue needs very little protein. With your height we calculate on the weight at a BMI of 25, never below about 0.9 to 1 g per kg of current weight, which protects muscle while losing weight.')}
+                        </WhyNote>
+                      </div>
                     ),
                   },
                   {
@@ -513,28 +529,42 @@ const Nutrition: React.FC = () => {
                       : (isEs
                           ? `Para ${userWeightKg} kg son unos ${nutritionTargets.waterLiters} litros al día.`
                           : `For ${userWeightKg} kg, that is about ${nutritionTargets.waterLiters} liters per day.`),
-                    body: isEs ? (
-                      <>
-                        El músculo magro es más de <strong>75% agua</strong>. Con solo 2% de deshidratación en las células, la fuerza muscular puede bajar hasta 15% y se frena la quema de grasa. Un cuerpo más grande necesita más agua, pero el tejido graso tiene menos agua que el músculo, así que con tu estatura usamos un peso ajustado: el de referencia más 40% de la diferencia. Una quinta parte del agua llega con la comida.
-                      </>
-                    ) : (
-                      <>
-                        Lean muscle is more than <strong>75% water</strong>. With just 2% intracellular dehydration, muscular strength can drop by up to 15% and fat oxidation slows down. A larger body requires more hydration, but adipose tissue contains much less water than lean mass. With your height, we use an adjusted weight: reference weight plus 40% of the difference. Roughly one-fifth of your fluid intake comes directly from food.
-                      </>
+                    body: (
+                      <div className="flex flex-col gap-3">
+                        <WhyStats items={[
+                          { value: L('Más de 75%', 'Over 75%'), label: L('del músculo magro es agua.', 'of lean muscle is water.') },
+                          { value: L('Hasta −15%', 'Up to −15%'), label: L('de fuerza con solo 2% de deshidratación, y se frena la quema de grasa.', 'strength with just 2% dehydration, and fat burning slows.') },
+                        ]} />
+                        <WhyNote icon="info" title={L('Peso ajustado', 'Adjusted weight')}>
+                          {L('Un cuerpo más grande necesita más agua, pero el tejido graso tiene menos que el músculo. Con tu estatura usamos el peso de referencia más 40% de la diferencia.', 'A larger body needs more water, but fat tissue holds less than muscle. With your height we use the reference weight plus 40% of the difference.')}
+                        </WhyNote>
+                        <WhyNote icon="restaurant" title={L('Una quinta parte viene en la comida', 'One fifth comes with food')}>
+                          {L('Sopas, frutas y verduras también cuentan.', 'Soups, fruit and vegetables count too.')}
+                        </WhyNote>
+                      </div>
                     ),
                   },
                   {
                     icon: 'flame',
                     title: isEs ? 'Comer suficiente' : 'Eating enough',
                     answer: isEs ? 'La energía de referencia es una estimación, no un objetivo.' : 'Reference energy is an estimate, not a strict rule.',
-                    body: isEs ? (
-                      <>
-                        Comer muy por debajo de lo que gastas puede alterar la ovulación, el sueño y la tiroides. Reparte la proteína en tus comidas y deja que el hambre y la energía guíen las porciones.
-                      </>
-                    ) : (
-                      <>
-                        Eating significantly below your energy needs can disrupt ovulation, deep sleep, and thyroid hormone balance. Spread your protein across meals and let natural hunger and energy cues guide your portions.
-                      </>
+                    body: (
+                      <div className="flex flex-col gap-3">
+                        <p>{L('Comer muy por debajo de lo que gastas puede alterar:', 'Eating well below what you burn can disrupt:')}</p>
+                        <ul className="grid grid-cols-3 gap-2">
+                          {[
+                            { icon: 'favorite', label: L('Ovulación', 'Ovulation') },
+                            { icon: 'bedtime', label: L('Sueño', 'Sleep') },
+                            { icon: 'flame', label: L('Tiroides', 'Thyroid') },
+                          ].map((x) => (
+                            <li key={x.label} className="rounded-xl bg-card border border-border/60 p-3 flex flex-col items-center gap-1 text-center">
+                              <Icon name={x.icon} size={20} weight="duotone" className="text-leaf" />
+                              <span className="text-sm font-medium text-foreground">{x.label}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        <p>{L('Reparte la proteína en tus comidas y deja que el hambre y la energía guíen las porciones.', 'Spread your protein across meals and let hunger and energy guide your portions.')}</p>
+                      </div>
                     ),
                   },
                   {
@@ -543,27 +573,34 @@ const Nutrition: React.FC = () => {
                     answer: isEs
                       ? `Para ${userWeightKg} kg, unos ${mealPlan.perMealRange[0]} a ${mealPlan.perMealRange[1]} g en cada una de ${mealPlan.mealsPerDay} comidas, cada ${mealPlan.spacingHours} horas.`
                       : `For ${userWeightKg} kg, about ${mealPlan.perMealRange[0]} to ${mealPlan.perMealRange[1]} g across each of ${mealPlan.mealsPerDay} meals, every ${mealPlan.spacingHours} hours.`,
-                    body: isEs ? (
-                      <>
-                        Absorbes toda la proteína que comes, pero el músculo solo usa una parte de cada comida para construirse: con <strong>0.4 a 0.55 g/kg por comida</strong> esa respuesta se activa por completo. Lo que pasa de ahí no se desperdicia, se usa como energía o para otros tejidos, por eso conviene repartir la meta en 3 o 4 comidas en lugar de juntarla en una. Busca fuentes completas como pechuga, salmón, huevos, ternera magra o tofu, junto a carbohidratos complejos y fibra que te sacie.
-                      </>
-                    ) : (
-                      <>
-                        You digest all protein consumed, but muscle synthesis only utilizes a specific amount per meal: <strong>0.4 to 0.55 g/kg per meal</strong> fully triggers muscle protein synthesis. What exceeds that isn't wasted—it is used for energy or other tissues—so distributing your goal across 3 or 4 meals is far more effective than eating it all at once. Prioritize complete sources like chicken breast, salmon, eggs, lean beef, or tofu, alongside complex carbohydrates and satiating fiber.
-                      </>
+                    body: (
+                      <div className="flex flex-col gap-3">
+                        <WhyStats items={[
+                          { value: '0.4 – 0.55 g/kg', label: L('por comida activan por completo la síntesis de músculo.', 'per meal fully trigger muscle protein synthesis.') },
+                          { value: L('3 o 4 comidas', '3 or 4 meals'), label: L('rinden más que juntarla en una.', 'work better than eating it all at once.') },
+                        ]} />
+                        <WhyNote icon="check_circle" title={L('Lo que sobra no se desperdicia', 'Nothing is wasted')}>
+                          {L('Se usa como energía o en otros tejidos.', 'It is used for energy or other tissues.')}
+                        </WhyNote>
+                        <WhyNote icon="restaurant" title={L('Qué elegir', 'What to choose')}>
+                          {L('Fuentes completas como pechuga, salmón, huevos, ternera magra o tofu, con carbohidratos complejos y fibra que te sacie.', 'Complete sources like chicken breast, salmon, eggs, lean beef or tofu, with complex carbs and satiating fiber.')}
+                        </WhyNote>
+                      </div>
                     ),
                   },
                 ].map((item, idx) => (
-                  <details key={item.title} open={idx === 0} className="group py-1">
-                    <summary className="flex items-center gap-3 min-h-14 py-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-xl focus-visible:outline-2 focus-visible:outline-primary">
-                      <Icon name={item.icon} size={20} weight="duotone" className="text-leaf shrink-0" />
+                  <details key={item.title} open={idx === 0} className="group rounded-2xl bg-secondary/50 px-3 sm:px-4">
+                    <summary className="flex items-center gap-3 min-h-16 py-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-xl focus-visible:outline-2 focus-visible:outline-primary">
+                      <span className="size-10 shrink-0 rounded-full bg-card border border-border/60 inline-flex items-center justify-center">
+                        <Icon name={item.icon} size={20} weight="duotone" className="text-leaf" />
+                      </span>
                       <span className="flex-1 min-w-0">
-                        <span className="block text-base font-semibold text-foreground">{item.title}</span>
-                        <span className="block text-sm text-muted-foreground">{item.answer}</span>
+                        <span className="block text-base font-semibold text-foreground text-balance">{item.title}</span>
+                        <span className="block text-sm text-muted-foreground text-pretty">{item.answer}</span>
                       </span>
                       <Icon name="chevron_right" size={18} weight="bold" className="text-muted-foreground shrink-0 transition-transform group-open:rotate-90" />
                     </summary>
-                    <p className="pl-8 pb-3 pr-6 text-base text-muted-foreground leading-relaxed max-w-prose text-pretty">{item.body}</p>
+                    <div className="border-t border-border/60 pt-3 pb-4 text-sm text-muted-foreground leading-relaxed text-pretty">{item.body}</div>
                   </details>
                 ))}
               </div>
@@ -622,84 +659,169 @@ const Nutrition: React.FC = () => {
         {/* === RECIPES TAB === */}
         {shownTab === 'recipes' && (
           <section role="tabpanel" id="nutrition-panel-recipes" aria-labelledby="nutrition-tab-recipes" tabIndex={0} className="w-full flex flex-col gap-4 sm:gap-6">
-            <div className="bg-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-border shadow-sm flex flex-col gap-4">
-              <div className="flex flex-col sm:flex-row gap-3">
-                <div className="relative flex-1">
-                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none">search</span>
+            <div className="bg-card rounded-2xl sm:rounded-3xl p-3 sm:p-5 border border-border shadow-sm flex flex-col gap-2.5 sm:gap-3.5">
+              {/* Row 1: Search bar and action buttons */}
+              <div className="flex gap-2 items-center">
+                <div className="relative flex-1 min-w-0">
+                  <span className="material-symbols-outlined absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-lg sm:text-xl">search</span>
                   <input
                     value={library.filters.text}
                     onChange={(e) => library.setFilters({ ...library.filters, text: e.target.value })}
-                    className="w-full pl-10 pr-4 min-h-11 bg-background border border-border rounded-lg text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                    placeholder={isEs ? 'Buscar por título, etiqueta o ingrediente...' : 'Search by title, tag or ingredient...'}
+                    className="w-full pl-8 sm:pl-10 pr-7 sm:pr-8 min-h-9 sm:min-h-10 bg-background border border-border rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary shadow-inner"
+                    aria-label={isEs ? 'Buscar recetas o ingredientes' : 'Search recipes or ingredients'}
+                    placeholder={isEs ? 'Buscar recetas o ingredientes...' : 'Search recipes or ingredients...'}
                   />
+                  {library.filters.text && (
+                    <button
+                      type="button"
+                      onClick={() => library.setFilters({ ...library.filters, text: '' })}
+                      aria-label={isEs ? 'Borrar búsqueda' : 'Clear search'}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5"
+                    >
+                      <Icon name="close" size={14} />
+                    </button>
+                  )}
                 </div>
+
+                {/* Sort dropdown on desktop / tablet (hidden on mobile row 1, moved to clean row below) */}
+                <div className="relative shrink-0 hidden sm:block w-48">
+                  <select
+                    value={library.filters.sortBy}
+                    onChange={(e) => library.setFilters({ ...library.filters, sortBy: e.target.value as RecipeSortOption })}
+                    aria-label={isEs ? 'Ordenar recetas' : 'Sort recipes'}
+                    className="w-full appearance-none pl-3 pr-7 min-h-10 bg-background border border-border rounded-xl text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer truncate"
+                  >
+                    <option value="recommended">{isEs ? 'Para ti (Favoritos y gustos)' : 'Recommended (Favorites & tastes)'}</option>
+                    <option value="protein">{isEs ? '+ Proteína' : 'Most protein'}</option>
+                    <option value="time">{isEs ? '+ Rápidas' : 'Quickest'}</option>
+                    <option value="calories">{isEs ? '- Calorías' : 'Lowest kcal'}</option>
+                    <option value="alphabetical">{isEs ? 'A - Z' : 'A - Z'}</option>
+                  </select>
+                  <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-[18px]">expand_more</span>
+                </div>
+
                 <button
                   onClick={() => (isGuest ? promptSignup() : setShowGenerator(true))}
-                  className="bg-secondary hover:bg-accent text-foreground font-semibold px-5 min-h-11 rounded-xl border border-border transition-colors flex items-center justify-center gap-2"
+                  className="relative shrink-0 bg-secondary hover:bg-accent text-foreground font-semibold text-xs sm:text-sm px-2.5 sm:px-3.5 min-h-9 sm:min-h-10 rounded-xl border border-border transition-colors flex items-center justify-center gap-1.5"
+                  title={isEs ? 'Crear receta personalizada con IA' : 'Generate with AI'}
                 >
-                  <span className="material-symbols-outlined text-primary" aria-hidden="true">auto_awesome</span>
-                  {isEs ? 'Generar con IA' : 'Generate with AI'}
-                  {isGuest && <span className="material-symbols-outlined text-[14px] opacity-70" aria-hidden="true">lock</span>}
+                  <span className="material-symbols-outlined text-primary text-[17px]" aria-hidden="true">auto_awesome</span>
+                  <span className="max-sm:hidden">{isEs ? 'Generar con IA' : 'Generate with AI'}</span>
+                  {isGuest && <span className="material-symbols-outlined text-[13px] opacity-70" aria-hidden="true">lock</span>}
                 </button>
-                {!isGuest && <button
-                  onClick={() => setShowRecipeForm(true)}
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-5 min-h-11 rounded-xl transition-all flex items-center justify-center gap-2"
-                >
-                  <span className="material-symbols-outlined">add</span>
-                  {isEs ? 'Nueva receta' : 'New recipe'}
-                </button>}
+
+                {!isGuest && (
+                  <button
+                    onClick={() => setShowRecipeForm(true)}
+                    className="shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-2.5 sm:px-3.5 min-h-9 sm:min-h-10 rounded-xl transition-all flex items-center justify-center gap-1"
+                    title={isEs ? 'Nueva receta' : 'New recipe'}
+                  >
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                    <span className="max-sm:hidden text-xs sm:text-sm">{isEs ? 'Nueva' : 'New'}</span>
+                  </button>
+                )}
               </div>
-              <div className={`flex gap-1.5 items-center ${showAllTags ? 'flex-wrap' : 'flex-nowrap overflow-x-auto scrollbar-hide'}`}>
-                {!isGuest && <>
-                <button
-                  onClick={() => library.setFilters({ ...library.filters, favoritesOnly: !library.filters.favoritesOnly })}
-                  aria-pressed={library.filters.favoritesOnly}
-                  className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-11 sm:min-h-9 shrink-0 whitespace-nowrap rounded-full text-sm font-medium transition-colors ${
-                    library.filters.favoritesOnly ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:bg-accent'
-                  }`}
+
+              {/* Row 1b (Mobile only): Clean Sort dropdown with full breathing room */}
+              <div className="relative sm:hidden w-full">
+                <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-base">sort</span>
+                <select
+                  value={library.filters.sortBy}
+                  onChange={(e) => library.setFilters({ ...library.filters, sortBy: e.target.value as RecipeSortOption })}
+                  aria-label={isEs ? 'Ordenar recetas' : 'Sort recipes'}
+                  className="w-full appearance-none pl-8 pr-7 min-h-9 bg-background border border-border rounded-xl text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer truncate"
                 >
-                  <span className="material-symbols-outlined text-[16px]">favorite</span> {isEs ? 'Favoritos' : 'Favorites'}
-                </button>
-                <button
-                  onClick={() => library.setFilters({ ...library.filters, mineOnly: !library.filters.mineOnly })}
-                  aria-pressed={library.filters.mineOnly}
-                  className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-11 sm:min-h-9 shrink-0 whitespace-nowrap rounded-full text-sm font-medium transition-colors ${
-                    library.filters.mineOnly ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:bg-accent'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[16px]">person</span> {isEs ? 'Mis recetas' : 'My recipes'}
-                </button>
-                {avoid.length > 0 && (
-                  <button
-                    onClick={() => library.setFilters({ ...library.filters, skipAvoided: !library.filters.skipAvoided })}
-                    aria-pressed={library.filters.skipAvoided}
-                    className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-11 sm:min-h-9 shrink-0 whitespace-nowrap rounded-full text-sm font-medium transition-colors ${
-                      library.filters.skipAvoided ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:bg-accent'
-                    }`}
-                  >
-                    <Icon name="close" size={14} weight="bold" /> {isEs ? 'Sin lo que evito' : 'Without what I avoid'}
-                  </button>
+                  <option value="recommended">{isEs ? 'Para ti (Favoritos y gustos)' : 'Recommended (Favorites & tastes)'}</option>
+                  <option value="protein">{isEs ? '+ Proteína' : 'Most protein'}</option>
+                  <option value="time">{isEs ? '+ Rápidas' : 'Quickest'}</option>
+                  <option value="calories">{isEs ? '- Calorías' : 'Lowest kcal'}</option>
+                  <option value="alphabetical">{isEs ? 'A - Z' : 'A - Z'}</option>
+                </select>
+                <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-base">expand_more</span>
+              </div>
+
+              {/* Row 2: Moment of day (Meal Category) segmented pills */}
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide -mx-1 px-1 py-0.5">
+                {[
+                  { id: '', label: isEs ? 'Todas' : 'All', icon: 'restaurant_menu' },
+                  { id: 'desayuno', label: isEs ? 'Desayunos' : 'Breakfast', icon: 'bakery_dining' },
+                  { id: 'almuerzo', label: isEs ? 'Almuerzos' : 'Lunch', icon: 'skillet' },
+                  { id: 'cena', label: isEs ? 'Cenas' : 'Dinner', icon: 'dinner_dining' },
+                  { id: 'snack', label: isEs ? 'Snacks' : 'Snacks', icon: 'local_cafe' },
+                  { id: 'postre', label: isEs ? 'Postres' : 'Desserts', icon: 'icecream' },
+                ].map((cat) => {
+                  const active = (library.filters.category || '') === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => library.setFilters({ ...library.filters, category: cat.id || undefined })}
+                      aria-pressed={active}
+                      className={`inline-flex items-center gap-1 px-2.5 min-h-7 sm:min-h-8 shrink-0 whitespace-nowrap rounded-lg text-xs font-semibold transition-all ${
+                        active
+                          ? 'bg-primary text-primary-foreground shadow-xs'
+                          : 'bg-secondary/60 text-muted-foreground hover:bg-secondary hover:text-foreground'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[14px]">{cat.icon}</span>
+                      {cat.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Row 3: Personal tags and taste quick toggles */}
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pt-1.5 border-t border-border/40 text-xs -mx-1 px-1">
+                {!isGuest && (
+                  <>
+                    <button
+                      onClick={() => library.setFilters({ ...library.filters, favoritesOnly: !library.filters.favoritesOnly })}
+                      aria-pressed={library.filters.favoritesOnly}
+                      className={`inline-flex items-center gap-1 px-2 py-1 min-h-7 shrink-0 whitespace-nowrap rounded-lg font-medium transition-colors ${
+                        library.filters.favoritesOnly ? 'bg-primary text-primary-foreground font-semibold' : 'bg-secondary/50 text-muted-foreground hover:bg-accent'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[14px]" style={{ fontVariationSettings: `'FILL' ${library.filters.favoritesOnly ? 1 : 0}` }}>favorite</span>
+                      {isEs ? 'Favoritos' : 'Favorites'}
+                    </button>
+                    <button
+                      onClick={() => library.setFilters({ ...library.filters, mineOnly: !library.filters.mineOnly })}
+                      aria-pressed={library.filters.mineOnly}
+                      className={`inline-flex items-center gap-1 px-2 py-1 min-h-7 shrink-0 whitespace-nowrap rounded-lg font-medium transition-colors ${
+                        library.filters.mineOnly ? 'bg-primary text-primary-foreground font-semibold' : 'bg-secondary/50 text-muted-foreground hover:bg-accent'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[14px]">person</span>
+                      {isEs ? 'Mis recetas' : 'My recipes'}
+                    </button>
+                    {avoid.length > 0 && (
+                      <button
+                        onClick={() => library.setFilters({ ...library.filters, skipAvoided: !library.filters.skipAvoided })}
+                        aria-pressed={library.filters.skipAvoided}
+                        className={`inline-flex items-center gap-1 px-2 py-1 min-h-7 shrink-0 whitespace-nowrap rounded-lg font-medium transition-colors ${
+                          library.filters.skipAvoided ? 'bg-primary text-primary-foreground font-semibold' : 'bg-secondary/50 text-muted-foreground hover:bg-accent'
+                        }`}
+                      >
+                        <Icon name="close" size={12} weight="bold" />
+                        {isEs ? 'Sin lo que evito' : 'Without what I avoid'}
+                      </button>
+                    )}
+                    {likes.length > 0 && (
+                      <button
+                        onClick={() => library.setFilters({ ...library.filters, withLiked: !library.filters.withLiked })}
+                        aria-pressed={library.filters.withLiked}
+                        className={`inline-flex items-center gap-1 px-2 py-1 min-h-7 shrink-0 whitespace-nowrap rounded-lg font-medium transition-colors ${
+                          library.filters.withLiked ? 'bg-primary text-primary-foreground font-semibold' : 'bg-secondary/50 text-muted-foreground hover:bg-accent'
+                        }`}
+                      >
+                        <Icon name="favorite" size={12} />
+                        {isEs ? 'Con mis alimentos' : 'With foods I like'}
+                      </button>
+                    )}
+                  </>
                 )}
-                {likes.length > 0 && (
-                  <button
-                    onClick={() => library.setFilters({ ...library.filters, withLiked: !library.filters.withLiked })}
-                    aria-pressed={library.filters.withLiked}
-                    className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-11 sm:min-h-9 shrink-0 whitespace-nowrap rounded-full text-sm font-medium transition-colors ${
-                      library.filters.withLiked ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:bg-accent'
-                    }`}
-                  >
-                    <Icon name="favorite" size={14} /> {isEs ? 'Con mis alimentos' : 'With foods I like'}
-                  </button>
-                )}
-                {likes.length === 0 && avoid.length === 0 && (
-                  <button
-                    onClick={() => setActiveTab('tastes')}
-                    className="inline-flex items-center px-3 min-h-11 sm:min-h-9 shrink-0 whitespace-nowrap rounded-full text-sm font-medium bg-secondary text-muted-foreground hover:bg-accent transition-colors"
-                  >
-                    {isEs ? 'Elegir mis gustos' : 'Set my tastes'}
-                  </button>
-                )}
-                </>}
+
+                {/* Subtag pills */}
                 {visibleTags.map((tag) => {
                   const active = library.filters.tags.includes(tag.key);
                   return (
@@ -712,55 +834,58 @@ const Nutrition: React.FC = () => {
                         })
                       }
                       aria-pressed={active}
-                      className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-11 sm:min-h-9 shrink-0 whitespace-nowrap rounded-full text-sm font-medium transition-colors ${
-                        active ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:bg-accent'
+                      className={`inline-flex items-center px-2 py-1 min-h-7 shrink-0 whitespace-nowrap rounded-lg font-medium transition-colors ${
+                        active ? 'bg-primary text-primary-foreground font-semibold' : 'bg-secondary/40 text-muted-foreground hover:bg-accent'
                       }`}
                     >
                       {tag.label}
                     </button>
                   );
                 })}
+
                 {library.tagOptions.length > TAGS_COLLAPSED && (
                   <button
                     onClick={() => setShowAllTags((v) => !v)}
                     aria-expanded={showAllTags}
-                    className="inline-flex items-center gap-1 px-2 min-h-11 sm:min-h-9 shrink-0 whitespace-nowrap rounded-full text-sm font-medium text-foreground underline underline-offset-4 hover:text-primary"
+                    className="inline-flex items-center px-2 min-h-7 shrink-0 whitespace-nowrap text-xs text-muted-foreground hover:text-foreground font-medium underline underline-offset-4"
                   >
                     {showAllTags
-                      ? (isEs ? 'Ver menos' : 'Show fewer')
-                      : (isEs ? `Más etiquetas (${library.tagOptions.length - TAGS_COLLAPSED})` : `More tags (${library.tagOptions.length - TAGS_COLLAPSED})`)}
+                      ? (isEs ? 'Menos' : 'Fewer')
+                      : (isEs ? `+${library.tagOptions.length - TAGS_COLLAPSED}` : `+${library.tagOptions.length - TAGS_COLLAPSED}`)}
                   </button>
                 )}
-                {(library.filters.favoritesOnly || library.filters.mineOnly || library.filters.skipAvoided || library.filters.withLiked || library.filters.tags.length > 0 || library.filters.text) && (
+
+                {filtersActive && (
                   <button
                     onClick={() => library.setFilters(EMPTY_RECIPE_FILTERS)}
-                    className="min-h-11 sm:min-h-10 px-2 shrink-0 whitespace-nowrap text-sm text-muted-foreground hover:text-foreground underline underline-offset-4"
+                    className="inline-flex items-center gap-1 px-2 min-h-7 shrink-0 whitespace-nowrap text-xs text-destructive hover:underline font-semibold ml-auto"
                   >
-                    {isEs ? 'Limpiar filtros' : 'Clear filters'}
+                    <Icon name="close" size={11} weight="bold" />
+                    {isEs ? 'Restablecer' : 'Reset'}
                   </button>
                 )}
               </div>
             </div>
 
             {!filtersActive && !cycleInfo?.paused && phasePicks.length > 0 && (
-              <div data-phase={phaseKey} className="bg-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-border shadow-sm flex flex-col gap-4">
-                <div className="flex flex-col gap-1.5">
+              <div data-phase={phaseKey} className="bg-phase-soft rounded-2xl sm:rounded-3xl p-3 sm:p-5 flex flex-col gap-3 sm:gap-4">
+                <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <h3 className="text-foreground text-lg font-semibold flex items-center gap-2">
+                    <h3 className="text-foreground text-base sm:text-lg font-semibold flex items-center gap-2">
                       <span className="material-symbols-outlined text-phase">auto_awesome</span>
                       {isGuest
-                        ? (isEs ? `Ejemplo: recetas para la fase ${phaseDisplay}` : `Example: recipes for the ${phase} phase`)
+                        ? (isEs ? `Recetas para la fase ${phaseDisplay}` : `Recipes for the ${phase} phase`)
                         : (isEs ? `Para tu fase ${phaseDisplay}` : `For your ${phase} phase`)}
                     </h3>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div ref={phaseTagsRef} className="flex gap-1.5 max-sm:w-full max-sm:overflow-x-auto scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,black_80%,transparent)] sm:flex-wrap">
                       {phaseFocus.nutrients.map((n) => (
-                        <span key={n.en} title={phaseFocus.why[isEs ? 'es' : 'en']} className="text-xs font-semibold px-2 py-0.5 rounded-full bg-phase-soft text-phase cursor-help">{n[isEs ? 'es' : 'en']}</span>
+                        <span key={n.en} title={phaseFocus.why[isEs ? 'es' : 'en']} className="text-xs font-semibold px-2 py-0.5 rounded-full bg-card/80 text-phase shrink-0 whitespace-nowrap cursor-help">{n[isEs ? 'es' : 'en']}</span>
                       ))}
                     </div>
                   </div>
-                  <p className="text-muted-foreground text-sm">{phaseFocus.why[isEs ? 'es' : 'en']}</p>
+                  <p className="max-sm:hidden text-foreground/70 text-sm max-w-prose">{phaseFocus.why[isEs ? 'es' : 'en']}</p>
                 </div>
-                <PhaseRecipePicks matches={phasePicks} onOpen={(r) => setOpenRecipeId(r.id)} />
+                <PhaseRecipePicks carousel onScrollProgress={(p) => { const el = phaseTagsRef.current; if (el) el.scrollLeft = p * (el.scrollWidth - el.clientWidth); }} matches={phasePicks} onOpen={(r) => setOpenRecipeId(r.id)} />
               </div>
             )}
 
@@ -1130,4 +1255,10 @@ const Nutrition: React.FC = () => {
   );
 };
 
+/** Remounts per account so weight, height, meal settings and prefilled values never carry over; waits for auth. */
+const Nutrition: React.FC = () => {
+  const userId = useAppStore((s) => s.user?.id ?? null);
+  const authReady = useAppStore((s) => s.authReady);
+  return authReady ? <NutritionInner key={userId ?? 'guest'} userId={userId} /> : null;
+};
 export default Nutrition;

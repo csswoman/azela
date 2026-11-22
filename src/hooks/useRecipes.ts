@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAppStore } from '@/stores/appStore';
 import type { LibraryRecipe, NewRecipe } from '@/types/recipes';
 import { avoidedIn, likedIn, type FoodPreferences } from '@/lib/nutrition/foodPreferences';
 import {
@@ -11,18 +12,33 @@ import {
     cleanTags,
 } from '@/services/recipesService';
 
+export type RecipeSortOption = 'recommended' | 'protein' | 'time' | 'calories' | 'alphabetical';
+
 export interface RecipeFilters {
     text: string;
     favoritesOnly: boolean;
     mineOnly: boolean;
     tags: string[];
+    /** Meal category: all, breakfast, lunch, dinner, snack, dessert */
+    category?: string;
+    /** Sorting order */
+    sortBy: RecipeSortOption;
     /** Hide recipes that contain a food the user avoids. */
     skipAvoided: boolean;
     /** Only recipes that contain at least one food the user likes. */
     withLiked: boolean;
 }
 
-export const EMPTY_RECIPE_FILTERS: RecipeFilters = { text: '', favoritesOnly: false, mineOnly: false, tags: [], skipAvoided: false, withLiked: false };
+export const EMPTY_RECIPE_FILTERS: RecipeFilters = {
+    text: '',
+    favoritesOnly: false,
+    mineOnly: false,
+    tags: [],
+    category: undefined,
+    sortBy: 'recommended',
+    skipAvoided: false,
+    withLiked: false,
+};
 
 import { tagKey, tagLabel } from '@/lib/nutrition/recipeTags';
 
@@ -34,22 +50,38 @@ export function useRecipes(foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { l
     const [error, setError] = useState<string | null>(null);
     const [filters, setFilters] = useState<RecipeFilters>(EMPTY_RECIPE_FILTERS);
 
+    const userId = useAppStore((s) => s.user?.id ?? null);
+    const authReady = useAppStore((s) => s.authReady);
+    // Id of the load that may still write state; a response from an earlier account or load is dropped.
+    const loadId = useRef(0);
+    const owner = useRef<string | null | undefined>(undefined);
     const refresh = useCallback(async () => {
+        if (!authReady) return;
+        const mine = ++loadId.current;
         try {
             setError(null);
-            setRecipes(await listLibrary());
+            const list = await listLibrary();
+            if (mine === loadId.current) setRecipes(list);
         } catch (err) {
+            if (mine !== loadId.current) return;
             console.error('Error loading recipes:', err);
             setError('Could not load recipes.');
         } finally {
-            setLoading(false);
+            if (mine === loadId.current) setLoading(false);
         }
-    }, []);
-
+    }, [authReady, userId]);
     useEffect(() => {
+        if (!authReady) return;
+        owner.current = userId;
+        // The previous account's recipes never show while this one loads.
+        setRecipes([]);
+        setLoading(true);
         refresh();
-    }, [refresh]);
-
+        return () => {
+            loadId.current++;
+            owner.current = undefined;
+        };
+    }, [authReady, userId, refresh]);
     const patchLocal = (id: string, patch: Partial<LibraryRecipe>) =>
         setRecipes((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
@@ -58,11 +90,13 @@ export function useRecipes(foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { l
             isFavorite: patch.isFavorite ?? recipe.isFavorite,
             myTags: patch.myTags !== undefined ? cleanTags(patch.myTags) : recipe.myTags,
         };
+        if (owner.current !== userId) return;
         patchLocal(recipe.id, next);
         try {
             await saveUserState(recipe.id, next);
         } catch (err) {
             console.error('Error saving recipe state:', err);
+            if (owner.current !== userId) return;
             patchLocal(recipe.id, { isFavorite: recipe.isFavorite, myTags: recipe.myTags });
         }
     };
@@ -72,7 +106,7 @@ export function useRecipes(foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { l
 
     const addCustom = async (input: NewRecipe) => {
         const created = await createCustomRecipe(input);
-        setRecipes((prev) => [created, ...prev]);
+        if (owner.current === userId) setRecipes((prev) => [created, ...prev]);
         return created;
     };
 
@@ -96,11 +130,15 @@ export function useRecipes(foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { l
     const { likes, avoid } = foods;
     const filtered = useMemo(() => {
         const text = filters.text.trim().toLowerCase();
-        return recipes.filter((r) => {
+        const base = recipes.filter((r) => {
             if (filters.favoritesOnly && !r.isFavorite) return false;
             if (filters.mineOnly && r.ownerId === null) return false;
             if (filters.skipAvoided && avoidedIn(r, avoid).length > 0) return false;
             if (filters.withLiked && likedIn(r, likes).length === 0) return false;
+            if (filters.category) {
+                const rTags = allTagsOf(r).map((t) => tagKey(t));
+                if (!rTags.includes(tagKey(filters.category))) return false;
+            }
             if (filters.tags.length > 0) {
                 const keys = allTagsOf(r).map(tagKey);
                 if (!filters.tags.every((t) => keys.includes(t))) return false;
@@ -110,6 +148,54 @@ export function useRecipes(foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { l
                 if (!haystack.includes(text)) return false;
             }
             return true;
+        });
+
+        // Sorting
+        const sortBy = filters.sortBy || 'recommended';
+        return [...base].sort((a, b) => {
+            // Favorites always bubble up slightly when in recommended mode
+            if (sortBy === 'recommended') {
+                const favDiff = Number(b.isFavorite) - Number(a.isFavorite);
+                if (favDiff !== 0) return favDiff;
+
+                // Match with liked foods count
+                if (likes.length > 0) {
+                    const likedB = likedIn(b, likes).length;
+                    const likedA = likedIn(a, likes).length;
+                    if (likedB !== likedA) return likedB - likedA;
+                }
+
+                // Balance with protein density if otherwise tied
+                const protB = b.nutrition?.protein ?? 0;
+                const protA = a.nutrition?.protein ?? 0;
+                if (protB !== protA) return protB - protA;
+
+                return a.title.localeCompare(b.title);
+            }
+
+            if (sortBy === 'protein') {
+                const protB = b.nutrition?.protein ?? 0;
+                const protA = a.nutrition?.protein ?? 0;
+                return protB - protA || a.title.localeCompare(b.title);
+            }
+
+            if (sortBy === 'time') {
+                const timeA = a.readyInMinutes ?? 999;
+                const timeB = b.readyInMinutes ?? 999;
+                return timeA - timeB || a.title.localeCompare(b.title);
+            }
+
+            if (sortBy === 'calories') {
+                const calA = a.nutrition?.calories ?? 9999;
+                const calB = b.nutrition?.calories ?? 9999;
+                return calA - calB || a.title.localeCompare(b.title);
+            }
+
+            if (sortBy === 'alphabetical') {
+                return a.title.localeCompare(b.title);
+            }
+
+            return 0;
         });
     }, [recipes, filters, likes, avoid]);
 

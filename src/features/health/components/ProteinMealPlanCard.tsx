@@ -101,23 +101,32 @@ export const ProteinMealPlanCard: React.FC<ProteinMealPlanCardProps> = ({
         ))}
       </ol>
 
-      <details className="group">
-        <summary className="flex items-center gap-2 min-h-11 sm:min-h-10 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-medium text-foreground rounded-lg focus-visible:outline-2 focus-visible:outline-primary">
-          <Icon name="chevron_right" size={16} weight="bold" className="text-muted-foreground transition-transform group-open:rotate-90" />
-          {isEn ? 'What if I eat a lot of protein in a single meal?' : '¿Y si como mucha proteína en un solo plato?'}
+      <details className="group rounded-2xl bg-secondary/50 px-3 sm:px-4">
+        <summary className="flex items-center gap-2 min-h-12 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-semibold text-foreground rounded-lg focus-visible:outline-2 focus-visible:outline-primary">
+          <Icon name="chevron_right" size={16} weight="bold" className="shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+          <span className="text-balance">{isEn ? 'What if I eat a lot of protein in a single meal?' : '¿Y si como mucha proteína en un solo plato?'}</span>
         </summary>
-        <div className="pl-6 pt-1 flex flex-col gap-2 text-sm text-muted-foreground leading-relaxed max-w-prose text-pretty">
+        <div className="pb-4 pt-1 flex flex-col gap-3 text-sm text-muted-foreground leading-relaxed text-pretty">
           <p>
+            <strong className="font-semibold text-foreground">{isEn ? 'Nothing is wasted. ' : 'No se pierde nada. '}</strong>
             {isEn
-              ? 'Your body absorbs all the protein you consume; what has a threshold is how much from a single meal is converted into muscle synthesis over the following hours. The rest is not wasted: it is utilized for other tissues or energy.'
-              : 'Tu cuerpo absorbe toda la proteína que comes; lo que tiene un límite es cuánta de una sola comida se convierte en músculo en las horas siguientes. Lo que sobra no se pierde: se usa para otros tejidos o como energía.'}
+              ? 'Your body absorbs all the protein you eat. The limit is how much of one meal goes into muscle in the following hours; the rest is used for other tissues or energy.'
+              : 'Tu cuerpo absorbe toda la proteína que comes. El límite es cuánta de una sola comida pasa a músculo en las horas siguientes; el resto se usa en otros tejidos o como energía.'}
           </p>
-          <p>
-            {isEn
-              ? 'That is why a very large plate is not harmful, but distributing it is more efficient: in research, 4 doses of 20 g every 3 hours built more muscle than 2 doses of 40 g, and an even distribution (~30 g per meal) produced 25% higher protein synthesis than backloading most in dinner.'
-              : 'Por eso un plato muy grande no es dañino, pero rinde más repartir: en los estudios, 4 tomas de 20 g cada 3 horas construyeron más músculo que 2 tomas de 40 g, y un día parejo (unos 30 g en cada comida) dio 25% más síntesis de proteína que uno con casi todo en la cena.'}
+          <p className="text-foreground font-medium">
+            {isEn ? 'A big plate is not harmful, but spreading it out works better:' : 'Un plato grande no es dañino, pero repartir rinde más:'}
           </p>
-          <p>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            <li className="rounded-xl bg-card border border-border/60 p-3 flex flex-col gap-0.5">
+              <span className="text-base font-semibold text-primary tabular-nums">{isEn ? '4 × 20 g > 2 × 40 g' : '4 × 20 g > 2 × 40 g'}</span>
+              <span>{isEn ? 'Doses every 3 hours built more muscle.' : 'Tomas cada 3 horas construyeron más músculo.'}</span>
+            </li>
+            <li className="rounded-xl bg-card border border-border/60 p-3 flex flex-col gap-0.5">
+              <span className="text-base font-semibold text-primary tabular-nums">{isEn ? '+25% synthesis' : '+25% de síntesis'}</span>
+              <span>{isEn ? '~30 g per meal beat putting most of it at dinner.' : 'Unos 30 g por comida superaron dejar casi todo para la cena.'}</span>
+            </li>
+          </ul>
+          <p className="text-xs text-muted-foreground/90">
             {isEn
               ? 'Sources: Schoenfeld & Aragon 2018 (JISSN), Areta et al. 2013, Mamerow et al. 2014, Trommelen et al. 2023, ISSN position stand 2017.'
               : 'Fuentes: Schoenfeld y Aragon 2018 (JISSN), Areta y cols. 2013, Mamerow y cols. 2014, Trommelen y cols. 2023, postura de la ISSN 2017.'}

@@ -421,5 +421,85 @@ export const FOOD_TRANSLATIONS: Record<string, FoodTranslation> = {
   'polvo-hornear': {
     nameEs: 'Polvo de hornear / Levadura química',
     nameEn: 'Baking powder'
+  },
+  'pechuga-pavo': {
+    nameEs: 'Pechuga de pavo (cocida / asada)',
+    nameEn: 'Turkey breast (roasted / cooked)',
+    highlightEs: 'Proteína ultra magra con triptófano, favorece la síntesis de serotonina y descanso nocturno.',
+    highlightEn: 'Ultra-lean protein rich in tryptophan, promoting natural serotonin synthesis and deep sleep.'
+  },
+  'proteina-suero': {
+    nameEs: 'Proteína en polvo (Whey / Aislado)',
+    nameEn: 'Protein powder (Whey / Plant isolate)',
+    servingUnitNameEs: '1 scoop / cacito (~30g)',
+    servingUnitNameEn: '1 scoop (~30g)',
+    highlightEs: 'Máxima concentración proteica y leucina por porción para estimular síntesis muscular rápida.',
+    highlightEn: 'Highest protein and leucine concentration per serving to trigger rapid muscle synthesis.'
+  },
+  'edamame': {
+    nameEs: 'Edamame (habas de soja cocidas)',
+    nameEn: 'Edamame (steamed young soybeans)',
+    highlightEs: 'Proteína vegetal completa rica en isoflavonas y folato para regular el eje hormonal.',
+    highlightEn: 'Complete plant protein rich in beneficial isoflavones and folate for hormone health.'
+  },
+  'tempeh': {
+    nameEs: 'Tempeh (fermentado)',
+    nameEn: 'Tempeh (fermented soy)',
+    highlightEs: 'Superalimento fermentado probiótico: alta biodisponibilidad de aminoácidos y fácil digestión.',
+    highlightEn: 'Probiotic fermented superfood with superior amino acid bioavailability and easy digestion.'
+  },
+  'esparragos': {
+    nameEs: 'Espárragos verdes',
+    nameEn: 'Green asparagus',
+    highlightEs: 'Efecto diurético natural rico en asparagina, potasio y glutatión protector celular.',
+    highlightEn: 'Natural diuretic loaded with asparagine, potassium, and protective glutathione.'
+  },
+  'champinones': {
+    nameEs: 'Champiñones / Setas',
+    nameEn: 'Mushrooms (cremini / button)',
+    highlightEs: 'Ricos en beta-glucanos inmunomoduladores y selenio con mínimas calorías.',
+    highlightEn: 'Rich in immunomodulating beta-glucans and antioxidant selenium with minimal calories.'
+  },
+  'kale': {
+    nameEs: 'Col rizada / Kale',
+    nameEn: 'Kale (curly green)',
+    highlightEs: 'Súper antioxidante con vitamina K, calcio biodisponible y apoyo al metabolismo hepático.',
+    highlightEn: 'Antioxidant super-green packed with vitamin K, bioavailable calcium, and liver detox support.'
+  },
+  'semillas-lino': {
+    nameEs: 'Semillas de lino / Linaza (molida)',
+    nameEn: 'Flaxseeds (ground linaza)',
+    servingUnitNameEs: '1 cucharada sopera (~10g)',
+    servingUnitNameEn: '1 tablespoon (~10g)',
+    highlightEs: 'Pilar del Seed Cycling: lignanos vegetales que modulan y equilibran los estrógenos.',
+    highlightEn: 'Seed cycling staple: plant lignans that safely modulate and balance estrogen levels.'
+  },
+  'semillas-calabaza': {
+    nameEs: 'Semillas de calabaza / Pepitas',
+    nameEn: 'Pumpkin seeds (pepitas)',
+    servingUnitNameEs: '1 cucharada sopera (~15g)',
+    servingUnitNameEn: '1 tablespoon (~15g)',
+    highlightEs: 'Bomba de zinc y magnesio para la fase lútea, favorece la progesterona y frena andrógenos.',
+    highlightEn: 'Zinc and magnesium powerhouse for the luteal phase, boosting progesterone and curbing androgens.'
+  },
+  'cacao-nibs': {
+    nameEs: 'Cacao puro 100% / Nibs de cacao',
+    nameEn: 'Pure 100% cacao / Cacao nibs',
+    servingUnitNameEs: '1 cucharada (~10g)',
+    servingUnitNameEn: '1 tablespoon (~10g)',
+    highlightEs: 'Magnesio concentrado y teobromina para saciar antojos dulces premenstruales sin azúcar.',
+    highlightEn: 'Concentrated magnesium and theobromine to calm premenstrual sweet cravings with zero sugar.'
+  },
+  'jengibre': {
+    nameEs: 'Jengibre fresco / en polvo',
+    nameEn: 'Fresh ginger root / ground ginger',
+    highlightEs: 'Gingeroles antiinflamatorios probados para aliviar cólicos menstruales y mejorar sensibilidad a insulina.',
+    highlightEn: 'Anti-inflammatory gingerols shown to soothe menstrual cramps and improve insulin sensitivity.'
+  },
+  'curcuma': {
+    nameEs: 'Cúrcuma / Cúrcuma en polvo',
+    nameEn: 'Turmeric / Ground turmeric',
+    highlightEs: 'Curcumina antiinflamatoria de espectro amplio para reducir marcadores inflamatorios en PMOS.',
+    highlightEn: 'Broad-spectrum anti-inflammatory curcumin helping reduce systemic inflammatory markers in PMOS.'
   }
 };

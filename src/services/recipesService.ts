@@ -3,6 +3,7 @@ import { aiFetch } from '@/lib/ai/consent';
 import { titleKey, isSimilarTitle, findSimilarImage } from '@/lib/recipes/normalize';
 import type { LibraryRecipe, NewRecipe, Recipe, RecipeLanguage } from '@/types/recipes';
 import { CATALOG_RECIPES } from '@/data/seedRecipes';
+import { LEGACY_RECIPE_KEYS, readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
 
 const SUGGESTED_TAGS: Record<RecipeLanguage, string[]> = {
     es: ['Bajo IG', 'Antiinflamatoria', 'Desayuno', 'Almuerzo', 'Cena', 'Snack', 'Postre', 'Bebida', 'Fresca'],
@@ -25,24 +26,54 @@ async function currentUserId(): Promise<string | null> {
     }
 }
 
-const LOCAL_STORAGE_RECIPES_KEY = 'cycle_sync_local_custom_recipes';
-const LOCAL_STORAGE_STATE_KEY = 'cycle_sync_local_recipe_state';
+const STATE_NAME = 'recipe_state';
+const CUSTOM_NAME = 'custom_recipes';
+type LocalState = Record<string, { isFavorite: boolean; tags: string[] }>;
 
-function getLocalState(): Record<string, { isFavorite: boolean; tags: string[] }> {
+function getLocalState(userId: string | null): LocalState {
     if (typeof window === 'undefined') return {};
-    try {
-        return JSON.parse(localStorage.getItem(LOCAL_STORAGE_STATE_KEY) || '{}');
-    } catch {
-        return {};
-    }
+    const v = readUserJson(userId, STATE_NAME);
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as LocalState) : {};
 }
 
-function getLocalCustomRecipes(): LibraryRecipe[] {
+function getLocalCustomRecipes(userId: string | null): LibraryRecipe[] {
     if (typeof window === 'undefined') return [];
+    const v = readUserJson(userId, CUSTOM_NAME);
+    return Array.isArray(v) ? (v as LibraryRecipe[]) : [];
+}
+
+/**
+ * Moves recipes from the old global key to their owner's own key (`ownerId` is 'guest' or an account id),
+ * then deletes the old keys. The old favorites map had no owner, so it is dropped, never given to whoever is signed in.
+ */
+export function migrateLegacyRecipes(): void {
+    if (typeof window === 'undefined') return;
     try {
-        return JSON.parse(localStorage.getItem(LOCAL_STORAGE_RECIPES_KEY) || '[]');
+        const raw = localStorage.getItem(LEGACY_RECIPE_KEYS.custom);
+        if (raw) {
+            const list = JSON.parse(raw);
+            if (Array.isArray(list)) {
+                const byOwner = new Map<string | null, LibraryRecipe[]>();
+                for (const r of list as LibraryRecipe[]) {
+                    const owner = r?.ownerId === 'guest' ? null : typeof r?.ownerId === 'string' ? r.ownerId : undefined;
+                    if (owner === undefined || typeof r?.id !== 'string') continue;
+                    byOwner.set(owner, [...(byOwner.get(owner) ?? []), r]);
+                }
+                for (const [owner, items] of byOwner) {
+                    const have = getLocalCustomRecipes(owner);
+                    const fresh = items.filter((r) => !have.some((h) => h.id === r.id));
+                    writeUserJson(owner, CUSTOM_NAME, [...fresh, ...have]);
+                }
+            }
+        }
     } catch {
-        return [];
+        // Corrupt legacy data: drop it below.
+    }
+    try {
+        localStorage.removeItem(LEGACY_RECIPE_KEYS.custom);
+        localStorage.removeItem(LEGACY_RECIPE_KEYS.state);
+    } catch {
+        // Storage blocked.
     }
 }
 
@@ -65,9 +96,10 @@ const rowToRecipe = (row: any): Recipe => ({
 
 /** Catalog recipes, the user's private recipes, and the user's favorites/tags on them. */
 export async function listLibrary(): Promise<LibraryRecipe[]> {
+    migrateLegacyRecipes();
     const userId = await currentUserId();
-    const localState = getLocalState();
-    const localCustom = getLocalCustomRecipes();
+    const localState = getLocalState(userId);
+    const localCustom = getLocalCustomRecipes(userId);
 
     // Start with pre-seeded rich catalog recipes (85 recipes)
     const baseRecipes: LibraryRecipe[] = CATALOG_RECIPES.map((r) => {
@@ -124,11 +156,12 @@ export async function saveUserState(
     recipeId: string,
     state: { isFavorite: boolean; myTags: string[] }
 ): Promise<void> {
+    migrateLegacyRecipes();
     const userId = await currentUserId();
     if (typeof window !== 'undefined') {
-        const local = getLocalState();
+        const local = getLocalState(userId);
         local[recipeId] = { isFavorite: state.isFavorite, tags: cleanTags(state.myTags) };
-        localStorage.setItem(LOCAL_STORAGE_STATE_KEY, JSON.stringify(local));
+        writeUserJson(userId, STATE_NAME, local);
     }
 
     if (!userId) return;
@@ -149,6 +182,7 @@ export async function saveUserState(
 
 /** Creates a private recipe only its author can see. */
 export async function createCustomRecipe(input: NewRecipe): Promise<LibraryRecipe> {
+    migrateLegacyRecipes();
     const userId = await currentUserId();
 
     if (!userId) {
@@ -173,9 +207,9 @@ export async function createCustomRecipe(input: NewRecipe): Promise<LibraryRecip
         };
 
         if (typeof window !== 'undefined') {
-            const list = getLocalCustomRecipes();
+            const list = getLocalCustomRecipes(null);
             list.unshift(newLibRecipe);
-            localStorage.setItem(LOCAL_STORAGE_RECIPES_KEY, JSON.stringify(list));
+            writeUserJson(null, CUSTOM_NAME, list);
         }
 
         return newLibRecipe;
@@ -224,9 +258,9 @@ export async function createCustomRecipe(input: NewRecipe): Promise<LibraryRecip
             myTags: [],
         };
         if (typeof window !== 'undefined') {
-            const list = getLocalCustomRecipes();
+            const list = getLocalCustomRecipes(userId);
             list.unshift(fallback);
-            localStorage.setItem(LOCAL_STORAGE_RECIPES_KEY, JSON.stringify(list));
+            writeUserJson(userId, CUSTOM_NAME, list);
         }
         return fallback;
     }

@@ -358,18 +358,18 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
                 </p>
               </div>
             ) : (
-              <ul className="flex flex-col divide-y divide-border border-y border-border max-h-[340px] overflow-y-auto scroll-hover">
+              <ul className="flex flex-col gap-2 sm:max-h-[340px] sm:overflow-y-auto scroll-hover">
                 {plate.map((item) => {
                   const factor = item.grams / 100;
                   const itemCals = Math.round(item.food.calories * factor);
                   const itemProt = (item.food.protein * factor).toFixed(1);
-                  const stepBtn = 'size-11 sm:size-10 shrink-0 rounded-full bg-secondary hover:bg-accent text-foreground inline-flex items-center justify-center transition-colors';
+                  const stepBtn = 'size-9 sm:size-10 shrink-0 rounded-full hover:bg-accent text-foreground inline-flex items-center justify-center transition-colors';
                   const foodName = getFoodName(item.food, isEn ? 'en' : 'es');
 
                   return (
-                    <li key={item.food.id} className="py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <li key={item.food.id} className="rounded-2xl bg-secondary/50 p-3 grid grid-cols-[auto_1fr_auto] sm:grid-cols-[auto_1fr_auto_auto] lg:grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2">
                       {item.food.imageUrl && (
-                        <div className="size-11 shrink-0 rounded-xl overflow-hidden bg-secondary/80 border border-border/60">
+                        <div className="col-start-1 row-start-1 size-12 shrink-0 rounded-xl overflow-hidden bg-secondary/80 border border-border/60">
                           <img
                             src={item.food.imageUrl}
                             alt={foodName}
@@ -380,13 +380,13 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
                           />
                         </div>
                       )}
-                      <div className="flex-1 basis-32 min-w-0">
+                      <div className="col-start-2 row-start-1 min-w-0">
                         <span className="text-sm font-semibold text-foreground block text-balance">{foodName}</span>
                         <span className="text-sm text-muted-foreground tabular-nums">
                           {hideNumbers ? `${item.grams} g` : <>{itemCals} kcal, <span className="text-primary font-medium">{itemProt} g {isEn ? 'protein' : 'proteína'}</span></>}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between sm:justify-end gap-1 w-full sm:w-auto">
+                      <div className="row-start-2 col-start-1 col-span-3 sm:row-start-1 sm:col-start-3 sm:col-span-1 lg:row-start-2 lg:col-start-1 lg:col-span-3 flex items-center justify-between gap-1 rounded-full bg-background border border-border/60 p-0.5">
                         <button
                           type="button"
                           onClick={() => handleUpdateGrams(item.food.id, item.grams - 25)}
@@ -416,15 +416,15 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
                         >
                           <Icon name="add" size={16} weight="bold" />
                         </button>
+                        </div>
                         <button
                           type="button"
                           onClick={() => handleRemoveFood(item.food.id)}
                           aria-label={isEn ? `Delete ${foodName}` : `Eliminar ${foodName}`}
-                          className="size-11 sm:size-10 shrink-0 rounded-full text-muted-foreground hover:text-destructive hover:bg-secondary inline-flex items-center justify-center transition-colors"
+                          className="row-start-1 col-start-3 sm:col-start-4 lg:col-start-3 size-9 shrink-0 rounded-full text-muted-foreground hover:text-destructive hover:bg-background inline-flex items-center justify-center transition-colors"
                         >
-                          <Icon name="close" size={16} weight="bold" />
+                          <Icon name="close" size={14} weight="bold" />
                         </button>
-                      </div>
                     </li>
                   );
                 })}
@@ -483,7 +483,7 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
                 value={searchQuery}
                 onChange={(e) => { setSearchQuery(e.target.value); setPage(0); }}
                 aria-label={isEn ? "Search food" : "Buscar alimento"}
-                placeholder={isEn ? "Search food, e.g. chicken or oats" : "Buscar alimento, por ejemplo pollo o avena"}
+                placeholder={isEn ? "Search food, e.g. chicken" : "Buscar alimento, ej. pollo"}
                 className="w-full pl-11 pr-11 min-h-11 bg-background border border-border rounded-full text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               />
               {searchQuery && (
@@ -498,7 +498,7 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
               )}
             </div>
 
-            <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-1 px-1" role="group" aria-label={isEn ? "Categories" : "Categorías"}>
+            <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-1 px-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label={isEn ? "Categories" : "Categorías"}>
               {categories.map((cat) => {
                 const isSelected = selectedCategory === cat;
                 const label = cat === 'all' ? (isEn ? 'All' : 'Todos') : CATEGORY_LABELS[cat][isEn ? 'en' : 'es'];
@@ -525,15 +525,15 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
                 {isEn ? 'No foods found matching that term.' : 'No hay alimentos con ese término.'}
               </p>
             ) : (
-              <ul className="divide-y divide-border border-y border-border">
+              <ul className="flex flex-col gap-2 sm:gap-0 sm:divide-y sm:divide-border sm:border-y sm:border-border">
                 {pageFoods.map((food) => {
                   const inPlate = plate.find((p) => p.food.id === food.id);
                   const foodName = getFoodName(food, isEn ? 'en' : 'es');
                   const foodHighlight = getFoodHighlight(food, isEn ? 'en' : 'es');
                   return (
-                    <li key={food.id} className="py-3 flex items-center gap-3">
+                    <li key={food.id} className="max-sm:rounded-2xl max-sm:bg-secondary/50 max-sm:p-2.5 sm:py-3 flex items-center gap-3">
                       {food.imageUrl && (
-                        <div className="size-12 sm:size-14 shrink-0 rounded-xl sm:rounded-2xl overflow-hidden bg-secondary/80 border border-border/60">
+                        <div className="size-14 shrink-0 rounded-xl sm:rounded-2xl overflow-hidden bg-secondary/80 border border-border/60">
                           <img
                             src={food.imageUrl}
                             alt={foodName}
@@ -547,13 +547,14 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
                       <div className="flex-1 min-w-0">
                         <h4 className="font-semibold text-foreground text-sm text-balance">{foodName}</h4>
                         {foodHighlight && (
-                          <p className="text-sm text-muted-foreground line-clamp-1">{foodHighlight}</p>
+                          <p className="max-sm:hidden text-sm text-muted-foreground line-clamp-1">{foodHighlight}</p>
                         )}
                         {!hideNumbers && (
                           <p className="text-sm text-muted-foreground tabular-nums">
                             {food.calories} kcal · <span className="text-primary font-medium">{food.protein} g {isEn ? 'protein' : 'proteína'}</span>
                             <span className="max-sm:hidden"> · {food.carbohydrates} g {isEn ? 'carbs' : 'carbos'} · {food.fat} g {isEn ? 'fat' : 'grasa'}</span>
                             <InfoTooltip label={isEn ? `Nutrition of ${foodName}` : `Nutrición de ${foodName}`} className="sm:hidden ml-1">
+                              {foodHighlight && <span className="block mb-1">{foodHighlight}</span>}
                               {food.carbohydrates} g {isEn ? 'carbs' : 'carbos'} · {food.fat} g {isEn ? 'fat' : 'grasa'} {isEn ? 'per 100 g' : 'por cada 100 g'}
                             </InfoTooltip>
                           </p>
@@ -563,7 +564,7 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
                         type="button"
                         onClick={() => handleAddFood(food)}
                         aria-label={inPlate ? (isEn ? `Add ${food.defaultServingGrams} g more of ${foodName}` : `Añadir ${food.defaultServingGrams} g más de ${foodName}`) : (isEn ? `Add ${foodName} to plate` : `Agregar ${foodName} al plato`)}
-                        className={`shrink-0 min-h-11 sm:min-h-10 px-3 sm:px-4 rounded-full text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
+                        className={`shrink-0 min-h-10 px-3 sm:px-4 rounded-full text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
                           inPlate
                             ? 'bg-primary/10 text-primary hover:bg-primary/20'
                             : 'bg-secondary text-foreground hover:bg-accent'
