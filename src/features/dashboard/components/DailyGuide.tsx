@@ -18,6 +18,7 @@ type Lang = 'es' | 'en';
 const COPY = {
     es: {
         title: 'Tu día',
+        example: 'Ejemplo. Con tu check-in y tu fase, el plan cambia cada día según tu energía:',
         mode: 'Modo de hoy',
         phase: 'Para tu fase',
         classes: 'Clases',
@@ -38,6 +39,7 @@ const COPY = {
     },
     en: {
         title: 'Your day',
+        example: 'Example. With your check-in and phase, the plan changes every day with your energy:',
         mode: 'Mode today',
         phase: 'For your phase',
         classes: 'Classes',
@@ -65,8 +67,8 @@ const MODE_STYLE: Record<MoveMode, string> = {
     rest: 'bg-secondary text-muted-foreground',
 };
 
-const Tile: React.FC<{ icon: string; label: string; tip?: string; wide?: boolean; children: React.ReactNode }> = ({ icon, label, tip, wide, children }) => (
-    <div className={`flex flex-col gap-1.5 rounded-xl bg-secondary/30 p-3 min-w-0 ${wide ? 'sm:col-span-2' : ''}`}>
+const Tile: React.FC<{ icon: string; label: string; tip?: string; wide?: boolean; lead?: boolean; children: React.ReactNode }> = ({ icon, label, tip, wide, lead, children }) => (
+    <div className={`flex flex-col gap-1.5 rounded-xl p-3 min-w-0 ${lead ? 'bg-leaf-soft/50 sm:col-span-2' : 'bg-secondary/30'} ${wide ? 'sm:col-span-2' : ''}`}>
         <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <span className="grid place-items-center size-6 rounded-lg bg-blossom-soft text-blossom shrink-0"><Icon name={icon} size={14} weight="duotone" /></span>
             {label}
@@ -139,13 +141,22 @@ export const DailyGuide: React.FC<{ state: TodayCheckinState; overview: CycleOve
                 <p className="min-w-0 text-sm font-semibold text-foreground text-pretty">{plan.focus[lang]}</p>
                 <InfoTooltip label={copy.helpLabel}><p>{copy.help}</p></InfoTooltip>
             </div>
-            <p className="px-1 text-sm text-muted-foreground text-pretty">{plan.why[lang]}</p>
+            {isGuest ? (
+                <div className="px-1 flex flex-col gap-2">
+                    <p className="text-sm text-muted-foreground text-pretty">{copy.example}</p>
+                    <ul className="flex flex-wrap gap-1.5" aria-hidden>
+                        {(Object.keys(copy.modes) as MoveMode[]).map((m) => (
+                            <li key={m} className={`px-2.5 py-0.5 rounded-full text-sm font-semibold ${m === plan.mode ? MODE_STYLE[m] : 'bg-secondary/40 text-muted-foreground'}`}>{copy.modes[m]}</li>
+                        ))}
+                    </ul>
+                </div>
+            ) : <p className="px-1 text-sm text-muted-foreground text-pretty">{plan.why[lang]}</p>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:[&>*:last-child:nth-child(odd)]:col-span-2">
-                <Tile icon="fitness_center" label={copy.move} tip={`${plan.move[lang]} ${plan.why[lang]}`}>
+                <Tile lead icon="fitness_center" label={copy.move} tip={`${plan.move[lang]} ${plan.why[lang]}`}>
                     <div className="flex flex-1 flex-col justify-between gap-3">
-                        <p className="text-sm text-muted-foreground leading-snug text-pretty line-clamp-4 sm:line-clamp-2">{plan.move[lang]}</p>
+                        <p className="text-base text-foreground leading-snug text-pretty">{plan.move[lang]}</p>
                         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                        {plan.minutes != null && (
+                        {plan.minutes != null && !isGuest && (
                             <button
                                 type="button"
                                 onClick={markDone}
