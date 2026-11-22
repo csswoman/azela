@@ -92,7 +92,7 @@ const COPY = {
     guestBody: 'Crea una cuenta para llevar agua, sueño y mindfulness día a día.',
     week: 'Esta semana',
     strength: 'fuerza',
-    weekLink: 'Rutinas',
+    createAccount: 'Crear cuenta para registrar la tuya',
     summary: 'Completados hoy',
     habitsWord: 'hábitos',
     goalPct: (n: number) => `${n} % de la meta`,
@@ -102,6 +102,7 @@ const COPY = {
     weekMinutes: 'Minutos activos',
     weekStrength: 'Días de fuerza',
     weekDaily: 'Actividad por día',
+    weekSample: 'Datos de ejemplo.',
     cardio: 'Actividad',
     strengthLegend: 'Fuerza',
     names: { water: 'Agua', sleep: 'Sueño', mindfulness: 'Mindfulness' } as Record<string, string>,
@@ -122,7 +123,7 @@ const COPY = {
     guestBody: 'Create an account to log water, sleep and mindfulness every day.',
     week: 'This week',
     strength: 'strength',
-    weekLink: 'Routines',
+    createAccount: 'Create an account to log yours',
     summary: 'Done today',
     habitsWord: 'habits',
     goalPct: (n: number) => `${n} % of goal`,
@@ -132,6 +133,7 @@ const COPY = {
     weekMinutes: 'Active minutes',
     weekStrength: 'Strength days',
     weekDaily: 'Activity by day',
+    weekSample: 'Sample data.',
     cardio: 'Activity',
     strengthLegend: 'Strength',
     names: { water: 'Water', sleep: 'Sleep', mindfulness: 'Mindfulness' } as Record<string, string>,
@@ -403,13 +405,25 @@ const WeekKpi: React.FC<{ icon: string; tint: string; label: string; value: numb
 };
 
 /** Weekly activity: the two weekly goals as KPI tiles, then a Monday-to-Sunday chart of what was logged. */
+// Guest sample week (Mon..Sun): minutes and strength days, so the chart shows what it tracks.
+const SAMPLE_WEEK = [{ m: 30, s: true }, { m: 20, s: false }, { m: 0, s: false }, { m: 45, s: true }, { m: 25, s: false }, { m: 50, s: false }, { m: 0, s: false }];
 export const WeekActivity: React.FC = () => {
-  const router = useRouter();
   const { language } = useLanguage();
   const copy = COPY[language === 'es' ? 'es' : 'en'];
+  const { isGuest, promptSignup } = useGuest();
   const workoutLogs = useWorkoutLogs();
-  const week = useMemo(() => summarizeWeek(workoutLogs.logs), [workoutLogs.logs]);
-  const days = useMemo(() => weekDays(workoutLogs.logs, language === 'es' ? 'es' : 'en'), [workoutLogs.logs, language]);
+  const realWeek = useMemo(() => summarizeWeek(workoutLogs.logs), [workoutLogs.logs]);
+  const realDays = useMemo(() => weekDays(workoutLogs.logs, language === 'es' ? 'es' : 'en'), [workoutLogs.logs, language]);
+  const days = isGuest
+    ? realDays.map((d, i) => ({ ...d, minutes: SAMPLE_WEEK[i].m, strength: SAMPLE_WEEK[i].s, active: SAMPLE_WEEK[i].m > 0 }))
+    : realDays;
+  const week = isGuest
+    ? (() => {
+        const minutes = SAMPLE_WEEK.reduce((a, d) => a + d.m, 0);
+        const strengthDays = SAMPLE_WEEK.filter((d) => d.s).length;
+        return { ...realWeek, minutes, strengthDays, minutesGoalMet: minutes >= WEEKLY_MINUTES_GOAL, strengthGoalMet: strengthDays >= STRENGTH_DAYS_GOAL };
+      })()
+    : realWeek;
   return (
     <div className="flex flex-col gap-3 h-full">
       <h4 className="sr-only">{copy.week}</h4>
@@ -432,31 +446,38 @@ export const WeekActivity: React.FC = () => {
             <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-sm bg-[var(--leaf-fresh)]" />{copy.cardio}</span>
             <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-sm bg-leaf" />{copy.strengthLegend}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => router.push('/routines')}
-            className="-mr-2 px-2 text-blossom text-sm font-semibold hover:text-blossom/80 transition-colors flex items-center gap-1 min-h-9 cursor-pointer"
-          >
-            {copy.weekLink}
-            <Icon name="arrow_forward" size={14} />
-          </button>
         </div>
-        <ol className="grid grid-cols-7 gap-2 flex-1 min-h-16" aria-label={copy.week}>
-          {days.map((d) => (
+        <ol className="grid grid-cols-7 gap-2 flex-1 min-h-24" aria-label={copy.week}>
+          {days.map((d, i) => (
             <li key={d.key} className="flex flex-col items-center gap-1.5 min-h-0">
               <div className="flex-1 w-full flex items-end justify-center min-h-10">
                 <div
-                  className={`w-full max-w-8 rounded-md transition-[height] duration-500 ease-out ${d.strength ? 'bg-leaf' : 'bg-[var(--leaf-fresh)]'}`}
-                  style={{ height: d.active ? `${Math.max(12, Math.min(100, (d.minutes / DAY_MAX_MIN) * 100))}%` : '4px', opacity: d.active ? 1 : 0.25 }}
+                  className={`relative overflow-hidden w-full max-w-8 rounded-md origin-bottom transition-[height] duration-500 ease-out motion-safe:animate-bar-grow ${d.strength ? 'bg-leaf' : 'bg-[var(--leaf-fresh)]'}`}
+                  style={{ height: d.active ? `${Math.max(12, Math.min(100, (d.minutes / DAY_MAX_MIN) * 100))}%` : '4px', opacity: d.active ? 1 : 0.25, animationDelay: `${i * 60}ms` }}
                   role="img"
                   aria-label={`${d.label}: ${d.minutes} min${d.strength ? ` · ${copy.strength}` : ''}`}
-                />
+                >
+                  {/* A soft light band rises through each filled bar. */}
+                  {d.active && (
+                    <span
+                      aria-hidden
+                      className="absolute inset-0 bg-gradient-to-t from-transparent via-white/35 to-transparent motion-safe:animate-bar-flow motion-reduce:hidden"
+                      style={{ animationDelay: `${i * 180}ms` }}
+                    />
+                  )}
+                </div>
               </div>
               <span className={`text-xs font-semibold uppercase ${d.today ? 'text-blossom' : 'text-muted-foreground'}`}>{d.label}</span>
             </li>
           ))}
         </ol>
       </div>
+      {isGuest && (
+        <p className="text-sm text-muted-foreground">
+          {copy.weekSample}{' '}
+          <button type="button" onClick={promptSignup} className="font-semibold text-blossom hover:underline min-h-10 cursor-pointer">{copy.createAccount}</button>
+        </p>
+      )}
     </div>
   );
 };
