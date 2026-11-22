@@ -1,0 +1,81 @@
+
+# S1 A -> B (sign out in the UI, sign in as B)
+PASS  A: remote writes go out as A for tastes, display prefs and recipe favorite  [POST user_food_preferences, POST cycle_config, POST user_recipes]
+PASS  A: local keys live under A's namespace (food, display, recipes, symptoms, draft) and no old global key exists  [cs:u:aaaaaaaa-0000-4000-8000-00000000000a:onboarding_answers_sync | cs:u:aaaaaaaa-0000-4000-8000-00000000000a:display_prefs | cs:u:aaaaaaaa-0000-4000-8000-00000000000a:body_profile | cs:u:aaaaaaaa-0000-4000-8000-00000000000a:onboarding_answers | cs:u:aaaaaaaa-0000-4000-8000-00000000000a:configured_s...]
+PASS  A: displays own liked food  [Pollo]
+PASS  A: displays hide-numbers on
+PASS  A: displays own configured symptoms (1 row)  [rows=1]
+PASS  sign-out: no key of A remains, theme/language kept  [language]
+PASS  B: sees none of A's liked foods
+PASS  B: hide-numbers is off
+PASS  B: sees no favorites of A
+PASS  B: sees default symptoms, not A's single one  [rows=3]
+PASS  B: routine draft is empty
+PASS  B after reload: still none of A's foods
+PASS  B after reload: hide-numbers off
+PASS  B: no local value mentions A  [language]
+PASS  B: no remote write on tastes/display/recipes and none carrying A's id  [none]
+PASS  B: remote reads were B's own
+
+# S2 legacy keys of unknown owner
+PASS  legacy: B sees no liked food from the old global key
+PASS  legacy: B hide-numbers off despite old global value
+PASS  legacy: B sees default symptoms, not the old single one  [rows=3]
+PASS  legacy: B sees none of the old local recipes and no favorites
+PASS  legacy: B routine draft empty
+PASS  legacy: old global keys deleted  [__seeded | cs:g:custom_recipes | language]
+PASS  legacy: guest recipe kept as guest; A's removed while B is signed in; unowned dropped; B has none  [__seeded | cs:g:custom_recipes | language]
+PASS  legacy: nothing uploaded for B  [none]
+PASS  guest data survives sign-out cleanup  [cs:g:custom_recipes | language]
+PASS  guest: sees own migrated recipe, not A's
+
+# S3 late remote response for A while B is signed in
+PASS  late: A's read is held on the server  [held=1]
+PASS  late: after the held answer for A arrives, B still shows nothing from A
+PASS  late: no A data in B's storage and no write by B
+
+# S4 other tab
+PASS  other tab: tab 1 was sent to /login  [http://localhost:3100/login]
+PASS  other tab: no key of A left in storage after the late timer  [language]
+PASS  other tab: any save of A went out while A was still the session; none anonymous or as someone else  [none]
+PASS  other tab: after B signs in, tab 1 holds nothing of A
+
+# S5 offline
+PASS  offline: A's edit shows and is saved locally
+PASS  offline: no request reached the server
+PASS  back online: after reload the edit still shows, and was uploaded as A  [POST user_food_preferences, PATCH user_food_preferences]
+PASS  offline: sign-out asks before discarding unsynced entries; cancelling keeps the entry and A's keys  [confirm="Tienes 1 registro(s) sin sincronizar (sin conexión). Si cierras sesión ahora se borrarán de este dispositivo. ¿Cerrar sesión de todos modos?" rows=1]
+
+# S6 local data of A with no SIGNED_OUT
+PASS  S6 control: A sees own weight, height, meals, time and questionnaire focus  [{"weight":"83","height":"171","time":"07:30","meals":"3 comidas","pmosFocus":true}]
+PASS  S6: A's keys are still on disk when B arrives (no cleanup ran yet)  [12 keys]
+PASS  S6: B sees defaults, not A's weight/height/meals/time, and no questionnaire focus of A  [{"weight":"65","height":"","time":"08:00","meals":"4 comidas","pmosFocus":false}]
+PASS  S6: A's and the old global keys are deleted when B signs in; guest key stays  [cs:g:marker | language]
+PASS  S6: B's questionnaire does not start from A's answers
+PASS  S6: after reload B still sees defaults  [{"weight":"65","height":"","time":"08:00","meals":"4 comidas","pmosFocus":false}]
+PASS  S6: B uploads nothing that carries A's values or id  [none]
+PASS  mounted tab: A's liked chip is gone from the open tab
+PASS  mounted tab: A's pending save was not sent as B  [none]
+PASS  mounted tab: the open tab now shows B's defaults, and A's keys are gone  [,65,120,100,100 | language cs:g:marker]
+
+# S7 offline edit is kept, uploaded as A, no conflict
+PASS  S7: offline, both foods show and the unsynced line is visible
+PASS  S7: after reload online both foods show, no conflict card
+PASS  S7: the server has both foods, written as A  [["pollo","res"]]
+PASS  S7: nothing left unsynced on this device
+
+# S8 real conflict, choose "Usar los guardados"
+PASS  S8 (Usar los guardados): the conflict card appears with both values
+PASS  S8 (Usar los guardados): nothing was uploaded and nothing discarded before choosing
+PASS  S8 (use saved): this device shows the saved copy, no upload
+PASS  S8 (Usar los guardados): the card is gone and nothing stays unsynced  [["pollo"]]
+
+# S8 real conflict, choose "Mantener los de este dispositivo"
+PASS  S8 (Mantener los de este dispositivo): the conflict card appears with both values
+PASS  S8 (Mantener los de este dispositivo): nothing was uploaded and nothing discarded before choosing
+PASS  S8 (keep device): the device value is uploaded as A and replaces the saved copy
+PASS  S8 (Mantener los de este dispositivo): the card is gone and nothing stays unsynced  [["pollo"]]
+INFO  third-party hosts contacted (public GET only): fonts.googleapis.com, fonts.gstatic.com, media.musclewiki.com, raw.githubusercontent.com
+PASS  no request to a hosted Supabase project and no data-carrying request to any third party
+
+60/60 PASS

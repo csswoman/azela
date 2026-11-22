@@ -21,7 +21,7 @@ const emailFromBearer = (req) => {
 };
 export const log = { deletedUsers: [] };
 /** In-memory REST tables, a log of every REST call, and reads held until `releaseHeld()`. */
-export const db = { tables: {}, log: [], hold: [], held: [] };
+export const db = { tables: {}, log: [], hold: [], held: [], clock: 0 };
 export const releaseHeld = () => db.held.splice(0).forEach((f) => f());
 
 function mock(req, res) {
@@ -66,13 +66,28 @@ function mock(req, res) {
         return finish();
       }
       if (req.method === 'POST' || req.method === 'PATCH') {
-        const rows = Array.isArray(entry.body) ? entry.body : [entry.body];
-        for (const row of rows) {
-          const list = (db.tables[table] ??= []);
-          const i = list.findIndex((r) => r.user_id === row.user_id && (row.recipe_id === undefined || r.recipe_id === row.recipe_id));
-          if (i >= 0) list[i] = { ...list[i], ...row }; else list.push({ id: `${table}-${list.length + 1}`, created_at: '2026-01-01T00:00:00Z', ...row });
+        const prefer = req.headers.prefer ?? '';
+        const wantsObject = (req.headers.accept ?? '').includes('vnd.pgrst.object');
+        // Stands in for the `set_updated_at_now` trigger (plan 005): the server stamps every write.
+        const stamp = () => `srv-${++db.clock}`;
+        const list = (db.tables[table] ??= []);
+        const out = [];
+        if (req.method === 'PATCH') {
+          // Conditional update: only rows matching every eq. filter (user_id, updated_at ...) change.
+          const hit = list.filter((r) => [...url.searchParams].every(([k, v]) => !v.startsWith('eq.') || String(r[k]) === v.slice(3)));
+          for (const r of hit) { Object.assign(r, entry.body, { updated_at: stamp() }); out.push(r); }
+        } else {
+          const rows = Array.isArray(entry.body) ? entry.body : [entry.body];
+          const merge = prefer.includes('resolution=merge-duplicates') || !['cycle_config', 'user_food_preferences'].includes(table);
+          for (const row of rows) {
+            const i = list.findIndex((r) => r.user_id === row.user_id && (row.recipe_id === undefined || r.recipe_id === row.recipe_id));
+            if (i >= 0 && !merge) return send(409, { code: '23505', message: 'duplicate key value violates unique constraint', details: null, hint: null });
+            if (i >= 0) { list[i] = { ...list[i], ...row, updated_at: stamp() }; out.push(list[i]); }
+            else { const n = { id: `${table}-${list.length + 1}`, created_at: '2026-01-01T00:00:00Z', ...row, updated_at: stamp() }; list.push(n); out.push(n); }
+          }
         }
-        return send(201, (req.headers.prefer ?? '').includes('return=representation') ? rows : '');
+        if (!prefer.includes('return=representation')) return send(req.method === 'PATCH' ? 204 : 201, '');
+        return send(req.method === 'PATCH' ? 200 : 201, wantsObject ? out[0] : out);
       }
       return send(204, '');
     }

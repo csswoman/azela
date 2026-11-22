@@ -349,27 +349,55 @@ v = await page.locator('input[type=number]').evaluateAll((els) => els.map((e) =>
 check('mounted tab: the open tab now shows B\'s defaults, and A\'s keys are gone', v[1] === '65' && v[0] === '' && !(await keysOf(page)).some((k) => k.includes(A)), `${v.join(',')} | ${(await keysOf(page)).join(' ')}`);
 await ctx.close();
 
-// ===================== S7: offline conflict (known data loss, reproduced, not fixed) =====================
-console.log('\n# S7 offline edit lost when a remote copy exists (documents the open issue; not counted as isolation)');
+// ===================== S7 / S8: offline edits (plan 005) =====================
+const foodWrites = (from) => writes(from).filter((l) => l.table === 'user_food_preferences');
+const localFood = async (page) => { const v = JSON.parse((await store(page))[`cs:u:${A}:food_preferences`] ?? '{}'); return v.value ?? v; };
+const conflictCard = (page) => page.locator('[role=alert]', { hasText: 'Cambiaste esto aquí' });
+console.log('\n# S7 offline edit is kept, uploaded as A, no conflict');
 db.log.length = 0; db.tables.user_food_preferences = [];
 ({ ctx, page } = await newCtx());
 await login(page, 'a@test.local');
 await goto(page, '/nutrition?tab=tastes', 3000);
 await page.locator('button[aria-label$="sin elegir"]').nth(0).click(); await sleep(2000);
-const remote1 = JSON.stringify(db.tables.user_food_preferences?.[0]?.likes ?? []);
 await ctx.setOffline(true);
 await page.locator('button[aria-label$="sin elegir"]').nth(0).click(); await sleep(2000);
-const offlineShown = await shown.likedChips(page);
-const localLikes = JSON.parse((await store(page))[`cs:u:${A}:food_preferences`] ?? '{}').likes ?? [];
-await ctx.setOffline(false); await sleep(500);
+check('S7: offline, both foods show and the unsynced line is visible', (await shown.likedChips(page)) === 2 && (await page.getByText('Sin sincronizar').count()) >= 1);
+m = db.log.length;
+await ctx.setOffline(false); await sleep(500); // the 'online' event already retries the upload, before any reload
 await goto(page, '/nutrition?tab=tastes', 3500);
-const afterShown = await shown.likedChips(page);
-const afterLocal = JSON.parse((await store(page))[`cs:u:${A}:food_preferences`] ?? '{}').likes ?? [];
-const s7 = `remote before=${remote1} | offline shown=${offlineShown} local=${JSON.stringify(localLikes)} | after reload online shown=${afterShown} local=${JSON.stringify(afterLocal)} remote=${JSON.stringify(db.tables.user_food_preferences?.[0]?.likes ?? [])}`;
-console.log(`INFO  ${s7}`);
-const lossReproduced = offlineShown === 2 && localLikes.length === 2 && afterShown === 1 && afterLocal.length === 1;
-console.log(lossReproduced ? 'REPRODUCED  offline edit lost: remote copy replaced the newer local copy with no warning' : 'NOT-REPRODUCED  see INFO line');
+const s7likes = db.tables.user_food_preferences?.[0]?.likes ?? [];
+check('S7: after reload online both foods show, no conflict card', (await shown.likedChips(page)) === 2 && (await conflictCard(page).count()) === 0);
+check('S7: the server has both foods, written as A', s7likes.length === 2 && foodWrites(m).every((l) => l.user === A) && foodWrites(m).length >= 1, JSON.stringify(s7likes));
+check('S7: nothing left unsynced on this device', (await localFood(page)) && JSON.parse((await store(page))[`cs:u:${A}:food_preferences`]).dirty === false);
 await ctx.close();
+
+for (const choice of ['Usar los guardados', 'Mantener los de este dispositivo']) {
+  console.log(`\n# S8 real conflict, choose "${choice}"`);
+  db.log.length = 0; db.tables.user_food_preferences = [];
+  ({ ctx, page } = await newCtx());
+  await login(page, 'a@test.local');
+  await goto(page, '/nutrition?tab=tastes', 3000);
+  await page.locator('button[aria-label$="sin elegir"]').nth(0).click(); await sleep(2000);
+  const liked = [...(db.tables.user_food_preferences?.[0]?.likes ?? [])];
+  await ctx.setOffline(true);
+  await page.locator('button[aria-label$="me gusta"]').first().click(); await sleep(1500); // like -> avoid, offline
+  // Another device of A saves the same food as "not set" in the meantime.
+  Object.assign(db.tables.user_food_preferences[0], { likes: [], avoid: [], updated_at: 'srv-other-device' });
+  await ctx.setOffline(false); await sleep(500);
+  m = db.log.length;
+  await goto(page, '/nutrition?tab=tastes', 3500);
+  check(`S8 (${choice}): the conflict card appears with both values`, (await conflictCard(page).count()) === 1 && (await conflictCard(page).innerText()).includes('En este dispositivo') && (await conflictCard(page).innerText()).includes('Guardado en tu cuenta'));
+  check(`S8 (${choice}): nothing was uploaded and nothing discarded before choosing`, foodWrites(m).length === 0 && (await localFood(page)).avoid.length === 1);
+  await conflictCard(page).getByRole('button', { name: choice }).click(); await sleep(2500);
+  const remoteNow = db.tables.user_food_preferences[0];
+  if (choice === 'Usar los guardados') {
+    check('S8 (use saved): this device shows the saved copy, no upload', (await localFood(page)).avoid.length === 0 && (await shown.likedChips(page)) === 0 && foodWrites(m).length === 0);
+  } else {
+    check('S8 (keep device): the device value is uploaded as A and replaces the saved copy', JSON.stringify(remoteNow.avoid) === JSON.stringify((await localFood(page)).avoid) && remoteNow.avoid.length === 1 && foodWrites(m).every((l) => l.user === A));
+  }
+  check(`S8 (${choice}): the card is gone and nothing stays unsynced`, (await conflictCard(page).count()) === 0 && JSON.parse((await store(page))[`cs:u:${A}:food_preferences`]).dirty === false, JSON.stringify(liked));
+  await ctx.close();
+}
 
 console.log(`INFO  third-party hosts contacted (public GET only): ${[...otherHosts].join(', ') || 'none'}`);
 check('no request to a hosted Supabase project and no data-carrying request to any third party', foreign.length === 0, foreign.slice(0, 5).join(' | '));
