@@ -33,6 +33,8 @@ const COPY = {
         full: 'Registro completo',
         step: (n: number, total: number) => `Pregunta ${n} de ${total}`,
         prev: 'Pregunta anterior',
+        back: 'Atrás',
+        skip: 'Omitir',
         next: 'Siguiente pregunta',
         close: 'Volver a tus datos',
         body: { Bloating: 'Hinchazón', 'Mild Cramps': 'Cólicos', Headache: 'Dolor de cabeza', Anxiety: 'Ansiedad', 'Energy Crash After Meals': 'Bajón después de comer', 'Acne Flare': 'Brote de acné' } as Record<string, string>,
@@ -59,6 +61,8 @@ const COPY = {
         full: 'Full log',
         step: (n: number, total: number) => `Question ${n} of ${total}`,
         prev: 'Previous question',
+        back: 'Back',
+        skip: 'Skip',
         next: 'Next question',
         close: 'Back to your data',
         body: { Bloating: 'Bloating', 'Mild Cramps': 'Cramps', Headache: 'Headache', Anxiety: 'Anxiety', 'Energy Crash After Meals': 'Crash after meals', 'Acne Flare': 'Acne flare' } as Record<string, string>,
@@ -217,7 +221,38 @@ export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; page
         );
         // Panel replaces the tiles: question on top, answers below; on phones it takes its own height and paging sits at the bottom.
         return (
-            <section aria-labelledby="quick-checkin-title" className="h-full sm:rounded-2xl sm:border sm:border-border/70 sm:bg-secondary/40 sm:px-3 sm:py-2.5 flex flex-col sm:justify-center gap-3 sm:gap-2.5">
+            <>
+            {/* Phones: one question per screen, a segmented progress bar on top and plain Back / Skip below. */}
+            <section aria-label={copy.title} className="sm:hidden rounded-2xl bg-secondary/40 p-4 flex flex-col gap-4">
+                <div className="flex gap-1.5">
+                    {steps.map((st, i) => (
+                        <button key={st.id} type="button" onClick={() => setPage(i)} aria-label={st.label} aria-current={i === at} className="flex-1 py-2 -my-2 cursor-pointer">
+                            <span className={`block h-1.5 rounded-full transition-colors duration-300 ${i <= at ? 'bg-blossom' : 'bg-foreground/15'}`} />
+                        </button>
+                    ))}
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                        <p className="text-sm text-muted-foreground" aria-live="polite">
+                            {copy.title}{logged && <span className="text-leaf font-medium"> · {copy.done}</span>}
+                        </p>
+                        <p className="text-xl font-semibold text-foreground text-balance">{current.label}</p>
+                    </div>
+                    {onClose && (
+                        <button type="button" onClick={onClose} aria-label={copy.close} className={`${navBtn} -mr-2 -mt-1 shrink-0`}>
+                            <Icon name="close" size={18} />
+                        </button>
+                    )}
+                </div>
+                <div key={current.id} role={current.multi ? 'group' : 'radiogroup'} aria-label={current.label} className={`flex flex-wrap gap-2 ${current.multi ? '' : '[&>*]:flex-1'} [&>*]:justify-center`}>
+                    {current.body}
+                </div>
+                <div className="flex items-center justify-between -mb-1">
+                    <button type="button" onClick={() => go(-1)} disabled={at === 0} className="min-h-11 pr-4 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:invisible cursor-pointer">{copy.back}</button>
+                    <button type="button" onClick={() => go(1)} disabled={at === last} className="min-h-11 pl-4 text-sm font-semibold text-blossom disabled:invisible cursor-pointer">{copy.skip}</button>
+                </div>
+            </section>
+            <section aria-labelledby="quick-checkin-title" className="max-sm:hidden h-full rounded-2xl border border-border/70 bg-secondary/40 px-3 py-2.5 flex flex-col justify-center gap-2.5">
                 <div className="flex items-center gap-2 min-w-0">
                     <span className="max-sm:hidden grid place-items-center size-7 rounded-lg bg-blossom/10 text-blossom shrink-0">
                         <Icon name={current.icon} size={16} weight="duotone" />
@@ -255,8 +290,8 @@ export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; page
                 >
                     {current.body}
                 </div>
-                <div className="sm:hidden flex items-center justify-between">{navControls}</div>
             </section>
+            </>
         );
     }
 
