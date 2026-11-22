@@ -6,5 +6,9 @@ globalThis.fetch = (input, init) => {
     const rewritten = url.replace('https://fake.supabase.co', 'http://127.0.0.1:8444');
     return real(typeof input === 'object' && 'url' in input ? new Request(rewritten, input) : rewritten, init);
   }
+  // Plan 003: Gemini calls go to a local recorder, never to Google.
+  if (url.startsWith('https://generativelanguage.googleapis.com')) {
+    return real(url.replace('https://generativelanguage.googleapis.com', 'http://127.0.0.1:8445'), init);
+  }
   return real(input, init);
 };

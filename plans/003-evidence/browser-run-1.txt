@@ -1,0 +1,29 @@
+
+# B1 default: nothing attached
+PASS  summary says no records attached
+PASS  POST body has contextCategories []  [{"message":"hola, ¿qué tal?","history":[],"language":"es","cycle":{"phase":"Follicular","cycleDay":1},"today":"2026-11-22","contextCategories":[]}]
+PASS  server read only cycle_config (display_prefs), no health tables  [cycle_config]
+PASS  Gemini system instruction says no records attached
+
+# B2 attach lab results
+PASS  summary lists the category
+PASS  POST body has ["labs"]  [["labs"]]
+PASS  server read lab_results and nothing else clinical  [lab_results,cycle_config]
+PASS  previous messages were sent as history (same conversation)  [3]
+
+# B3 reduce categories restarts the conversation
+PASS  confirmation shown before restart  [Al quitar datos se reiniciará esta conversación para no reenviar lo anterior. Lo ya enviado a Google no se puede retirar desde aquí. ¿Continuar?]
+PASS  only the greeting is left
+PASS  POST body back to []
+PASS  no earlier message was re-sent  [[{"role":"user","parts":[{"text":"otra pregunta"}]}]]
+
+# B4 withdraw consent clears selection and history
+PASS  conversation has history again
+PASS  reply history cleared
+PASS  selection cleared
+PASS  summary back to no records
+
+# B5 invalid selection is rejected by the server
+PASS  unknown category gives 400  [400]
+
+17/17 PASS

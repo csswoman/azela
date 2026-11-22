@@ -7,11 +7,12 @@ Preparados con la habilidad improve el 2026-11-22 en D:/proyectos/cycle-sync, co
 | Plan | Resultado | Prioridad | Esfuerzo | Dependencia | Estado |
 |---|---|---|---|---|---|
 | [001](001-private-cache.md) | Caché pública y purga de copias privadas | P1 | M | — | IN PROGRESS (navegador 20/20 PASS con Supabase falso; build bloqueado por test ajeno, ver 001-validation.md) |
-| [002](002-account-storage.md) | Almacenamiento separado y guardados vinculados a su dueña | P1 | M | 001 | TODO |
-| [003](003-ai-minimization.md) | Contexto clínico de IA solo por selección explícita | P1 | L | — | TODO |
+| [002](002-account-storage.md) | Almacenamiento separado y guardados vinculados a su dueña | P1 | M | 001 | DONE (501 pruebas, build, navegador 48/48 ×2 y control contra c8e6ca1; evidencia en 002-validation.md y 002-evidence/. Abiertos aparte: RLS desplegado sin verificar y conflicto offline reproducido, propuesta en 005) |
+| [003](003-ai-minimization.md) | Contexto clínico de IA solo por selección explícita | P1 | L | — | DONE (523 pruebas, build, navegador 17/17 ×2; evidencia en 003-validation.md y 003-evidence/. Sin verificar: cambio de cuenta en navegador) |
 | [004](004-photo-deletion.md) | Borrado real, reintentos y paginación de archivos | P2 | M | 001 | TODO |
+| [005](005-offline-conflicts.md) | Conservar ediciones sin conexión y mostrar conflictos | P2 | M | 002 | PROPUESTA (pérdida reproducida; decisiones abiertas) |
 
-Estados: TODO, IN PROGRESS, DONE, BLOCKED (con motivo), REJECTED (con motivo). Solo marcar DONE cuando los gates y pruebas de navegador/entorno indicados estén completos; adjuntar resultados reales.
+Estados: TODO, IN PROGRESS, DONE, BLOCKED (con motivo), REJECTED (con motivo), PROPUESTA (diseño sin plan ejecutable). Solo marcar DONE cuando los gates y pruebas de navegador/entorno indicados estén completos; adjuntar resultados reales.
 
 ## Dependencias y decisiones
 
@@ -32,7 +33,8 @@ Cada plan contiene contexto, alcance cerrado, extractos, pasos, comandos, prueba
 - Un PIN que oculta pantalla no implica cifrado de IndexedDB. Es una limitación declarada, no prueba de cifrado roto.
 - La exportación completa para la propia usuaria puede incluir datos íntimos legítimamente; el problema observado es la promesa ambigua y el error de owner_id de recetas.
 
-## Pendientes fuera de estos cuatro planes
+## Pendientes fuera de estos planes
+- Verificar RLS desplegado entre cuentas (pasos en 002-validation.md, pendiente 1). No verificado.
 
 - Avatares privados, eliminación de metadatos y versiones antiguas.
 - Notificaciones discretas de medicación.

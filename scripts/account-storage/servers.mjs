@@ -11,7 +11,9 @@ export const USERS = {
 const byId = (id) => Object.entries(USERS).find(([, u]) => u.id === id);
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (email) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: USERS[email].id, email, role: 'authenticated', aud: 'authenticated', exp: 4102444800 })}.sig`;
-const userOf = (email) => ({ id: USERS[email].id, aud: 'authenticated', role: 'authenticated', email, app_metadata: {}, user_metadata: {}, created_at: '2024-01-01T00:00:00Z' });
+/** user_metadata per account; `PUT /auth/v1/user` merges into it (plan 003 flips ai_consent_at this way). */
+export const userMeta = {};
+const userOf = (email) => ({ id: USERS[email].id, aud: 'authenticated', role: 'authenticated', email, app_metadata: {}, user_metadata: userMeta[email] ?? {}, created_at: '2024-01-01T00:00:00Z' });
 const session = (email) => ({ access_token: jwt(email), refresh_token: `r-${USERS[email].id}`, token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, user: userOf(email) });
 const emailFromBearer = (req) => {
   const t = (req.headers.authorization ?? '').replace('Bearer ', '').split('.')[1];
@@ -39,12 +41,14 @@ function mock(req, res) {
       const e = url.searchParams.get('grant_type') === 'password' ? body.email : byId(String(body.refresh_token).slice(2))?.[0];
       return e && USERS[e] ? send(200, session(e)) : send(400, { code: 'invalid_credentials', message: 'Invalid login credentials' });
     }
+    if (p === '/auth/v1/user' && req.method === 'PUT' && email && USERS[email]) userMeta[email] = { ...(userMeta[email] ?? {}), ...(JSON.parse(raw || '{}').data ?? {}) };
     if (p === '/auth/v1/user') return email && USERS[email] ? send(200, userOf(email)) : send(401, { code: 'bad_jwt', message: 'invalid' });
     if (p === '/auth/v1/logout') return send(204, '');
     if (p.startsWith('/auth/v1/admin/users/') && req.method === 'GET') { const u = byId(p.split('/').pop()); return u ? send(200, userOf(u[0])) : send(404, {}); }
     if (p.startsWith('/auth/v1/admin/users/') && req.method === 'DELETE') { log.deletedUsers.push(p.split('/').pop()); return send(200, {}); }
     if (p.startsWith('/storage/v1/object/sign/')) return send(200, `private-photo-of:${p}`, 'image/jpeg');
     if (p.startsWith('/storage/v1/')) return send(200, []);
+    if (p.startsWith('/rest/v1/rpc/consume_ai_quota')) return send(200, true);
     if (p.startsWith('/rest/v1/')) {
       const table = p.split('/')[3];
       const me = email ? USERS[email].id : null;
