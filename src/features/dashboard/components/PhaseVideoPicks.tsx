@@ -93,12 +93,12 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
     return (
         <>
         {picks.length > 0 && (
-        <ul className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:grid sm:grid-cols-3 sm:gap-3">
+        <ul className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:grid sm:grid-cols-3 sm:gap-4">
             {picks.map((v) => (
                 <li key={v.id} className="max-sm:w-[58%] max-sm:shrink-0 snap-start">
                     <Link
                         href="/routines?tab=phase"
-                        className="group w-full h-full flex flex-col gap-2 rounded-xl border border-border bg-card hover:border-primary/50 transition-colors p-2"
+                        className="group w-full h-full flex flex-col gap-2.5 rounded-xl sm:rounded-2xl border border-border bg-card hover:border-primary/50 transition-colors p-2 sm:p-2.5"
                     >
                         <div className="relative w-full aspect-video shrink-0 rounded-lg overflow-hidden bg-secondary">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -112,9 +112,9 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
                                 {v.duration_minutes} min
                             </span>
                         </div>
-                        <div className="min-w-0 flex-1">
-                            <p className="text-foreground text-sm font-semibold leading-snug line-clamp-2">{displayVideoTitle(v.title)}</p>
-                            <p className="text-xs text-phase truncate">
+                        <div className="min-w-0 flex-1 flex flex-col gap-1 px-0.5">
+                            <p className="text-foreground text-sm font-semibold leading-snug line-clamp-2 text-pretty">{displayVideoTitle(v.title)}</p>
+                            <p className="text-sm text-muted-foreground truncate">
                                 {CATEGORY[v.category]?.[lang] ?? v.category}<span className="max-sm:hidden">{v.channel_name ? ` · ${v.channel_name}` : ''}</span>
                             </p>
                         </div>
@@ -125,8 +125,8 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
         )}
         {programs.length > 0 && (
             <>
-                <p className="text-sm font-semibold text-muted-foreground mt-1">{pc.title}</p>
-                <ul className="flex gap-2 overflow-x-auto snap-x scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:flex-wrap">
+                <p className="text-sm font-semibold text-foreground mt-2">{pc.title}</p>
+                <ul className="flex gap-2 overflow-x-auto snap-x scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:grid sm:grid-cols-2 sm:gap-3">
                     {programs.map((p) => (
                         <li key={p.id} className="max-sm:shrink-0 max-sm:max-w-[70%] snap-start">
                             <Link
@@ -138,7 +138,7 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
                                 </span>
                                 <span className="min-w-0 flex-1">
                                     <span className="block text-foreground text-sm font-semibold leading-snug line-clamp-2">{p.name}</span>
-                                    <span className="max-sm:hidden block text-xs text-phase truncate">
+                                    <span className="max-sm:hidden block text-sm text-muted-foreground truncate">
                                         {p.category === 'home' ? pc.home : pc.gym} · {p.durationWeeks} {pc.weeks} · {p.routines.length} {pc.routines}
                                     </span>
                                 </span>

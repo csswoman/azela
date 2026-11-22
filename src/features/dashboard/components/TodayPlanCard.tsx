@@ -234,9 +234,9 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                         ))}
                     </ul>
                     <p className="text-sm font-medium text-muted-foreground pt-1">{copy.exampleWorkouts}</p>
-                    <ul className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:flex-wrap sm:overflow-visible">
+                    <ul className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:grid sm:grid-cols-3 sm:overflow-visible">
                         {sampleRoutines.map(({ id, name }) => (
-                            <li key={id} className="shrink-0 snap-start max-w-44 rounded-xl bg-secondary/40 px-3 py-2 flex items-center gap-2">
+                            <li key={id} className="shrink-0 snap-start max-sm:max-w-44 rounded-xl bg-secondary/40 px-3 py-2 sm:py-3 flex items-center gap-2 sm:gap-2.5">
                                 <Icon name="fitness_center" size={16} weight="duotone" className="text-blossom shrink-0" />
                                 <p className="text-sm font-medium text-foreground leading-snug line-clamp-2 text-pretty">{name}</p>
                             </li>

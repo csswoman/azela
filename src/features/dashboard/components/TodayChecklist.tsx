@@ -19,6 +19,7 @@ const COPY = {
         addMed: 'Añadir',
         section: 'Registro y medicación',
         guestMeds: 'Marca tus tomas del día',
+        guestRow: 'Registra ánimo, síntomas y tus tomas del día.',
         guestCta: 'Crear cuenta para registrar',
     },
     en: {
@@ -29,6 +30,7 @@ const COPY = {
         addMed: 'Add',
         section: 'Log and medication',
         guestMeds: 'Check off your daily doses',
+        guestRow: 'Log mood, symptoms and your daily doses.',
         guestCta: 'Create account to log',
     },
 };
@@ -111,7 +113,21 @@ export const TodayChecklist: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                 </div>
             )}
 
-            {/* Log and medication side by side as two tiles; the dose list spans both below. */}
+            {isGuest ? (
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-secondary/30 px-3 py-2.5">
+                    <p className="flex items-center gap-2 text-sm text-foreground min-w-0">
+                        <Icon name="edit_note" size={20} className="text-blossom shrink-0" />{copy.guestRow}
+                    </p>
+                    <button
+                        type="button"
+                        onClick={promptSignup}
+                        className="shrink-0 px-4 min-h-11 sm:min-h-9 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
+                    >
+                        {copy.guestCta}
+                    </button>
+                </div>
+            ) : (
+            // Log and medication side by side as two tiles; the dose list spans both below.
             <div className="flex flex-col gap-2">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div className="rounded-xl bg-secondary/30 p-3 motion-safe:group-data-[active=true]/panel:animate-rise" style={{ animationDelay: '240ms' }}>
@@ -136,15 +152,6 @@ export const TodayChecklist: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                     </div>
                 </div>
 
-                {isGuest && (
-                    <button
-                        type="button"
-                        onClick={promptSignup}
-                        className="self-start px-4 min-h-11 sm:min-h-9 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
-                    >
-                        {copy.guestCta}
-                    </button>
-                )}
                 {totalDoses > 0 && (
                     <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                         {todayDoses.map(({ med, time }) => {
@@ -181,6 +188,7 @@ export const TodayChecklist: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                     </ul>
                 )}
             </div>
+            )}
         </div>
     );
 };
