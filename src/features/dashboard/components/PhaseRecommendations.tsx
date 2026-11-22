@@ -48,16 +48,16 @@ export const PhaseRecommendations: React.FC<Props> = ({ phase, answers }) => {
             <CardFlowers variant="phase" />
             <div>
                 <h3 className="text-foreground text-lg font-semibold">{text.recommendTitle} · {copy.name}</h3>
-                <p className="text-muted-foreground text-sm">{text.recommendSubtitle} {copy.hormones}.</p>
+                <p className="text-muted-foreground text-sm"><span className="max-sm:hidden">{text.recommendSubtitle} </span>{copy.hormones}.</p>
             </div>
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 sm:gap-6">
                 {/* Movement */}
                 <div className="flex flex-col gap-2 min-w-0">
                     <div className="flex items-center gap-2 text-phase">
                         <Icon name="fitness_center" size={20} weight="duotone" />
                         <p className="text-foreground font-semibold text-sm">{copy.movement.title}</p>
                     </div>
-                    <p className="text-muted-foreground text-sm leading-relaxed">{copy.movement.desc}</p>
+                    <p className="max-sm:hidden text-muted-foreground text-sm leading-relaxed">{copy.movement.desc}</p>
                     <p className="text-sm font-semibold text-muted-foreground mt-1">{extra.videos}</p>
                     <PhaseVideoPicks phase={key} lang={lang} lowActivity={answers.activity === 'low'} />
                     <button onClick={() => router.push('/routines?tab=phase')} className="mt-auto self-start text-sm font-semibold text-primary flex items-center gap-1 min-h-10 cursor-pointer">
@@ -66,7 +66,7 @@ export const PhaseRecommendations: React.FC<Props> = ({ phase, answers }) => {
                 </div>
 
                 {/* Food */}
-                <div className="flex flex-col gap-2 min-w-0 border-t border-border/60 pt-6 xl:border-t-0 xl:pt-0 xl:border-l xl:pl-6">
+                <div className="flex flex-col gap-2 min-w-0 border-t border-border/60 pt-5 sm:pt-6 xl:border-t-0 xl:pt-0 xl:border-l xl:pl-6">
                     <div className="flex items-center gap-2 text-phase">
                         <Icon name="restaurant" size={20} weight="duotone" />
                         <p className="text-foreground font-semibold text-sm">{copy.food.title}</p>
@@ -77,7 +77,7 @@ export const PhaseRecommendations: React.FC<Props> = ({ phase, answers }) => {
                         ))}
                     </div>
                     {/* Why these nutrients now: a general reason, not a diagnosis. */}
-                    <p className="text-muted-foreground text-sm leading-relaxed text-pretty">{focus.why[lang]}</p>
+                    <p className="max-sm:hidden text-muted-foreground text-sm leading-relaxed text-pretty">{focus.why[lang]}</p>
                     {picks.length > 0 ? (
                         <>
                             <p className="text-sm font-semibold text-muted-foreground mt-1">{extra.meals}</p>

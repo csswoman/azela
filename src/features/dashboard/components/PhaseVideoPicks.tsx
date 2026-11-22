@@ -93,14 +93,14 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
     return (
         <>
         {picks.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory scrollbar-hide -mx-5 px-5 scroll-px-5 sm:mx-0 sm:px-0 sm:overflow-visible sm:flex-col sm:gap-2">
             {picks.map((v) => (
-                <li key={v.id}>
+                <li key={v.id} className="max-sm:w-[58%] max-sm:shrink-0 snap-start">
                     <Link
                         href="/routines?tab=phase"
-                        className="group w-full flex items-center gap-3 rounded-xl border border-border bg-card hover:border-primary/50 transition-colors p-2 pr-3"
+                        className="group w-full h-full flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 rounded-xl border border-border bg-card hover:border-primary/50 transition-colors p-2 sm:pr-3"
                     >
-                        <div className="relative w-20 aspect-video shrink-0 rounded-lg overflow-hidden bg-secondary">
+                        <div className="relative w-full sm:w-20 aspect-video shrink-0 rounded-lg overflow-hidden bg-secondary">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                                 src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`}
@@ -115,7 +115,7 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
                         <div className="min-w-0 flex-1">
                             <p className="text-foreground text-sm font-semibold leading-snug line-clamp-2">{displayVideoTitle(v.title)}</p>
                             <p className="text-xs text-phase truncate">
-                                {CATEGORY[v.category]?.[lang] ?? v.category}{v.channel_name ? ` · ${v.channel_name}` : ''}
+                                {CATEGORY[v.category]?.[lang] ?? v.category}<span className="max-sm:hidden">{v.channel_name ? ` · ${v.channel_name}` : ''}</span>
                             </p>
                         </div>
                     </Link>
@@ -126,19 +126,19 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
         {programs.length > 0 && (
             <>
                 <p className="text-sm font-semibold text-muted-foreground mt-1">{pc.title}</p>
-                <ul className="flex flex-col gap-2">
+                <ul className="flex gap-2 overflow-x-auto snap-x scrollbar-hide -mx-5 px-5 scroll-px-5 sm:mx-0 sm:px-0 sm:overflow-visible sm:flex-col">
                     {programs.map((p) => (
-                        <li key={p.id}>
+                        <li key={p.id} className="max-sm:shrink-0 max-sm:max-w-[70%] snap-start">
                             <Link
                                 href="/routines?tab=programs"
-                                className="group w-full flex items-center gap-3 rounded-xl border border-border bg-card hover:border-primary/50 transition-colors px-3 py-2.5 min-h-12"
+                                className="group w-full flex items-center gap-2 sm:gap-3 rounded-xl border border-border bg-card hover:border-primary/50 transition-colors px-3 py-2 sm:py-2.5 min-h-11 sm:min-h-12"
                             >
-                                <span className="size-9 rounded-full bg-phase-soft text-phase flex items-center justify-center shrink-0">
+                                <span className="max-sm:hidden size-9 rounded-full bg-phase-soft text-phase flex items-center justify-center shrink-0">
                                     <Icon name="fitness_center" size={18} weight="duotone" />
                                 </span>
                                 <span className="min-w-0 flex-1">
                                     <span className="block text-foreground text-sm font-semibold leading-snug line-clamp-2">{p.name}</span>
-                                    <span className="block text-xs text-phase truncate">
+                                    <span className="max-sm:hidden block text-xs text-phase truncate">
                                         {p.category === 'home' ? pc.home : pc.gym} · {p.durationWeeks} {pc.weeks} · {p.routines.length} {pc.routines}
                                     </span>
                                 </span>
