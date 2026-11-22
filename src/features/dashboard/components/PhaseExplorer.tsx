@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useGuest } from '@/hooks/useGuest';
 import { useLanguage } from '@/i18n/LanguageContext';
@@ -26,7 +26,9 @@ const COPY = {
         days: (a: number, b: number) => `Días ${a}–${b}`,
         energy: 'Energía',
         stripTitle: 'Un ciclo de 28 días',
-        stripDay: (a: number, b: number) => `Estás viendo los días ${a} a ${b}.`,
+        stripDay: (d: number, phase: string) => `Día ${d} de 28 · ${phase}`,
+        pause: 'Pausar',
+        play: 'Reproducir',
         stripBody: 'Con la fecha de tu última regla, esta línea se ajusta a tu ciclo real: verías en qué día vas, tu ovulación y tu próxima regla.',
         cta: 'Registrar mi última regla',
         ctaGuest: 'Crear cuenta gratis',
@@ -37,12 +39,17 @@ const COPY = {
         days: (a: number, b: number) => `Days ${a}–${b}`,
         energy: 'Energy',
         stripTitle: 'A 28-day cycle',
-        stripDay: (a: number, b: number) => `You are looking at days ${a} to ${b}.`,
+        stripDay: (d: number, phase: string) => `Day ${d} of 28 · ${phase}`,
+        pause: 'Pause',
+        play: 'Play',
         stripBody: 'With your last period date, this line adjusts to your real cycle: you would see which day you are on, your ovulation and your next period.',
         cta: 'Log my last period',
         ctaGuest: 'Create free account',
     },
 };
+
+const DAY_MS = 450;
+const phaseOfDay = (day: number) => PHASES.find((x) => day >= x.days[0] && day <= x.days[1]) ?? PHASES[3];
 
 /**
  * Shown while there is no period history (guests and new accounts): an interactive
@@ -55,6 +62,16 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers }> = ({ answer
     const text = dashboardText[lang];
     const copy = COPY[lang];
     const [selected, setSelected] = useState<CyclePhase>(CyclePhase.FOLLICULAR);
+    const [day, setDay] = useState(6);
+    const [playing, setPlaying] = useState(true);
+    // The line walks through the 28 days on its own and the phase follows; tapping a phase stops it there.
+    useEffect(() => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setPlaying(false); return; }
+        if (!playing) return;
+        const id = window.setInterval(() => setDay((d) => (d % 28) + 1), DAY_MS);
+        return () => window.clearInterval(id);
+    }, [playing]);
+    useEffect(() => { if (playing) setSelected(phaseOfDay(day).phase); }, [day, playing]);
     const router = useRouter();
     const { isGuest, promptSignup } = useGuest();
     const current = PHASES.find((p) => p.phase === selected) ?? PHASES[1];
@@ -82,7 +99,7 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers }> = ({ answer
                                 role="tab"
                                 aria-selected={active}
                                 data-phase={p.tone}
-                                onClick={() => setSelected(p.phase)}
+                                onClick={() => { setPlaying(false); setSelected(p.phase); setDay(p.days[0]); }}
                                 style={{ flexGrow: Math.max(len, 4), flexBasis: 0 }}
                                 className={`min-w-0 rounded-2xl px-2.5 py-2.5 text-left transition-all duration-300 cursor-pointer border ${active
                                     ? 'bg-phase-soft border-transparent shadow-sm'
@@ -124,12 +141,16 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers }> = ({ answer
                         </div>
                         <div className="flex gap-0.5" aria-hidden="true">
                             {Array.from({ length: 28 }, (_, i) => {
-                                const day = i + 1;
-                                const p = PHASES.find((x) => day >= x.days[0] && day <= x.days[1]) ?? PHASES[3];
-                                return <span key={day} data-phase={p.tone} className={`h-7 flex-1 rounded-sm bg-phase transition-opacity duration-300 ${p.phase === selected ? 'opacity-100' : 'opacity-25'}`} />;
+                                const p = phaseOfDay(i + 1);
+                                return <span key={i} data-phase={p.tone} className={`h-7 flex-1 rounded-sm bg-phase transition-all duration-300 ${i + 1 === day ? 'opacity-100 scale-y-125 ring-2 ring-foreground/70' : p.phase === selected ? 'opacity-70' : 'opacity-25'}`} />;
                             })}
                         </div>
-                        <p className="text-sm font-semibold text-foreground">{copy.stripDay(current.days[0], current.days[1])}</p>
+                        <div className="flex items-center justify-between gap-3">
+                            <p className="text-sm font-semibold text-foreground tabular-nums" aria-live="off">{copy.stripDay(day, phaseCopy.name)}</p>
+                            <button type="button" onClick={() => setPlaying((v) => !v)} className="shrink-0 inline-flex items-center gap-1 px-2 -my-2 min-h-11 sm:min-h-9 rounded-lg text-sm font-semibold text-muted-foreground hover:text-foreground cursor-pointer">
+                                {!playing && <Icon name="play_arrow" size={14} weight="fill" />}{playing ? copy.pause : copy.play}
+                            </button>
+                        </div>
                         <p className="text-sm text-muted-foreground leading-relaxed text-pretty">{copy.stripBody}</p>
                         <button
                             type="button"
