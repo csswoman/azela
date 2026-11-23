@@ -3,6 +3,7 @@ import { AssistantTab } from '@/types';
 import { useGeminiAssistant } from '@/hooks/useGeminiAssistant';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { CompanionAvatar } from '@/components/ui/CompanionAvatar';
 import { ChatTab } from './components/ChatTab';
 import { ImageTab } from './components/ImageTab';
 import { VideoTab } from './components/VideoTab';
@@ -17,8 +18,8 @@ const SmartAssistant: React.FC<SmartAssistantProps> = ({ onClose }) => {
   const [activeTab, setActiveTab] = useState<AssistantTab>(AssistantTab.CHAT);
 
   const initialGreeting = language === 'es'
-    ? '¡Hola! Soy tu asistente de CycleSync. ¿Cómo puedo ayudarte con tu salud hoy?'
-    : 'Hi! I am your CycleSync Assistant. How can I help you with your health today?';
+    ? '¡Hola! Soy Luna, tu compañera en CycleSync. ¿Cómo te sientes hoy o con qué comida o rutina te ayudo?'
+    : 'Hi! I am Luna, your CycleSync companion. How are you feeling today, or what meal or routine can I help with?';
 
   const {
     messages,
@@ -126,12 +127,10 @@ const SmartAssistant: React.FC<SmartAssistantProps> = ({ onClose }) => {
       {/* Header */}
       <div className="px-4 py-3.5 border-b border-border/70 flex items-center justify-between bg-card/70 backdrop-blur-md">
         <div className="flex items-center gap-3">
-          <div className="size-10 rounded-2xl bg-gradient-to-tr from-blossom/20 via-blossom-soft/40 to-primary/10 border border-blossom/30 flex items-center justify-center text-primary shadow-sm shrink-0">
-            <Icon name="chat_circle_dots" size={22} weight="duotone" />
-          </div>
+          <CompanionAvatar size={42} mood="happy" />
           <div className="min-w-0">
             <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight leading-tight truncate">
-              {t.assistantTitle}
+              {language === 'es' ? 'Luna • Tu compañera' : 'Luna • Your companion'}
             </h2>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className="relative flex h-2 w-2 shrink-0">
@@ -139,7 +138,7 @@ const SmartAssistant: React.FC<SmartAssistantProps> = ({ onClose }) => {
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-leaf"></span>
               </span>
               <span className="text-[11px] font-medium text-muted-foreground truncate">
-                {t.assistantOnline} • {t.assistantSubtitle}
+                {t.assistantOnline} • {language === 'es' ? 'Bienestar y escucha' : 'Wellness & listening'}
               </span>
             </div>
           </div>

@@ -1,6 +1,6 @@
 # CycleSync
 
-**A cycle-tracking PWA built around PMOS**, syncing nutrition, training and mental health with the phases of the menstrual cycle. Offline-first, privacy-first, with an AI assistant that only sees your data when you say so.
+**A Spanish-first daily health journal built around PMOS.** Record symptoms, cycle context, medication and routines, review changes over time, and prepare for appointments. An installable PWA with offline-capable logging, cloud sync and optional AI features with consent.
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-000?logo=nextdotjs)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=000)
@@ -11,7 +11,7 @@
 
 ![CycleSync](https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6)
 
-> **Personal project.** CycleSync is a portfolio project, not a medical device. It gives suggestions and keeps records; it does not diagnose.
+> CycleSync is under active development. It keeps self-reported records and offers suggestions; it does not diagnose or replace professional care. Source availability is not evidence of production deployment or clinical validation.
 
 ---
 
@@ -31,7 +31,9 @@
 
 ## Why CycleSync
 
-Popular cycle apps treat PMOS (polycystic ovarian metabolic syndrome, formerly PCOS) as an edge case. CycleSync makes it the core of the product: symptom scoring, lab results with reference ranges, medication and side-effect tracking, and phase-aware advice for meals and training.
+CycleSync puts PMOS at the centre of a Spanish-first experience: symptom scoring, lab records, medication and side-effect tracking, and appointment preparation in one place. Cycle estimates provide context; personal symptoms and readiness should guide everyday suggestions when cycle information is uncertain.
+
+Specialist competitors already exist. Our product direction is to make everyday tracking and appointment preparation easier for Spanish-speaking users. Spanish is a current advantage relative to the languages listed for Josie, not a claim of market exclusivity. See the [dated comparison, source links and feature priorities](docs/comparativa-josie.md).
 
 It is designed as a **daily log**: every screen helps record something quickly and shows progress over time.
 
@@ -47,7 +49,12 @@ It is designed as a **daily log**: every screen helps record something quickly a
 - Trends across cycles to spot hormonal patterns, plus habit tracking.
 
 **PMOS care**
-- Symptom scoring, including hirsutism with the Ferriman-Gallwey scale.
+- 24 configurable symptoms in four groups, rated 0–3. Unrecorded values remain distinct from an explicit zero. The six original symptom columns and legacy entries remain supported.
+- Skin tracking for acne, observed acanthosis/darkening, oiliness, dryness, irritation, post-acne marks and itching, with body areas, daily notes and recent history in **PMOS → Skin & hair**. Private photos and Ferriman-Gallwey tracking remain available.
+- Private skin and body photos with date, body area and angle, two-photo comparison and optional confirmed download. Available in **PMOS → Skin & hair** and **Nutrition → Body progress**. Preview/download requires the current owner’s session; the UI uses temporary in-memory blob URLs instead of signed/public Storage links. Images start hidden and are concealed on focus loss or account change.
+- New uploads are rasterized into JPEG before leaving the browser, removing EXIF metadata; failed conversion never uploads the original. Interrupted uploads remain recoverable and deletable. Photos need a connection and are excluded from partner sharing, AI and medical PDFs. [Privacy boundaries and deployment checks](docs/fotos-privadas.md).
+- Existing self-care routines/products are also accessible from Skin & hair, with optional start/end dates. Prescribed treatments remain in Medication.
+- Before/after comparisons for medication starts, dose changes and dated routines/products: 14/28/56-day windows, actual recorded-day counts, missing-data handling and concurrent-change context. At least three days per side are required to show a difference; observations do not establish treatment effects.
 - Lab results with reference ranges, which can be **read automatically from a photo or PDF** of the report.
 - Glucose, insulin, weight, waist and blood pressure, plus body goals and measurements; medication schedules, dose changes and side effects.
 - Appointments, questions for the doctor and private progress photos.
@@ -69,11 +76,14 @@ It is designed as a **daily log**: every screen helps record something quickly a
 
 **Integrations & reports**
 - Samsung Health Connect webhook (steps, sleep, heart rate, calories, weight) and manual entry.
-- PDF health report for medical appointments, plus a full JSON export.
+- PDF health report with selectable sections: cycle history, daily wellbeing, symptoms, habits, medication and side effects, labs and blood pressure, hirsutism, medical history, questions, and mental-health screening. Medical history and mental-health screening are opt-in. Name and report date always appear; the user sends the downloaded file herself.
+- Energy and sleep averages exclude missing values and display sample counts. Daily records and medication adherence use 30-day windows; habits use 7 days, while other sections include historical context. A report-wide date selector and specialist presets are outside the current release scope.
+- Structured sexual-activity fields and progress photos are excluded from the PDF. Free-text notes and questions should be reviewed before sharing.
+- Full JSON data export is separate from the medical PDF.
 - Health articles via NewsAPI with a static fallback.
 
 **App**
-- Installable PWA that works offline.
+- Installable PWA with offline-capable logging and sync. Network-dependent reports and integrations are not guaranteed offline.
 - Spanish by default, English available.
 - Light and dark themes, and an optional PIN lock.
 
@@ -265,9 +275,14 @@ Endpoint: `POST /api/health/webhook`, with the token as `?token=<secret>` or `Au
 
 ## Roadmap
 
-- Native mobile app.
-- Nonce-based Content-Security-Policy.
-- Private avatar storage with signed URLs.
+Current release scope, selected after the [Josie comparison](docs/comparativa-josie.md):
+
+- Selectable medical-PDF sections and accurate energy/sleep sample counts.
+- Extended severity-rated symptoms, integrated skin care and visible before/after observations for medication and care changes.
+- Apply and verify `supabase/migrations/20261211000000_extended_symptoms_skin.sql` in the intended environment before claiming hosted availability. Also apply and verify `20261212000000_private_body_photos.sql` for body areas, private-photo policies and recoverable uploads. Pending extended symptom records remain queued if the server has not received the migration; no fallback silently discards their additional fields.
+- Symptom/skin observations use the existing offline queue. Routine/product editing and comparison source reads need a connection; this revision does not make every screen offline-capable.
+
+Native Apple Health and Android integrations belong to the later mobile app. Additional report formats, audio libraries, secure medical links and an expanded editorial library are not launch requirements. Product direction is in [PRODUCT.md](PRODUCT.md).
 
 ---
 

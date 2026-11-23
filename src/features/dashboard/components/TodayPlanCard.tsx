@@ -7,8 +7,8 @@ import { Icon } from '@/components/ui/Icon';
 import { MEAL_SLOTS, toISODate } from '@/lib/planner/week';
 import { useGuest } from '@/hooks/useGuest';
 import { loadDay, setDone, type MealEntry, type WorkoutEntry } from '@/services/plannerService';
-import { listLibrary } from '@/services/recipesService';
-import { CATALOG_RECIPES, CATALOG_ORIGINAL_TITLES } from '@/data/seedRecipes';
+import { listRecipePhotos } from '@/services/recipesService';
+import { samples as CATALOG_RECIPES, photos as CATALOG_ORIGINAL_TITLES } from '@/data/catalogPreview.generated.json';
 import { PROGRAMS } from '@/lib/planner/programs';
 import { titleKey, isSimilarTitle } from '@/lib/recipes/normalize';
 import { TODAY_CHANGED_EVENT } from '@/hooks/useTodayCheckin';
@@ -152,8 +152,8 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
     const [photos, setPhotos] = useState<Photo[]>(() => collectPhotos([...CATALOG_RECIPES, ...CATALOG_ORIGINAL_TITLES]));
     const [broken, setBroken] = useState<Set<string>>(new Set());
     useEffect(() => {
-        // Library recipes first (planner meals usually come from there); the bundled catalog stays as fallback and for guests.
-        listLibrary()
+        // Fetch photo references only; keep the lightweight local fallback for guests and offline.
+        listRecipePhotos()
             .then((lib) => setPhotos(collectPhotos([...lib, ...CATALOG_RECIPES, ...CATALOG_ORIGINAL_TITLES])))
             .catch(() => { /* keep catalog photos */ });
     }, []);

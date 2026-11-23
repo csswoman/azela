@@ -43,12 +43,12 @@ export default function AiConsentDialog() {
         <div className="mt-2 flex flex-col gap-2 text-sm text-muted-foreground">
           <p>
             {es
-              ? 'Las funciones de IA (asistente, lectura de análisis, análisis de fotos y videos, y generación de recetas y planes) envían a Google Gemini lo necesario para responderte:'
-              : 'AI features (assistant, lab report reading, photo and video analysis, and recipe and plan generation) send Google Gemini what it needs to answer you:'}
+              ? 'Las funciones de IA (asistente, lectura de análisis, análisis de comidas por texto, fotos y videos, y generación de recetas y planes) envían a Google Gemini lo necesario para responderte:'
+              : 'AI features (assistant, lab report reading, written meal, photo and video analysis, and recipe and plan generation) send Google Gemini what it needs to answer you:'}
           </p>
           <ul className="list-disc pl-5 space-y-1">
             <li>{es ? 'Tus mensajes y, solo si lo eliges en cada conversación del chat, un resumen de las categorías que marques (ciclo, síntomas, ánimo, embarazo, medicación, análisis, métricas, alimentación, perfil). Por defecto no se adjunta ninguna.' : 'Your messages and, only if you choose it in each chat conversation, a summary of the categories you tick (cycle, symptoms, mood, pregnancy, medication, labs, metrics, food, profile). None is attached by default.'}</li>
-            <li>{es ? 'Las fotos, videos o PDF que elijas analizar, y lo que escribas en tus mensajes (no se filtra).' : 'The photos, videos or PDFs you choose to analyze, and whatever you type in your messages (it is not filtered).'}</li>
+            <li>{es ? 'Las fotos, videos o PDF que elijas analizar, las descripciones de comidas que envíes y el texto de tus mensajes, tal como los escribas.' : 'The photos, videos or PDFs you choose to analyze, the meal descriptions you submit, and the text of your messages as written.'}</li>
           </ul>
           <p>
             {es

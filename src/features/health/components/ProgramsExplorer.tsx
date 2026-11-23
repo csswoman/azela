@@ -17,6 +17,7 @@ import { userKey } from '@/lib/privacy/userStorage';
 import { useGuest } from '@/hooks/useGuest';
 const SESSION_NAME = 'routines_session';
 const PROGRAM_ICONS: Record<string, string> = {
+  'home-bare-minimum': 'chair',
   'home-abdomen': 'local_fire_department',
   'home-gluteos': 'accessibility_new',
   'home-piernas': 'directions_run',
@@ -86,7 +87,7 @@ const toSavedExercise = (ex: ExerciseItem, lang: 'es' | 'en' = 'es'): Exercise =
   name: programExerciseDisplayName(ex, lang),
   bodyPart: ex.category ?? '',
   equipment: '',
-  gifUrl: '',
+  gifUrl: (ex.videoUrl && (ex.videoUrl.endsWith('.gif') || ex.videoUrl.includes('.gif'))) ? ex.videoUrl : '',
   target: ex.pattern ?? ex.category ?? '',
   instructions: [ex.notes, ex.formTip].filter((t): t is string => !!t),
   videoUrl: ex.videoUrl || ex.fallbackVideoUrl || null,
@@ -194,19 +195,30 @@ const ExerciseVideoPlayer: React.FC<ExerciseVideoPlayerProps> = ({ exercise, onE
     );
   }
 
+  const isImage = Boolean(videoSrc && (videoSrc.endsWith('.gif') || videoSrc.endsWith('.webp') || videoSrc.includes('.gif')));
+
   return (
     <div className="w-full h-full relative overflow-hidden group bg-black flex items-center justify-center">
-      <video
-        key={videoSrc}
-        src={videoSrc}
-        autoPlay
-        loop
-        muted
-        playsInline
-        onError={handleError}
-        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-        aria-label={displayName}
-      />
+      {isImage ? (
+        <img
+          key={videoSrc}
+          src={videoSrc!}
+          alt={displayName}
+          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+        />
+      ) : (
+        <video
+          key={videoSrc}
+          src={videoSrc}
+          autoPlay
+          loop
+          muted
+          playsInline
+          onError={handleError}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          aria-label={displayName}
+        />
+      )}
       {onExpand && (
         <button
           type="button"
@@ -278,6 +290,8 @@ const ExercisePreviewCard: React.FC<{ exercise: ExerciseItem; index: number; onO
     io.observe(el);
     return () => io.disconnect();
   }, [near]);
+  const isImage = Boolean(src && (src.endsWith('.gif') || src.endsWith('.webp') || src.includes('.gif')));
+
   return (
     <button
       ref={btnRef}
@@ -291,17 +305,25 @@ const ExercisePreviewCard: React.FC<{ exercise: ExerciseItem; index: number; onO
     >
       <span className="relative block overflow-hidden aspect-[2/1] max-sm:aspect-square max-sm:w-28 max-sm:shrink-0 bg-black">
         {src && near ? (
-          <video
-            ref={videoRef}
-            src={`${src}#t=0.1`}
-            muted
-            loop
-            playsInline
-            preload="metadata"
-            onError={onError}
-            aria-hidden
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-          />
+          isImage ? (
+            <img
+              src={src}
+              alt={displayName}
+              className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <video
+              ref={videoRef}
+              src={`${src}#t=0.1`}
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              onError={onError}
+              aria-hidden
+              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+          )
         ) : (
           <span className="absolute inset-0 garden-wash wash-leaf flex items-center justify-center text-primary">
             <Icon name="barbell" size={28} weight="duotone" />
@@ -1179,14 +1201,22 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
 
             <div className="aspect-video bg-black flex items-center justify-center">
               {videoModalExercise.videoUrl ? (
-                <video
-                  src={videoModalExercise.videoUrl}
-                  autoPlay
-                  loop
-                  controls
-                  playsInline
-                  className="w-full h-full object-contain"
-                />
+                videoModalExercise.videoUrl.endsWith('.gif') || videoModalExercise.videoUrl.includes('.gif') ? (
+                  <img
+                    src={videoModalExercise.videoUrl}
+                    alt={programExerciseDisplayName(videoModalExercise, language)}
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <video
+                    src={videoModalExercise.videoUrl}
+                    autoPlay
+                    loop
+                    controls
+                    playsInline
+                    className="w-full h-full object-contain"
+                  />
+                )
               ) : (
                 <p className="text-muted-foreground text-sm">{isEn ? 'Video not available' : 'Video no disponible'}</p>
               )}

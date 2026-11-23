@@ -7,27 +7,46 @@
 web
 
 ## Users
-Mujeres con PMOS (síndrome metabólico ovárico poliquístico) como usuaria principal. También la pueden usar mujeres sin PMOS que quieren seguir su ciclo y registrar sus rutinas. Dispositivo y momento de uso habitual: sin definir.
+Mujeres hispanohablantes con PMOS como usuarias principales, con diagnóstico o mientras buscan respuestas con su profesional de salud. También mujeres sin PMOS que quieren registrar su ciclo, síntomas y rutinas.
+
+Escenas de uso prioritarias: registro breve desde el móvil, revisión de avances semanales y preparación de una consulta. El tiempo real de registro y la facilidad de uso deben medirse con usuarias; no se promete todavía un registro en un minuto.
 
 ## Product Purpose
-CycleSync es un registro diario de avances. Sincroniza nutrición, ejercicio y salud mental con las fases del ciclo menstrual y da soporte específico a PMOS. Éxito: la usuaria registra a diario (ciclo, síntomas, rutinas, comidas, medicación, citas) y ve su progreso con el tiempo.
+CycleSync ayuda a registrar cómo te sientes, reconocer cambios en tus propios datos y llegar mejor preparada a tus consultas. Reúne ciclo, síntomas, medicación, laboratorios y rutinas en español. Nutrición, movimiento y cuidado personal opcional acompañan ese registro.
+
+El ciclo aporta contexto cuando hay información suficiente. La utilidad no debe depender de tener ciclos regulares, conocer una fase ni buscar embarazo. Las sugerencias deben priorizar los síntomas, la energía y las preferencias registradas.
+
+Éxito a validar: completar el primer registro sin ayuda, volver por iniciativa propia, entender un resumen y preparar una consulta útil. Medir retención y disposición a pagar con una beta; la cantidad de funciones no demuestra esos resultados.
 
 ## Positioning
-Las apps de ciclo conocidas no toman en cuenta el ovario poliquístico. CycleSync lo trata como eje del producto: seguimiento de síntomas PMOS, análisis de laboratorio y consejos por fase. Es offline-first (IndexedDB) y prioriza la privacidad.
+Acompañamiento cotidiano de PMOS en español: registrar, revisar y preparar consultas desde una PWA con registros compatibles con uso sin conexión y sincronización a la nube.
+
+Existen competidoras especializadas, como Josie y AskPMOS. No afirmar que ninguna otra app atiende PMOS ni presentar uso offline, IA, menús o rutinas como exclusivos. La diferenciación buscada combina español desde el inicio, experiencia sencilla, continuidad del registro y control de lo que se comparte.
+
+La ficha de Josie en App Store consultada el 23 de noviembre de 2026 enumera inglés, francés y neerlandés, sin español. Es una ventaja actual frente a esa oferta, no una barrera permanente ni una afirmación sobre todo el mercado. Véase [comparación y prioridades](docs/comparativa-josie.md).
 
 ## Operating Context
-PWA offline-first con sincronización a la nube cuando hay conexión. Registros diarios de ánimo, energía, síntomas, entrenamientos, recetas y planificador semanal. Asistente de IA (Gemini). Datos opcionales de wearables (Samsung Health Connect) y exportación de informes PDF para consultas médicas. La interfaz y el copy están en español.
+PWA offline-first con sincronización a la nube cuando hay conexión. Registros diarios de ánimo, energía, síntomas, entrenamientos, recetas y planificador semanal. Asistente de IA (Gemini). Datos opcionales de Android mediante el puente HC Webhook / Health Connect (no una integración móvil nativa) y exportación de informes PDF para consultas médicas. La interfaz y el copy están en español.
 
 ## Capabilities and Constraints
 - Terminología: usar "PMOS", no "PCOS". El nombre PCOS ya no es el vigente. Aplica a UI, copy y documentación.
-- La app no da diagnósticos. Solo ofrece sugerencias y registro. No prometer lógica que la app no tiene.
-- Una versión móvil (app) vendrá más adelante. Por ahora el producto es la web/PWA. Android nativo (Health Connect) sigue sin decidir.
+- La app no da diagnósticos. Solo ofrece sugerencias y registro. No prometer lógica que la app no tiene. Las observaciones no demuestran causas ni eficacia de un tratamiento.
+- El informe PDF permite elegir secciones; historial médico y chequeo de salud mental están desactivados inicialmente. La selección se aplica en el generador, no solo en pantalla. El nombre y la fecha se incluyen siempre; no se envía automáticamente al profesional.
+- Fotos personales de piel y cuerpo: fecha, zona, ángulo, comparación de dos registros y descarga voluntaria. Vista y descarga requieren sesión y propiedad; las previsualizaciones se crean en memoria al solicitarlas y se ocultan al perder el foco. No se generan enlaces públicos/firmados desde esta interfaz.
+- Fotos de progreso y campos estructurados de actividad sexual quedan fuera del PDF. Revisar notas, preguntas y otros textos libres antes de compartir: pueden contener información sensible escrita por la usuaria.
+- Los promedios de energía y sueño del PDF excluyen campos vacíos y muestran el número de mediciones. El informe mantiene ventanas de 30 días para diario y medicación y de 7 días para hábitos; no dispone todavía de selector general de fechas.
+- Registro offline no implica que toda pantalla, informe o integración funcione sin red. Las migraciones y controles de privacidad requieren verificación en el entorno desplegado.
+- No anunciar revisión clínica editorial, certificaciones, enlaces médicos seguros ni interpretación profesional de análisis sin disponer del servicio y su evidencia.
+- Una versión móvil (app) vendrá más adelante. Por ahora el producto es la web/PWA. Las integraciones nativas con Apple Health y los datos de Android se incorporarán con la versión móvil; no forman parte del cierre de la PWA.
 
 ## Brand Commitments
 Nombre: CycleSync. Sin emojis ni glifos como sustituto de iconos en la UI (se usa Material Symbols). Copy en español.
 
 ## Product Principles
 - Registro diario primero: cada pantalla ayuda a registrar rápido y a ver avances.
+- Síntomas y contexto personal antes que una fase estimada. Sin datos suficientes, mostrar incertidumbre.
+- Compartir es una decisión explícita: explicar contenido, destino y límites antes de exportar.
+- Español natural desde el inicio; adaptar alimentos y ejemplos a las usuarias objetivo con investigación local.
 - Sugerir, no diagnosticar.
 - PMOS es central, no una opción secundaria.
 - Privacidad y uso offline por defecto.
@@ -35,3 +54,20 @@ Nombre: CycleSync. Sin emojis ni glifos como sustituto de iconos en la UI (se us
 
 ## Accessibility & Inclusion
 Accesibilidad estándar (buenas prácticas habituales), sin certificación formal. Reglas ya aplicadas en el proyecto: texto mínimo de 12px, controles de al menos 40px de alto, roles ARIA en tabs.
+
+## Feature Priorities
+
+Estado al 23 de noviembre de 2026; el código local no acredita disponibilidad en producción.
+
+| Prioridad | Mejora | Estado y resultado esperado |
+| --- | --- | --- |
+| P0 | Elegir secciones del PDF | Implementado en esta revisión. Excluir una sección la elimina del PDF; historial médico y chequeo de salud mental requieren activación. |
+| P0 | Promedios verificables del informe | Implementado en esta revisión para energía y sueño: excluir vacíos, conservar ceros registrados y mostrar n. |
+| P0 | Síntomas ampliados con severidad | Implementado en código: 24 síntomas en cuatro grupos. Un valor sin marcar no cuenta como 0; se conservan las seis escalas históricas. |
+| P0 | Piel y cuidado personal | Implementado en código: acné, acantosis observada, irritación y otros cambios; zonas y notas diarias; historial; rutinas y productos existentes con inicio/fin. |
+| P0 | Fotos privadas de piel y cuerpo | Implementado en código: zonas como abdomen, cintura, caderas, cuello y axilas; comparación por fecha/ángulo, descarga confirmada y recuperación de cargas interrumpidas. Requiere migración `20261212000000_private_body_photos.sql` y verificación alojada. |
+| P0 | Antes y después de cambios | Implementado en código: inicio de medicación, cambio de dosis y rutina/producto; ventanas de 14/28/56 días; n por síntoma y al menos tres días por lado para una diferencia. No expresa eficacia ni causalidad. |
+
+La usuaria seleccionó estas mejoras y descartó ampliar ahora los informes, la biblioteca, los audios y otros módulos de la comparación. No son requisitos de lanzamiento. La revisión de síntomas y piel requiere aplicar `20261211000000_extended_symptoms_skin.sql` en el entorno correspondiente. Las fotos requieren conexión y acceso restringido por cuenta, sin cifrado de extremo a extremo; las copias descargadas quedan fuera de la protección de la app. Véase [fotos privadas](docs/fotos-privadas.md). El registro de síntomas y piel conserva la cola offline; editar rutinas/productos requiere conexión.
+
+No se amplía el alcance hacia embarazo, diagnóstico automático, cambios de tratamiento ni venta de datos de salud. Cuidado personal sigue siendo opcional. Los criterios de aceptación y dependencias están en [la comparación](docs/comparativa-josie.md).

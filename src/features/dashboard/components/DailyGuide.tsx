@@ -13,7 +13,7 @@ import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { youtubeThumbnailUrl, parseYouTubeId } from '@/lib/youtube';
 import workoutVideos from '@/data/workoutVideos.json';
 import { Rings } from './TodayRings';
-import { CATALOG_RECIPES } from '@/data/seedRecipes';
+import { samples as CATALOG_RECIPES } from '@/data/catalogPreview.generated.json';
 import { toPhaseKey, FOOD_FOCUS } from '@/lib/cycle/phaseSuggestions';
 import { dashboardText, phaseKey } from '../dashboardText';
 

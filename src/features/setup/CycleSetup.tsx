@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from '@/types';
 import { StepCycleDetails } from './components/StepCycleDetails';
 import { StepPreferences } from './components/StepPreferences';
@@ -24,6 +24,7 @@ const CycleSetup: React.FC<CycleSetupProps> = ({ onNavigate }) => {
     const [userName, setUserName] = useState('');
     const [profilePic, setProfilePic] = useState('https://lh3.googleusercontent.com/aida-public/AB6AXuDsvySV6JHheB_2QTPrBxRW-WlPhII5ihPXtZ2SqR5vH__HjdCIoXlg4RBVuiMjUJha1iy3-K9NkNDQ1CxG4KKvsX_FZREjkfrapXJnVo0SBCzf4It_WPpVEv-VVa2yUaJW8wdnBPZZ7jOLxqycpnqA1FnmDOtVQL5m425jGmxqs5fXaeIJsf3h0JJRa5X2PZ05aJc5wKTudNG6YUveRY7twSunxCalqn3X2-wpQvlaVz2DeQ5SqfMo8x-MrPI_JLz7jro6j8aJaCQ');
     const [saving, setSaving] = useState(false);
+    const savingRef = useRef(false);
     const [error, setError] = useState<string | null>(null);
     const [selectedDays, setSelectedDays] = useState<string[]>([]);
     const [savedPeriods, setSavedPeriods] = useState<{ start_date: string; end_date: string | null }[]>([]);
@@ -79,42 +80,36 @@ const CycleSetup: React.FC<CycleSetupProps> = ({ onNavigate }) => {
     const canAdvance = step !== 2 || hasCycleData;
 
     const handleNext = async () => {
-        if (!canAdvance) return;
+        if (!canAdvance || savingRef.current) return;
         if (step < 4) { setStep(step + 1); return; }
+        savingRef.current = true;
         setSaving(true);
         setError(null);
         try {
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) { setError(text.needLogin); return; }
 
-            const existingStarts = new Set(savedPeriods.map((p) => p.start_date.slice(0, 10)));
             const rows = groupDaysIntoPeriods(selectedDays)
-                .filter((r) => !existingStarts.has(r.start))
-                .map((r) => ({ user_id: user.id, start_date: r.start, end_date: r.end === r.start ? null : r.end }));
-            if (rows.length) {
-                const { error: periodsError } = await supabase.from('periods').insert(rows);
-                if (periodsError) throw periodsError;
-            }
-            const allStarts = [...existingStarts, ...rows.map((r) => r.start_date)].sort();
-            const config: Record<string, unknown> = {
-                user_id: user.id,
-                cycle_length: cycleLength,
-                workout_prefs: selectedTraining,
-                dietary_prefs: selectedFood,
-                updated_at: new Date().toISOString(),
-            };
-            if (allStarts.length) config.last_period_start = allStarts[allStarts.length - 1];
-            const { error: configError } = await supabase.from('cycle_config').upsert(config, { onConflict: 'user_id' });
+                .map((r) => ({ start_date: r.start, end_date: r.end === r.start ? null : r.end }));
+            const { error: configError } = await supabase.rpc('save_cycle_setup', {
+                p_user_id: user.id,
+                p_periods: rows,
+                p_cycle_length: cycleLength,
+                p_workout_prefs: selectedTraining,
+                p_dietary_prefs: selectedFood,
+            });
             if (configError) throw configError;
 
             if (userName.trim()) {
-                await supabase.auth.updateUser({ data: { full_name: userName.trim() } });
+                const { error: profileError } = await supabase.auth.updateUser({ data: { full_name: userName.trim() } });
+                if (profileError) throw profileError;
             }
             onNavigate(View.DASHBOARD);
         } catch (err) {
             console.error('Error saving setup:', err);
             setError(text.saveError);
         } finally {
+            savingRef.current = false;
             setSaving(false);
         }
     };

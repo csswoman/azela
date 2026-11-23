@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import { generateMedicalReport, selectReportData, type ReportData } from './medicalReportService';
+import { DEFAULT_REPORT_SECTIONS, effectiveReportSections, REPORT_SECTION_KEYS, type ReportSections } from '@/lib/reports/sections';
+
+const none = Object.fromEntries(REPORT_SECTION_KEYS.map((key) => [key, false])) as ReportSections;
+const fixture = (): ReportData => ({
+  lang: 'es', userName: 'Persona de prueba', generatedAt: '2026-11-23',
+  cycleInfo: null, cycleLength: 37, lastPeriodStart: '2026-10-17',
+  dailyLogs: [{ date: '2026-11-23', energy_level: 8, sleep_hours: 7, symptoms: ['SINTOMA_PRIVADO'] }] as ReportData['dailyLogs'],
+  pmosEntries: [], habits: [], habitLogs: [],
+  pmos: {
+    cycleLengths: [37], daysSinceLastPeriod: 37, ovulation: [],
+    bleeding: { flags: [], periods: [{ start: '2026-10-17', days: [] }] },
+    medications: [{ name: 'MEDICAMENTO_PRIVADO', dose: '500', schedule: 'diario', notes: null, adherencePct: null, since: null }],
+    sideEffects: [{ medication: 'MEDICAMENTO_PRIVADO', entries: [{ date: '2026-11-20', effect: 'EFECTO_PRIVADO', severity: 'leve' }] }],
+    labs: [{ label: 'LAB_PRIVADO', value: '42', date: '2026-11-01', flag: null }],
+    bloodPressure: { value: '123/78', date: '2026-11-01', category: 'normal' },
+    hirsutism: { total: 13, date: '2026-11-02', previous: null },
+    wellbeing: { date: '2026-11-02', phq2: 3, gad2: 2, sleepSigns: 0 },
+    diagnosis: { phenotype: null, diagnosedOn: null, criteria: [], notes: 'NOTA_PRIVADA', events: [] },
+    questions: ['PREGUNTA_ELEGIDA'],
+  },
+});
+
+/** Capture the text sent to the real renderer, without a browser or a disk download. */
+function render(data: ReportData): string {
+  const output: string[] = [];
+  class Document {
+    constructor() {
+      return new Proxy(this, {
+        get: (_, key) => {
+          if (key === 'text') return (value: string | string[]) => output.push(...[value].flat());
+          if (key === 'splitTextToSize') return (value: string) => [value];
+          if (key === 'getNumberOfPages') return () => 1;
+          return () => undefined;
+        },
+      });
+    }
+  }
+  generateMedicalReport(data, Document as unknown as Parameters<typeof generateMedicalReport>[1]);
+  return output.join('\n');
+}
+
+describe('medical report sharing choices', () => {
+  it('keeps medical history and mental-health screening opt-in', () => {
+    expect(DEFAULT_REPORT_SECTIONS.history).toBe(false);
+    expect(DEFAULT_REPORT_SECTIONS.wellbeing).toBe(false);
+    const output = render({ ...fixture(), sections: DEFAULT_REPORT_SECTIONS });
+    expect(output).not.toContain('NOTA_PRIVADA');
+    expect(output).not.toContain('PHQ-2');
+    expect(output).toContain('PREGUNTA_ELEGIDA');
+  });
+
+  it('renders only questions when every other section is deselected', () => {
+    const output = render({ ...fixture(), sections: { ...none, questions: true } });
+    expect(output).toContain('PREGUNTA_ELEGIDA');
+    for (const privateText of ['SINTOMA_PRIVADO', 'MEDICAMENTO_PRIVADO', 'EFECTO_PRIVADO', 'LAB_PRIVADO', '123/78', 'NOTA_PRIVADA', '2026-10-17', 'mFG', 'PHQ-2']) {
+      expect(output).not.toContain(privateText);
+    }
+    expect(output).toContain('Persona de prueba');
+  });
+
+  it('does not leak daily-log symptoms through the energy and sleep section', () => {
+    const output = render({ ...fixture(), sections: { ...none, daily: true } });
+    expect(output).toContain('8.0 / 10');
+    expect(output).not.toContain('SINTOMA_PRIVADO');
+  });
+
+  it('includes symptoms independently from daily wellbeing', () => {
+    const output = render({ ...fixture(), sections: { ...none, symptoms: true } });
+    expect(output).toContain('SINTOMA_PRIVADO');
+    expect(output).not.toContain('8.0 / 10');
+  });
+
+  it('removes each linked PMOS payload and does not mutate the original data', () => {
+    const data = { ...fixture(), sections: none };
+    const selected = selectReportData(data);
+    expect(selected.pmos).toEqual({
+      cycleLengths: [], daysSinceLastPeriod: null, ovulation: [], bleeding: undefined,
+      medications: [], sideEffects: undefined, labs: [], bloodPressure: null,
+      hirsutism: null, diagnosis: undefined, questions: [], wellbeing: null,
+    });
+    expect(data.pmos?.medications).toHaveLength(1);
+    expect(data.dailyLogs).toHaveLength(1);
+  });
+
+  it('includes explicitly selected sensitive sections', () => {
+    const output = render({ ...fixture(), sections: { ...none, history: true, wellbeing: true } });
+    expect(output).toContain('NOTA_PRIVADA');
+    expect(output).toContain('PHQ-2 / GAD-2');
+    expect(output).not.toContain('MEDICAMENTO_PRIVADO');
+  });
+
+  it('does not export hirsutism when its controls are hidden', () => {
+    const effective = effectiveReportSections(DEFAULT_REPORT_SECTIONS, false);
+    expect(render({ ...fixture(), sections: effective })).not.toContain('mFG');
+    expect(DEFAULT_REPORT_SECTIONS.hirsutism).toBe(true);
+  });
+
+  it('supports callers that have not added section selection', () => {
+    const data = fixture();
+    expect(selectReportData(data)).toBe(data);
+    expect(render(data)).toContain('MEDICAMENTO_PRIVADO');
+  });
+
+  it('averages only recorded finite values and reports a sample count for each metric', () => {
+    const data = fixture();
+    data.dailyLogs = [
+      { date: '2026-11-23', energy_level: 8, sleep_hours: null },
+      { date: '2026-11-22', energy_level: null, sleep_hours: 6 },
+      { date: '2026-11-21', energy_level: 0, sleep_hours: 8 },
+      { date: '2026-11-20', energy_level: NaN, sleep_hours: Infinity },
+    ] as ReportData['dailyLogs'];
+    const output = render({ ...data, sections: { ...none, daily: true } });
+    expect(output).toContain('4.0 / 10 (n=2)');
+    expect(output).toContain('7.0 horas (n=2)');
+    expect(output).not.toContain('NaN');
+    expect(output).not.toContain('Infinity');
+  });
+
+  it('does not invent a zero average when every value is missing', () => {
+    const data = fixture();
+    data.dailyLogs = [{ date: '2026-11-23', energy_level: null, sleep_hours: null }] as ReportData['dailyLogs'];
+    const output = render({ ...data, sections: { ...none, daily: true } });
+    expect(output).not.toContain('0.0 / 10');
+    expect(output).not.toContain('0.0 horas');
+  });
+
+  it('counts a repeated symptom once per recorded day', () => {
+    const data = fixture();
+    data.dailyLogs[0].symptoms = ['SINTOMA_PRIVADO', 'SINTOMA_PRIVADO'];
+    const output = render({ ...data, sections: { ...none, symptoms: true } });
+    expect(output).toContain('SINTOMA_PRIVADO (1x)');
+    expect(output).not.toContain('SINTOMA_PRIVADO (2x)');
+  });
+
+  it('includes extended scores without treating missing ratings as zero or exporting skin notes', () => {
+    const data = fixture();
+    data.pmosEntries = [
+      { date: '2026-11-20', acne: 0, symptom_scores: { acanthosis: 2 }, skin_notes: 'NOTA_PIEL_PRIVADA', skin_areas: ['neck'] },
+      { date: '2026-11-21', acne: 0, symptom_scores: {} },
+      { date: '2026-11-22', acne: 0, symptom_scores: { acanthosis: 0 } },
+    ] as ReportData['pmosEntries'];
+    const output = render({ ...data, dailyLogs: [], sections: { ...none, symptoms: true } });
+    expect(output).toContain('1.0 / 3 (n=2)');
+    expect(output).not.toContain('NOTA_PIEL_PRIVADA');
+    expect(output).not.toContain('neck');
+    expect(output).not.toContain('Acné:');
+    expect(render({ ...data, sections: { ...none, questions: true } })).not.toContain('acantosis');
+  });
+});

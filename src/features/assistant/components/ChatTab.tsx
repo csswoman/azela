@@ -63,6 +63,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   }, [messages, isChatLoading]);
 
   const quickSuggestions = [
+    lang === 'es' ? '¿Qué puedo preparar con lo que tengo en el refri?' : 'What can I make with what’s in my fridge?',
     t.suggestMeals,
     t.suggestCramps,
     t.suggestWorkout,

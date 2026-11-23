@@ -13,6 +13,7 @@ export interface RoutineTranslation {
 }
 
 export const PROGRAM_TRANSLATIONS: Record<string, ProgramTranslation> = {
+  'home-bare-minimum': { nameEn: 'Bare Minimum: Micro-Mobility', descEn: '2-to-4 minute micro-routines for sedentary lifestyles, desk work, or low energy days. Relieve tension in your chair, in bed, or standing with zero sweat.' },
   'home-abdomen': { nameEn: 'Abs & Core at Home', descEn: 'Strengthen your core, improve posture, and protect your lower back without equipment.' },
   'home-gluteos': { nameEn: 'Glutes & Hips at Home', descEn: 'Activate and strengthen glutes and hips to support pelvis alignment and tone the lower body.' },
   'home-piernas': { nameEn: 'Strong Legs at Home', descEn: 'Functional training for quads, hamstrings, and calves combining bodyweight and dumbbells.' },
@@ -45,6 +46,10 @@ export const PROGRAM_TRANSLATIONS: Record<string, ProgramTranslation> = {
 };
 
 export const ROUTINE_TRANSLATIONS: Record<string, RoutineTranslation> = {
+  'home-bm-desk': { nameEn: 'Desk Reset (At PC / Chair)', descEn: 'Without leaving your chair or letting go of the mouse for more than 3 minutes. Decompresses neck, wrists, shoulders, and lower back.' },
+  'home-bm-bed': { nameEn: 'From Bed (Wake-Up or Sleep)', descEn: 'Done upon waking or before sleeping without leaving the sheets. Releases spinal compression and wakes up joints.' },
+  'home-bm-standing': { nameEn: 'Anti-Desk Express (Standing / Wall)', descEn: 'Breaks up hours of sitting. Stimulates venous return in legs and opens tight chest and shoulders.' },
+  'home-bm-floor': { nameEn: 'Spine & Lower Back Relief (Floor)', descEn: 'Restorative floor sequence on a rug or mat after a long day of sitting.' },
   'home-abs-r1': { nameEn: 'Abs - Routine 1', descEn: 'Focus on rectus abdominis and oblique stabilization through crunches and side plank.' },
   'home-abs-r2': { nameEn: 'Abs - Routine 2', descEn: 'Targeting the lower abdominal area with leg raises and cross body crunches.' },
   'home-abs-r3': { nameEn: 'Abs - Routine 3', descEn: 'Dynamic core circuit combining flutter kicks, heel touches, and mountain climbers for pace and stamina.' },

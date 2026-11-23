@@ -23,11 +23,12 @@ interface StoredLog {
   cravings: CravingKind[];
   cravingIntensity: number | null;
   motivation: number | null;
+  stress?: number | null;
 }
 
 const EMPTY: StoredLog = {
   mood: null, energyLevel: null, sleepHours: null, sleepQuality: null, symptoms: [], notes: null,
-  cravings: [], cravingIntensity: null, motivation: null,
+  cravings: [], cravingIntensity: null, motivation: null, stress: null,
 };
 
 export const SUGAR_SYMPTOM = 'Sugar Cravings';
@@ -42,6 +43,7 @@ const fromRemote = (r: any): StoredLog => ({
   cravings: (r.cravings ?? []) as CravingKind[],
   cravingIntensity: r.craving_intensity ?? null,
   motivation: r.motivation ?? null,
+  stress: r.stress ?? null,
 });
 
 export type { StoredLog };
@@ -86,12 +88,13 @@ export function useTodayCheckin(): TodayCheckinState {
         supabase.from('workout_plan_entries').select('plan_date, kind, done').eq('user_id', uid).gte('plan_date', since).eq('done', true),
         db.workoutLogs.filter((w) => w.userId === uid && w.date >= since).toArray(),
       ]);
-      if (local && !local.synced) {
+      if (local && (!local.synced || (local.dirtyFields?.length ?? 0) > 0)) {
         const localLog: StoredLog = {
           mood: local.mood, energyLevel: local.energyLevel, sleepHours: local.sleepHours, sleepQuality: local.sleepQuality,
           symptoms: local.symptoms ?? [], notes: local.notes,
           cravings: (local.cravings ?? (remote.data?.cravings ?? [])) as CravingKind[],
           cravingIntensity: local.cravingIntensity ?? remote.data?.craving_intensity ?? null,
+          stress: local.stress ?? remote.data?.stress ?? null,
           motivation: local.motivation ?? remote.data?.motivation ?? null,
         };
         if (remote.data && local.dirtyFields) {

@@ -3,6 +3,7 @@ export interface GroceryItem {
   label: string;
   /** How many planned meals use it. */
   count: number;
+  quantities?: Record<string, number>;
 }
 
 export const normalizeItem = (s: string): string =>
@@ -132,7 +133,7 @@ export function toSingularWord(word: string): string {
 
 /** Metric & kitchen measure words to strip */
 const MEASURE_WORDS = new Set([
-  'g', 'gr', 'grs', 'gramo', 'gramos', 'kg', 'kilo', 'kilos', 'ml', 'l', 'lt', 'litro', 'litros',
+  'g', 'gr', 'grs', 'gramo', 'gramos', 'kg', 'kilo', 'kilos', 'kilogram', 'kilograms', 'gram', 'grams', 'cup', 'cups', 'tbsp', 'tsp', 'unit', 'units', 'ml', 'l', 'lt', 'litro', 'litros',
   'taza', 'tazas', 'cucharada', 'cucharadas', 'cda', 'cdas', 'cucharadita', 'cucharaditas', 'cdta', 'cdtas',
   'pizca', 'pizcas', 'diente', 'dientes', 'lata', 'latas', 'rebanada', 'rebanadas', 'lonja', 'lonjas',
   'loncha', 'lonchas', 'punado', 'punados', 'puñado', 'puñados', 'unidad', 'unidades', 'unid', 'ud', 'uds', 'u',
@@ -203,7 +204,7 @@ export function groceryLabel(raw: string): string {
   // Strip leading measure words and prepositions/articles
   while (words.length > 0) {
     const first = normalizeItem(words[0]);
-    if (MEASURE_WORDS.has(first)) {
+    if (MEASURE_WORDS.has(first) || UNIT_ALIAS_WORDS.has(first)) {
       words.shift();
       if (words.length > 0 && ['de', 'del', 'of'].includes(words[0].toLowerCase())) {
         words.shift();
@@ -283,15 +284,15 @@ export function buildGroceryList(mealIngredients: string[][], pantry: string[]):
       const label = groceryLabel(raw);
       if (!label) continue;
       const key = groceryKey(label);
-      if (!key || seenInMeal.has(key)) continue;
-      seenInMeal.add(key);
+      if (!key) continue;
 
       // Skip if covered by pantry item
       if (have.some((p) => key.includes(p) || p.includes(key))) continue;
 
+      const quantity = parseGroceryQuantity(raw);
       const existing = items.get(key);
       if (existing) {
-        existing.count += 1;
+        if (!seenInMeal.has(key)) existing.count += 1;
         // Prefer shorter/canonical label (e.g. "Tomate" over "Tomates", "Limón" over "Limones")
         if (label.length < existing.label.length && label.length >= 3) {
           existing.label = label;
@@ -299,8 +300,64 @@ export function buildGroceryList(mealIngredients: string[][], pantry: string[]):
       } else {
         items.set(key, { key, label, count: 1 });
       }
+      const item = items.get(key)!;
+      if (quantity) {
+        const [unit, amount] = quantity;
+        item.quantities ??= {};
+        item.quantities[unit] = (item.quantities[unit] ?? 0) + amount;
+      }
+      seenInMeal.add(key);
     }
   }
 
   return Array.from(items.values()).sort((a, b) => a.label.localeCompare(b.label));
+}
+
+const unitAliases = {
+  kg: ['kg', 'kilo', 'kilos', 'kilogram', 'kilograms'],
+  g: ['g', 'gr', 'grs', 'gramo', 'gramos', 'gram', 'grams'],
+  oz: ['oz', 'ounce', 'ounces', 'onza', 'onzas'],
+  lb: ['lb', 'lbs', 'pound', 'pounds', 'libra', 'libras'],
+  ml: ['ml', 'mililitro', 'mililitros'],
+  l: ['l', 'lt', 'litro', 'litros', 'liter', 'liters'],
+  cup: ['taza', 'tazas', 'cup', 'cups'],
+  tbsp: ['cda', 'cdas', 'cucharada', 'cucharadas', 'tbsp'],
+  tsp: ['cdta', 'cdtas', 'cucharadita', 'cucharaditas', 'tsp'],
+  unit: ['unidad', 'unidades', 'unit', 'units'],
+};
+const UNIT_ALIAS_WORDS = new Set(Object.values(unitAliases).flat());
+
+function parseGroceryQuantity(raw: string): [string, number] | null {
+  const text = normalizeItem(raw.replace(/^(?:jugo|zumo) de\s+/i, '')).replace(/[½¼¾⅓⅔]/g, (symbol) => ' ' + ({ '½': '1/2', '¼': '1/4', '¾': '3/4', '⅓': '1/3', '⅔': '2/3' }[symbol])).trim();
+  const match = text.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?)(?![\d.,/])\s*(?![-–])/);
+  if (!match || /^\s*(?:[-–]|a\s+\d)/.test(text.slice(match[0].length))) return null;
+  const amount = match[1].split(/\s+/).reduce((sum, part) => {
+    const [n, d = '1'] = part.replace(',', '.').split('/');
+    return sum + Number(n) / Number(d);
+  }, 0);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const word = text.slice(match[0].length).match(/^[a-z]+/)?.[0] ?? '';
+  const unit = Object.entries(unitAliases).find(([, aliases]) => aliases.includes(word))?.[0];
+  if (!unit && MEASURE_WORDS.has(word)) return null;
+  if (unit === 'kg') return ['g', amount * 1000];
+  if (unit === 'l') return ['ml', amount * 1000];
+  return [unit ?? 'unit', amount];
+}
+
+export const groceryDepartments = ['produce', 'protein', 'dairy', 'pantry', 'other'] as const;
+
+export function groceryDepartment(key: string): typeof groceryDepartments[number] {
+  if (/^(?:leche|yogur|queso|mantequilla|milk|yogurt|cheese|butter)\b/.test(key)) return 'dairy';
+  if (/\b(?:pollo|res|cerdo|pavo|huevo|atun|salmon|pescado|tofu|carne|camar[oó]n|chicken|beef|egg|fish|shrimp)\b/.test(key)) return 'protein';
+  if (/^(?:arroz|pasta|avena|harina|aceite|quinoa|lenteja|garbanzo|frijol|pan|azucar|semilla|nuez|almendra|rice|oat|flour|oil|bread|lentil|bean)\b/.test(key)) return 'pantry';
+  if (/\b(?:tomate|cebolla|ajo|zanahoria|limon|palta|aguacate|platano|manzana|espinaca|lechuga|papa|camote|pepino|brocoli|pimiento|apio|fresa|naranja|repollo|mango|tomato|onion|garlic|carrot|lemon|avocado|apple|spinach|potato)\b/.test(key)) return 'produce';
+  return 'other';
+}
+
+export function formatGroceryQuantity(item: GroceryItem, isEs: boolean): string {
+  const format = new Intl.NumberFormat(isEs ? 'es-PE' : 'en-US', { maximumFractionDigits: 2 });
+  const units: Record<string, string> = isEs ? { cup: 'taza(s)', tbsp: 'cda', tsp: 'cdta', unit: 'ud.' } : { unit: 'pc' };
+  return Object.entries(item.quantities ?? {}).map(([unit, amount]) =>
+    format.format(amount) + ' ' + (units[unit] ?? unit)
+  ).join(' + ');
 }

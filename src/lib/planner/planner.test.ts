@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { addDays, weekDays, weekStartOf } from './week';
-import { buildGroceryList, groceryLabel } from './grocery';
+import { buildGroceryList, formatGroceryQuantity, groceryDepartment, groceryLabel } from './grocery';
 import { parsePlanJson } from './plan';
 
 describe('week helpers', () => {
@@ -15,6 +15,27 @@ describe('week helpers', () => {
 });
 
 describe('buildGroceryList', () => {
+  it('sums compatible quantities without merging different units', () => {
+    const list = buildGroceryList([['1 kg de tomate', '250g de tomate'], ['0,5 kg de tomate', '2 tomates']], []);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ key: 'tomate', count: 2, quantities: { g: 1750, unit: 2 } });
+  });
+
+  it('parses fractions and converts liters to milliliters', () => {
+    const list = buildGroceryList([['½ taza de avena', '¼ taza de avena', '½ l de leche', '250 ml de leche']], []);
+    expect(list.find((item) => item.key === 'avena')?.quantities).toEqual({ cup: 0.75 });
+    expect(list.find((item) => item.key === 'leche')?.quantities).toEqual({ ml: 750 });
+  });
+
+  it('classifies departments and formats quantities', () => {
+    expect(groceryDepartment('tomate')).toBe('produce');
+    expect(groceryDepartment('huevo')).toBe('protein');
+    expect(groceryDepartment('queso')).toBe('dairy');
+    expect(groceryDepartment('arroz')).toBe('pantry');
+    expect(formatGroceryQuantity({ key: 'avena', label: 'Avena', count: 1, quantities: { cup: 0.75 } }, false))
+      .toBe('0.75 cup');
+  });
+
   it('merges repeated items ignoring case and accents, and skips pantry items', () => {
     const list = buildGroceryList(
       [['Huevos', 'Arroz integral', 'Espinaca'], ['huevos', 'Limón']],

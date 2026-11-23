@@ -117,6 +117,10 @@ export interface PMOSSymptomEntry {
   hair_loss: number;
   mood_swings: number;
   bloating: number;
+  symptom_scores?: Record<string, number> | null;
+  skin_areas?: string[];
+  skin_notes?: string;
+
 }
 
 // ── Habits ─────────────────────────────────

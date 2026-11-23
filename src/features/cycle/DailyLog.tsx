@@ -1,6 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { TODAY_CHANGED_EVENT } from '@/hooks/useTodayCheckin';
+
+import React, { useState, useEffect, useRef } from 'react';
+import { liveQuery } from 'dexie';
 import { Mood, type CyclePhase } from '@/types';
 import { MoodSelector } from './components/MoodSelector';
 import { VitalsInputs, type SleepQuality } from './components/VitalsInputs';
@@ -9,7 +12,7 @@ import { supabase } from '@/lib/supabase';
 import { useCycleInfo } from '@/hooks/useCycleInfo';
 import { localDateString } from '@/hooks/useMedications';
 import { saveDailyLogOffline, getLocalDailyLog } from '@/lib/offlineHelpers';
-import { syncAll } from '@/hooks/useOfflineSync';
+import { syncDailyLogQueue } from '@/hooks/useOfflineSync';
 import { useLanguage } from '@/i18n/LanguageContext';
 import SymptomCheckin, { type SymptomSummary } from '@/features/health/pmos/SymptomCheckin';
 import { useConfiguredSymptoms } from '@/features/health/pmos/useConfiguredSymptoms';
@@ -45,19 +48,23 @@ const DailyLog: React.FC = () => {
   const [selectedMood, setSelectedMood] = useState<Mood>(Mood.OKAY);
   const [energyLevel, setEnergyLevel] = useState<number>(5);
   const [sleepHours, setSleepHours] = useState<number>(7);
+  const [stress, setStress] = useState<number | null>(null);
   const [sleepQuality, setSleepQuality] = useState<SleepQuality | null>(null);
   const [activeSymptoms, setActiveSymptoms] = useState<string[]>([]);
   const [notes, setNotes] = useState<string | null>(null);
   const [recordedMood, setRecordedMood] = useState(false);
   const [recordedEnergy, setRecordedEnergy] = useState(false);
   const [recordedSleep, setRecordedSleep] = useState(false);
-  const [changedFields, setChangedFields] = useState<('mood' | 'energyLevel' | 'sleepHours' | 'sleepQuality' | 'symptoms')[]>([]);
+  const [changedFields, setChangedFields] = useState<('mood' | 'energyLevel' | 'sleepHours' | 'sleepQuality' | 'symptoms' | 'stress')[]>([]);
   const markChanged = (field: typeof changedFields[number]) => setChangedFields((previous) => previous.includes(field) ? previous : [...previous, field]);
   // Mobile only: the Today form is shown one section at a time. From lg all sections show.
   const [step, setStep] = useState(0);
   const STEPS = 3;
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [saved, setSaved] = useState(false);
+  const [pendingSync, setPendingSync] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const { cycleInfo, loading: cycleLoading } = useCycleInfo();
   const { language } = useLanguage();
   const lang: 'es' | 'en' = language === 'es' ? 'es' : 'en';
@@ -74,7 +81,7 @@ const DailyLog: React.FC = () => {
     if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) setBodyDate(date);
   }, []);
   const [configuredSymptoms, setConfiguredSymptoms] = useConfiguredSymptoms();
-  const [symptomSummary, setSymptomSummary] = useState<SymptomSummary>({ total: 0, max: 18 });
+  const [symptomSummary, setSymptomSummary] = useState<SymptomSummary>({ total: 0, max: 0 });
   const [medSummary, setMedSummary] = useState<MedicationSummary>({ taken: 0, total: 0 });
   const focusTab = (id: Tab) => {
     setTab(id);
@@ -83,19 +90,28 @@ const DailyLog: React.FC = () => {
   const tabs: { id: Tab; icon: string; label: string; badge?: string; badgeIcon?: string }[] = [
     { id: 'today', icon: 'mood', label: lang === 'es' ? 'Hoy' : 'Today', badgeIcon: saved ? 'check' : undefined },
     { id: 'body', icon: 'thermometer', label: lang === 'es' ? 'Cuerpo y fertilidad' : 'Body & fertility' },
-    { id: 'symptoms', icon: 'monitor_heart', label: lang === 'es' ? 'Síntomas hormonales' : 'Hormonal symptoms', badge: `${symptomSummary.total}/${symptomSummary.max}` },
+    { id: 'symptoms', icon: 'monitor_heart', label: lang === 'es' ? 'Síntomas' : 'Symptoms', badge: symptomSummary.max ? `${symptomSummary.total}/${symptomSummary.max}` : (lang === 'es' ? 'Sin marcar' : 'Unrated') },
     { id: 'meds', icon: 'medication', label: lang === 'es' ? 'Medicación' : 'Medication', badge: medSummary.total ? `${medSummary.taken}/${medSummary.total}` : undefined },
   ];
 
   useEffect(() => {
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+
     async function loadTodayLog() {
       const { data: { session } } = await supabase.auth.getSession();
       const user = session?.user;
-      if (!user) return;
+      if (!user || !active) return;
       const today = localDateString();
+      const subscription = liveQuery(() => getLocalDailyLog(user.id, today)).subscribe({
+        next: (row) => setPendingSync(Boolean(row && !row.synced)),
+        error: () => setSaveError(true),
+      });
+      unsubscribe = () => subscription.unsubscribe();
       const local = await getLocalDailyLog(user.id, today);
       if (local && !local.synced) {
         const { data: remote } = await supabase.from('daily_logs').select('*').eq('user_id', user.id).eq('date', today).maybeSingle();
+        if (!active) return;
         const useLocal = (field: string) => !remote || !local.dirtyFields || local.dirtyFields.includes(field);
         const mood = useLocal('mood') ? local.mood : remote.mood;
         const energy = useLocal('energyLevel') ? local.energyLevel : remote.energy_level;
@@ -103,6 +119,7 @@ const DailyLog: React.FC = () => {
         setSelectedMood((mood as Mood) || Mood.OKAY);
         setEnergyLevel(energy ?? 5);
         setSleepHours(sleep ?? 7);
+        setStress((useLocal('stress') ? local.stress : remote.stress) ?? null);
         setActiveSymptoms((useLocal('symptoms') ? local.symptoms : remote.symptoms) ?? []);
         setNotes((useLocal('notes') ? local.notes : remote.notes) ?? null);
         setRecordedMood(mood != null);
@@ -112,16 +129,30 @@ const DailyLog: React.FC = () => {
         setSaved(true);
         return;
       }
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('daily_logs')
         .select('*')
         .eq('user_id', user.id)
         .eq('date', today)
         .maybeSingle();
-      if (data) {
+      if (!active) return;
+      if (error && local) {
+        setSelectedMood((local.mood as Mood) || Mood.OKAY);
+        setEnergyLevel(local.energyLevel ?? 5);
+        setSleepHours(local.sleepHours ?? 7);
+        setStress(local.stress ?? null);
+        setActiveSymptoms(local.symptoms ?? []);
+        setNotes(local.notes ?? null);
+        setRecordedMood(local.mood != null);
+        setRecordedEnergy(local.energyLevel != null);
+        setRecordedSleep(local.sleepHours != null);
+        setSleepQuality((local.sleepQuality as SleepQuality | null) ?? null);
+        setSaved(true);
+      } else if (data) {
         setSelectedMood((data.mood as Mood) || Mood.OKAY);
         setEnergyLevel(data.energy_level ?? 5);
         setSleepHours(data.sleep_hours ?? 7);
+        setStress(data.stress ?? null);
         setActiveSymptoms(data.symptoms ?? []);
         setNotes(data.notes ?? null);
         setRecordedMood(data.mood != null);
@@ -131,15 +162,25 @@ const DailyLog: React.FC = () => {
         setSaved(true);
       }
     }
-    loadTodayLog();
+    void loadTodayLog().catch(() => { if (active) setSaveError(true); });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, []);
 
   const handleSave = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
+    setSaveError(false);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const user = session?.user;
-      if (!user) return;
+      if (!user) {
+        setSaveError(true);
+        return;
+      }
       const today = localDateString();
       await saveDailyLogOffline({
         userId: user.id,
@@ -148,15 +189,20 @@ const DailyLog: React.FC = () => {
         energyLevel: recordedEnergy ? energyLevel : null,
         sleepHours: recordedSleep ? sleepHours : null,
         sleepQuality,
+        stress,
         symptoms: activeSymptoms,
         notes,
       }, changedFields);
-      if (navigator.onLine) await syncAll();
+      setPendingSync(true);
       setChangedFields([]);
       setSaved(true);
+      window.dispatchEvent(new Event(TODAY_CHANGED_EVENT));
+      if (navigator.onLine) void syncDailyLogQueue();
     } catch (err) {
+      setSaveError(true);
       console.error('Error saving daily log:', err);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -195,7 +241,7 @@ const DailyLog: React.FC = () => {
   // The day count can pass the typical length when the period is late.
   const progressPct = Math.min(100, Math.round((cycleDay / cycleLength) * 100));
 
-  const buttonLabel = saving ? (lang === 'es' ? 'Guardando…' : 'Saving…') : saved ? (lang === 'es' ? 'Registro guardado' : 'Check-in saved') : (lang === 'es' ? 'Completar registro' : 'Complete Check-in');
+  const buttonLabel = saving ? (lang === 'es' ? 'Guardando…' : 'Saving…') : (lang === 'es' ? 'Guardar registro' : 'Save check-in');
 
   return (
     <div className="flex-1 overflow-y-auto h-full scrollbar-hide">
@@ -266,7 +312,7 @@ const DailyLog: React.FC = () => {
           <Medications embedded onSummary={setMedSummary} />
         </div>
         <div role="tabpanel" id="log-panel-today" aria-labelledby="log-tab-today" className={`grid grid-cols-1 lg:grid-cols-12 gap-6 items-start ${tab === 'today' ? '' : 'hidden'}`}>
-          <div className="lg:col-span-8 bg-card border border-border rounded-2xl sm:rounded-3xl shadow-[var(--shadow-low)] divide-y divide-border lg:[&>:nth-child(2)]:!border-t-0">
+          <fieldset disabled={saving} aria-labelledby="log-tab-today" className="min-w-0 lg:col-span-8 bg-card border border-border rounded-2xl sm:rounded-3xl shadow-[var(--shadow-low)] divide-y divide-border lg:[&>:nth-child(2)]:!border-t-0">
             <div className="lg:hidden p-4 pb-3 flex flex-col gap-2" role="group" aria-label={lang === 'es' ? `Paso ${step + 1} de ${STEPS}` : `Step ${step + 1} of ${STEPS}`}>
               <p className="text-sm font-semibold text-muted-foreground">{lang === 'es' ? `Paso ${step + 1} de ${STEPS}` : `Step ${step + 1} of ${STEPS}`}</p>
               <div className="flex gap-1.5" aria-hidden="true">
@@ -288,6 +334,14 @@ const DailyLog: React.FC = () => {
                 onSleepQualityChange={(v) => { setSleepQuality(v); markChanged('sleepQuality'); setSaved(false); }}
                 lang={lang}
               />
+              <label htmlFor="daily-stress" className="mt-4 block text-sm font-semibold">{lang === 'es' ? 'Nivel de estrés' : 'Stress level'}</label>
+              <select id="daily-stress" value={stress ?? ''} className="mt-1 min-h-12 w-full max-w-xs rounded-xl border border-border bg-background px-3 text-base"
+                onChange={(event) => { setStress(event.target.value ? Number(event.target.value) : null); markChanged('stress'); setSaved(false); }}>
+                <option value="">{lang === 'es' ? 'Sin registrar' : 'Unlogged'}</option>
+                <option value="1">{lang === 'es' ? 'Bajo' : 'Low'}</option>
+                <option value="2">{lang === 'es' ? 'Moderado' : 'Moderate'}</option>
+                <option value="3">{lang === 'es' ? 'Alto' : 'High'}</option>
+              </select>
             </div>
             <div className={`p-4 sm:p-6 ${step === 2 ? '' : 'max-lg:hidden'}`}>
               <SymptomGrid lang={lang} activeSymptoms={activeSymptoms} toggleSymptom={toggleSymptom} />
@@ -316,7 +370,19 @@ const DailyLog: React.FC = () => {
                 {buttonLabel}
               </button>
             </div>
-          </div>
+            <p role="status" className="mt-2 text-sm text-muted-foreground">
+              {saveError
+                ? (lang === 'es' ? 'No se pudo guardar el registro. Vuelve a intentarlo.' : 'Could not save the check-in. Try again.')
+                : pendingSync
+                  ? (lang === 'es' ? 'Guardado en este dispositivo. Pendiente de sincronizar.' : 'Saved on this device. Sync pending.')
+                  : saved && (lang === 'es' ? 'Registro sincronizado.' : 'Check-in synced.')}
+            </p>
+            {pendingSync && (
+              <button type="button" className="mt-2 text-sm font-semibold underline" onClick={() => void syncDailyLogQueue()}>
+                {lang === 'es' ? 'Reintentar sincronización' : 'Retry sync'}
+              </button>
+            )}
+          </fieldset>
 
           {/* Sidebar Context */}
           <div className="lg:col-span-4 flex flex-col gap-6 lg:sticky lg:top-4">

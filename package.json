@@ -5,12 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
+    "prebuild": "npm run recipes:preview",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
     "recipes:import": "tsx scripts/import-recipes.ts",
+    "recipes:preview": "tsx scripts/build-recipe-preview.ts",
     "recipes:images": "tsx scripts/import-recipe-images.ts",
+    "recipes:images:audit": "node scripts/optimize-recipe-images.mjs",
+    "recipes:images:optimize": "node scripts/optimize-recipe-images.mjs --write",
     "videos:import": "tsx scripts/import-videos.ts"
   },
   "dependencies": {
@@ -19,11 +23,12 @@
     "@google/generative-ai": "^0.24.1",
     "@phosphor-icons/react": "^2.1.10",
     "@serwist/next": "^9.5.7",
-    "@stylexjs/stylex": "^0.19.2",
     "@supabase/ssr": "^0.9.0",
     "@supabase/supabase-js": "^2.89.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
     "autoprefixer": "^10.4.27",
     "dexie": "^4.3.0",
     "jspdf": "^4.2.1",
@@ -43,6 +48,7 @@
     "esbuild": "^0.27.4",
     "fake-indexeddb": "^6.2.8",
     "serwist": "^9.5.7",
+    "sharp": "^0.35.5",
     "tsx": "^4.23.15",
     "typescript": "~5.8.2",
     "vitest": "^5.1.0"

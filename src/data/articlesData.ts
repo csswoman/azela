@@ -2440,5 +2440,43 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
         'Holistic tools for mental wellbeing: Moderate resistance training boosts endorphins while steadying glucose, diaphragmatic breathing activates parasympathetic tone, and trauma-informed psychological support equips you with compassionate coping strategies.'
       ]
     }
+  },
+  {
+    id: 'monitoreo-ovulacion-sop-regla-90-dias',
+    category: 'pmos',
+    targetAudience: 'pmos',
+    readTimeMinutes: 5,
+    imageUrl: 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=800&auto=format&fit=crop&q=80',
+    tags: ['sop', 'pmos', 'ovulacion', 'fertilidad', 'lh', 'temperatura-basal', 'moco-cervical'],
+    es: {
+      title: 'Monitoreo de ovulación en ciclos irregulares con SOP: la confirmación cruzada y la regla de los 90 días',
+      summary: 'Los calendarios tradicionales y una sola tira de LH no bastan cuando hay ciclos largos. Aprende cómo cruzar marcadores y por qué los folículos tardan 90 días en responder.',
+      keyTakeaway: 'En el SOP son comunes los picos múltiples de LH sin ovulación inmediata. Para confirmar si realmente ovulaste necesitas cruzar marcadores: LH (intento), moco cervical (ventana fértil) y temperatura basal sostenida (confirmación de progesterona).',
+      regularCycleTips: 'En un ciclo típico de 28-32 días, el pico de LH suele preceder la ovulación por 24-36 horas y la temperatura basal sube al día siguiente de forma nítida.',
+      pmosTips: 'Un óvulo tarda unos 90 días en completar su desarrollo. Los cambios que implementes hoy en tu alimentación y fuerza impactarán en los folículos de los próximos 2 a 3 meses.',
+      appAction: 'Registra diariamente tu moco cervical y temperatura basal matutina en el Registro Diario para detectar el patrón bifásico real de tus ciclos.',
+      fullText: [
+        'La limitación de los calendarios estándar: La mayoría de calculadoras asumen un ciclo estándar de 28 días con ovulación en el día 14. En personas con SOP cuyos ciclos oscilan entre 35 y más de 60 días, este cálculo matemático resulta inútil y genera confusión sobre la ventana fértil real.',
+        'La regla biológica de los 90 a 180 días: Un folículo ovárico necesita cerca de tres meses (alrededor de 90 días) para completar su desarrollo antes de madurar y liberarse. Por ello, las intervenciones en nutrición, regulación glucémica, ejercicio de fuerza y manejo del estrés requieren entre 3 y 6 meses de constancia para reflejar mejoras medibles en la calidad folicular y la frecuencia ovulatoria.',
+        'El fenómeno de los picos falsos o múltiples de LH: En el SOP, los niveles basales de la hormona luteinizante (LH) pueden ser naturalmente más altos, o el cuerpo puede intentar ovular varias veces en un mismo ciclo generando pequeños picos sin lograr liberar el óvulo en el primer intento. Guiarse exclusivamente por un test de LH positivo aislado puede inducir a error.',
+        'El método de confirmación cruzada (3 pasos): Para tener certeza médica y biológica, cruza siempre tres marcadores complementarios: 1) Marcador predictivo: Curva de LH para detectar el aumento hormonal. 2) Marcador en tiempo real: Moco cervical elástico y transparente (clara de huevo), que responde al pico de estrógenos. 3) Marcador confirmatorio: Temperatura Corporal Basal (TCB), que tras ovular se eleva entre 0.2 °C y 0.5 °C de forma sostenida durante al menos 3 días por acción de la progesterona.',
+        'Cuándo acudir al médico: Si transcurren más de 90 días seguidos sin menstruación (amenorrea prolongada), es importante consultar con ginecología para evaluar el grosor del endometrio y valorar si es conveniente inducir una regla médicamente para proteger la salud uterina.'
+      ]
+    },
+    en: {
+      title: 'Ovulation Tracking with Irregular Cycles and PCOS: Cross-Confirmation and the 90-Day Rule',
+      summary: 'Generic calendar math and single LH test strips fall short in irregular cycles. Learn cross-confirmation tracking and why follicles require a 90-day window.',
+      keyTakeaway: 'Multiple LH surges without immediate ovulation are common in PCOS. Reliably confirming ovulation requires cross-tracking: LH (attempt), fertile cervical fluid (window), and sustained basal body temperature rise (progesterone confirmation).',
+      regularCycleTips: 'In a regular 28-32 day cycle, an LH surge reliably precedes ovulation by 24-36 hours, followed promptly by a distinct basal temperature shift.',
+      pmosTips: 'Ovarian follicles require roughly 90 days to complete maturation. Nutrition and lifestyle improvements made today influence the eggs maturing over the next 2 to 3 months.',
+      appAction: 'Log cervical mucus observations and morning waking temperature in your Daily Log to reveal your cycle\'s biphasic temperature shift.',
+      fullText: [
+        'The breakdown of calendar apps: Most cycle trackers assume an average 28-day cycle with ovulation occurring precisely on day 14. In PCOS, where cycles can stretch from 35 to over 60 days, mathematical algorithms fail to pinpoint true ovulatory timing.',
+        'The 90 to 180-day biological window: An ovarian follicle requires approximately three months (~90 days) to progress through its entire maturation continuum before release. Consequently, nutritional adjustments, blood sugar balance, resistance training, and stress reduction require 3 to 6 months of consistency to translate into regular ovulatory patterns.',
+        'Multiple and false LH surges: With PCOS, baseline Luteinizing Hormone (LH) is frequently elevated, or ovaries may make multiple attempts to ovulate, causing secondary LH peaks before an egg successfully releases. Relying solely on a single positive test strip can lead to premature conclusions.',
+        'The cross-confirmation method (3 steps): For dependable confirmation, triangulate three physiological signals: 1) Predictive marker: LH trends tracking the hormonal attempt. 2) Real-time fertile marker: Stretchy, clear, lubricative cervical fluid reflecting peak follicular estrogen. 3) Confirmatory marker: Basal Body Temperature (BBT), which rises 0.2 °C to 0.5 °C and stays elevated for at least 3 consecutive days once progesterone is released by the corpus luteum.',
+        'When to seek clinical care: If your cycle exceeds 90 consecutive days without bleeding (prolonged amenorrhea), consult your healthcare provider to examine endometrial thickness and determine whether inducing a withdrawal bleed is recommended to safeguard uterine health.'
+      ]
+    }
   }
 ];

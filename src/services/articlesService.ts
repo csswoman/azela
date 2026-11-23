@@ -72,9 +72,10 @@ export const searchArticles = async (
 
         const response = await fetch(`/api/articles?${params}`);
         const data = await response.json();
+        if (!response.ok || !Array.isArray(data.articles)) return [];
 
         if (data.status === 'error') {
-            throw new Error(data.message);
+            throw new Error(data.message || 'NewsAPI request failed');
         }
 
         return data.articles.map((article: any, index: number) => ({

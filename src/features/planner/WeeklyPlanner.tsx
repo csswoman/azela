@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -11,7 +12,7 @@ import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
 import { usesHormonalContraception } from '@/features/setup/onboarding';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 import { listLibrary } from '@/services/recipesService';
-import { CATALOG_RECIPES, CATALOG_ORIGINAL_TITLES } from '@/data/seedRecipes';
+import { samples as CATALOG_RECIPES, photos as CATALOG_ORIGINAL_TITLES } from '@/data/catalogPreview.generated.json';
 import { foodImageFor } from '@/lib/planner/foodImage';
 import WorkoutPicker from './WorkoutPicker';
 import MealPicker from './MealPicker';
@@ -27,7 +28,7 @@ import type { Routine, WorkoutVideo } from '@/types/exercises';
 import { supabase } from '@/lib/supabase';
 import { findProgramRoutine, programEntryTitle } from '@/lib/planner/programs';
 import { MEAL_SLOTS, addDays, parseISODate, toISODate, weekDays, weekStartOf, type MealSlot } from '@/lib/planner/week';
-import { buildGroceryList } from '@/lib/planner/grocery';
+import { buildGroceryList, formatGroceryQuantity, groceryDepartment, groceryDepartments } from '@/lib/planner/grocery';
 import { buildMealColumns, canAddGlucoseFromMeal } from '@/lib/pmos/mealGlucoseEntry';
 import { insertMetric, mealColumnsAvailable } from '@/services/mealGlucoseService';
 import { parseNum } from '@/features/health/pmos/shared';
@@ -304,6 +305,8 @@ const WeeklyPlanner: React.FC = () => {
     const [glucoseDraft, setGlucoseDraft] = useState<{ value: string; interval: 1 | 2 | null }>({ value: '', interval: null });
     const [glucoseError, setGlucoseError] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
+    const [copyFailed, setCopyFailed] = useState(false);
+    const groceryDialog = useRef<HTMLDialogElement>(null);
     const [aiMenuOpen, setAiMenuOpen] = useState(false);
     const [aiBusy, setAiBusy] = useState(false);
     // Small screens only: which day blocks are open. Wide screens always show every day.
@@ -432,19 +435,31 @@ const WeeklyPlanner: React.FC = () => {
         [grocery, checked],
     );
 
-    const copyGroceryList = useCallback(() => {
-        if (grocery.length === 0) return;
-        const text = grocery
-            .map((item) => {
-                const mark = checked.has(item.key) ? '✓ ' : '• ';
-                const countStr = item.count > 1 ? ` (${tx.groceryMealsCount(item.count)})` : '';
-                return `${mark}${item.label}${countStr}`;
-            })
-            .join('\n');
-        navigator.clipboard?.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-    }, [grocery, checked, tx]);
+    const departmentLabels = isEs
+        ? { produce: 'Frutas y verduras', protein: 'Proteínas', dairy: 'Lácteos', pantry: 'Despensa', other: 'Otros' }
+        : { produce: 'Produce', protein: 'Protein', dairy: 'Dairy', pantry: 'Pantry', other: 'Other' };
+    const groceryGroups = groceryDepartments.map((department) => ({
+        department,
+        items: grocery.filter((item) => groceryDepartment(item.key) === department),
+    })).filter((group) => group.items.length > 0);
+    const groceryText = groceryGroups.map(({ department, items }) => [
+        departmentLabels[department],
+        ...items.map((item) => {
+            const quantity = formatGroceryQuantity(item, isEs);
+            return (checked.has(item.key) ? '✓ ' : '• ') + item.label + (quantity ? ' — ' + quantity : '');
+        }),
+    ].join('\n')).join('\n\n');
+
+    const copyGroceryList = async () => {
+        setCopyFailed(false);
+        try {
+            await navigator.clipboard.writeText(groceryText);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch {
+            setCopyFailed(true);
+        }
+    };
 
     const planned = meals.length + workouts.filter((w) => w.kind !== 'rest').length;
     const completed = meals.filter((m) => m.done).length + workouts.filter((w) => w.kind !== 'rest' && w.done).length;
@@ -1230,20 +1245,10 @@ const WeeklyPlanner: React.FC = () => {
                             </div>
                             <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
                                 {grocery.length > 0 && (
-                                    <>
-                                        <button
-                                            type="button"
-                                            onClick={copyGroceryList}
-                                            className="inline-flex items-center gap-1.5 min-h-10 px-3 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-muted/80 rounded-lg transition-colors cursor-pointer border border-border/60"
-                                            title={tx.groceryCopy}
-                                        >
-                                            <Icon name={copied ? 'check' : 'content_copy'} size={14} />
-                                            <span>{copied ? tx.groceryCopied : tx.groceryCopy}</span>
-                                        </button>
-                                        <span className="text-xs font-semibold tabular-nums whitespace-nowrap text-muted-foreground bg-muted px-2.5 py-1 rounded-full">
-                                            {groceryCheckedCount} / {grocery.length}
-                                        </span>
-                                    </>
+                                    <button type="button" onClick={() => groceryDialog.current?.showModal()}
+                                        className="min-h-11 px-4 rounded-xl border border-border font-medium text-sm">
+                                        {isEs ? 'Abrir lista' : 'Open list'}
+                                    </button>
                                 )}
                             </div>
                         </div>
@@ -1269,54 +1274,41 @@ const WeeklyPlanner: React.FC = () => {
                                 </p>
                             </div>
                         ) : (
-                            <ul className="flex flex-col gap-1.5 max-h-[26rem] overflow-y-auto pr-1 overscroll-contain">
-                                {[...grocery].sort((a, b) => Number(checked.has(a.key)) - Number(checked.has(b.key))).map((item) => {
-                                    const isItemChecked = checked.has(item.key);
-                                    return (
-                                        <li
-                                            key={item.key}
-                                            className={`flex items-center justify-between gap-3 px-3 py-0.5 rounded-xl transition-all ${
-                                                isItemChecked
-                                                    ? 'bg-muted/25 opacity-60'
-                                                    : 'hover:bg-muted/40 bg-card border border-border/40'
-                                            }`}
-                                        >
-                                            <label className="flex items-center gap-3 text-sm cursor-pointer flex-1 min-h-10 select-none">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={isItemChecked}
-                                                    onChange={() => toggleGrocery(item.key)}
-                                                    className="size-4 rounded border-border text-primary focus:ring-primary/40 cursor-pointer accent-primary shrink-0"
-                                                />
-                                                <span className={isItemChecked ? 'opacity-60' : ''}>
-                                                    <FoodThumb name={item.label} />
-                                                </span>
-                                                <span
-                                                    className={`font-medium leading-snug min-w-0 transition-all ${
-                                                        isItemChecked
-                                                            ? 'line-through decoration-muted-foreground/50 text-muted-foreground'
-                                                            : 'text-foreground'
-                                                    }`}
-                                                >
-                                                    {item.label}
-                                                </span>
-                                            </label>
-                                            {item.count > 1 && (
-                                                <span
-                                                    className={`text-xs font-semibold tabular-nums px-2 py-0.5 rounded-full shrink-0 ${
-                                                        isItemChecked
-                                                            ? 'bg-muted/60 text-muted-foreground/70'
-                                                            : 'bg-primary/10 text-primary'
-                                                    }`}
-                                                    title={tx.groceryMealsCount(item.count)}
-                                                >
-                                                    {tx.groceryMealsCount(item.count)}
-                                                </span>
-                                            )}
-                                        </li>
-                                    );
-                                })}
-                            </ul>
+                            <dialog ref={groceryDialog} aria-labelledby="grocery-dialog-title"
+                                className="m-auto w-[calc(100%-2rem)] max-w-xl max-h-[85dvh] rounded-2xl border border-border bg-card text-foreground p-5 overscroll-contain backdrop:bg-black/60 backdrop:overflow-hidden backdrop:overscroll-contain">
+                                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                                    <h2 id="grocery-dialog-title" className="text-lg font-semibold">{tx.grocery}</h2>
+                                    <form method="dialog">
+                                        <button autoFocus className="min-h-11 px-3 rounded-xl border border-border">{isEs ? 'Cerrar' : 'Close'}</button>
+                                    </form>
+                                </div>
+                                <div className="flex flex-wrap gap-2 mb-4">
+                                    <button type="button" onClick={copyGroceryList} className="min-h-11 px-3 rounded-xl border border-border">
+                                        {copied ? tx.groceryCopied : tx.groceryCopy}
+                                    </button>
+                                    <a href={'https://wa.me/?text=' + encodeURIComponent(groceryText)} target="_blank" rel="noopener noreferrer"
+                                        className="min-h-11 px-3 rounded-xl border border-border inline-flex items-center">
+                                        {isEs ? 'Compartir por WhatsApp' : 'Share on WhatsApp'}
+                                    </a>
+                                </div>
+                                {copyFailed && <p role="status" className="text-sm mb-4">{isEs ? 'No se pudo copiar la lista.' : 'Could not copy the list.'}</p>}
+                                {groceryGroups.map(({ department, items }) => (
+                                    <section key={department} className="mb-4">
+                                        <h3 className="font-semibold mb-1">{departmentLabels[department]}</h3>
+                                        <ul className="divide-y divide-border">
+                                            {items.map((item) => (
+                                                <li key={item.key}>
+                                                    <label className="flex items-center gap-3 min-h-11 cursor-pointer">
+                                                        <input type="checkbox" checked={checked.has(item.key)} onChange={() => toggleGrocery(item.key)} className="size-4 accent-primary" />
+                                                        <span className={checked.has(item.key) ? 'line-through text-muted-foreground' : ''}>{item.label}</span>
+                                                        <span className="ms-auto text-sm text-muted-foreground">{formatGroceryQuantity(item, isEs)}</span>
+                                                    </label>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </section>
+                                ))}
+                            </dialog>
                         )}
                     </Card>
 
@@ -1337,6 +1329,11 @@ const WeeklyPlanner: React.FC = () => {
                         <p className="text-xs text-muted-foreground leading-relaxed -mt-1 text-wrap-pretty">
                             {tx.pantryHint}
                         </p>
+                        {pantry.length > 0 && (
+                            <Link href="/nutrition?tab=pantry" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 px-3 text-sm font-semibold text-primary">
+                                {isEs ? 'Sugerir recetas con estos ingredientes' : 'Suggest recipes with these ingredients'}
+                            </Link>
+                        )}
 
                         <form
                             className="flex gap-2"

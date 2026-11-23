@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/Icon';
 import { CardFlowers } from '@/components/ui/CardFlowers';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { TodayTabs } from './DashboardGroups';
+import { DailyNutritionTip } from '@/features/health/components/DailyNutritionTip';
 import { DailyGuide, PhaseSubtitle } from './DailyGuide';
 import { CycleStatsCard } from './CycleStatsCard';
 import { useGuest } from '@/hooks/useGuest';
@@ -55,7 +56,7 @@ export const TodayRhythm: React.FC<{ overview: CycleOverview }> = ({ overview })
                                     : <p className="text-muted-foreground text-sm text-pretty">{id === 'plan' ? copy.planSub : copy.subtitle}</p>}
                             </div>
                         )}
-                        guide={!overview.paused ? <DailyGuide state={checkin} overview={overview} lang={lang} /> : undefined}
+                        guide={<>{!overview.paused && <DailyGuide state={checkin} overview={overview} lang={lang} />}{!isGuest && <DailyNutritionTip checkin={checkin} lang={lang} />}</>}
                     />
                 </div>
                 {overview.estimate && (
