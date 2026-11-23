@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { useAppStore } from '@/stores/appStore';
 import { supabase } from '@/lib/supabase';
 import { localDateString, type Medication, type MedicationLog } from '@/hooks/useMedications';
-import { isScheduledOn, instructionLabel } from '@/lib/medications/schedule';
+import { isScheduledOn } from '@/lib/medications/schedule';
 
 const GRACE_MIN = 60; // still remind up to 1h after the scheduled time
 
@@ -47,9 +47,9 @@ export function useMedicationReminders() {
       if (localStorage.getItem(key)) return;
       localStorage.setItem(key, '1');
       const es = (document.documentElement.lang || navigator.language).startsWith('es');
-      const instruction = instructionLabel(med.time_instructions?.[time], es ? 'es' : 'en');
-      const body = [med.dose, time, instruction, med.notes].filter(Boolean).join(' · ');
-      await show(`💊 ${med.name}`, body, key);
+      const title = es ? 'Recordatorio de cuidado' : 'Care reminder';
+      const body = es ? 'Tienes un recordatorio pendiente en CycleSync.' : 'You have a pending reminder in CycleSync.';
+      await show(title, body, key);
     };
 
     // One fetch per load; doses later today get an exact-time timeout instead of polling.

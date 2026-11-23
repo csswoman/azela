@@ -7,25 +7,17 @@ import { supabase } from '@/lib/supabase';
 async function syncDailyLogs(uid: string) {
   const pending = await db.dailyLogs.filter((r) => !r.synced && r.userId === uid).toArray();
   for (const log of pending) {
-    const { error } = await supabase.from('daily_logs').upsert(
-      {
-        user_id: log.userId,
-        date: log.date,
-        mood: log.mood,
-        energy_level: log.energyLevel,
-        sleep_hours: log.sleepHours,
-        sleep_quality: log.sleepQuality,
-        symptoms: log.symptoms,
-        notes: log.notes,
-        // undefined is dropped from the payload, so screens that don't edit these keep the stored value.
-        cravings: log.cravings,
-        craving_intensity: log.cravingIntensity,
-        motivation: log.motivation,
-      },
-      { onConflict: 'user_id,date' },
-    );
+    const columns: Record<string, string> = { mood: 'mood', energyLevel: 'energy_level', sleepHours: 'sleep_hours', sleepQuality: 'sleep_quality', symptoms: 'symptoms', notes: 'notes', cravings: 'cravings', cravingIntensity: 'craving_intensity', motivation: 'motivation' };
+    const fields = log.dirtyFields ?? Object.keys(columns);
+    const patch = Object.fromEntries(fields.filter((field) => columns[field] && log[field as keyof typeof log] !== undefined).map((field) => [columns[field], log[field as keyof typeof log]]));
+    const { error } = await supabase.rpc('patch_daily_log', { p_date: log.date, p_patch: patch });
     if (!error && log.id != null) {
-      await db.dailyLogs.update(log.id, { synced: true });
+      await db.transaction('rw', db.dailyLogs, async () => {
+        const current = await db.dailyLogs.get(log.id!);
+        if (current && (log.revision ? current.revision === log.revision : current.updatedAt === log.updatedAt)) {
+          await db.dailyLogs.update(log.id!, { synced: true, dirtyFields: [] });
+        }
+      });
     }
   }
 }

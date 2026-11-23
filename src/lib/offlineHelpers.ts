@@ -12,23 +12,42 @@ export async function saveDailyLogOffline(data: {
   cravings?: string[];
   cravingIntensity?: number | null;
   motivation?: number | null;
-}) {
+}, changedFields?: (keyof Omit<typeof data, 'userId' | 'date'>)[]) {
   // transaction makes check+write atomic, avoiding duplicate rows
   await db.transaction('rw', db.dailyLogs, async () => {
     const existing = await db.dailyLogs
       .where('[userId+date]')
       .equals([data.userId, data.date])
       .first();
+    const fields = changedFields ?? (Object.keys(data).filter((key) => key !== 'userId' && key !== 'date' && data[key as keyof typeof data] !== undefined) as (keyof Omit<typeof data, 'userId' | 'date'>)[]);
+    const legacyFields = existing && !existing.synced && !existing.dirtyFields
+      ? Object.keys(existing).filter((key) => ['mood', 'energyLevel', 'sleepHours', 'sleepQuality', 'symptoms', 'notes', 'cravings', 'cravingIntensity', 'motivation'].includes(key) && existing[key as keyof typeof existing] !== undefined)
+      : [];
+    const dirtyFields = Array.from(new Set([...(existing && !existing.synced ? existing.dirtyFields ?? legacyFields : []), ...fields]));
     if (existing?.id != null) {
+      const changes = changedFields && !existing.synced
+        ? Object.fromEntries(changedFields.map((field) => [field, data[field]]))
+        : data;
+      if (changedFields?.includes('cravings') && !existing.synced) {
+        const symptoms = (existing.symptoms ?? []).filter((symptom) => symptom !== 'Sugar Cravings');
+        changes.symptoms = data.cravings?.includes('sweet') ? [...symptoms, 'Sugar Cravings'] : symptoms;
+      } else if (changedFields?.includes('symptoms') && !existing.synced && existing.cravings !== undefined) {
+        const symptoms = data.symptoms.filter((symptom) => symptom !== 'Sugar Cravings');
+        changes.symptoms = existing.cravings.includes('sweet') ? [...symptoms, 'Sugar Cravings'] : symptoms;
+      }
       await db.dailyLogs.update(existing.id, {
-        ...data,
+        ...changes,
         synced: false,
+        dirtyFields,
+        revision: crypto.randomUUID(),
         updatedAt: new Date().toISOString(),
       });
     } else {
       await db.dailyLogs.add({
         ...data,
         synced: false,
+        dirtyFields,
+        revision: crypto.randomUUID(),
         updatedAt: new Date().toISOString(),
       });
     }

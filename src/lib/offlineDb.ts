@@ -15,6 +15,8 @@ export interface OfflineDailyLog {
   cravings?: string[];
   cravingIntensity?: number | null;
   motivation?: number | null;
+  dirtyFields?: string[];
+  revision?: string;
   synced: boolean;
   updatedAt: string;
 }

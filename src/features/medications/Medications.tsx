@@ -89,6 +89,8 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
   } = useMedications();
   const [editing, setEditing] = useState<Medication | 'new' | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [doseError, setDoseError] = useState(false);
+  const [savingDose, setSavingDose] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [perm, setPerm] = useState<string>(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
@@ -119,6 +121,7 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
 
   const content = (
     <>
+      {doseError && <p role="alert" className="text-sm text-destructive">{lang === 'es' ? 'No se pudo guardar la toma. Inténtalo de nuevo.' : 'Could not save the dose. Please try again.'}</p>}
       {!embedded && (
         <div className="flex flex-col gap-2">
           <h1 className="text-foreground text-3xl md:text-4xl font-semibold leading-tight tracking-tight text-balance"><TitleSprig bud="var(--peach)" />{t.pageTitle}</h1>
@@ -219,7 +222,7 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
                         </div>
                         {med.notes && <p className="text-sm text-muted-foreground line-clamp-2">{med.notes}</p>}
                       </div>
-                      <button onClick={() => setTaken(med.id, time, !taken)} aria-pressed={taken}
+                      <button disabled={savingDose} onClick={async () => { setSavingDose(true); setDoseError(false); try { await setTaken(med.id, time, !taken); } catch { setDoseError(true); } finally { setSavingDose(false); } }} aria-pressed={taken}
                         aria-label={`${taken ? t.undo : t.take} ${med.name} ${time}`}
                         className={`shrink-0 w-full sm:w-auto sm:min-w-[6.5rem] min-h-11 flex items-center justify-center gap-1.5 px-4 rounded-full text-sm font-semibold border transition-colors ${taken ? 'bg-leaf text-card border-leaf' : 'bg-primary text-primary-foreground border-primary hover:bg-primary/90'}`}>
                         <Icon name={taken ? 'check' : 'medication'} size={16} weight="bold" />

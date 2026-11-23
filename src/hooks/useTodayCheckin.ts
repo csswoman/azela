@@ -87,14 +87,20 @@ export function useTodayCheckin(): TodayCheckinState {
         db.workoutLogs.filter((w) => w.userId === uid && w.date >= since).toArray(),
       ]);
       if (local && !local.synced) {
-        // Pending local edits win over the remote copy.
-        setLog({
+        const localLog: StoredLog = {
           mood: local.mood, energyLevel: local.energyLevel, sleepHours: local.sleepHours, sleepQuality: local.sleepQuality,
           symptoms: local.symptoms ?? [], notes: local.notes,
           cravings: (local.cravings ?? (remote.data?.cravings ?? [])) as CravingKind[],
           cravingIntensity: local.cravingIntensity ?? remote.data?.craving_intensity ?? null,
           motivation: local.motivation ?? remote.data?.motivation ?? null,
-        });
+        };
+        if (remote.data && local.dirtyFields) {
+          const merged = fromRemote(remote.data);
+          for (const field of local.dirtyFields) {
+            if (field in localLog) Object.assign(merged, { [field]: localLog[field as keyof StoredLog] });
+          }
+          setLog(merged);
+        } else setLog(localLog);
         setLogged(true);
       } else if (remote.data) {
         setLog(fromRemote(remote.data));
@@ -134,7 +140,8 @@ export function useTodayCheckin(): TodayCheckinState {
     }
     setLog(next);
     setLogged(true);
-    await saveDailyLogOffline({ userId, date: localDateString(), ...next });
+    const changedFields = Object.keys(patch) as (keyof StoredLog)[];
+    await saveDailyLogOffline({ userId, date: localDateString(), ...next }, changedFields);
     if (navigator.onLine) await syncAll();
     window.dispatchEvent(new Event(TODAY_CHANGED_EVENT));
   }, [log, userId]);

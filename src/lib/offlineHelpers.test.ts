@@ -39,6 +39,31 @@ describe('offline storage', () => {
     expect(await getPendingSyncCount()).toBe(1);
   });
 
+  it('preserves check-in fields when the full diary updates the same local day', async () => {
+    await saveDailyLogOffline(daily({ cravings: ['sweet'], motivation: 2, notes: 'Nota' }));
+    await saveDailyLogOffline(daily({ mood: null, energyLevel: null, sleepHours: null, notes: 'Nota' }));
+    expect(await getLocalDailyLog('u', '2025-01-01')).toMatchObject({
+      mood: null, energyLevel: null, sleepHours: null, cravings: ['sweet'], motivation: 2, notes: 'Nota',
+    });
+  });
+
+  it('merges a check-in patch into unsynced diary edits', async () => {
+    await saveDailyLogOffline(daily({ symptoms: ['Pelvic Pain'], notes: 'Nota reciente' }));
+    await saveDailyLogOffline(daily({ symptoms: ['Sugar Cravings'], notes: null, cravings: ['sweet'] }), ['cravings', 'symptoms']);
+    expect(await getLocalDailyLog('u', '2025-01-01')).toMatchObject({
+      symptoms: ['Pelvic Pain', 'Sugar Cravings'], notes: 'Nota reciente', cravings: ['sweet'],
+    });
+  });
+
+  it('retains all pending field names across consecutive edits', async () => {
+    await saveDailyLogOffline(daily(), ['mood']);
+    const first = await getLocalDailyLog('u', '2025-01-01');
+    await saveDailyLogOffline(daily({ sleepHours: 6 }), ['sleepHours']);
+    const second = await getLocalDailyLog('u', '2025-01-01');
+    expect(second?.dirtyFields).toEqual(['mood', 'sleepHours']);
+    expect(second?.revision).not.toBe(first?.revision);
+  });
+
   it('keeps one habit log per habit and day', async () => {
     const h = { userId: 'u', habitId: 'h1', date: '2025-01-01', value: 3, completed: false };
     await saveHabitLogOffline(h);

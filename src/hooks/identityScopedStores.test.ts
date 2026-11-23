@@ -149,7 +149,7 @@ describe('medication reminders', () => {
   beforeEach(() => {
     shown.length = 0;
     vi.setSystemTime(new Date(2026, 0, 5, 10, 0, 0));
-    vi.stubGlobal('Notification', Object.assign(function (title: string) { shown.push(title); }, { permission: 'granted' }));
+    vi.stubGlobal('Notification', Object.assign(function (_title: string, options: NotificationOptions) { shown.push(options.tag ?? ''); }, { permission: 'granted' }));
     vi.stubGlobal('navigator', { serviceWorker: undefined, language: 'es' });
     vi.stubGlobal('document', { documentElement: { lang: 'es' }, visibilityState: 'visible', addEventListener: () => undefined, removeEventListener: () => undefined });
     fake().state.tables.medications = [
@@ -163,7 +163,7 @@ describe('medication reminders', () => {
     renderHook(() => useMedicationReminders());
     await flush(10);
     await vi.advanceTimersByTimeAsync(31 * 60_000);
-    expect(shown.some((t) => t.includes('MedicinaDeA'))).toBe(true);
+    expect(shown.some((t) => t.includes('med-a'))).toBe(true);
   });
 
   it('A\'s pending timer does not fire after B signs in; B gets B\'s own', async () => {
@@ -173,8 +173,8 @@ describe('medication reminders', () => {
     switchTo('b');
     await flush(10);
     await vi.advanceTimersByTimeAsync(31 * 60_000);
-    expect(shown.some((t) => t.includes('MedicinaDeA'))).toBe(false);
-    expect(shown.some((t) => t.includes('MedicinaDeB'))).toBe(true);
+    expect(shown.some((t) => t.includes('med-a'))).toBe(false);
+    expect(shown.some((t) => t.includes('med-b'))).toBe(true);
   });
 
   it('after sign-out no reminder timer is left', async () => {

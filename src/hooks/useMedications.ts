@@ -189,25 +189,10 @@ export function useMedications() {
     const { data: { session } } = await supabase.auth.getSession();
     const user = session?.user;
     if (!user) return;
-    // Optimistic update so the button responds instantly.
-    const takenAtValue = taken ? new Date().toISOString() : null;
-    setLogs((prev) => {
-      const rest = prev.filter((l) => !(l.medication_id === medicationId && l.date === date && l.scheduled_time === time));
-      return [...rest, { id: 'local', medication_id: medicationId, date, scheduled_time: time, taken, taken_at: takenAtValue }];
+    const { error } = await supabase.rpc('set_medication_taken', {
+      p_medication_id: medicationId, p_date: date, p_time: time, p_taken: taken,
     });
-    const previouslyTaken = !!findLog(logs, medicationId, date, time)?.taken;
-    const med = medications.find((m) => m.id === medicationId);
-    // Keep the pill count in step with what is marked as taken.
-    if (med && med.stock != null && previouslyTaken !== taken) {
-      const delta = (med.units_per_dose ?? 1) * (taken ? -1 : 1);
-      const stock = Math.max(0, Number(med.stock) + delta);
-      setMedications((prev) => prev.map((m) => (m.id === medicationId ? { ...m, stock } : m)));
-      await supabase.from('medications').update({ stock }).eq('id', medicationId);
-    }
-    await supabase.from('medication_logs').upsert(
-      { user_id: user.id, medication_id: medicationId, date, scheduled_time: time, taken, taken_at: takenAtValue },
-      { onConflict: 'medication_id,date,scheduled_time' },
-    );
+    if (error) throw error;
     await load();
   };
 
