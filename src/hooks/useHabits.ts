@@ -100,9 +100,9 @@ export function useHabits() {
 
   const addCustomHabit = async (name: string, goal: number, unit: string) => {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) throw new Error('Authentication required');
 
-    await supabase.from('habits').insert({
+    const { error } = await supabase.from('habits').insert({
       user_id: user.id,
       name,
       type: 'custom',
@@ -110,6 +110,7 @@ export function useHabits() {
       unit,
       active: true,
     });
+    if (error) throw error;
 
     await loadData();
   };
