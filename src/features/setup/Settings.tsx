@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { SettingsSection, FormField, StatusText, type Status } from './components/SettingsComponents';
 import HealthWebhookSettings from './HealthWebhookSettings';
 import PrivacySettings from './PrivacySettings';
+import PartnerSharing from './PartnerSharing';
 import GoalSettings from './GoalSettings';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { SyncNotice } from '@/components/ui/SyncNotice';
@@ -312,6 +313,7 @@ const Settings: React.FC = () => {
                       </fieldset>
                     </form>
                 </SettingsSection>
+                <PartnerSharing es={es} />
                 <div id="settings-privacy" className="scroll-mt-20 lg:scroll-mt-6"><PrivacySettings /></div>
                 </div>
                 </div>
