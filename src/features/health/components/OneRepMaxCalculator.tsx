@@ -391,7 +391,7 @@ export const OneRepMaxCalculator: React.FC<OneRepMaxCalculatorProps> = ({
       {/* ── Primary results ── */}
       <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
         {/* Carga según tu fase actual: the main answer, so it's widest and first on mobile */}
-        <div className="md:col-span-3 md:order-1 bg-phase-soft rounded-2xl border-2 border-phase/40 p-4 sm:p-5 flex flex-col gap-2.5">
+        {currentPhaseKey && <div className="md:col-span-3 md:order-1 bg-phase-soft rounded-2xl border-2 border-phase/40 p-4 sm:p-5 flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-phase flex items-center gap-1.5">
               <span aria-hidden className="material-symbols-outlined text-base">auto_awesome</span>
@@ -434,7 +434,7 @@ export const OneRepMaxCalculator: React.FC<OneRepMaxCalculatorProps> = ({
           <p className="text-xs text-foreground/80 leading-relaxed text-pretty">
             {isEn ? (PHASE_GUIDANCE_EN[phaseKeyNormalized] || phaseRec.guidance) : phaseRec.guidance} {isEn ? 'Rounded to gym plates.' : 'Redondeado a discos reales.'}
           </p>
-        </div>
+        </div>}
 
         {/* 1RM Estimado */}
         <div className="md:col-span-2 md:order-2 bg-secondary/60 rounded-2xl border border-border p-4 sm:p-5 flex flex-col gap-2">
@@ -490,7 +490,7 @@ export const OneRepMaxCalculator: React.FC<OneRepMaxCalculatorProps> = ({
               <div
                 key={goal.key}
                 className={`rounded-2xl border p-4 flex flex-col gap-2 transition-colors ${
-                  target.percentage === phaseRec.percentage
+                  currentPhaseKey && target.percentage === phaseRec.percentage
                     ? 'bg-phase-soft border-phase/50'
                     : 'bg-card border-border hover:border-primary/40'
                 }`}

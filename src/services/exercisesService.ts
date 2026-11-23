@@ -258,7 +258,7 @@ export const listEquipment = (): string[] =>
     Array.from(new Set(all.map((ex) => ex.equipment))).sort();
 
 export interface ExerciseQuery {
-    bodyPart?: string;
+    bodyPart?: string | string[];
     equipment?: string;
     text?: string;
     offset?: number;
@@ -277,7 +277,13 @@ export const queryExercises = ({
 }: ExerciseQuery): { items: Exercise[]; total: number } => {
     const q = text?.trim().toLowerCase();
     const matches = all.filter((ex) => {
-        if (bodyPart && ex.bodyPart !== bodyPart) return false;
+        if (bodyPart) {
+            if (Array.isArray(bodyPart)) {
+                if (!bodyPart.includes(ex.bodyPart)) return false;
+            } else if (ex.bodyPart !== bodyPart) {
+                return false;
+            }
+        }
         if (equipment && ex.equipment !== equipment) return false;
         if (!q) return true;
         const nameEs = exerciseDisplayName(ex, 'es').toLowerCase();

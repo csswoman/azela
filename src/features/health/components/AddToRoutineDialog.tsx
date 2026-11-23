@@ -86,7 +86,7 @@ const AddToRoutineDialog: React.FC<Props> = ({ request, routines, phaseKey, onCl
       name: trimmed.slice(0, 80),
       description: `${count} ${count === 1 ? (isEn ? 'exercise' : 'ejercicio') : (isEn ? 'exercises' : 'ejercicios')}.`,
       exercises: request.exercises,
-      phase: phaseKey,
+      phase: phaseKey || null,
       weekday: null,
       muscle_groups: Array.from(new Set(request.exercises.map((x) => x.bodyPart).filter(Boolean))),
     }]);

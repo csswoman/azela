@@ -16,6 +16,8 @@ export interface PlanExercise {
   /** Time-based work (cardio, mobility) is logged in minutes instead of sets. */
   timed?: boolean;
   minutes?: number | null;
+  /** Pre-filled sets when editing an existing workout log. */
+  initialSets?: { reps: string; weight: string }[];
 }
 
 export interface SessionPlan {
@@ -27,6 +29,11 @@ export interface SessionPlan {
   minutes: number | null;
   /** YYYY-MM-DD, today when omitted. */
   date?: string;
+  /** When editing a previously recorded session. */
+  isEdit?: boolean;
+  editIds?: string[];
+  initialFeeling?: number;
+  initialNote?: string;
 }
 
 interface SetRow { reps: string; weight: string }
@@ -51,6 +58,18 @@ const toNum = (v: string): number | null => {
 let keySeq = 0;
 function buildRow(ex: PlanExercise, logs: JournalLog[], done: boolean): Row {
   const last = lastSetsFor(logs, ex.name);
+  if (ex.initialSets && ex.initialSets.length > 0) {
+    return {
+      key: `row-${++keySeq}`,
+      name: ex.name,
+      target: ex.sets && ex.reps ? `${ex.sets} × ${ex.reps}` : null,
+      timed: !!ex.timed,
+      minutes: ex.minutes ? String(ex.minutes) : '',
+      sets: ex.initialSets,
+      done: true,
+      last,
+    };
+  }
   const count = Math.max(1, Math.min(10, ex.sets ?? last?.length ?? 3));
   const repsNum = ex.reps && /^\d+$/.test(ex.reps.trim()) ? ex.reps.trim() : '';
   // Prefill with what she lifted last time; otherwise with the routine's prescription.
@@ -95,8 +114,8 @@ const SessionLogger: React.FC<Props> = ({ plan, phaseKey, logs, today, saving, o
   // Exercises of a routine or program start unticked: she marks what she actually did.
   const [rows, setRows] = useState<Row[]>(() => plan.exercises.map((ex) => buildRow(ex, logs, isFree)));
   const [minutes, setMinutes] = useState(plan.minutes ? String(plan.minutes) : '');
-  const [feeling, setFeeling] = useState(0);
-  const [note, setNote] = useState('');
+  const [feeling, setFeeling] = useState(plan.initialFeeling ?? 0);
+  const [note, setNote] = useState(plan.initialNote ?? '');
   const [date, setDate] = useState(plan.date ?? today);
   const [error, setError] = useState<string | null>(null);
   const ids = useId();
@@ -125,7 +144,7 @@ const SessionLogger: React.FC<Props> = ({ plan, phaseKey, logs, today, saving, o
 
     const ref = plan.refName ?? plan.title;
     const sessionId = crypto.randomUUID();
-    const base = { feeling, phase: phaseKey, date, source: plan.source, refId: plan.refId, refName: plan.refName } as const;
+    const base = { feeling, phase: phaseKey || null, date, source: plan.source, refId: plan.refId, refName: plan.refName } as const;
     const exerciseInput = (r: Row): WorkoutLogInput => {
       if (r.timed) {
         const m = Math.round(toNum(r.minutes) ?? 0);
@@ -177,6 +196,15 @@ const SessionLogger: React.FC<Props> = ({ plan, phaseKey, logs, today, saving, o
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" aria-labelledby={`${ids}-title`}>
+      {plan.isEdit && (
+        <div className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-primary/10 border border-primary/20 text-sm">
+          <div className="flex items-center gap-2 text-foreground font-semibold">
+            <span aria-hidden className="material-symbols-outlined text-primary text-lg">edit</span>
+            <span>{isEn ? `Editing workout from ${plan.date}` : `Editando entrenamiento del ${plan.date?.split('-').reverse().join('/')}`}</span>
+          </div>
+          <span className="text-xs text-muted-foreground">{isEn ? 'Saves back into history' : 'Actualizará este registro en tu historial'}</span>
+        </div>
+      )}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="inline-flex items-center gap-1 text-xs font-bold text-primary">
@@ -316,16 +344,18 @@ const SessionLogger: React.FC<Props> = ({ plan, phaseKey, logs, today, saving, o
 
       {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
 
-      <div className="flex flex-col-reverse sm:flex-row gap-2">
-        <button type="button" onClick={onCancel} className="min-h-12 px-5 rounded-xl border border-border bg-card text-sm font-semibold hover:border-primary/50 cursor-pointer">
+      <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-2">
+        <button type="button" onClick={onCancel} className="min-h-12 px-6 rounded-full border border-border bg-card text-sm font-semibold hover:border-primary/50 cursor-pointer">
           {isEn ? 'Cancel' : 'Cancelar'}
         </button>
-        <button type="submit" disabled={saving} className="flex-1 min-h-12 px-5 rounded-xl bg-primary text-primary-foreground text-sm font-bold shadow-sm hover:bg-primary/90 disabled:opacity-60 cursor-pointer">
+        <button type="submit" disabled={saving} className="flex-1 min-h-12 px-6 rounded-full bg-primary text-primary-foreground text-sm font-bold shadow-sm hover:bg-primary/90 disabled:opacity-60 cursor-pointer">
           {saving
             ? (isEn ? 'Saving…' : 'Guardando…')
-            : doneCount > 0
-              ? (isEn ? `Save workout · ${doneCount} ${doneCount === 1 ? 'exercise' : 'exercises'}` : `Guardar entrenamiento · ${doneCount} ${doneCount === 1 ? 'ejercicio' : 'ejercicios'}`)
-              : (isEn ? 'Save workout' : 'Guardar entrenamiento')}
+            : plan.isEdit
+              ? (isEn ? 'Save changes' : 'Guardar cambios')
+              : doneCount > 0
+                ? (isEn ? `Save workout · ${doneCount} ${doneCount === 1 ? 'exercise' : 'exercises'}` : `Guardar entrenamiento · ${doneCount} ${doneCount === 1 ? 'ejercicio' : 'ejercicios'}`)
+                : (isEn ? 'Save workout' : 'Guardar entrenamiento')}
         </button>
       </div>
     </form>

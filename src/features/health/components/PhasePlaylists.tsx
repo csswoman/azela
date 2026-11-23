@@ -144,14 +144,21 @@ const PhasePlaylists: React.FC<Props> = ({ videos, currentPhaseKey, onPlay }) =>
                   <button
                     type="button"
                     aria-expanded={expanded === phase}
-                    onClick={() => { setExpanded(expanded === phase ? null : phase); setGridShown(GRID_PAGE); }}
+                    onClick={() => {
+                      if (collapsed) {
+                        setOpened(phase);
+                      } else {
+                        setExpanded(expanded === phase ? null : phase);
+                        setGridShown(GRID_PAGE);
+                      }
+                    }}
                     className="min-h-9 px-3 rounded-lg text-sm font-semibold text-primary hover:bg-primary/10 cursor-pointer"
                   >
-                    {collapsed ? (
-              <button type="button" onClick={() => setOpened(phase)} className="min-h-9 text-sm font-semibold text-primary cursor-pointer">
-                {isEn ? 'Show videos' : 'Ver videos'}
-              </button>
-            ) : expanded === phase ? (isEn ? 'Show less' : 'Ver menos') : (isEn ? 'View all' : 'Ver todos')}
+                    {collapsed
+                      ? (isEn ? 'Show videos' : 'Ver videos')
+                      : expanded === phase
+                        ? (isEn ? 'Show less' : 'Ver menos')
+                        : (isEn ? 'View all' : 'Ver todos')}
                   </button>
                 )}
               </span>

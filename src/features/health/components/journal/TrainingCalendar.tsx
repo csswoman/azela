@@ -26,7 +26,7 @@ function level(t: DayTotal | undefined): 0 | 1 | 2 | 3 {
   if (t.minutes >= 30) return 2;
   return 1;
 }
-const LEVEL_CLASS = ['', 'bg-primary/20 text-foreground', 'bg-primary/50 text-foreground', 'bg-primary text-primary-foreground'];
+const LEVEL_CLASS = ['', 'bg-primary/15 text-foreground font-medium', 'bg-primary/30 text-foreground font-semibold', 'bg-primary/80 text-primary-foreground font-bold shadow-xs'];
 
 /** Month view of the journal: which days she trained, how much, and what was planned. */
 const TrainingCalendar: React.FC<Props> = ({ totals, planned, today, selected, onSelect, onMonthChange }) => {
@@ -63,29 +63,38 @@ const TrainingCalendar: React.FC<Props> = ({ totals, planned, today, selected, o
     <section aria-labelledby="journal-calendar-title" className="bg-card rounded-2xl border border-border p-4 sm:p-5 shadow-sm flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h3 id="journal-calendar-title" className="text-base font-bold text-foreground first-letter:uppercase">{monthName}</h3>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           {!isCurrentMonth && (
-            <button type="button" onClick={goToday} className="min-h-10 px-3 rounded-xl text-sm font-semibold text-primary hover:bg-secondary cursor-pointer">Hoy</button>
+            <button type="button" onClick={goToday} className="min-h-9 px-3.5 rounded-full text-xs font-semibold text-primary hover:bg-secondary cursor-pointer">Hoy</button>
           )}
-          <button type="button" onClick={() => move(-1)} aria-label="Mes anterior" className="size-10 rounded-xl border border-border flex items-center justify-center hover:border-primary/50 cursor-pointer">
-            <span aria-hidden className="material-symbols-outlined">chevron_left</span>
+          <button type="button" onClick={() => move(-1)} aria-label="Mes anterior" className="size-9 rounded-full border border-border flex items-center justify-center hover:border-primary/50 cursor-pointer">
+            <span aria-hidden className="material-symbols-outlined text-lg">chevron_left</span>
           </button>
-          <button type="button" onClick={() => move(1)} disabled={isCurrentMonth} aria-label="Mes siguiente" className="size-10 rounded-xl border border-border flex items-center justify-center hover:border-primary/50 disabled:opacity-40 cursor-pointer">
-            <span aria-hidden className="material-symbols-outlined">chevron_right</span>
+          <button type="button" onClick={() => move(1)} disabled={isCurrentMonth} aria-label="Mes siguiente" className="size-9 rounded-full border border-border flex items-center justify-center hover:border-primary/50 disabled:opacity-40 cursor-pointer">
+            <span aria-hidden className="material-symbols-outlined text-lg">chevron_right</span>
           </button>
         </div>
       </div>
 
-      <p className="text-sm text-muted-foreground tabular-nums">
-        <span className="font-bold text-foreground">{summary.days}</span> {summary.days === 1 ? 'día entrenado' : 'días entrenados'}
-        {' · '}<span className="font-bold text-foreground">{summary.minutes}</span> min
-        {' · '}<span className="font-bold text-foreground">{summary.strength}</span> de fuerza
-      </p>
+      <div className="flex items-center gap-1.5 flex-wrap text-xs tabular-nums">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-foreground bg-secondary/60 px-2.5 py-1 rounded-full border border-border/40">
+          <span aria-hidden className="size-2 rounded-full bg-primary shrink-0" />
+          {summary.days} {summary.days === 1 ? 'día entrenado' : 'días entrenados'}
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-semibold text-foreground bg-secondary/60 px-2.5 py-1 rounded-full border border-border/40">
+          <span aria-hidden className="material-symbols-outlined text-xs text-primary shrink-0">timer</span>
+          {summary.minutes} min
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-semibold text-foreground bg-secondary/60 px-2.5 py-1 rounded-full border border-border/40">
+          <span aria-hidden className="size-2 rounded-full bg-leaf shrink-0" />
+          {summary.strength} fuerza
+        </span>
+      </div>
 
       <div role="grid" aria-labelledby="journal-calendar-title" className="flex flex-col gap-1">
-        <div role="row" className="grid grid-cols-7 gap-1">
+        <div role="row" className="grid grid-cols-7 gap-1 py-1 px-0.5 rounded-lg bg-secondary/30 mb-0.5">
           {WEEK_ES.map((d, i) => (
-            <span key={d} role="columnheader" aria-label={WEEK_LONG_ES[i]} className="text-center text-xs font-bold text-muted-foreground py-1">{d}</span>
+            <span key={d} role="columnheader" aria-label={WEEK_LONG_ES[i]} className="text-center text-[11px] font-bold text-muted-foreground">{d}</span>
           ))}
         </div>
         {grid.map((week, wi) => (
@@ -110,11 +119,11 @@ const TrainingCalendar: React.FC<Props> = ({ totals, planned, today, selected, o
                     disabled={!cell.inMonth || future}
                     onClick={() => onSelect(isSel ? null : cell.date)}
                     aria-label={parts.join(', ')}
-                    className={`relative w-full aspect-square min-h-10 rounded-xl text-sm font-semibold tabular-nums flex items-center justify-center transition-all cursor-pointer disabled:cursor-default
+                    className={`relative w-full aspect-square min-h-9 sm:min-h-10 rounded-xl text-xs sm:text-sm font-semibold tabular-nums flex items-center justify-center transition-all cursor-pointer disabled:cursor-default
                       ${!cell.inMonth ? 'opacity-0 pointer-events-none' : ''}
                       ${lvl ? LEVEL_CLASS[lvl] : future ? 'text-muted-foreground/60' : 'text-muted-foreground hover:bg-secondary'}
                       ${plan && !t ? 'border-2 border-dashed border-primary/50' : ''}
-                      ${isToday ? 'ring-2 ring-foreground ring-offset-1 ring-offset-card' : ''}
+                      ${isToday ? 'ring-2 ring-primary ring-offset-2 ring-offset-card font-bold' : ''}
                       ${isSel ? 'outline outline-2 outline-offset-2 outline-primary' : ''}`}
                   >
                     {dayNum}
@@ -129,13 +138,15 @@ const TrainingCalendar: React.FC<Props> = ({ totals, planned, today, selected, o
         ))}
       </div>
 
-      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground" aria-label="Leyenda">
-        <li className="flex items-center gap-1.5"><span aria-hidden className="size-3 rounded bg-primary/20" />Menos de 30 min</li>
-        <li className="flex items-center gap-1.5"><span aria-hidden className="size-3 rounded bg-primary/50" />30–59 min</li>
-        <li className="flex items-center gap-1.5"><span aria-hidden className="size-3 rounded bg-primary" />60 min o más</li>
-        <li className="flex items-center gap-1.5"><span aria-hidden className="size-1.5 rounded-full bg-leaf" />Fuerza</li>
-        <li className="flex items-center gap-1.5"><span aria-hidden className="size-3 rounded border-2 border-dashed border-primary/50" />Planificado</li>
-      </ul>
+      <div className="pt-2 border-t border-border/50">
+        <ul className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-muted-foreground" aria-label="Leyenda">
+          <li className="flex items-center gap-1"><span aria-hidden className="size-2.5 rounded-xs bg-primary/15" />&lt;30m</li>
+          <li className="flex items-center gap-1"><span aria-hidden className="size-2.5 rounded-xs bg-primary/30" />30–59m</li>
+          <li className="flex items-center gap-1"><span aria-hidden className="size-2.5 rounded-xs bg-primary/80" />60m+</li>
+          <li className="flex items-center gap-1"><span aria-hidden className="size-2 rounded-full bg-leaf" />Fuerza</li>
+          <li className="flex items-center gap-1"><span aria-hidden className="size-2.5 rounded-xs border border-dashed border-primary/60" />Plan</li>
+        </ul>
+      </div>
     </section>
   );
 };

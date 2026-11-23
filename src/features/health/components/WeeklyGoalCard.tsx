@@ -28,21 +28,23 @@ const Bar: React.FC<{ label: string; value: string; pct: number; done: boolean }
 
 function tip(week: WeeklyActivity, es: boolean): string {
   if (es) {
-    if (week.strengthDaysConsecutive) return 'Deja al menos un día de descanso entre tus sesiones de fuerza para recuperar bien.';
+    if (week.strengthDaysConsecutive) return 'El descanso es parte del entrenamiento: deja al menos un día entre sesiones de fuerza para que el tejido muscular repare y regenere.';
     if (!week.strengthGoalMet) {
-      const left = STRENGTH_DAYS_GOAL - week.strengthDays;
-      return `Te ${left === 1 ? 'falta 1 día' : `faltan ${left} días`} de fuerza esta semana. Vale con peso corporal, bandas o pesas.`;
+      return `Llevas ${week.strengthDays} de ${STRENGTH_DAYS_GOAL} días de fuerza esta semana. A tu propio ritmo: peso corporal, bandas o mancuernas suman por igual.`;
     }
-    if (!week.minutesGoalMet) return `Te faltan ${WEEKLY_MINUTES_GOAL - week.minutes} min. Una caminata rápida de 30 minutos cuenta.`;
-    return 'Meta de la semana cumplida. Si buscas más beneficio metabólico, el siguiente escalón son 250 min.';
+    if (!week.minutesGoalMet) {
+      return `Llevas ${week.minutes} de ${WEEKLY_MINUTES_GOAL} min activos. Caminar al aire libre, yoga o movilidad suave también cuidan tu salud hormonal.`;
+    }
+    return '¡Ritmo semanal alcanzado! Escucha a tu cuerpo: mantén o descansa según tu fase.';
   } else {
-    if (week.strengthDaysConsecutive) return 'Leave at least one rest day between your strength sessions to recover well.';
+    if (week.strengthDaysConsecutive) return 'Rest is part of training: leave at least one day between strength sessions so muscles recover and adapt.';
     if (!week.strengthGoalMet) {
-      const left = STRENGTH_DAYS_GOAL - week.strengthDays;
-      return `You need ${left === 1 ? '1 more day' : `${left} more days`} of strength this week. Bodyweight, bands, or weights all count.`;
+      return `You have completed ${week.strengthDays} of ${STRENGTH_DAYS_GOAL} strength days this week. At your pace: bodyweight, bands, or weights all nurture your strength.`;
     }
-    if (!week.minutesGoalMet) return `You need ${WEEKLY_MINUTES_GOAL - week.minutes} more minutes. A 30-minute brisk walk counts.`;
-    return 'Weekly goal achieved! If you seek more metabolic benefits, the next tier is 250 min.';
+    if (!week.minutesGoalMet) {
+      return `You have ${week.minutes} of ${WEEKLY_MINUTES_GOAL} active minutes so far. Brisk walks, gentle mobility, or dancing all count toward hormonal balance.`;
+    }
+    return 'Weekly rhythm accomplished! Honor your energy: continue or rest according to your phase.';
   }
 }
 
@@ -59,7 +61,7 @@ const WeeklyGoalCardInner: React.FC<Props & { es: boolean }> = ({ week, loading,
   loading ? (
     <div className="h-14 rounded-xl bg-secondary/50 animate-pulse" />
   ) : (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-1.5">
       <Bar
         label={es ? 'Minutos esta semana' : 'Minutes this week'}
         value={`${week.minutes} / ${WEEKLY_MINUTES_GOAL}`}
@@ -75,12 +77,20 @@ const WeeklyGoalCardInner: React.FC<Props & { es: boolean }> = ({ week, loading,
     </div>
   )
 ) : (
-  <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-sm flex flex-col gap-4">
-    <div className="flex items-start justify-between gap-3">
-      <div>
-        <h2 className="text-lg font-bold text-foreground">
-          {pmos ? (es ? 'Meta semanal para PMOS' : 'Weekly PMOS activity goal') : (es ? 'Meta semanal de actividad' : 'Weekly activity goal')}
-        </h2>
+  <div className="bg-card rounded-2xl border border-border p-4 sm:p-5 shadow-sm flex flex-col gap-3.5">
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+          <span className="material-symbols-outlined text-lg">trending_up</span>
+        </span>
+        <div>
+          <h2 className="text-base font-bold text-foreground">
+            {pmos ? (es ? 'Meta semanal para PMOS' : 'Weekly PMOS activity goal') : (es ? 'Meta semanal de actividad' : 'Weekly activity goal')}
+          </h2>
+          <p className="text-[11px] text-muted-foreground">
+            {es ? '150 min activos + 2 días de fuerza' : '150 active min + 2 strength days'}
+          </p>
+        </div>
       </div>
       {onLog && (
         <button type="button" onClick={onLog} className="text-xs font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer shrink-0">
@@ -91,41 +101,70 @@ const WeeklyGoalCardInner: React.FC<Props & { es: boolean }> = ({ week, loading,
     </div>
 
     {loading ? (
-      <div className="h-16 rounded-xl bg-secondary/50 animate-pulse" />
+      <div className="h-24 rounded-xl bg-secondary/50 animate-pulse" />
     ) : (
       <>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Bar
-            label={es ? 'Minutos activos' : 'Active minutes'}
-            value={`${week.minutes} / ${WEEKLY_MINUTES_GOAL} min`}
-            pct={Math.min(100, (week.minutes / WEEKLY_MINUTES_GOAL) * 100)}
-            done={week.minutesGoalMet}
-          />
-          <Bar
-            label={es ? 'Días de fuerza' : 'Strength days'}
-            value={`${week.strengthDays} / ${STRENGTH_DAYS_GOAL}`}
-            pct={Math.min(100, (week.strengthDays / STRENGTH_DAYS_GOAL) * 100)}
-            done={week.strengthGoalMet}
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Tile 1: Minutos activos */}
+          <div className="rounded-xl border border-border/80 bg-background/50 p-3.5 flex flex-col justify-between gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <span aria-hidden className="material-symbols-outlined text-sm text-primary">timer</span>
+                {es ? 'Minutos activos' : 'Active minutes'}
+              </span>
+              <span className="text-sm font-bold text-foreground tabular-nums">
+                {week.minutes} <span className="text-xs font-normal text-muted-foreground">/ {WEEKLY_MINUTES_GOAL} min</span>
+              </span>
+            </div>
+            <div className="h-2 w-full bg-secondary/80 rounded-full overflow-hidden" role="progressbar" aria-valuenow={Math.round((week.minutes / WEEKLY_MINUTES_GOAL) * 100)} aria-valuemin={0} aria-valuemax={100}>
+              <div
+                className={`h-full rounded-full transition-all ${week.minutesGoalMet ? 'bg-leaf' : 'bg-primary'}`}
+                style={{ width: `${Math.min(100, (week.minutes / WEEKLY_MINUTES_GOAL) * 100)}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Tile 2: Días de fuerza */}
+          <div className="rounded-xl border border-border/80 bg-background/50 p-3.5 flex flex-col justify-between gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <span aria-hidden className="material-symbols-outlined text-sm text-leaf">fitness_center</span>
+                {es ? 'Días de fuerza' : 'Strength days'}
+              </span>
+              <span className="text-sm font-bold text-foreground tabular-nums">
+                {week.strengthDays} <span className="text-xs font-normal text-muted-foreground">/ {STRENGTH_DAYS_GOAL} días</span>
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 h-2">
+              <div className={`h-full rounded-full transition-colors ${week.strengthDays >= 1 ? 'bg-leaf' : 'bg-secondary/80'}`} />
+              <div className={`h-full rounded-full transition-colors ${week.strengthDays >= 2 ? 'bg-leaf' : 'bg-secondary/80'}`} />
+            </div>
+          </div>
         </div>
-        <p className="text-sm text-foreground">{tip(week, es)}</p>
+
+        {/* Friendly guidance insight */}
+        <div className="flex items-center gap-2.5 p-3 rounded-xl bg-secondary/40 border border-border/60 text-xs text-foreground">
+          <span aria-hidden className="material-symbols-outlined text-base text-leaf shrink-0">spa</span>
+          <p className="leading-snug">{tip(week, es)}</p>
+        </div>
       </>
     )}
 
-    <p className="text-xs text-muted-foreground leading-relaxed">
-      {es ? (
-        <>
-          {pmos ? 'Meta de la guía internacional de SOP/PMOS (2023)' : 'Meta de la Organización Mundial de la Salud (2020)'}: 150 min a la semana de actividad moderada, o 75 min intensos, más fuerza 2 días no
-          consecutivos. Ningún tipo de ejercicio es claramente mejor que otro: el que mantienes es el que funciona. Se calcula con tu diario de
-          entrenamiento, de lunes a domingo.
-        </>
-      ) : (
-        <>
-          {pmos ? '2023 International PCOS/PMOS guideline target' : 'World Health Organization (2020) target'}: 150 min/week of moderate activity or 75 min vigorous, plus strength on 2 non-consecutive
-          days. No single workout style is clearly superior: consistency is what works. Calculated with your workout journal, Monday to Sunday.
-        </>
-      )}
-    </p>
+    {/* Clinical footnote */}
+    <div className="pt-2 border-t border-border/50 flex items-start gap-2 text-[11px] text-muted-foreground leading-relaxed">
+      <span aria-hidden className="material-symbols-outlined text-sm text-primary shrink-0 mt-0.5">verified</span>
+      <p>
+        {es ? (
+          <>
+            {pmos ? 'Guía internacional SOP/PMOS (2023)' : 'Pauta OMS (2020)'}: 150 min/sem de actividad moderada o 75 min intensos, más fuerza 2 días no consecutivos. Ningún tipo de ejercicio es superior: la constancia es lo que funciona.
+          </>
+        ) : (
+          <>
+            {pmos ? '2023 International PCOS/PMOS guideline' : 'WHO 2020 target'}: 150 min/week moderate or 75 min vigorous, plus strength on 2 non-consecutive days. Consistency is what works.
+          </>
+        )}
+      </p>
+    </div>
   </div>
 );
 

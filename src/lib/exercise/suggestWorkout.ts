@@ -115,7 +115,7 @@ export function suggestWorkouts(input: SuggestInput, max = 3): Suggestion[] {
 
   // 4. Strength days missing this week (never two days in a row).
   if (needsStrength && !gentle) {
-    const reason = `Te ${strengthLeft === 1 ? 'falta 1 día' : `faltan ${strengthLeft} días`} de fuerza esta semana.`;
+    const reason = strengthLeft === 1 ? 'Ideal para completar tu día de fuerza de la semana.' : 'Ideal para avanzar en tus días de fuerza de la semana.';
     const candidates = routines
       .filter((r) => r.exerciseCount > 0 && r.id !== today?.id)
       .sort((a, b) => (input.lastDoneByRoutine[a.id] ?? '').localeCompare(input.lastDoneByRoutine[b.id] ?? ''));
@@ -129,7 +129,7 @@ export function suggestWorkouts(input: SuggestInput, max = 3): Suggestion[] {
 
   // 5. Minutes missing this week.
   if (minutesLeft > 0) {
-    const reason = `Te faltan ${minutesLeft} min para la meta de la semana.`;
+    const reason = 'Suma minutos activos hacia tu ritmo semanal.';
     if (effort === 'strong') push(programDay(programs, CARDIO_PROGRAMS, 'cardio-program', reason, 'favorite'));
     push({ key: 'free:brisk', kind: 'free', exercise: 'Caminata rápida', minutes: 30, title: 'Caminata rápida · 30 min', reason, icon: 'directions_walk' });
   }
