@@ -1,8 +1,12 @@
 'use client';
 
+import { useTodayCheckin } from '@/hooks/useTodayCheckin';
+import { DailyNutritionTip } from './components/DailyNutritionTip';
+import { listPantry } from '@/services/plannerService';
+
 import { useAppStore } from '@/stores/appStore';
 import { readNutritionLocal, writeNutritionLocal } from './nutritionLocal';
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useRecipes, EMPTY_RECIPE_FILTERS, type RecipeSortOption } from '@/hooks/useRecipes';
 import { useNutritionAI } from '@/hooks/useNutritionAI';
 import { useMealAnalyses, makeThumbnail } from '@/hooks/useMealAnalyses';
@@ -21,6 +25,7 @@ import { RecipeDetailModal } from './components/RecipeDetailModal';
 import { RecipeForm } from './components/RecipeForm';
 import { PlateBuilder } from './components/PlateBuilder';
 import { MealAnalysisResult } from './components/MealAnalysisResult';
+import { BarcodeScannerModal } from './components/BarcodeScannerModal';
 import { MacroWaterCalculator } from './components/MacroWaterCalculator';
 import { FoodPreferencesPanel } from './components/FoodPreferencesPanel';
 import { SyncNotice } from '@/components/ui/SyncNotice';
@@ -66,14 +71,22 @@ const WhyNote: React.FC<{ icon: string; title: string; children: React.ReactNode
     </div>
   </div>
 );
+function NutritionTodayTip({ lang }: { lang: 'es' | 'en' }) {
+  const checkin = useTodayCheckin();
+  return <DailyNutritionTip checkin={checkin} lang={lang} />;
+}
+
 const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const foodPrefs = useFoodPreferences();
   const library = useRecipes(foodPrefs.prefs);
   const { hideNumbers } = useDisplayPrefs();
   const showPmos = usePmosToolsVisible();
-  const { analysis, analyzePlate } = useNutritionAI(hideNumbers, showPmos);
+  const { analysis, analyzePlate, analyzeBarcode, analyzeText } = useNutritionAI(hideNumbers, showPmos);
   const savedAnalyses = useMealAnalyses();
   const [analysisSaved, setAnalysisSaved] = useState<boolean | null>(null);
+  const [analysisMode, setAnalysisMode] = useState<'photo' | 'barcode' | 'text'>('photo');
+  const [mealDescription, setMealDescription] = useState('');
+  const [isBarcodeOpen, setIsBarcodeOpen] = useState(false);
   const { cycleInfo } = useCycleInfo();
   const answers = useOnboardingAnswers();
   const phaseReliable = !!cycleInfo && !cycleInfo.paused && !phaseIsUnreliable({ ...cycleInfo, hormonal: usesHormonalContraception(answers) });
@@ -96,7 +109,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('tab');
     // ?tab=generate is the old AI tab: it now opens the generator modal over the recipes.
-    if (requested === 'generate') { setActiveTab('recipes'); setShowGenerator(true); }
+    if (requested === 'generate' || requested === 'pantry') { setActiveTab('recipes'); setShowGenerator(true); }
     else if (requested && ['plate', 'calculator', 'progress', 'tastes', 'recipes', 'analyze'].includes(requested)) setActiveTab(requested as ActiveTab);
   }, []);
   // Guests land on the recipe catalog, the part of this page they can fully use.
@@ -230,6 +243,35 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
 
   // Generate tab state
   const [ingredients, setIngredients] = useState<string[]>([]);
+  const [pantry, setPantry] = useState<string[] | null>(null);
+  const [pantryError, setPantryError] = useState(false);
+
+  useEffect(() => {
+    if (!showGenerator || isGuest || !userId) return;
+    let active = true;
+    setPantry(null);
+    setPantryError(false);
+    listPantry().then((items) => {
+      if (active) setPantry(items.map((item) => item.name));
+    }).catch(() => { if (active) setPantryError(true); });
+    return () => { active = false; };
+  }, [showGenerator, isGuest, userId]);
+
+  const loadPantry = useCallback((items: string[]) => {
+    setIngredients((current) => {
+      const unique = new Map(current.map((name) => [name.toLowerCase(), name]));
+      for (const name of items) if (!unique.has(name.toLowerCase())) unique.set(name.toLowerCase(), name);
+      return [...unique.values()];
+    });
+  }, []);
+
+  const pantryAutoload = useRef(false);
+  useEffect(() => {
+    if (!showGenerator || !pantry || pantryAutoload.current) return;
+    if (new URLSearchParams(window.location.search).get('tab') !== 'pantry') return;
+    pantryAutoload.current = true;
+    loadPantry(pantry);
+  }, [showGenerator, pantry, loadPantry]);
   const [ingredientInput, setIngredientInput] = useState('');
   const [dietaryPrefs, setDietaryPrefs] = useState<string[]>([]);
 
@@ -301,6 +343,22 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     setAnalysisSaved(await savedAnalyses.save({ thumbnail, ...outcome }));
   };
 
+  const handleTextAnalyze = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!mealDescription.trim() || analysis.loading) return;
+    setAnalysisSaved(null);
+    const outcome = await analyzeText(mealDescription.trim(), language);
+    if (!outcome || isGuest || !savedAnalyses.available) return;
+    setAnalysisSaved(await savedAnalyses.save({ thumbnail: null, ...outcome }));
+  };
+
+  const handleBarcodeDetected = async (code: string) => {
+    setAnalysisSaved(null);
+    const outcome = await analyzeBarcode(code, language);
+    if (!outcome || isGuest || !savedAnalyses.available) return;
+    setAnalysisSaved(await savedAnalyses.save({ thumbnail: null, ...outcome }));
+  };
+
   const addIngredient = (value = ingredientInput) => {
     const trimmed = value.trim();
     if (trimmed && !ingredients.includes(trimmed)) {
@@ -337,7 +395,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     setGeneration({ loading: true, error: null, result: null });
     try {
       const result = await generateRecipes({
-        ingredients: ingredients.length > 0 ? ingredients : entriesToNames(likes, language).slice(0, 20),
+        ingredients: ingredients.length > 0 ? ingredients.slice(0, 20) : entriesToNames(likes, language).slice(0, 20),
         phase: phaseReliable ? phase : '',
         dietary: dietaryPrefs,
         language,
@@ -443,6 +501,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
         {shownTab === 'plate' && (
           <section role="tabpanel" id="nutrition-panel-plate" aria-labelledby="nutrition-tab-plate" tabIndex={0} className="w-full flex flex-col gap-4 sm:gap-6">
             {/* With numbers hidden there are no targets, so only the meal split is shown. */}
+            {!isGuest && <NutritionTodayTip lang={language} />}
             {hideNumbers ? mealPlanCard : (
               <>
                 <MacroWaterCalculator
@@ -898,7 +957,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
             )}
 
             {library.error && (
-              <div className="p-4 bg-destructive/10 text-destructive rounded-xl border border-destructive/20 text-sm">{library.error}</div>
+              <div role="alert" className="p-4 bg-destructive/10 text-destructive rounded-xl border border-destructive/20 text-sm">{library.error}</div>
             )}
 
             {library.loading ? (
@@ -906,10 +965,11 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
             ) : library.filtered.length > 0 ? (
               <>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                {pagedRecipes.map((r) => (
+                  {pagedRecipes.map((r, index) => (
                   <RecipeCard
                     key={r.id}
                     recipe={r}
+                      eagerImage={index < 3}
                     onToggleFavorite={isGuest ? undefined : library.toggleFavorite}
                     onOpen={(rec) => setOpenRecipeId(rec.id)}
                   />
@@ -960,11 +1020,55 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                   <span className="material-symbols-outlined text-primary text-2xl">photo_camera</span>
                 </div>
                 <div>
-                  <h3 className="text-foreground text-lg sm:text-xl font-semibold text-balance">{isEs ? 'Analiza tu plato' : 'Analyze your plate'}</h3>
-                  <p className="text-muted-foreground text-sm">{isEs ? 'Sube una foto de tu comida para obtener un análisis nutricional con IA' : 'Upload a photo of your meal for AI-powered nutritional analysis'}</p>
+                  <h3 className="text-foreground text-lg sm:text-xl font-semibold text-balance">{isEs ? 'Analiza tu plato o producto' : 'Analyze your meal or product'}</h3>
+                  <p className="text-muted-foreground text-sm">{isEs ? 'Elige cómo quieres registrar tu comida.' : 'Choose how you want to log your meal.'}</p>
                 </div>
               </div>
 
+              <fieldset disabled={analysis.loading} className="flex flex-wrap gap-2">
+                <legend className="sr-only">{isEs ? 'Modo de registro' : 'Logging mode'}</legend>
+                {([
+                  ['photo', 'photo_camera', isEs ? 'Foto' : 'Photo'],
+                  ['barcode', 'barcode_scanner', isEs ? 'Código de barras' : 'Barcode'],
+                  ['text', 'edit_note', isEs ? 'Escribir comida' : 'Write meal'],
+                ] as const).map(([mode, icon, label]) => (
+                  <label key={mode} className="cursor-pointer">
+                    <input type="radio" name="meal-mode" value={mode} checked={analysisMode === mode}
+                      onChange={() => setAnalysisMode(mode)} className="peer sr-only" />
+                    <span className="min-h-12 px-3 inline-flex items-center gap-2 rounded-xl border border-border text-sm peer-checked:border-primary peer-checked:bg-primary/10 peer-focus-visible:ring-2 peer-focus-visible:ring-primary">
+                      <span className="material-symbols-outlined text-lg" aria-hidden="true">{icon}</span>{label}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+
+              {analysisMode === 'text' && (
+                <form method="post" action="/api/food/text-analyze" onSubmit={handleTextAnalyze} aria-labelledby="meal-description-label" className="flex flex-col gap-2">
+                  <label id="meal-description-label" htmlFor="meal-description" className="text-sm font-semibold">{isEs ? '¿Qué comiste?' : 'What did you eat?'}</label>
+                  <textarea id="meal-description" name="description" required maxLength={600} rows={3}
+                    value={mealDescription} onChange={(event) => setMealDescription(event.target.value)}
+                    aria-describedby="meal-description-hint" className="rounded-xl border border-border bg-background p-3 text-base"
+                    placeholder={isEs ? 'Ej. Pollo, brócoli al vapor y medio camote' : 'E.g. Chicken, steamed broccoli and half a sweet potato'} />
+                  <p id="meal-description-hint" className="text-sm text-muted-foreground">{isEs ? 'Incluye las porciones que recuerdes. También puedes usar el dictado de tu teclado.' : 'Include any portions you remember. You can also use your keyboard’s dictation.'}</p>
+                  <button type="submit" disabled={analysis.loading} className="min-h-12 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
+                    {analysis.loading ? (isEs ? 'Analizando…' : 'Analyzing…') : (isEs ? 'Analizar comida' : 'Analyze meal')}
+                  </button>
+                </form>
+              )}
+
+              {analysisMode === 'barcode' && <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsBarcodeOpen(true)}
+                  disabled={analysis.loading}
+                  className="flex-1 border border-border hover:border-primary/50 bg-card hover:bg-primary/5 font-medium min-h-11 py-2.5 px-3 rounded-xl transition-all flex items-center justify-center gap-2 text-sm text-foreground"
+                >
+                  <span className="material-symbols-outlined text-primary text-xl">barcode_scanner</span>
+                  <span>{isEs ? 'Escanear código de barras' : 'Scan barcode'}</span>
+                </button>
+              </div>}
+
+              <div hidden={analysisMode !== 'photo'} className={analysisMode === 'photo' ? 'flex flex-col gap-3' : ''}>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1003,6 +1107,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                 <span className="material-symbols-outlined">{analysis.loading ? 'hourglass_empty' : 'auto_awesome'}</span>
                 {analysis.loading ? (isEs ? 'Analizando con IA...' : 'Analyzing with AI...') : (isEs ? 'Analizar nutrición' : 'Analyze nutrition')}
               </button>
+              </div>
             </div>
 
             {analysis.error && (
@@ -1023,7 +1128,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
             {analysis.result && <MealAnalysisResult result={analysis.result} isEs={isEs} pmos={showPmos} />}
 
             {/* Fallback when the reply could not be read as structured data. */}
-            {analysis.raw && (
+            {!hideNumbers && analysis.raw && (
               <div className="bg-card rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-6">
                 <div className="flex items-center gap-2 mb-4">
                   <span className="material-symbols-outlined text-primary">analytics</span>
@@ -1041,6 +1146,13 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
         )}
 
       </div>
+
+      <BarcodeScannerModal
+        isOpen={isBarcodeOpen}
+        onClose={() => setIsBarcodeOpen(false)}
+        onDetected={handleBarcodeDetected}
+        isEs={isEs}
+      />
 
       {openRecipe && (
         <RecipeDetailModal
@@ -1090,12 +1202,21 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
 
               {/* Ingredient Input */}
               <div>
-                <label className="block text-sm font-semibold mb-2 text-foreground">{isEs ? 'Tus ingredientes' : 'Your ingredients'}</label>
+                <button type="button" disabled={!pantry?.length}
+                  onClick={() => pantry && loadPantry(pantry)}
+                  className="mb-3 min-h-12 w-full rounded-xl border border-primary/30 bg-primary/10 px-3 text-sm font-semibold text-primary disabled:opacity-50">
+                  {isEs ? 'Cargar ingredientes de mi despensa' : 'Load ingredients from my pantry'}
+                  {pantry && (isEs ? ' · ' + pantry.length + ' disponibles' : ' · ' + pantry.length + ' available')}
+                </button>
+                {ingredients.length > 20 && <p className="mb-3 text-sm text-muted-foreground">{isEs ? 'El generador usará los primeros 20 ingredientes.' : 'The generator will use the first 20 ingredients.'}</p>}
+                {pantryError && <p role="status" className="mb-3 text-sm text-muted-foreground">{isEs ? 'No se pudo cargar la despensa. Puedes añadir ingredientes manualmente.' : 'Could not load the pantry. You can add ingredients manually.'}</p>}
+                <label htmlFor="recipe-ingredient" className="block text-sm font-semibold mb-2 text-foreground">{isEs ? 'Tus ingredientes'  : 'Your ingredients'}</label>
                 <div className="flex gap-2">
                   <input
+                    id="recipe-ingredient"
                     value={ingredientInput}
                     onChange={(e) => setIngredientInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && addIngredient()}
+                    onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && addIngredient()}
                     className="flex-1 min-w-0 px-4 min-h-11 bg-background border border-border rounded-lg text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder={isEs ? 'Escribe un ingrediente y presiona Enter...' : 'Type an ingredient and press Enter...'}
                   />

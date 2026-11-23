@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import type { BodyProfile } from '@/hooks/useBodyProfile';
-import { FOCUS_HABITS, weightGoalProgress, type FocusHabitKey } from '@/lib/body/goals';
+import { FOCUS_HABITS, MIN_DAILY_CALORIES, validCalorieGoal, weightGoalProgress, type FocusHabitKey } from '@/lib/body/goals';
 import { Icon } from '@/components/ui/Icon';
 import { parseNum } from '@/features/health/pmos/shared';
 
@@ -24,6 +24,22 @@ export const BodyGoals: React.FC<BodyGoalsProps> = ({ isEn, profile, saveProfile
   const [draft, setDraft] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
 
+  const [calorieDraft, setCalorieDraft] = useState<string | null>(null);
+  const [calorieMessage, setCalorieMessage] = useState('');
+  const calorieValue = calorieDraft ?? String(profile.calorieGoal ?? '');
+  const saveCalories = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const value = calorieValue.trim() ? Number(calorieValue) : null;
+    if (value !== null && !validCalorieGoal(value)) {
+      setCalorieMessage(isEn
+        ? 'Enter a whole number of at least 1,200 kcal per day. Discuss lower targets with a health professional.'
+        : 'Ingresa un número entero de al menos 1.200 kcal al día. Consulta metas menores con un profesional de salud.');
+      return;
+    }
+    const saved = await saveProfile({ calorieGoal: value });
+    if (saved) setCalorieDraft(null);
+    setCalorieMessage(saved ? (isEn ? 'Goal updated.' : 'Meta actualizada.') : (isEn ? 'Could not save the goal.' : 'No se pudo guardar la meta.'));
+  };
   const goal = profile.goalWeightKg;
   const progress = goal && startKg && currentKg ? weightGoalProgress(startKg, currentKg, goal) : null;
   const focus = new Set(profile.focusHabits);
@@ -57,6 +73,19 @@ export const BodyGoals: React.FC<BodyGoalsProps> = ({ isEn, profile, saveProfile
             : 'Un número al que apuntar y los hábitos que te llevan ahí. Con PMOS la báscula se mueve lento; los hábitos son lo que controlas cada día.'}
         </p>
       </div>
+
+      <form onSubmit={saveCalories} className="flex flex-wrap items-end gap-3" noValidate>
+        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+          {isEn ? 'Daily intake goal (optional, kcal)' : 'Meta diaria de ingesta (opcional, kcal)'}
+          <input type="number" min={MIN_DAILY_CALORIES} step={1} inputMode="numeric"
+            value={calorieValue} onChange={(e) => { setCalorieDraft(e.target.value); setCalorieMessage(''); }}
+            aria-describedby="calorie-goal-message" className={fieldClass} />
+        </label>
+        <button type="submit" className="min-h-11 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground">
+          {isEn ? 'Save intake goal' : 'Guardar meta de ingesta'}
+        </button>
+        <p id="calorie-goal-message" role="status" className="basis-full text-sm text-muted-foreground">{calorieMessage}</p>
+      </form>
 
       {/* Weight goal */}
       <div className="flex flex-col gap-4">

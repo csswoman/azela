@@ -1,5 +1,6 @@
 'use client';
 
+import ProgressPhotos from '@/features/health/pmos/ProgressPhotos';
 import React, { useMemo, useState } from 'react';
 import type { PMOSMetricEntry } from '@/lib/pmos/metrics';
 import type { NewMetricEntry } from '@/hooks/usePMOSMetrics';
@@ -415,6 +416,10 @@ export const BodyProgress: React.FC<BodyProgressProps> = ({
           </details>
         </section>
 
+        <details className="border-t border-border pt-5">
+          <summary className="min-h-12 cursor-pointer text-lg font-semibold text-foreground">{isEn ? 'Private body and abdomen photos' : 'Fotos privadas de abdomen y cuerpo'}</summary>
+          <div className="mt-4"><ProgressPhotos lang={isEn ? 'en' : 'es'} defaultArea="abdomen" /></div>
+        </details>
       </div>
     </div>
   );

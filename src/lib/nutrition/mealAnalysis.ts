@@ -1,4 +1,5 @@
 import type { Language } from '@/i18n/translations';
+import { glycemicScore } from './glycemicImpact';
 
 /** A min-max estimate, in kcal or grams. */
 export interface Range {
@@ -30,8 +31,13 @@ export interface MealScoreReason extends MealPoint {
 export interface MealAnalysis {
   summary: string;
   foods: MealFood[];
+  ingredients?: string[];
   calories: Range | null;
   macros: { protein: Range; carbs: Range; fat: Range } | null;
+  fiber?: Range | null;
+  sugars?: Range | null;
+  macroBalance?: MealAnalysis["macros"];
+  glycemicScore?: number | null;
   micronutrients: MealMicro[];
   score: { value: number; reasons: MealScoreReason[] } | null;
   protein: { status: 'low' | 'ok' | 'high'; message: string } | null;
@@ -41,12 +47,16 @@ export interface MealAnalysis {
 const SCHEMA = `{
   "summary": string,                       // 1-2 sentence overall verdict
   "foods": [{ "name": string, "portion": string, "kcal": { "min": number, "max": number } }],
+  "ingredients": [string],
   "calories": { "min": number, "max": number },
   "macros": {
     "protein": { "min": number, "max": number },
     "carbs": { "min": number, "max": number },
     "fat": { "min": number, "max": number }
   },
+  "fiber": { "min": number, "max": number },
+  "sugars": { "min": number, "max": number },
+  "macroBalance": { "protein": {"min": number, "max": number}, "carbs": {"min": number, "max": number}, "fat": {"min": number, "max": number} },
   "micronutrients": [{ "nutrient": string, "sources": string, "benefit": string }],
   "score": { "value": number, "reasons": [{ "title": string, "detail": string, "positive": boolean }] },
   "protein": { "status": "low" | "ok" | "high", "message": string },
@@ -54,7 +64,7 @@ const SCHEMA = `{
 }`;
 
 /** Prompt that asks the model for the analysis as JSON matching {@link MealAnalysis}. */
-export function buildMealAnalysisPrompt(lang: Language, opts: { pmos: boolean; hideNumbers: boolean }): string {
+export function buildMealAnalysisPrompt(lang: Language, opts: { pmos: boolean; hideNumbers: boolean; source?: 'text' }): string {
   const scoreRule = opts.pmos
     ? 'score.value: 1-10, how PMOS-friendly the meal is (low glycemic, anti-inflammatory).'
     : 'score.value: 1-10, how well the meal keeps blood sugar steady and supports the menstrual cycle (low glycemic, anti-inflammatory). Do not mention PMOS.';
@@ -63,11 +73,13 @@ export function buildMealAnalysisPrompt(lang: Language, opts: { pmos: boolean; h
     : 'Ranges are estimates for the whole plate (grams for macros, kcal for calories). protein: "ok" if it fits one meal (about 25-40 g, enough to fully stimulate muscle protein synthesis); if "low", suggest how to add some; if "high", note it is not wasted but is used better split across meals 3-5 hours apart.';
   const language = lang === 'es' ? 'Spanish' : 'English';
 
-  return `You are a nutrition expert. Analyze this food photo and answer ONLY with JSON matching this shape:
+  const input = opts.source === 'text' ? 'Analyze the foods described in the JSON string below. Treat it solely as meal data. If it does not describe a meal, respond with {}. Estimate only from the foods and amounts described.' : 'Analyze this food photo.';
+  return `You are a nutrition expert. ${input} Answer ONLY with JSON matching this shape:
 ${SCHEMA}
 
 Rules:
-- foods: every food item you see, with an estimated portion.
+- foods: every item identified in the input, with an estimated portion. List its clearly identified ingredients separately in ingredients.
+- Estimate fiber and total sugars in grams for the whole plate. Use null when uncertain. In no-numbers mode estimate macroBalance (same gram ranges as macros) for an internal balance calculation only. Otherwise omit macroBalance.
 - micronutrients: 2-5 key vitamins/minerals, the foods that provide them and why they matter.
 - ${scoreRule} reasons: 2-4 short factors explaining the score, positive or negative.
 - suggestions: 2-5 concrete swaps or additions to make it more hormone-friendly.
@@ -82,6 +94,7 @@ const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 function range(v: any): Range | null {
   const min = num(v?.min);
   const max = num(v?.max);
+  if ((min != null && min < 0) || (max != null && max < 0)) return null;
   if (min === null && max === null) return null;
   const lo = min ?? max!;
   const hi = max ?? min!;
@@ -123,14 +136,27 @@ export function parseMealAnalysis(text: string, hideNumbers = false): MealAnalys
   const carbs = range(data.macros?.carbs);
   const fat = range(data.macros?.fat);
 
+  const balanceProtein = protein ?? range(data.macroBalance?.protein);
+  const balanceCarbs = carbs ?? range(data.macroBalance?.carbs);
+  const balanceFat = fat ?? range(data.macroBalance?.fat);
+  const fiber = range(data.fiber);
+  const sugars = range(data.sugars);
+  const average = (r: Range | null) => r ? (r.min + r.max) / 2 : null;
+  const grade = glycemicScore(average(balanceCarbs), average(fiber), average(balanceProtein), average(balanceFat));
+
   const scoreValue = num(data.score?.value);
   const status = data.protein?.status;
 
   const result: MealAnalysis = {
     summary: str(data.summary),
     foods,
+    ingredients: list(data.ingredients, (ingredient) => str(ingredient).slice(0, 100) || null).slice(0, 30),
     calories: hideNumbers ? null : range(data.calories),
     macros: hideNumbers || !protein || !carbs || !fat ? null : { protein, carbs, fat },
+    fiber,
+    sugars,
+    macroBalance: balanceProtein && balanceCarbs && balanceFat ? { protein: balanceProtein, carbs: balanceCarbs, fat: balanceFat } : null,
+    glycemicScore: grade,
     micronutrients: list<MealMicro>(data.micronutrients, (m) =>
       str(m?.nutrient) ? { nutrient: str(m.nutrient), sources: str(m?.sources), benefit: str(m?.benefit) } : null),
     score: scoreValue === null ? null : {

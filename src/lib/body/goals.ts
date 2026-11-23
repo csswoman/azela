@@ -106,3 +106,9 @@ export const FOCUS_HABITS: FocusHabit[] = [
     daily: { name: { es: 'Agua antes de comer', en: 'Water before meals' }, goal: 3, unit: { es: 'vasos', en: 'glasses' } },
   },
 ];
+
+export const MIN_DAILY_CALORIES = 1200;
+
+export function validCalorieGoal(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= MIN_DAILY_CALORIES && value <= 2147483647;
+}

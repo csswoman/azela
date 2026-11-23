@@ -1,4 +1,5 @@
 'use client';
+import { validCalorieGoal } from '@/lib/body/goals';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { createConfigSync, listenForRetry } from '@/lib/sync/configSync';
@@ -18,13 +19,14 @@ export interface BodyProfile {
   firstMealTime: string | null;
   /** Goal weight the user wants to reach. */
   goalWeightKg: number | null;
+  calorieGoal?: number | null;
   /** Habit goals (keys from lib/body/goals). */
   focusHabits: string[];
 }
 
 const EMPTY: BodyProfile = {
   heightCm: null, startWeightKg: null, startDate: null, mealsPerDay: null, firstMealTime: null,
-  goalWeightKg: null, focusHabits: [],
+  goalWeightKg: null, calorieGoal: null, focusHabits: [],
 };
 
 const isMissingColumn = (err: { code?: string } | null) => err?.code === '42703' || err?.code === 'PGRST204';
@@ -78,6 +80,7 @@ function parseProfile(raw: unknown, local: Partial<LocalGoals> = {}): BodyProfil
   const meals = Number(pick('mealsPerDay', 'meals_per_day'));
   const time = pick('firstMealTime', 'first_meal_time');
   const date = pick('startDate', 'start_date');
+  const calorieGoal = pick('calorieGoal', 'calorie_goal');
   const habits = pick('focusHabits', 'focus_habits');
   return {
     heightCm: num(pick('heightCm', 'height_cm')),
@@ -87,13 +90,16 @@ function parseProfile(raw: unknown, local: Partial<LocalGoals> = {}): BodyProfil
     firstMealTime: typeof time === 'string' && TIME.test(time) ? time : null,
     // Database first; the device copy covers a missing goals migration or a save that failed.
     goalWeightKg: num(pick('goalWeightKg', 'goal_weight_kg')) ?? local.goalWeightKg ?? null,
+    calorieGoal: validCalorieGoal(calorieGoal) ? calorieGoal : null,
     focusHabits: Array.isArray(habits) && habits.length > 0 ? habits.filter((h): h is string => typeof h === 'string') : local.focusHabits ?? [],
   };
 }
 
-const toColumns = (p: BodyProfile, optional: boolean): Record<string, unknown> => ({
+const toColumns = (p: BodyProfile, level: number): Record<string, unknown> => ({
   height_cm: p.heightCm, start_weight_kg: p.startWeightKg, start_date: p.startDate,
-  ...(optional && { meals_per_day: p.mealsPerDay, first_meal_time: p.firstMealTime, goal_weight_kg: p.goalWeightKg, focus_habits: p.focusHabits }),
+  ...(level >= 1 && { meals_per_day: p.mealsPerDay, first_meal_time: p.firstMealTime }),
+  ...(level >= 2 && { goal_weight_kg: p.goalWeightKg, focus_habits: p.focusHabits }),
+  ...(level >= 3 && { calorie_goal: p.calorieGoal ?? null }),
 });
 
 /**
@@ -127,7 +133,7 @@ export function useBodyProfile() {
     const goals = readLocalGoals(userId);
     const stored = readUserJson(userId, STORAGE_NAME);
     show(stored ? parseProfile(stored, goals) : parseProfile(null, goals));
-    const columns = [`${BODY_COLUMNS}, ${MEAL_COLUMNS}, ${GOAL_COLUMNS}`, `${BODY_COLUMNS}, ${MEAL_COLUMNS}`, BODY_COLUMNS];
+    const columns = [`${BODY_COLUMNS}, ${MEAL_COLUMNS}, ${GOAL_COLUMNS}, calorie_goal`, `${BODY_COLUMNS}, ${MEAL_COLUMNS}, ${GOAL_COLUMNS}`, `${BODY_COLUMNS}, ${MEAL_COLUMNS}`, BODY_COLUMNS];
     const s = createConfigSync<BodyProfile>({
       userId,
       name: STORAGE_NAME,
@@ -140,7 +146,10 @@ export function useBodyProfile() {
           try {
             const r = await fetchConfigRow(userId, cols);
             if (isLive) setAvailable(true);
-            return r && { value: parseProfile(r.row, goals), updatedAt: r.updatedAt };
+            if (!r) return null;
+            const value = parseProfile(r.row, goals);
+            if (!cols.includes('calorie_goal')) value.calorieGoal = current.current.calorieGoal ?? null;
+            return { value, updatedAt: r.updatedAt };
           } catch (e) {
             last = e;
             if (!isMissingColumn(e as { code?: string })) throw e;
@@ -150,9 +159,12 @@ export function useBodyProfile() {
         throw last;
       },
       push: async (value, baseAt) => {
-        let r = await saveConfigRow(userId, toColumns(value, true), baseAt);
+        let r = await saveConfigRow(userId, toColumns(value, 3), baseAt);
         // Meal and goal columns come from later migrations: a missing one must not hide the body profile.
-        if (r.status === 'failed' && isMissingColumn(r.error ?? null)) r = await saveConfigRow(userId, toColumns(value, false), baseAt);
+        for (const level of [2, 1, 0]) {
+          if (r.status !== 'failed' || !isMissingColumn(r.error ?? null)) break;
+          r = await saveConfigRow(userId, toColumns(value, level), baseAt);
+        }
         if (r.status === 'failed') console.warn('body profile not saved:', r.error?.message);
         return r;
       },
@@ -185,6 +197,7 @@ export function useBodyProfile() {
   }, [authReady, userId, show]);
   const save = useCallback(async (patch: Partial<BodyProfile>): Promise<boolean> => {
     if (!authReady || !userId || live.current !== userId || !engine.current) return false;
+    if (patch.calorieGoal != null && !validCalorieGoal(patch.calorieGoal)) return false;
     const next = { ...current.current, ...patch };
     show(next);
     writeUserJson(userId, STORAGE_NAME, next);

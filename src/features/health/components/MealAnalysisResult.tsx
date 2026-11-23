@@ -4,6 +4,11 @@ import React from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { formatRange, type MealAnalysis, type Range } from '@/lib/nutrition/mealAnalysis';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
+import { ingredientSwaps } from '@/lib/nutrition/glycemicImpact';
+import { GlucoseCurveChart } from './GlucoseCurveChart';
+import { PmosImpactPills } from './PmosImpactPills';
+import { GlycemicScoreBadge } from './GlycemicScoreBadge';
 
 interface MealAnalysisResultProps {
   result: MealAnalysis;
@@ -32,15 +37,25 @@ const mid = (r: Range) => (r.min + r.max) / 2;
 
 /** Meal photo analysis split into cards: score, macros, foods, micronutrients and suggestions. */
 export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({ result, isEs, pmos }) => {
-  const { summary, foods, calories, macros, micronutrients, score, protein, suggestions } = result;
+  const { hideNumbers } = useDisplayPrefs();
+  const { foods, score, fiber, sugars, glycemicScore } = result;
+  const { calories, macros, protein } = hideNumbers ? { calories: null, macros: null, protein: null } : result;
+  const summary = hideNumbers ? '' : result.summary;
+  const micronutrients = hideNumbers ? [] : result.micronutrients;
+  const suggestions = [
+    ...ingredientSwaps(foods.map((food) => food.name), isEs),
+    ...result.suggestions.filter((point) => !hideNumbers || !/\d|\bkcal\b/i.test(point.title + point.detail)),
+  ].filter((point, index, all) => all.findIndex((other) => other.title === point.title) === index);
+  const balance = result.macroBalance ?? result.macros;
   const tone = score ? scoreTone(score.value) : null;
   const scoreLabel = pmos ? (isEs ? 'Puntuación PMOS' : 'PMOS score') : (isEs ? 'Equilibrio' : 'Balance score');
 
   // Share of calories from each macro (4/4/9 kcal per gram), for the split bar.
-  const macroItems = macros ? [
-    { key: 'protein', label: isEs ? 'Proteína' : 'Protein', range: macros.protein, kcal: mid(macros.protein) * 4, color: 'bg-blossom' },
-    { key: 'carbs', label: isEs ? 'Carbohidratos' : 'Carbs', range: macros.carbs, kcal: mid(macros.carbs) * 4, color: 'bg-sun' },
-    { key: 'fat', label: isEs ? 'Grasas' : 'Fat', range: macros.fat, kcal: mid(macros.fat) * 9, color: 'bg-leaf' },
+  const displayedMacros = hideNumbers ? balance : macros;
+  const macroItems = displayedMacros ? [
+    { key: 'protein', label: isEs ? 'Proteína' : 'Protein', range: displayedMacros.protein, kcal: mid(displayedMacros.protein) * 4, color: 'bg-blossom' },
+    { key: 'carbs', label: isEs ? 'Carbohidratos' : 'Carbs', range: displayedMacros.carbs, kcal: mid(displayedMacros.carbs) * 4, color: 'bg-sun' },
+    { key: 'fat', label: isEs ? 'Grasas' : 'Fat', range: displayedMacros.fat, kcal: mid(displayedMacros.fat) * 9, color: 'bg-leaf' },
   ] : [];
   const macroTotal = macroItems.reduce((sum, m) => sum + m.kcal, 0) || 1;
 
@@ -50,9 +65,17 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({ result, 
 
   return (
     <div className="flex flex-col gap-4" aria-live="polite">
+      {/* Glycemic Impact Grade Badge */}
+      {glycemicScore != null && (
+        <GlycemicScoreBadge scoreValue={glycemicScore} isEs={isEs} />
+      )}
+
+      {pmos && <PmosImpactPills isEs={isEs} ingredients={[...foods.map((food) => food.name), ...(result.ingredients ?? [])]}
+        carbs={balance ? mid(balance.carbs) : null} fiber={fiber ? mid(fiber) : null} sugars={sugars ? mid(sugars) : null} />}
+
       {/* Overview: score, verdict and calories */}
-      <section className={`${card} sm:flex-row sm:items-center sm:gap-6`}>
-        {score && tone && (
+      {(summary || calories || (!hideNumbers && score)) && <section className={`${card} sm:flex-row sm:items-center sm:gap-6`}>
+        {!hideNumbers && score && tone && (
           <div className="flex sm:flex-col items-center gap-3 shrink-0">
             <div
               role="img"
@@ -93,17 +116,17 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({ result, 
               <Icon name="local_fire_department" size={16} className="text-coral" />
               ~{formatRange(calories)} kcal
               <InfoTooltip label={isEs ? 'Cómo se estiman las calorías' : 'How calories are estimated'}>
-                <p>{isEs ? 'Es un rango estimado a partir de la foto y las porciones que se ven. No es una medición exacta.' : 'A range estimated from the photo and the portions visible. It is not an exact measurement.'}</p>
+                <p>{isEs ? 'Rango aproximado basado en los datos disponibles del alimento y la porción.' : 'An approximate range based on the available food and serving data.'}</p>
               </InfoTooltip>
             </span>
           )}
         </div>
-      </section>
+      </section>}
 
       {/* Macros and protein per meal */}
-      {macros && (
+      {displayedMacros && (
         <section className={card}>
-          <CardTitle icon="bolt" tip={{ label: isEs ? 'Cómo leer los macros' : 'How to read macros', text: isEs ? 'Gramos estimados de cada macronutriente. El porcentaje es la parte de las calorías del plato que aporta cada uno (proteína y carbohidratos 4 kcal/g, grasas 9 kcal/g).' : 'Estimated grams of each macronutrient. The percentage is the share of the plate’s calories each one provides (protein and carbs 4 kcal/g, fat 9 kcal/g).' }}>{isEs ? 'Macronutrientes' : 'Macronutrients'}</CardTitle>
+          <CardTitle icon="bolt" tip={hideNumbers ? undefined : { label: isEs ? 'Cómo leer los macros' : 'How to read macros', text: isEs ? 'Gramos estimados de cada macronutriente. El porcentaje es la parte de las calorías del plato que aporta cada uno (proteína y carbohidratos 4 kcal/g, grasas 9 kcal/g).' : 'Estimated grams of each macronutrient. The percentage is the share of the plate’s calories each one provides (protein and carbs 4 kcal/g, fat 9 kcal/g).' }}>{isEs ? 'Macronutrientes' : 'Macronutrients'}</CardTitle>
           <div className="flex h-2.5 rounded-full overflow-hidden bg-secondary" aria-hidden="true">
             {macroItems.map((m) => (
               <div key={m.key} className={m.color} style={{ width: `${(m.kcal / macroTotal) * 100}%` }} />
@@ -116,8 +139,8 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({ result, 
                   <span className={`size-2.5 rounded-full shrink-0 ${m.color}`} aria-hidden="true" />
                   {m.label}
                 </span>
-                <span className="text-base sm:text-lg font-semibold text-foreground tabular-nums">{formatRange(m.range)} g</span>
-                <span className="text-xs text-muted-foreground tabular-nums">{Math.round((m.kcal / macroTotal) * 100)}% {isEs ? 'de las kcal' : 'of kcal'}</span>
+                {!hideNumbers && <span className="text-base sm:text-lg font-semibold text-foreground tabular-nums">{formatRange(m.range)} g</span>}
+                <span className="text-xs text-muted-foreground tabular-nums">{Math.round((m.kcal / macroTotal) * 100)}% {hideNumbers ? '' : isEs ? 'de las kcal' : 'of kcal'}</span>
               </li>
             ))}
           </ul>
@@ -138,8 +161,27 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({ result, 
         </section>
       )}
 
+      {hideNumbers && fiber && (
+        <section className={card}>
+          <CardTitle icon="restaurant">{isEs ? 'Balance del plato' : 'Meal balance'}</CardTitle>
+          <p className="text-sm text-muted-foreground">{mid(fiber) > 0 ? (isEs ? 'Aporta fibra' : 'Contains fiber') : (isEs ? 'Sin fibra estimada' : 'No estimated fiber')}</p>
+        </section>
+      )}
+
+      {/* Estimated Glucose Curve simulation */}
+      {!hideNumbers && macros && fiber && sugars && (
+        <GlucoseCurveChart
+          carbs={mid(macros.carbs)}
+          fiber={mid(fiber)}
+          sugars={mid(sugars)}
+          protein={mid(macros.protein)}
+          fat={mid(macros.fat)}
+          isEs={isEs}
+        />
+      )}
+
       {/* Why the score */}
-      {score && score.reasons.length > 0 && (
+      {!hideNumbers && score && score.reasons.length > 0 && (
         <section className={card}>
           <CardTitle icon="monitor_heart" tip={{ label: isEs ? 'Cómo se calcula la puntuación' : 'How the score is built', text: isEs ? 'Cada punto verde suma a la puntuación y cada advertencia la baja. Son los factores que más pesaron en este plato.' : 'Each green check adds to the score and each warning lowers it. These are the factors that weighed most on this plate.' }}>{isEs ? `Por qué tiene ${score.value}/10` : `Why it scores ${score.value}/10`}</CardTitle>
           <ul className="flex flex-col gap-3">
@@ -170,7 +212,7 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({ result, 
                     <span className="text-sm font-medium text-foreground">{f.name}</span>
                     {f.portion && <span className="text-xs text-muted-foreground">{f.portion}</span>}
                   </div>
-                  {f.kcal && <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap pt-0.5">~{formatRange(f.kcal)} kcal</span>}
+                  {!hideNumbers && f.kcal && <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap pt-0.5">~{formatRange(f.kcal)} kcal</span>}
                 </li>
               ))}
             </ul>
@@ -196,14 +238,23 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({ result, 
         )}
       </div>
 
-      {/* Suggestions */}
+      {/* Suggestions and Swaps */}
       {suggestions.length > 0 && (
         <section className={card}>
-          <CardTitle icon="lightbulb">{isEs ? 'Cómo mejorarla' : 'How to improve it'}</CardTitle>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <CardTitle icon="swap_horiz">
+              {isEs ? 'Intercambios y mejoras' : 'Swaps and improvements'}
+            </CardTitle>
+            <span className="text-xs font-medium text-primary bg-primary/10 px-2.5 py-0.5 rounded-full">
+              {isEs ? 'Amigable con la insulina' : 'Insulin-friendly'}
+            </span>
+          </div>
           <ol className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {suggestions.map((s, i) => (
-              <li key={i} className="rounded-xl bg-primary/5 border border-primary/15 px-4 py-3 flex gap-3">
-                <span className="size-6 rounded-full bg-primary text-primary-foreground text-xs font-bold grid place-items-center shrink-0 tabular-nums">{i + 1}</span>
+              <li key={i} className="rounded-xl bg-primary/5 border border-primary/15 px-4 py-3 flex gap-3 items-start">
+                <span className="size-6 rounded-full bg-primary text-primary-foreground text-xs font-bold grid place-items-center shrink-0 tabular-nums mt-0.5">
+                  <Icon name="swap_horiz" size={14} weight="bold" />
+                </span>
                 <div className="flex flex-col gap-0.5 min-w-0">
                   {s.title && <span className="text-sm font-semibold text-foreground">{s.title}</span>}
                   {s.detail && <p className="text-sm text-muted-foreground text-pretty">{s.detail}</p>}
@@ -215,7 +266,7 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({ result, 
       )}
 
       <p className="text-xs text-muted-foreground text-center text-pretty px-4">
-        {isEs ? 'Estimaciones aproximadas a partir de la foto; pueden variar según la preparación y la porción.' : 'Rough estimates from the photo; they vary with preparation and portion size.'}
+        {isEs ? 'Los valores pueden variar según el alimento, la preparación y la porción.' : 'Values can vary with the food, preparation, and serving size.'}
       </p>
     </div>
   );

@@ -1,3 +1,4 @@
+import { MIN_DAILY_CALORIES } from '@/lib/body/goals';
 import { FoodItem } from '@/data/nutritionFoods';
 
 export interface NutritionTargets {
@@ -102,7 +103,7 @@ export function calculateNutritionTargets(weightKg: number, heightCm?: number): 
 
   // Calories: maintenance ~31 kcal/kg, moderate cutting ~25 kcal/kg (adjusted weight)
   const maintenanceCalories = Math.round(adjustedKg * 31);
-  const cuttingCalories = Math.round(adjustedKg * 25);
+  const cuttingCalories = Math.max(MIN_DAILY_CALORIES, Math.round(adjustedKg * 25));
 
   // Hormonal fat floor: at least 1.0 g/kg (reference weight) to safeguard female endocrine function
   const targetFat = Math.round(referenceKg * 1.0);
@@ -134,7 +135,7 @@ export function calculateNutritionTargets(weightKg: number, heightCm?: number): 
       tef,
       activity,
       deficitRange: [300, 500],
-      safeDeficitCalories: Math.max(1200, maintenanceCalories - 400),
+      safeDeficitCalories: Math.max(MIN_DAILY_CALORIES, maintenanceCalories - 400),
       safeSurplusCalories: maintenanceCalories + 400,
     },
   };

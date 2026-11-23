@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { MealAnalysisResult } from './MealAnalysisResult';
@@ -23,6 +24,7 @@ const formatWhen = (iso: string, isEs: boolean) =>
 const shortName = (name: string) => name.replace(/\s*\(.*?\)/g, '').split(/\s+(?:con|with|and|y|en|in)\s+/i)[0].trim();
 /** History of saved meal photo analyses; each one opens to show the full result. */
 export const SavedMealAnalyses: React.FC<SavedMealAnalysesProps> = ({ items, isEs, pmos, onRemove }) => {
+  const { hideNumbers } = useDisplayPrefs();
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const open = items.find((i) => i.id === openId) ?? null;
@@ -43,7 +45,7 @@ export const SavedMealAnalyses: React.FC<SavedMealAnalysesProps> = ({ items, isE
       {result ? (
         <MealAnalysisResult result={result} isEs={isEs} pmos={pmos} />
       ) : (
-        <p className="text-sm text-muted-foreground whitespace-pre-line text-pretty">{item.raw}</p>
+        <p className="text-sm text-muted-foreground whitespace-pre-line text-pretty">{hideNumbers ? (isEs ? 'Vista previa no disponible' : 'Preview unavailable') : item.raw}</p>
       )}
       {confirmId === item.id ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -76,14 +78,14 @@ export const SavedMealAnalyses: React.FC<SavedMealAnalysesProps> = ({ items, isE
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground text-pretty">
           {isEs
-            ? 'Cada foto que analices se guarda aquí para que puedas volver a verla.'
-            : 'Every photo you analyze is saved here so you can look at it again.'}
+            ? 'Tus análisis de comidas y productos aparecen aquí.'
+            : 'Your meal and product analyses appear here.'}
         </p>
       ) : (
         <ul className="flex flex-col divide-y divide-border">
           {items.map((item) => {
             const r = item.result ?? (item.raw ? parseMealAnalysis(item.raw) : null);
-            const title = r?.foods.length ? r.foods.map((f) => shortName(f.name)).join(' · ') : r?.summary || item.raw || '';
+            const title = r?.foods.length ? r.foods.map((f) => shortName(f.name)).join(' · ') : hideNumbers ? (isEs ? 'Análisis guardado' : 'Saved analysis') : r?.summary || item.raw || '';
             return (
               <li key={item.id} className="py-1">
                 <button type="button" onClick={() => setOpenId(item.id)} className="w-full text-left flex items-center gap-3 min-h-16 py-1 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-primary">
@@ -98,7 +100,7 @@ export const SavedMealAnalyses: React.FC<SavedMealAnalysesProps> = ({ items, isE
                       <span className="block text-sm text-muted-foreground">{formatWhen(item.created_at, isEs)}</span>
                       <span className="block text-sm font-semibold text-foreground line-clamp-2 text-pretty">{title}</span>
                     </span>
-                    {r?.score && (
+                    {!hideNumbers && r?.score && (
                       <span className="shrink-0 text-sm font-semibold text-foreground bg-secondary rounded-full px-2.5 py-1">
                         {r.score.value}/10
                       </span>
