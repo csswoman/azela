@@ -30,11 +30,12 @@ export const CATALOG_RECIPES: Recipe[] = (catalogData as any[]).map((r, idx) => 
   const trans = RECIPE_TRANSLATIONS[r.title];
   const titleEs = trans?.titleEs || r.title;
   const descriptionEs = trans?.descriptionEs || r.description || '';
-  const titleEn = trans?.titleEn;
-  const descriptionEn = trans?.descriptionEn;
+  const titleEn = trans?.titleEn ?? r.titleEn;
+  const descriptionEn = trans?.descriptionEn ?? r.descriptionEn;
 
   return {
-    id: `catalog-${slugify(r.idSeed ?? r.title)}-${idx}`,
+    // New recipes set an explicit `id` (stable, independent of title and position); older ones keep the legacy formula.
+    id: r.id ?? `catalog-${slugify(r.idSeed ?? r.title)}-${idx}`,
     ownerId: null,
     source: 'custom',
     language: 'es',
@@ -47,6 +48,10 @@ export const CATALOG_RECIPES: Recipe[] = (catalogData as any[]).map((r, idx) => 
     servings: r.servings ?? 1,
     ingredients: r.ingredients || [],
     steps: r.instructions || [],
+    ingredientsEn: r.ingredientsEn,
+    stepsEn: r.instructionsEn,
+    country: r.country,
+    region: r.region,
     nutrition: {
       calories: r.calories,
       protein: r.protein,

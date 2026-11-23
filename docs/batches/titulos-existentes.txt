@@ -1,0 +1,142 @@
+1. Pasta con Calabacin y Huevos | ingredientes: 4 | pasos: 3
+2. Noquis de Calabaza | ingredientes: 5 | pasos: 5
+3. Pastel de Frijoles (Bunuelos) | ingredientes: 5 | pasos: 3
+4. Pastel de Remolacha | ingredientes: 7 | pasos: 6
+5. Zumo de Cascara de Fruta | ingredientes: 3 | pasos: 3
+6. Jugo de Naranja, Hinojo y Menta | ingredientes: 5 | pasos: 2
+7. Pastel de Frijoles (Dulce) | ingredientes: 6 | pasos: 6
+8. Pastel de Avena | ingredientes: 8 | pasos: 5
+9. Albondigas en Salsa de Papaya | ingredientes: 10 | pasos: 6
+10. Arroz Verde | ingredientes: 10 | pasos: 2
+11. Crema de Naranja y Zanahoria | ingredientes: 5 | pasos: 4
+12. Pastel de Naranja con Cascara | ingredientes: 7 | pasos: 4
+13. Galletas de Hojas, Tallos o Cascaras de Vegetales | ingredientes: 8 | pasos: 5
+14. Receta con Pan Duro (Version Dulce) | ingredientes: 9 | pasos: 8
+15. Receta con Pan Duro (Version Salada) | ingredientes: 10 | pasos: 8
+16. Panqueque de Arroz (Salado) | ingredientes: 10 | pasos: 4
+17. Arroz Dulce con Especias | ingredientes: 10 | pasos: 5
+18. Pastel Rico en Vitaminas (con Cascaras) | ingredientes: 10 | pasos: 4
+19. Ensalada de Cascaras Sobrantes | ingredientes: 8 | pasos: 4
+20. Solterito Arequipeno | ingredientes: 11 | pasos: 5
+21. Pastel de Aguacate | ingredientes: 8 | pasos: 5
+22. Panqueque Super Facil | ingredientes: 6 | pasos: 6
+23. Pastel de Calabacin y Remolacha | ingredientes: 11 | pasos: 3
+24. Yuquitas Fritas | ingredientes: 4 | pasos: 6
+25. Pastel de Verduras | ingredientes: 5 | pasos: 3
+26. Tortilla de Verduras | ingredientes: 7 | pasos: 6
+27. Tallarines Verdes con Pollo | ingredientes: 10 | pasos: 6
+28. Compota de Entrecascara de Naranja | ingredientes: 6 | pasos: 6
+29. Tamal de Pollo | ingredientes: 10 | pasos: 8
+30. Trufa de Platano y Chocolate | ingredientes: 5 | pasos: 6
+31. Aguadito de Pollo | ingredientes: 12 | pasos: 7
+32. Croqueta de Camote y Pollo | ingredientes: 3 | pasos: 3
+33. Albondigas de Pollo y Queso con Verduras | ingredientes: 4 | pasos: 2
+34. Salsa Criolla | ingredientes: 7 | pasos: 6
+35. Saltado de Verduras | ingredientes: 10 | pasos: 6
+36. Helado de Platano | ingredientes: 3 | pasos: 3
+37. Chifles | ingredientes: 3 | pasos: 6
+38. Pollo Fragante | ingredientes: 14 | pasos: 11
+39. Tomates Asados para Salsa Rustica | ingredientes: 6 | pasos: 5
+40. Pan con Chicharron | ingredientes: 10 | pasos: 7
+41. Lomo Saltado | ingredientes: 13 | pasos: 7
+42. Aji de Gallina | ingredientes: 11 | pasos: 8
+43. Arroz con Pollo | ingredientes: 14 | pasos: 9
+44. Papa a la Huancaina | ingredientes: 9 | pasos: 6
+45. Causa Limena | ingredientes: 11 | pasos: 7
+46. Seco de Pollo | ingredientes: 12 | pasos: 10
+47. Mazamorra Morada | ingredientes: 12 | pasos: 10
+48. Avena con Platano y Canela | ingredientes: 6 | pasos: 4
+49. Huevos Revueltos con Tomate y Cebolla | ingredientes: 6 | pasos: 5
+50. Pan con Palta y Huevo | ingredientes: 6 | pasos: 5
+51. Batido Proteico de Platano y Avena | ingredientes: 6 | pasos: 3
+52. Tortilla de Espinaca y Queso | ingredientes: 5 | pasos: 6
+53. Quinua con Leche y Frutas | ingredientes: 8 | pasos: 4
+54. Pollo a la Plancha con Ensalada Fresca | ingredientes: 8 | pasos: 5
+55. Pescado al Horno con Brocoli | ingredientes: 6 | pasos: 6
+56. Ensalada de Atun con Palta | ingredientes: 9 | pasos: 4
+57. Tortilla de Claras con Verduras | ingredientes: 7 | pasos: 6
+58. Crema de Zapallo con Pollo Deshilachado | ingredientes: 8 | pasos: 6
+59. Trucha a la Plancha con Ensalada | ingredientes: 8 | pasos: 5
+60. Pan con Queso Fresco y Aceituna | ingredientes: 4 | pasos: 4
+61. Panqueques de Avena con Platano | ingredientes: 7 | pasos: 4
+62. Yogurt con Granola y Frutas | ingredientes: 6 | pasos: 4
+63. Sandwich de Pollo con Palta | ingredientes: 6 | pasos: 4
+64. Avena con Manzana y Pecanas | ingredientes: 6 | pasos: 3
+65. Huevos Duros con Pan Integral y Palta | ingredientes: 5 | pasos: 4
+66. Jugo Verde con Tostada de Huevo | ingredientes: 7 | pasos: 4
+67. Tamal Verde de Pollo | ingredientes: 8 | pasos: 6
+68. Ceviche de Bonito | ingredientes: 9 | pasos: 6
+69. Sopa de Pollo con Fideos | ingredientes: 9 | pasos: 6
+70. Pechuga al Horno con Camote | ingredientes: 7 | pasos: 6
+71. Tiradito de Pescado | ingredientes: 7 | pasos: 5
+72. Ensalada de Quinua con Pollo | ingredientes: 9 | pasos: 5
+73. Arroz de Coliflor con Pollo Salteado | ingredientes: 8 | pasos: 6
+74. Wrap de Pollo con Verduras | ingredientes: 8 | pasos: 5
+75. Causa Rellena Light de Atun | ingredientes: 9 | pasos: 6
+76. Zumo de Pepino y Limon | ingredientes: 5 | pasos: 3
+77. Zumo de Remolacha y Zanahoria | ingredientes: 4 | pasos: 3
+78. Zumo Tropical | ingredientes: 3 | pasos: 2
+79. Batido Verde | ingredientes: 4 | pasos: 2
+80. Batido de Aguaymanto y Fresa | ingredientes: 4 | pasos: 2
+81. Zumo de Sandia | ingredientes: 3 | pasos: 2
+82. Zumo Citrico | ingredientes: 3 | pasos: 2
+83. Zumo de Zanahoria y Jengibre | ingredientes: 3 | pasos: 2
+84. Zumo de Maracuya y Remolacha | ingredientes: 3 | pasos: 2
+85. Zumo de Pepino y Menta | ingredientes: 4 | pasos: 2
+86. Agua de Avena con Canela y Vainilla | ingredientes: 6 | pasos: 5
+87. Agua Fresca de Jamaica y Hierbabuena | ingredientes: 5 | pasos: 4
+88. Papelón con Limón Saludable | ingredientes: 5 | pasos: 4
+89. Porridge de Cacao Puro y Avena | ingredientes: 6 | pasos: 4
+90. Overnight Oats de Cacao y Yogur Griego | ingredientes: 6 | pasos: 4
+91. Mousse Saludable de Cacao y Aguacate | ingredientes: 6 | pasos: 4
+92. Bocaditos Energéticos de Avena y Cacao | ingredientes: 6 | pasos: 5
+93. Galletas de Avena, Platano y Nibs de Cacao | ingredientes: 4 | pasos: 5
+94. Arepas Saludables de Avena y Linaza | ingredientes: 5 | pasos: 5
+95. Reina Pepiada Saludable | ingredientes: 7 | pasos: 5
+96. Pabellon Criollo Saludable | ingredientes: 10 | pasos: 5
+97. Cachapas Saludables de Jojoto y Avena | ingredientes: 6 | pasos: 5
+98. Hervido Criollo Ligero de Pollo y Auyama | ingredientes: 8 | pasos: 5
+99. Pepito Venezolano Saludable | ingredientes: 10 | pasos: 5
+100. Lasagna Saludable de Calabacin y Pavo | ingredientes: 10 | pasos: 5
+101. Arroz Chino Saludable Especial | ingredientes: 12 | pasos: 5
+102. Sandwich Clubhouse Saludable | ingredientes: 9 | pasos: 4
+103. Hamburguesa Casera Saludable | ingredientes: 9 | pasos: 5
+104. Shawarma Saludable de Pollo con Salsa de Ajo | ingredientes: 10 | pasos: 5
+105. Guasacaca Venezolana Saludable | ingredientes: 9 | pasos: 5
+106. Salsa de Aji Amarillo Peruano Saludable | ingredientes: 7 | pasos: 5
+107. Aderezo Cesar Ligero de Yogur Griego | ingredientes: 7 | pasos: 5
+108. Aderezo Cremoso de Tahini y Limon | ingredientes: 6 | pasos: 5
+109. Cotufas Caseras Saludables Especiadas | ingredientes: 6 | pasos: 5
+110. Platanitos Saludables Horneados | ingredientes: 4 | pasos: 5
+111. Garbanzos Crocantes Especiados al Horno | ingredientes: 6 | pasos: 5
+112. Pudin de Chia con Mango y Maracuya | ingredientes: 5 | pasos: 3
+113. Salmon al Horno con Esparragos | ingredientes: 5 | pasos: 3
+114. Curry Suave de Pollo y Coco | ingredientes: 6 | pasos: 3
+115. Bowl de Lentejas y Aguacate | ingredientes: 6 | pasos: 3
+116. Crema de Brocoli y Espinaca | ingredientes: 6 | pasos: 3
+117. Tostada de Camote con Mantequilla de Almendras | ingredientes: 5 | pasos: 3
+118. Shakshuka Verde con Huevos Pochados | ingredientes: 6 | pasos: 3
+119. Bowl de Acai y Granola Casera | ingredientes: 6 | pasos: 2
+120. Galletas de Semillas de Calabaza y Girasol | ingredientes: 5 | pasos: 3
+121. Wrap Crocante de Pollo Especiado con Cebolla | ingredientes: 8 | pasos: 5
+122. Churrasco Jugoso con Pure de Papa Rustico | ingredientes: 7 | pasos: 4
+123. Milanesa de Pollo Crujiente con Papas al Romero | ingredientes: 7 | pasos: 5
+124. Pizza Saludable Express de Pollo y Cebolla Morada | ingredientes: 6 | pasos: 5
+125. Pastel Saludable de Papa y Carne Picada Gratinado | ingredientes: 8 | pasos: 5
+126. Wrap Tostado de Atun con Aguacate y Huevo Duro | ingredientes: 8 | pasos: 5
+127. Burger Fitness de Carne con Cebolla Caramelizada | ingredientes: 7 | pasos: 5
+128. Cheesecake Proteico en Vaso con Cacao y Frutos Rojos | ingredientes: 7 | pasos: 5
+129. Red Velvet Proteica | ingredientes: 12 | pasos: 6
+130. Selva Negra Fit | ingredientes: 10 | pasos: 6
+131. Torta de Chocolate Glaseado | ingredientes: 9 | pasos: 6
+132. Crocante de Pera | ingredientes: 9 | pasos: 6
+133. Blondie Fit | ingredientes: 9 | pasos: 6
+134. Carrot Cake Saludable | ingredientes: 11 | pasos: 6
+135. Torta de Canela Keto | ingredientes: 8 | pasos: 6
+136. Torta de Manzana Especiada | ingredientes: 9 | pasos: 6
+137. Paraíso Frutal de Vainilla | ingredientes: 9 | pasos: 6
+138. Tiramisú Keto | ingredientes: 7 | pasos: 6
+139. Tres Leches Fit | ingredientes: 8 | pasos: 7
+140. Mocha Protein Cake | ingredientes: 9 | pasos: 7
+141. Torta Trufada Proteica | ingredientes: 9 | pasos: 6
+142. Pasión de Lúcuma | ingredientes: 9 | pasos: 6

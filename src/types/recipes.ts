@@ -25,6 +25,12 @@ export interface Recipe {
     servings: number | null;
     ingredients: string[];
     steps: string[];
+    /** Editorial English content for catalog recipes; not shown in the app until the language integration exists. */
+    ingredientsEn?: string[];
+    stepsEn?: string[];
+    /** Catalog origin as lowercase slugs, e.g. country 'peru', region 'arequipa'. */
+    country?: string;
+    region?: string;
     nutrition?: NutritionInfo;
     tags: string[];
     createdAt: string;

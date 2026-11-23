@@ -43,6 +43,18 @@ beforeEach(() => {
   (useAppStore as any).setState({ user: null, authReady: false });
 });
 
+describe('useRecipes country filter', () => {
+  it('lists the countries present and filters by one', async () => {
+    switchTo('a');
+    h.lists.a = [{ ...recipe('p'), country: 'peru' }, { ...recipe('v'), country: 'venezuela' }, recipe('n')];
+    const hook = renderHook(() => useRecipes());
+    await flush();
+    expect(hook.result.current.countryOptions).toEqual(['peru', 'venezuela']);
+    hook.result.current.setFilters({ ...hook.result.current.filters, country: 'peru' });
+    await flush();
+    expect(hook.result.current.filtered.map((r) => r.id)).toEqual(['p']);
+  });
+});
 describe('useRecipes', () => {
   it('does not load before auth is ready', async () => {
     const hook = renderHook(() => useRecipes());

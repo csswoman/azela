@@ -13,6 +13,8 @@
     "recipes:import": "tsx scripts/import-recipes.ts",
     "recipes:preview": "tsx scripts/build-recipe-preview.ts",
     "recipes:images": "tsx scripts/import-recipe-images.ts",
+    "recipes:batch": "tsx scripts/apply-recipe-batch.ts",
+    "recipes:thumbs": "node scripts/make-recipe-thumbs.mjs",
     "recipes:images:audit": "node scripts/optimize-recipe-images.mjs",
     "recipes:images:optimize": "node scripts/optimize-recipe-images.mjs --write",
     "videos:import": "tsx scripts/import-videos.ts"

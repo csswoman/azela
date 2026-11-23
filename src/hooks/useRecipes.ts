@@ -21,6 +21,8 @@ export interface RecipeFilters {
     tags: string[];
     /** Meal category: all, breakfast, lunch, dinner, snack, dessert */
     category?: string;
+    /** Catalog origin slug (e.g. 'peru'); undefined shows all. */
+    country?: string;
     /** Sorting order */
     sortBy: RecipeSortOption;
     /** Hide recipes that contain a food the user avoids. */
@@ -35,6 +37,7 @@ export const EMPTY_RECIPE_FILTERS: RecipeFilters = {
     mineOnly: false,
     tags: [],
     category: undefined,
+    country: undefined,
     sortBy: 'recommended',
     skipAvoided: false,
     withLiked: false,
@@ -127,6 +130,10 @@ export function useRecipes(foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { l
             .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     }, [recipes]);
 
+    const countryOptions = useMemo(
+        () => Array.from(new Set(recipes.map((r) => r.country).filter((c): c is string => !!c))).sort(),
+        [recipes]
+    );
     const { likes, avoid } = foods;
     const filtered = useMemo(() => {
         const text = filters.text.trim().toLowerCase();
@@ -135,6 +142,7 @@ export function useRecipes(foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { l
             if (filters.mineOnly && r.ownerId === null) return false;
             if (filters.skipAvoided && avoidedIn(r, avoid).length > 0) return false;
             if (filters.withLiked && likedIn(r, likes).length === 0) return false;
+            if (filters.country && r.country !== filters.country) return false;
             if (filters.category) {
                 const rTags = allTagsOf(r).map((t) => tagKey(t));
                 if (!rTags.includes(tagKey(filters.category))) return false;
@@ -144,7 +152,7 @@ export function useRecipes(foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { l
                 if (!filters.tags.every((t) => keys.includes(t))) return false;
             }
             if (text) {
-                const haystack = [r.title, r.titleEn, r.description, r.descriptionEn, ...allTagsOf(r), ...r.ingredients].filter(Boolean).join(' ').toLowerCase();
+                const haystack = [r.title, r.titleEn, r.description, r.descriptionEn, r.country, r.region, ...allTagsOf(r), ...r.ingredients].filter(Boolean).join(' ').toLowerCase();
                 if (!haystack.includes(text)) return false;
             }
             return true;
@@ -203,6 +211,7 @@ export function useRecipes(foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { l
         recipes,
         filtered,
         tagOptions,
+        countryOptions,
         loading,
         error,
         filters,

@@ -15,6 +15,8 @@ interface RecipeCardProps {
   onOpen: (recipe: LibraryRecipe) => void;
 }
 
+// Local catalog photos have a 400px copy made by `npm run recipes:thumbs`; other URLs are used as they are.
+const thumbOf = (url: string) => (/^\/recipes\/[^/]+\.[a-z]+$/i.test(url) ? url.replace(/^\/recipes\/(.+)\.[a-z]+$/i, '/recipes/thumbs/$1.webp') : null);
 export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, eagerImage = false, onToggleFavorite, onOpen }) => {
   const { language } = useLanguage();
   const isEs = language === 'es';
@@ -57,7 +59,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, eagerImage = 
           </button>
         )}
         {r.imageUrl ? (
-          <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src={r.imageUrl} alt={displayTitle} loading={eagerImage ? 'eager' : 'lazy'} decoding="async" />
+          <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src={r.imageUrl} srcSet={thumbOf(r.imageUrl) ? `${thumbOf(r.imageUrl)} 400w, ${r.imageUrl} 1200w` : undefined} sizes="(min-width: 1024px) 320px, 50vw" alt={displayTitle} loading={eagerImage ? 'eager' : 'lazy'} decoding="async" />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-primary/40">
             <span className="material-symbols-outlined text-6xl">restaurant</span>

@@ -1,0 +1,29 @@
+{
+  "recipes": [
+    {
+      "id": "catalog-ejemplo-aji-de-gallina",
+      "title": "Ejemplo Aji de Gallina",
+      "description": "Descripción corta en español.",
+      "titleEn": "Example Aji de Gallina",
+      "descriptionEn": "Short description in English.",
+      "category": "almuerzo",
+      "calories": 400,
+      "protein": 30,
+      "carbs": 35,
+      "fat": 15,
+      "ingredients": ["200 g de pollo", "1 papa"],
+      "instructions": ["Cocer el pollo.", "Mezclar con la salsa."],
+      "ingredientsEn": ["200 g chicken", "1 potato"],
+      "instructionsEn": ["Cook the chicken.", "Mix with the sauce."],
+      "prepTime": 40,
+      "servings": 2,
+      "tags": ["mantener"],
+      "country": "peru",
+      "region": "lima",
+      "imageUrl": null
+    }
+  ],
+  "patches": [
+    { "title": "Zumo Tropical", "country": "venezuela" }
+  ]
+}

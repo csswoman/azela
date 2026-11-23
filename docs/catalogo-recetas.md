@@ -12,6 +12,8 @@ Medición local del 23 de noviembre de 2026: 142 recetas, JSON fuente de 175 986
 - `public/recipes`: imágenes actuales; no forman parte de la precarga de Serwist. Se guardan bajo demanda en la caché pública existente, limitada a 64 recursos y siete días (compartida con otros archivos públicos).
 - Las tarjetas de la biblioteca mantienen carga normal en las primeras tres imágenes y carga diferida nativa en las demás. El contenedor reserva el espacio antes de descargar la imagen.
 
+Miniaturas: `npm run recipes:thumbs` crea `public/recipes/thumbs/<nombre>.webp` (400 px, unos 20 KB cada una; 2,9 MB en total para 146). Ejecutarlo tras añadir o cambiar fotos y versionar el resultado. `RecipeCard` las usa con `srcset` solo para rutas `/recipes/...`. No se midió todavía el efecto en navegación real.
+
 Auditar imágenes:
 
 ```sh
@@ -53,6 +55,30 @@ Instrucción para un lote sobre el catálogo actual:
 Para nuevas recetas, usar las claves actuales del JSON (`title`, `description`, `category`, `ingredients`, `instructions`, `prepTime`, `servings`, `calories`, `protein`, `carbs`, `fat`, `tags`, `imageUrl`) y mantener las traducciones de título/descripción en el archivo de traducciones existente. Verificar el esquema de las recetas vecinas antes de crear el lote. Las fotos locales deben cumplir el presupuesto anterior.
 
 Ingredientes y pasos completos en inglés, región y país pueden prepararse como entregable editorial aparte, asociado al identificador actual. **Esos campos aún no tienen integración en la aplicación**: no basta con añadir `ingredientsEn` o `instructionsEn` al JSON. La migración deberá incluir modelo, persistencia, importadores, selección de idioma, búsqueda, detalle y lista de compras. No mostrar una traducción parcial como si la receta completa estuviera disponible en inglés.
+
+### Flujo con lotes
+
+Gemini entrega un único archivo JSON (ver `docs/batches/ejemplo.json`) con dos listas:
+
+- `recipes`: recetas nuevas. `id` obligatorio (`catalog-<slug>`, único), `category`, `ingredients` e `instructions` no vacíos. Pueden incluir `titleEn`, `descriptionEn`, `country`, `region`, `ingredientsEn`, `instructionsEn`. Se añaden al final del catálogo.
+- `patches`: se identifican por el `title` original de una receta existente y solo pueden añadir `country`, `region`, `ingredientsEn`, `instructionsEn`, `titleEn` y `descriptionEn`. No pueden cambiar el contenido en español ni los ids.
+
+```sh
+npm run recipes:batch -- docs/batches/lote-01.json           # solo valida
+npm run recipes:batch -- docs/batches/lote-01.json --write   # aplica a catalogRecipes.json
+```
+
+La validación rechaza títulos o ids repetidos, slugs inválidos, países que no estén en `src/lib/nutrition/countryNames.ts`, fotos inexistentes y listas en inglés incompletas o de distinta longitud que las españolas. Si se usa un país nuevo, añadirlo antes a ese archivo. Las fotos van en `public/recipes/<slug-del-titulo>.webp` y `imageUrl` empieza por `/recipes/`. Los originales se guardan fuera de `public`.
+
+Prompt para Gemini (sustituye al anterior para lotes con estos campos):
+
+> Prepara un archivo JSON con las claves `recipes` y `patches`, siguiendo exactamente el formato de `ejemplo.json`. No modifiques ningún otro archivo. Las recetas nuevas llevan un `id` único `catalog-<slug-del-titulo>`. `country` y `region` son slugs en minúscula sin tildes (`peru`, `arequipa`), y `country` debe ser uno de: argentina, bolivia, brasil, chile, colombia, costa-rica, cuba, ecuador, espana, italia, japon, mexico, panama, paraguay, peru, republica-dominicana, uruguay, venezuela. `ingredientsEn` e `instructionsEn` van juntos y tienen exactamente los mismos elementos, en el mismo orden, que `ingredients` e `instructions`. Conserva cantidades, unidades y porciones. No inventes datos nutricionales ni atribuyas efectos terapéuticos; si algo requiere revisión, anótalo en una lista de dudas aparte, fuera del JSON. Los parches usan el título original exacto de la receta.
+
+Campos opcionales ya admitidos en `catalogRecipes.json` (llegan al modelo `Recipe`, pero la interfaz aún no los muestra):
+
+- `id`: identificador explícito para recetas nuevas (`catalog-...`, único). Si falta, se usa la fórmula anterior con título y posición.
+- `country`, `region`: slugs en minúscula (`peru`, `arequipa`).
+- `ingredientsEn`, `instructionsEn`: deben venir juntos y con la misma longitud que `ingredients` e `instructions`. `catalogRecipes.test.ts` lo valida.
 
 Después de integrar un lote compatible:
 

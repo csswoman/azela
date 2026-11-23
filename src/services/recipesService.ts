@@ -89,6 +89,8 @@ const rowToRecipe = (row: any): Recipe => ({
     servings: row.servings ?? null,
     ingredients: (row.ingredients ?? []) as string[],
     steps: (row.steps ?? []) as string[],
+    country: row.country ?? undefined,
+    region: row.region ?? undefined,
     nutrition: row.nutrition ?? undefined,
     tags: row.tags ?? [],
     createdAt: row.created_at,

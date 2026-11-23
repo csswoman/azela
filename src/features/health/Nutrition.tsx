@@ -7,6 +7,7 @@ import { listPantry } from '@/services/plannerService';
 import { useAppStore } from '@/stores/appStore';
 import { readNutritionLocal, writeNutritionLocal } from './nutritionLocal';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { countryLabel } from '@/lib/nutrition/countryNames';
 import { useRecipes, EMPTY_RECIPE_FILTERS, type RecipeSortOption } from '@/hooks/useRecipes';
 import { useNutritionAI } from '@/hooks/useNutritionAI';
 import { useMealAnalyses, makeThumbnail } from '@/hooks/useMealAnalyses';
@@ -807,6 +808,19 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                 <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-base">expand_more</span>
               </div>
 
+              {library.countryOptions.length > 0 && (
+                <select
+                  value={library.filters.country ?? ''}
+                  onChange={(e) => library.setFilters({ ...library.filters, country: e.target.value || undefined })}
+                  aria-label={isEs ? 'Filtrar por país' : 'Filter by country'}
+                  className="w-full sm:w-auto min-h-9 px-3 bg-background border border-border rounded-xl text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+                >
+                  <option value="">{isEs ? 'Todos los países' : 'All countries'}</option>
+                  {library.countryOptions.map((c) => (
+                    <option key={c} value={c}>{countryLabel(c, isEs ? 'es' : 'en')}</option>
+                  ))}
+                </select>
+              )}
               {/* Row 2: Moment of day (Meal Category) segmented pills */}
               <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide -mx-1 px-1 py-0.5">
                 {[
