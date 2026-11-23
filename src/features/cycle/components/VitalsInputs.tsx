@@ -5,6 +5,8 @@ interface VitalsInputsProps {
     energyLevel: number;
     onEnergyLevelChange: (level: number) => void;
     sleepHours: number;
+    energyRecorded?: boolean;
+    sleepRecorded?: boolean;
     onSleepHoursChange: (hours: number) => void;
     sleepQuality: SleepQuality | null;
     onSleepQualityChange: (quality: SleepQuality | null) => void;
@@ -25,6 +27,8 @@ export const VitalsInputs: React.FC<VitalsInputsProps> = ({
     energyLevel,
     onEnergyLevelChange,
     sleepHours,
+    energyRecorded = true,
+    sleepRecorded = true,
     onSleepHoursChange,
     sleepQuality,
     onSleepQualityChange,
@@ -39,7 +43,7 @@ export const VitalsInputs: React.FC<VitalsInputsProps> = ({
                         <Icon name="bolt" size={20} weight="duotone" className="text-primary" />
                         {t.energy}
                     </h2>
-                    <span className="text-primary font-semibold text-lg tabular-nums">{energyLevel}/10</span>
+                    <span className="text-primary font-semibold text-lg tabular-nums">{energyRecorded ? `${energyLevel}/10` : (lang === 'es' ? 'Sin registrar' : 'Not recorded')}</span>
                 </div>
                 <input
                     className="w-full h-11 cursor-pointer accent-primary"
@@ -70,8 +74,8 @@ export const VitalsInputs: React.FC<VitalsInputsProps> = ({
                         <Icon name="remove" size={18} />
                     </button>
                     <div className="flex-1 text-center" role="status" aria-live="polite">
-                        <span className="text-3xl font-semibold text-foreground tabular-nums">{sleepHours}</span>
-                        <span className="text-sm text-muted-foreground ml-1">{t.hrs}</span>
+                        <span className="text-3xl font-semibold text-foreground tabular-nums">{sleepRecorded ? sleepHours : '—'}</span>
+                        {sleepRecorded && <span className="text-sm text-muted-foreground ml-1">{t.hrs}</span>}
                     </div>
                     <button
                         type="button"

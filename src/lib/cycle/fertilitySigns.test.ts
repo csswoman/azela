@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  bbtPattern, detectTemperatureShift, emptySign, isEmptySign, isFertileMucus, parseTemperature, readingsInCycle,
+  bbtPattern, detectTemperatureShift, emptySign, fertilityReference, isEmptySign, isFertileMucus, parseTemperature, readingsInCycle,
   type BBTReading,
 } from './fertilitySigns';
 
@@ -67,5 +67,18 @@ describe('helpers', () => {
     expect(isFertileMucus('creamy')).toBe(false);
     expect(isEmptySign(emptySign(day(1)))).toBe(true);
     expect(isEmptySign({ ...emptySign(day(1)), sexCount: 1 })).toBe(false);
+  });
+});
+
+describe('fertilityReference', () => {
+  const shift = detectTemperatureShift(series([36.4, 36.5, 36.4, 36.3, 36.5, 36.4, 36.6, 36.7, 36.8]));
+  it('is lower only after the confirmed day', () => {
+    expect(fertilityReference(day(9), null, shift, day(1))).toBe('unknown');
+    expect(fertilityReference(day(10), null, shift, day(1))).toBe('lower');
+  });
+  it('fertile mucus wins, and no shift or cycle means unknown', () => {
+    expect(fertilityReference(day(12), 'eggwhite', shift, day(1))).toBe('higher');
+    expect(fertilityReference(day(12), 'dry', null, day(1))).toBe('unknown');
+    expect(fertilityReference(day(12), 'dry', shift, null)).toBe('unknown');
   });
 });

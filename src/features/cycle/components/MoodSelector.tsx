@@ -2,7 +2,7 @@ import React from 'react';
 import { Mood } from '@/types';
 import { Icon } from '@/components/ui/Icon';
 interface MoodSelectorProps {
-    selectedMood: Mood;
+    selectedMood: Mood | null;
     onMoodSelect: (mood: Mood) => void;
     lang?: 'es' | 'en';
 }

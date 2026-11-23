@@ -69,12 +69,18 @@ export const FlowFields: React.FC<{ lang: Lang; value: FlowValue; onChange: (pat
           <span className={`text-sm tabular-nums ${value.pain == null ? 'font-medium text-muted-foreground' : 'font-bold text-foreground'}`}>{value.pain == null ? c.painNone : `${value.pain}/10`}</span>
         </div>
         <div className="flex items-center gap-3">
-          <input id="flow-pain" type="range" min={0} max={10} step={1} value={value.pain ?? 0} className="flex-1 h-10 accent-primary"
+          <input id="flow-pain" type="range" min={0} max={10} step={1} value={value.pain ?? 0}
+            className={`flex-1 h-10 accent-primary cursor-pointer ${value.pain == null ? 'opacity-60' : 'opacity-100'}`}
             onChange={(e) => onChange({ pain: Number(e.target.value) })} />
           {value.pain != null && (
-            <button type="button" className="min-h-10 px-3 rounded-full text-sm font-semibold text-primary hover:bg-primary/10" onClick={() => onChange({ pain: null })}>{c.painClear}</button>
+            <button type="button" className="min-h-10 px-3 rounded-full text-sm font-semibold text-primary hover:bg-primary/10 cursor-pointer" onClick={() => onChange({ pain: null })}>{c.painClear}</button>
           )}
         </div>
+        {value.pain == null && (
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {lang === 'es' ? 'Desliza para registrar el nivel (0 = sin dolor, 10 = muy intenso)' : 'Slide to log pain level (0 = no pain, 10 = severe)'}
+          </p>
+        )}
       </div>
       {heavy && (
         <p className="text-sm text-muted-foreground bg-sun/10 rounded-2xl px-4 py-3">

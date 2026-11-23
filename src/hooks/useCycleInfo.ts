@@ -94,7 +94,11 @@ export function useCycleInfo() {
   }, []);
 
   useEffect(() => {
-    if (base && !pregLoading) setCycleInfo(computeCycleInfo(base.config, base.periods, new Date(), pregnancies));
+    if (base && !pregLoading) {
+      setCycleInfo(base.periods.length || base.config.last_period_start
+        ? computeCycleInfo(base.config, base.periods, new Date(), pregnancies)
+        : null);
+    }
   }, [base, pregnancies, pregLoading]);
 
   return { cycleInfo, loading: loading || pregLoading };

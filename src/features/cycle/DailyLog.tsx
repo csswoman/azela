@@ -15,6 +15,7 @@ import SymptomCheckin, { type SymptomSummary } from '@/features/health/pmos/Symp
 import { useConfiguredSymptoms } from '@/features/health/pmos/useConfiguredSymptoms';
 import Medications, { type MedicationSummary } from '@/features/medications/Medications';
 import BodySignsPanel from './components/BodySignsPanel';
+import { AccountScope } from '@/components/AccountScope';
 import { showsPmosTools, usesHormonalContraception } from '@/features/setup/onboarding';
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
 import { addDays, toISODate } from '@/lib/cycle/cycleEngine';
@@ -46,6 +47,12 @@ const DailyLog: React.FC = () => {
   const [sleepHours, setSleepHours] = useState<number>(7);
   const [sleepQuality, setSleepQuality] = useState<SleepQuality | null>(null);
   const [activeSymptoms, setActiveSymptoms] = useState<string[]>([]);
+  const [notes, setNotes] = useState<string | null>(null);
+  const [recordedMood, setRecordedMood] = useState(false);
+  const [recordedEnergy, setRecordedEnergy] = useState(false);
+  const [recordedSleep, setRecordedSleep] = useState(false);
+  const [changedFields, setChangedFields] = useState<('mood' | 'energyLevel' | 'sleepHours' | 'sleepQuality' | 'symptoms')[]>([]);
+  const markChanged = (field: typeof changedFields[number]) => setChangedFields((previous) => previous.includes(field) ? previous : [...previous, field]);
   // Mobile only: the Today form is shown one section at a time. From lg all sections show.
   const [step, setStep] = useState(0);
   const STEPS = 3;
@@ -88,12 +95,20 @@ const DailyLog: React.FC = () => {
       const today = localDateString();
       const local = await getLocalDailyLog(user.id, today);
       if (local && !local.synced) {
-        // Pending local edits win over the remote copy.
-        setSelectedMood((local.mood as Mood) || Mood.OKAY);
-        setEnergyLevel(local.energyLevel ?? 5);
-        setSleepHours(local.sleepHours ?? 7);
-        setActiveSymptoms(local.symptoms ?? []);
-        setSleepQuality((local.sleepQuality as SleepQuality | null) ?? null);
+        const { data: remote } = await supabase.from('daily_logs').select('*').eq('user_id', user.id).eq('date', today).maybeSingle();
+        const useLocal = (field: string) => !remote || !local.dirtyFields || local.dirtyFields.includes(field);
+        const mood = useLocal('mood') ? local.mood : remote.mood;
+        const energy = useLocal('energyLevel') ? local.energyLevel : remote.energy_level;
+        const sleep = useLocal('sleepHours') ? local.sleepHours : remote.sleep_hours;
+        setSelectedMood((mood as Mood) || Mood.OKAY);
+        setEnergyLevel(energy ?? 5);
+        setSleepHours(sleep ?? 7);
+        setActiveSymptoms((useLocal('symptoms') ? local.symptoms : remote.symptoms) ?? []);
+        setNotes((useLocal('notes') ? local.notes : remote.notes) ?? null);
+        setRecordedMood(mood != null);
+        setRecordedEnergy(energy != null);
+        setRecordedSleep(sleep != null);
+        setSleepQuality(((useLocal('sleepQuality') ? local.sleepQuality : remote.sleep_quality) as SleepQuality | null) ?? null);
         setSaved(true);
         return;
       }
@@ -108,6 +123,10 @@ const DailyLog: React.FC = () => {
         setEnergyLevel(data.energy_level ?? 5);
         setSleepHours(data.sleep_hours ?? 7);
         setActiveSymptoms(data.symptoms ?? []);
+        setNotes(data.notes ?? null);
+        setRecordedMood(data.mood != null);
+        setRecordedEnergy(data.energy_level != null);
+        setRecordedSleep(data.sleep_hours != null);
         setSleepQuality((data.sleep_quality as SleepQuality | null) ?? null);
         setSaved(true);
       }
@@ -125,14 +144,15 @@ const DailyLog: React.FC = () => {
       await saveDailyLogOffline({
         userId: user.id,
         date: today,
-        mood: selectedMood,
-        energyLevel,
-        sleepHours,
+        mood: recordedMood ? selectedMood : null,
+        energyLevel: recordedEnergy ? energyLevel : null,
+        sleepHours: recordedSleep ? sleepHours : null,
         sleepQuality,
         symptoms: activeSymptoms,
-        notes: null,
-      });
+        notes,
+      }, changedFields);
       if (navigator.onLine) await syncAll();
+      setChangedFields([]);
       setSaved(true);
     } catch (err) {
       console.error('Error saving daily log:', err);
@@ -143,6 +163,7 @@ const DailyLog: React.FC = () => {
 
   const toggleSymptom = (symptom: string) => {
     setSaved(false);
+    markChanged('symptoms');
     setActiveSymptoms((prev) =>
       prev.includes(symptom) ? prev.filter((s) => s !== symptom) : [...prev, symptom]
     );
@@ -223,12 +244,17 @@ const DailyLog: React.FC = () => {
         </div>
         {tab === 'body' && (
           <div role="tabpanel" id="log-panel-body" aria-labelledby="log-tab-body">
+            <AccountScope>{(userId) => (
             <BodySignsPanel
+              userId={userId}
+              cycleDay={cycleInfo && !cycleLoading ? cycleInfo.cycleDay : null}
+              phaseName={cycleInfo && !cycleLoading ? insight.name : null}
               lang={lang}
               hormonal={hormonal}
               initialDate={bodyDate}
               cycleStart={cycleInfo && !cycleLoading ? toISODate(addDays(new Date(), -(cycleInfo.cycleDay - 1))) : null}
             />
+            )}</AccountScope>
           </div>
         )}
         {tab === 'symptoms' && (
@@ -248,16 +274,18 @@ const DailyLog: React.FC = () => {
               </div>
             </div>
             <div className={`p-4 sm:p-6 ${step === 0 ? '' : 'max-lg:hidden'}`}>
-              <MoodSelector lang={lang} selectedMood={selectedMood} onMoodSelect={(m) => { setSelectedMood(m); setSaved(false); }} />
+              <MoodSelector lang={lang} selectedMood={recordedMood ? selectedMood : null} onMoodSelect={(m) => { setSelectedMood(m); setRecordedMood(true); markChanged('mood'); setSaved(false); }} />
             </div>
             <div className={`p-4 sm:p-6 ${step === 1 ? '' : 'max-lg:hidden'}`}>
               <VitalsInputs
                 energyLevel={energyLevel}
-                onEnergyLevelChange={(v) => { setEnergyLevel(v); setSaved(false); }}
+                energyRecorded={recordedEnergy}
+                onEnergyLevelChange={(v) => { setEnergyLevel(v); setRecordedEnergy(true); markChanged('energyLevel'); setSaved(false); }}
                 sleepHours={sleepHours}
-                onSleepHoursChange={(v) => { setSleepHours(v); setSaved(false); }}
+                sleepRecorded={recordedSleep}
+                onSleepHoursChange={(v) => { setSleepHours(v); setRecordedSleep(true); markChanged('sleepHours'); setSaved(false); }}
                 sleepQuality={sleepQuality}
-                onSleepQualityChange={(v) => { setSleepQuality(v); setSaved(false); }}
+                onSleepQualityChange={(v) => { setSleepQuality(v); markChanged('sleepQuality'); setSaved(false); }}
                 lang={lang}
               />
             </div>

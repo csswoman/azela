@@ -122,3 +122,15 @@ export function parseTemperature(input: string): number | null {
   if (celsius < 34 || celsius > 40) return null;
   return Math.round(celsius * 100) / 100;
 }
+
+export type FertilityReference = 'lower' | 'higher' | 'unknown';
+/**
+ * Cautious reading of one day for "fertility method" mode. 'lower' only after a confirmed temperature
+ * shift (the third high reading is already past); fertile-type mucus always wins as 'higher'.
+ * Everything else is 'unknown': temperature alone says nothing about the days before ovulation.
+ */
+export function fertilityReference(date: string, mucus: CervicalMucus | null | undefined, shift: TemperatureShift | null, cycleStart: string | null): FertilityReference {
+  if (isFertileMucus(mucus)) return 'higher';
+  if (shift && cycleStart && date >= cycleStart && date > shift.confirmedDate) return 'lower';
+  return 'unknown';
+}
