@@ -1,4 +1,5 @@
 'use client';
+import { TREATMENTS_CHANGED_EVENT } from '@/lib/pmos/treatmentComparison';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { supabase } from '@/lib/supabase';
@@ -57,11 +58,12 @@ export const SideEffectsLog: React.FC<{ lang: Lang; medications: Medication[] }>
       user_id: session.user.id, medication_id: med.id, date: cf.date, dose: cf.dose.trim().slice(0, 100), weeks,
     });
     setError(!!err);
-    if (!err) { setChangeFor(null); setCf({ dose: '', date: toLocalISO(new Date()), weeks: '8' }); await load(); }
+    if (!err) { window.dispatchEvent(new Event(TREATMENTS_CHANGED_EVENT)); setChangeFor(null); setCf({ dose: '', date: toLocalISO(new Date()), weeks: '8' }); await load(); }
   };
   const removeChange = async (id: string) => {
     setChanges((prev) => prev.filter((c) => c.id !== id));
     await supabase.from('medication_dose_changes').delete().eq('id', id);
+    window.dispatchEvent(new Event(TREATMENTS_CHANGED_EVENT));
   };
   const remove = async (id: string) => {
     setRows((prev) => prev.filter((r) => r.id !== id));

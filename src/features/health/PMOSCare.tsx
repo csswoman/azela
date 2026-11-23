@@ -12,6 +12,7 @@ import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { GardenCorner } from '@/components/ui/Botanical';
 import PMOSMemberTools from '@/features/health/pmos/PMOSMemberTools';
 import { useConfiguredSymptoms } from '@/features/health/pmos/useConfiguredSymptoms';
+import { scoresFromEntry } from '@/lib/pmos/symptomCatalog';
 import { PMOS_SYMPTOM_CONFIGS } from '@/features/health/pmos/symptomFaqData';
 
 
@@ -20,7 +21,7 @@ export const PMOSCare: React.FC = () => {
   const { language, t } = useLanguage();
   const lang: 'es' | 'en' = language === 'es' ? 'es' : 'en';
 
-  const { entries, todayEntry, loading, alerts } = usePMOSSymptoms();
+  const { entries, todayEntry, loading, alerts } = usePMOSSymptoms(30);
   const { cycleInfo } = useCycleInfo();
   const isGuest = useAppStore((s) => s.authReady && !s.user);
 
@@ -36,10 +37,14 @@ export const PMOSCare: React.FC = () => {
       .finally(() => setArticlesLoading(false));
   }, [language]);
 
-  const todayTotal = configuredSymptoms.reduce((sum, k) => sum + ((todayEntry as Record<string, number> | null)?.[k] ?? 0), 0);
-  const maxTotal = Math.max(configuredSymptoms.length, 1) * 3;
+  const todayScores = scoresFromEntry(todayEntry ?? {});
+  const ratedToday = configuredSymptoms.flatMap((key) => {
+    const score = todayScores[key as keyof typeof todayScores]; return score == null ? [] : [score];
+  });
+  const todayTotal = ratedToday.reduce<number>((sum, value) => sum + value, 0);
+  const maxTotal = Math.max(ratedToday.length, 1) * 3;
   const severityPct = Math.round((todayTotal / maxTotal) * 100);
-  const hasToday = !!todayEntry;
+  const hasToday = ratedToday.length > 0;
   const getStatusDetails = (pct: number) => {
     if (!hasToday) {
       return {
@@ -207,7 +212,12 @@ export const PMOSCare: React.FC = () => {
               <ul className="flex flex-col gap-4">
                 {configuredSymptoms.map((key) => {
                   const cfg = PMOS_SYMPTOM_CONFIGS[key];
-                  const avg = entries.reduce((s, e) => s + (e[key] ?? 0), 0) / entries.length;
+                  const values = entries.flatMap((entry) => {
+                    const value = scoresFromEntry(entry)[key as keyof ReturnType<typeof scoresFromEntry>];
+                    return value == null ? [] : [value];
+                  });
+                  if (!values.length) return <li key={key} className="text-sm text-muted-foreground">{cfg?.name[lang] ?? key}: {es ? 'Sin registros' : 'No records'}</li>;
+                  const avg = values.reduce<number>((a, b) => a + b, 0) / values.length;
                   const pct = (avg / 3) * 100;
                   return (
                     <li key={key} className="flex flex-col gap-1.5">
@@ -216,7 +226,7 @@ export const PMOSCare: React.FC = () => {
                           <span className={`material-symbols-outlined text-[20px] shrink-0 ${cfg?.color}`} aria-hidden="true">{cfg?.icon}</span>
                           <span className="text-foreground font-medium truncate">{cfg ? cfg.name[lang] : key}</span>
                         </span>
-                        <span className="font-semibold text-foreground tabular-nums shrink-0">{avg.toFixed(1)}</span>
+                        <span className="font-semibold text-foreground tabular-nums shrink-0">{avg.toFixed(1)} · n={values.length}</span>
                       </div>
                       <div className="h-2.5 bg-secondary rounded-full overflow-hidden" role="presentation">
                         <div
@@ -251,14 +261,16 @@ export const PMOSCare: React.FC = () => {
               <div className="flex flex-col gap-4">
                 <ul className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1.5">
                   {entries.map((entry) => {
-                    const total = configuredSymptoms.reduce((s, k) => s + (entry[k] ?? 0), 0);
-                    const pct = total / (Math.max(configuredSymptoms.length, 1) * 3);
+                    const scores = scoresFromEntry(entry);
+                    const rated = configuredSymptoms.flatMap((key) => scores[key as keyof typeof scores] == null ? [] : [scores[key as keyof typeof scores]!]);
+                    const total = rated.reduce<number>((a, b) => a + b, 0);
+                    const pct = total / (Math.max(rated.length, 1) * 3);
                     const bg =
                       pct > 0.6 ? 'bg-bud text-primary-foreground'
                       : pct > 0.3 ? 'bg-sun text-sun-on'
                       : pct > 0 ? 'bg-leaf text-card'
                       : 'bg-secondary text-muted-foreground';
-                    const label = `${entry.date}: ${Math.round(pct * 100)}% ${es ? 'severidad' : 'severity'}`;
+                    const label = !rated.length ? `${entry.date}: ${es ? 'Sin registros' : 'No records'}` : `${entry.date}: ${Math.round(pct * 100)}% ${es ? 'severidad' : 'severity'}`;
                     return (
                       <li
                         key={entry.date}

@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readUserJson, removeLegacyGlobalKeys, writeUserJson } from '@/lib/privacy/userStorage';
+import { SYMPTOM_KEYS, type SymptomKey } from '@/lib/pmos/symptomCatalog';
 import { useAppStore } from '@/stores/appStore';
 
 const STORAGE_NAME = 'configured_symptoms';
@@ -20,7 +21,7 @@ export function useConfiguredSymptoms(): [string[], (next: string[]) => void] {
     removeLegacyGlobalKeys();
     const parsed = readUserJson(userId, STORAGE_NAME);
     setConfiguredState(
-      Array.isArray(parsed) && parsed.length > 0 ? parsed.filter((s): s is string => typeof s === 'string') : DEFAULT_SYMPTOMS,
+      Array.isArray(parsed) && parsed.length > 0 ? parsed.filter((s): s is string => typeof s === 'string' && SYMPTOM_KEYS.includes(s as SymptomKey)) : DEFAULT_SYMPTOMS,
     );
     return () => { live.current = undefined; };
   }, [authReady, userId]);

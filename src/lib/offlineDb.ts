@@ -1,3 +1,4 @@
+import type { ScannedProduct } from './nutrition/barcodeFood';
 import Dexie, { type EntityTable } from 'dexie';
 
 export interface OfflineDailyLog {
@@ -15,6 +16,7 @@ export interface OfflineDailyLog {
   cravings?: string[];
   cravingIntensity?: number | null;
   motivation?: number | null;
+  stress?: number | null;
   dirtyFields?: string[];
   revision?: string;
   synced: boolean;
@@ -44,8 +46,13 @@ export interface OfflinePMOSEntry {
   hairLoss: number;
   moodSwings: number;
   bloating: number;
+  revision?: string;
   synced: boolean;
   updatedAt: string;
+  symptomScores?: Record<string, number> | null;
+  skinAreas?: string[];
+  skinNotes?: string;
+
 }
 
 export interface OfflineWorkoutLog {
@@ -94,6 +101,7 @@ export interface OfflineCycleSign {
   updatedAt: string;
 }
 const db = new Dexie('CycleSyncOffline') as Dexie & {
+  barcodeProducts: EntityTable<{ code: string; product: ScannedProduct; expiresAt: number }, 'code'>;
   dailyLogs: EntityTable<OfflineDailyLog, 'id'>;
   habitLogs: EntityTable<OfflineHabitLog, 'id'>;
   pcosEntries: EntityTable<OfflinePMOSEntry, 'id'>;
@@ -114,4 +122,5 @@ db.version(2).stores({
 db.version(3).stores({
   cycleSigns: '++id, &[userId+date], synced, updatedAt',
 });
+db.version(4).stores({ barcodeProducts: 'code, expiresAt' });
 export { db };

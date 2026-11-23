@@ -1,3 +1,4 @@
+import { todayNutritionTips } from './insights';
 import { describe, it, expect } from 'vitest';
 import { buildInsights, cycleChangeInsights, glucoseInsight, sleepInsights, adherenceSymptomInsight,
   exerciseInsight, activitySleepInsight, treatmentCheckpoint, phaseSymptomInsight, waistCycleInsight, sideEffectInsights, type InsightInput } from './insights';
@@ -168,5 +169,15 @@ describe('side effects', () => {
     expect(sideEffectInsights({ ...base, medications: [met2], sideEffects: [eff('2026-10-03')] })).toEqual([]);
     expect(sideEffectInsights({ ...base, medications: [met2], sideEffects: [eff('2026-12-20'), eff('2026-12-21')] })).toEqual([]);
     expect(sideEffectInsights({ ...base, medications: [met2], sideEffects: [{ ...eff('2026-10-03'), medication_id: 'x' }, { ...eff('2026-10-04'), medication_id: 'x' }] })).toEqual([]);
+  });
+});
+
+
+describe('todayNutritionTips', () => {
+  it('applies the sleep, fatigue and stress thresholds independently', () => {
+    expect(todayNutritionTips({ sleepHours: 6, fatigue: 2, stress: 2 }, 'es')).toEqual([]);
+    expect(todayNutritionTips({ sleepHours: 5.9 }, 'es').map((tip) => tip.id)).toEqual(['rest']);
+    expect(todayNutritionTips({ fatigue: 3, stress: 3 }, 'en').map((tip) => tip.id)).toEqual(['rest', 'stress']);
+    expect(todayNutritionTips({}, 'en')).toEqual([]);
   });
 });

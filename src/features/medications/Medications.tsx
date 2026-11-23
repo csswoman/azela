@@ -1,4 +1,5 @@
 'use client';
+import TreatmentComparison from '@/features/health/pmos/TreatmentComparison';
 import React, { useEffect, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { TitleSprig } from '@/components/ui/Botanical';
@@ -323,6 +324,7 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
         </div>
       )}
 
+      {!loading && !embedded && <TreatmentComparison lang={lang} revision={medications.map((m) => `${m.id}:${m.start_date}:${m.dose}`).join('|')} />}
       <p className="flex items-start gap-2 text-sm text-muted-foreground leading-relaxed max-w-[75ch]">
         <Icon name="info" size={14} className="mt-0.5 shrink-0" /> {t.disclaimer}
       </p>

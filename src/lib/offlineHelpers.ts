@@ -12,6 +12,7 @@ export async function saveDailyLogOffline(data: {
   cravings?: string[];
   cravingIntensity?: number | null;
   motivation?: number | null;
+  stress?: number | null;
 }, changedFields?: (keyof Omit<typeof data, 'userId' | 'date'>)[]) {
   // transaction makes check+write atomic, avoiding duplicate rows
   await db.transaction('rw', db.dailyLogs, async () => {
@@ -21,7 +22,7 @@ export async function saveDailyLogOffline(data: {
       .first();
     const fields = changedFields ?? (Object.keys(data).filter((key) => key !== 'userId' && key !== 'date' && data[key as keyof typeof data] !== undefined) as (keyof Omit<typeof data, 'userId' | 'date'>)[]);
     const legacyFields = existing && !existing.synced && !existing.dirtyFields
-      ? Object.keys(existing).filter((key) => ['mood', 'energyLevel', 'sleepHours', 'sleepQuality', 'symptoms', 'notes', 'cravings', 'cravingIntensity', 'motivation'].includes(key) && existing[key as keyof typeof existing] !== undefined)
+      ? Object.keys(existing).filter((key) => ['mood', 'energyLevel', 'sleepHours', 'sleepQuality', 'symptoms', 'notes', 'cravings', 'cravingIntensity', 'motivation', 'stress'].includes(key) && existing[key as keyof typeof existing] !== undefined)
       : [];
     const dirtyFields = Array.from(new Set([...(existing && !existing.synced ? existing.dirtyFields ?? legacyFields : []), ...fields]));
     if (existing?.id != null) {
@@ -92,6 +93,10 @@ export async function savePMOSEntryOffline(data: {
   hairLoss: number;
   moodSwings: number;
   bloating: number;
+  symptomScores?: Record<string, number> | null;
+  skinAreas?: string[];
+  skinNotes?: string;
+
 }) {
   // transaction makes check+write atomic, avoiding duplicate rows
   await db.transaction('rw', db.pcosEntries, async () => {
@@ -102,12 +107,14 @@ export async function savePMOSEntryOffline(data: {
     if (existing?.id != null) {
       await db.pcosEntries.update(existing.id, {
         ...data,
+        revision: crypto.randomUUID(),
         synced: false,
         updatedAt: new Date().toISOString(),
       });
     } else {
       await db.pcosEntries.add({
         ...data,
+        revision: crypto.randomUUID(),
         synced: false,
         updatedAt: new Date().toISOString(),
       });

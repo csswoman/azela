@@ -1,9 +1,11 @@
 import type { CycleInfo, DailyLog, PMOSSymptomEntry, Habit, HabitLog } from '@/types';
+import { SYMPTOM_KEYS, scoresFromEntry, symptomLabel } from '@/lib/pmos/symptomCatalog';
 import type jsPDF from 'jspdf';
+import type { ReportSections } from '@/lib/reports/sections';
 
 export type ReportLang = 'es' | 'en';
 
-interface ReportData {
+export interface ReportData {
   lang: ReportLang;
   userName: string;
   generatedAt: string;
@@ -15,6 +17,37 @@ interface ReportData {
   habits: Habit[];
   habitLogs: HabitLog[];
   pmos?: PMOSReportExtra;
+  sections?: ReportSections;
+}
+
+/** Filter at the PDF boundary as well as in the UI. No unselected section is rendered. */
+export function selectReportData(data: ReportData): ReportData {
+  const s = data.sections;
+  if (!s) return data; // Existing integrations retain their original output.
+  const p = data.pmos;
+  return {
+    ...data,
+    cycleInfo: s.cycle ? data.cycleInfo : null,
+    lastPeriodStart: s.cycle ? data.lastPeriodStart : null,
+    dailyLogs: s.daily || s.symptoms ? data.dailyLogs : [],
+    pmosEntries: s.symptoms ? data.pmosEntries : [],
+    habits: s.habits ? data.habits : [],
+    habitLogs: s.habits ? data.habitLogs : [],
+    pmos: p ? {
+      cycleLengths: s.cycle ? p.cycleLengths : [],
+      daysSinceLastPeriod: s.cycle ? p.daysSinceLastPeriod : null,
+      ovulation: s.cycle ? p.ovulation : [],
+      bleeding: s.cycle ? p.bleeding : undefined,
+      medications: s.medications ? p.medications : [],
+      sideEffects: s.medications ? p.sideEffects : undefined,
+      labs: s.labs ? p.labs : [],
+      bloodPressure: s.labs ? p.bloodPressure : null,
+      hirsutism: s.hirsutism ? p.hirsutism : null,
+      diagnosis: s.history ? p.diagnosis : undefined,
+      questions: s.questions ? p.questions : [],
+      wellbeing: s.wellbeing ? p.wellbeing : null,
+    } : undefined,
+  };
 }
 
 /** PMOS follow-up data added to the report (all optional). */
@@ -265,7 +298,8 @@ function drawDivider(doc: jsPDF, y: number): number {
 
 type JsPDFConstructor = new (...args: ConstructorParameters<typeof jsPDF>) => jsPDF;
 
-export function generateMedicalReport(data: ReportData, jsPDFClass: JsPDFConstructor): void {
+export function generateMedicalReport(input: ReportData, jsPDFClass: JsPDFConstructor): void {
+  const data = selectReportData(input);
   const s = STR[data.lang];
   const doc = new jsPDFClass('p', 'mm', 'a4');
   let y = 0;
@@ -280,45 +314,49 @@ export function generateMedicalReport(data: ReportData, jsPDFClass: JsPDFConstru
   y = drawDivider(doc, y + 2);
 
   // Cycle overview
-  y = drawSectionTitle(doc, s.cycleOverview, y);
-  if (data.cycleInfo) {
-    y = drawKeyValue(doc, s.phase, s.phases[data.cycleInfo.phase] ?? data.cycleInfo.phase, y);
-    y = drawKeyValue(doc, s.cycleDay, `${s.day} ${data.cycleInfo.cycleDay} ${s.of} ${data.cycleInfo.cycleLength}`, y);
-    y = drawKeyValue(doc, s.daysToPeriod, `${data.cycleInfo.daysUntilNextPeriod} ${s.days}`, y);
+  if (!data.sections || data.sections.cycle) {
+    y = drawSectionTitle(doc, s.cycleOverview, y);
+    if (data.cycleInfo) {
+      y = drawKeyValue(doc, s.phase, s.phases[data.cycleInfo.phase] ?? data.cycleInfo.phase, y);
+      y = drawKeyValue(doc, s.cycleDay, `${s.day} ${data.cycleInfo.cycleDay} ${s.of} ${data.cycleInfo.cycleLength}`, y);
+      y = drawKeyValue(doc, s.daysToPeriod, `${data.cycleInfo.daysUntilNextPeriod} ${s.days}`, y);
+    }
+    y = drawKeyValue(doc, s.cycleLength, `${data.cycleLength} ${s.days}`, y);
+    if (data.lastPeriodStart) {
+      y = drawKeyValue(doc, s.lastPeriod, data.lastPeriodStart, y);
+    }
+    y = drawDivider(doc, y + 2);
   }
-  y = drawKeyValue(doc, s.cycleLength, `${data.cycleLength} ${s.days}`, y);
-  if (data.lastPeriodStart) {
-    y = drawKeyValue(doc, s.lastPeriod, data.lastPeriodStart, y);
-  }
-  y = drawDivider(doc, y + 2);
 
   // Daily Logs Summary (last 30 days)
   if (data.dailyLogs.length > 0) {
-    y = drawSectionTitle(doc, s.logsTitle(data.dailyLogs.length), y);
+    if (!data.sections || data.sections.daily) {
+      y = drawSectionTitle(doc, s.logsTitle(data.dailyLogs.length), y);
 
-    const avgEnergy = data.dailyLogs.reduce((s, l) => s + (l.energy_level ?? 0), 0) / data.dailyLogs.length;
-    const avgSleep = data.dailyLogs.reduce((s, l) => s + (l.sleep_hours ?? 0), 0) / data.dailyLogs.length;
+      const energies = data.dailyLogs.flatMap((l) => l.energy_level != null && Number.isFinite(l.energy_level) ? [l.energy_level] : []);
+      const sleeps = data.dailyLogs.flatMap((l) => l.sleep_hours != null && Number.isFinite(l.sleep_hours) ? [l.sleep_hours] : []);
+      if (energies.length) y = drawKeyValue(doc, s.avgEnergy, `${(energies.reduce((a, b) => a + b, 0) / energies.length).toFixed(1)} / 10 (n=${energies.length})`, y);
+      if (sleeps.length) y = drawKeyValue(doc, s.avgSleep, `${(sleeps.reduce((a, b) => a + b, 0) / sleeps.length).toFixed(1)} ${s.hours} (n=${sleeps.length})`, y);
 
-    y = drawKeyValue(doc, s.avgEnergy, `${avgEnergy.toFixed(1)} / 10`, y);
-    y = drawKeyValue(doc, s.avgSleep, `${avgSleep.toFixed(1)} ${s.hours}`, y);
+      // Mood distribution
+      const moodCounts: Record<string, number> = {};
+      data.dailyLogs.forEach((l) => {
+        if (l.mood) moodCounts[l.mood] = (moodCounts[l.mood] || 0) + 1;
+      });
+      const moodStr = Object.entries(moodCounts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([mood, count]) => `${mood} (${count})`)
+        .join(', ');
+      if (moodStr) {
+        y = drawKeyValue(doc, s.mood, moodStr, y);
+      }
 
-    // Mood distribution
-    const moodCounts: Record<string, number> = {};
-    data.dailyLogs.forEach((l) => {
-      if (l.mood) moodCounts[l.mood] = (moodCounts[l.mood] || 0) + 1;
-    });
-    const moodStr = Object.entries(moodCounts)
-      .sort((a, b) => b[1] - a[1])
-      .map(([mood, count]) => `${mood} (${count})`)
-      .join(', ');
-    if (moodStr) {
-      y = drawKeyValue(doc, s.mood, moodStr, y);
     }
 
     // Symptom frequency
     const symptomCounts: Record<string, number> = {};
     data.dailyLogs.forEach((l) => {
-      (l.symptoms ?? []).forEach((s) => {
+      new Set(l.symptoms ?? []).forEach((s) => {
         symptomCounts[s] = (symptomCounts[s] || 0) + 1;
       });
     });
@@ -326,11 +364,12 @@ export function generateMedicalReport(data: ReportData, jsPDFClass: JsPDFConstru
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5);
 
-    if (topSymptoms.length > 0) {
+    if (topSymptoms.length > 0 && (!data.sections || data.sections.symptoms)) {
+      if (data.sections && !data.sections.daily) y = drawSectionTitle(doc, s.topSymptoms, y);
       y += 4;
       doc.setTextColor(...COLORS.muted);
       doc.setFontSize(9);
-      doc.text(s.topSymptoms, 20, y);
+      if (!data.sections || data.sections.daily) doc.text(s.topSymptoms, 20, y);
       y += 6;
 
       topSymptoms.forEach(([symptom, count]) => {
@@ -349,63 +388,21 @@ export function generateMedicalReport(data: ReportData, jsPDFClass: JsPDFConstru
     y = drawDivider(doc, y + 2);
   }
 
-  // Hormonal symptoms (tracked by every profile)
+  // Only explicitly recorded symptoms contribute to the average. Skin notes/areas stay private.
   if (data.pmosEntries.length > 0) {
-    y = drawSectionTitle(doc, s.hormTitle(data.pmosEntries.length), y);
-
-    const symptomKeys = ['acne', 'fatigue', 'hirsutism', 'hair_loss', 'mood_swings', 'bloating'] as const;
-    const labels = s.sym;
-
-    symptomKeys.forEach((key) => {
-      if (y > 275) { doc.addPage(); y = 20; }
-      const avg = data.pmosEntries.reduce((s, e) => s + (e[key] ?? 0), 0) / data.pmosEntries.length;
-      const barWidth = (avg / 3) * 80;
-      const color = avg >= 2 ? COLORS.red : avg >= 1 ? COLORS.primary : COLORS.green;
-
-      doc.setFillColor(...COLORS.light);
-      doc.roundedRect(60, y - 3, 80, 5, 1, 1, 'F');
-      doc.setFillColor(...color);
-      doc.roundedRect(60, y - 3, barWidth, 5, 1, 1, 'F');
-
-      doc.setTextColor(...COLORS.muted);
-      doc.setFontSize(9);
-      doc.text(labels[key], 20, y);
-      doc.setTextColor(...COLORS.dark);
-      doc.setFontSize(8);
-      doc.text(`${avg.toFixed(1)} / 3`, 145, y);
-
-      if (avg >= 2) {
-        doc.setTextColor(...COLORS.red);
-        doc.text(s.elevated, 165, y);
+    const rows = SYMPTOM_KEYS.flatMap((key) => {
+      const values = data.pmosEntries.flatMap((entry) => {
+        const value = scoresFromEntry(entry)[key]; return value == null ? [] : [value];
+      });
+      return values.length ? [{ key, n: values.length, average: values.reduce<number>((a, b) => a + b, 0) / values.length }] : [];
+    });
+    if (rows.length) {
+      y = drawSectionTitle(doc, s.hormTitle(data.pmosEntries.length), y);
+      for (const row of rows) {
+        y = drawParagraph(doc, `${symptomLabel(row.key, data.lang)}: ${row.average.toFixed(1)} / 3 (n=${row.n})`, y);
       }
-      y += 8;
-    });
-
-    // Alert section
-    const alertSymptoms = symptomKeys.filter((key) => {
-      const recent = data.pmosEntries.slice(-7);
-      if (recent.length < 7) return false;
-      const avg = recent.reduce((s, e) => s + (e[key] ?? 0), 0) / recent.length;
-      return avg >= 2;
-    });
-
-    if (alertSymptoms.length > 0) {
-      y += 4;
-      doc.setFillColor(254, 226, 226);
-      doc.roundedRect(20, y - 4, 170, 14, 2, 2, 'F');
-      doc.setTextColor(...COLORS.red);
-      doc.setFontSize(9);
-      doc.setFont('helvetica', 'bold');
-      doc.text(s.alert, 25, y + 2);
-      doc.setFont('helvetica', 'normal');
-      doc.text(
-        `${s.sustained}: ${alertSymptoms.map((k) => labels[k]).join(', ')}`,
-        25,
-        y + 8,
-      );
-      y += 18;
+      y = drawDivider(doc, y + 2);
     }
-    y = drawDivider(doc, y + 2);
   }
 
   // Habits summary

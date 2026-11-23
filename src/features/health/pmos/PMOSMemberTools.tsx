@@ -11,6 +11,7 @@ import { CycleStatusCard, InsightsCard, MealGlucoseCard, ScreeningCard } from '.
 import WellbeingCheck from './WellbeingCheck';
 import HirsutismTracker from './HirsutismTracker';
 import ProgressPhotos from './ProgressPhotos';
+import SkinTracking from './SkinTracking';
 import DoctorQuestions from './DoctorQuestions';
 import DiagnosisCard from './DiagnosisCard';
 import { InductionCycleCard, PregnancyGlucoseCard, PregnancyMedicationCard, PreconceptionCard } from '@/features/pregnancy/PregnancyCards';
@@ -108,9 +109,12 @@ const MemberContent: React.FC<{ lang: 'es' | 'en' }> = ({ lang }) => {
         </div>
       )}
       {tab === 'skin' && (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-6 items-start">
-          <HirsutismTracker lang={lang} />
-          <ProgressPhotos lang={lang} />
+        <div className="space-y-8">
+          <SkinTracking lang={lang} />
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-6 items-start">
+            <HirsutismTracker lang={lang} />
+            <ProgressPhotos lang={lang} />
+          </div>
         </div>
       )}
       {tab === 'wellbeing' && <WellbeingCheck lang={lang} />}

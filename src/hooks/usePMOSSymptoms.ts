@@ -1,97 +1,88 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { TODAY_CHANGED_EVENT } from '@/hooks/useTodayCheckin';
 import { supabase } from '@/lib/supabase';
+import { useAppStore } from '@/stores/appStore';
 import { savePMOSEntryOffline, getUnsyncedPMOSEntries } from '@/lib/offlineHelpers';
 import { syncAll } from '@/hooks/useOfflineSync';
 import type { PMOSSymptomEntry } from '@/types';
 import { toISODate } from '@/lib/cycle/cycleEngine';
+import { scoresFromEntry, validScores, SYMPTOM_KEYS, SKIN_AREAS, type SymptomScores } from '@/lib/pmos/symptomCatalog';
 
-const SYMPTOM_KEYS = ['acne', 'fatigue', 'hirsutism', 'hair_loss', 'mood_swings', 'bloating'] as const;
-type SymptomKey = (typeof SYMPTOM_KEYS)[number];
-
-const ALERT_THRESHOLD = 2;
-const ALERT_WINDOW_DAYS = 7;
-
-export function usePMOSSymptoms() {
+export function usePMOSSymptoms(days = 400) {
+  const userId = useAppStore((s) => s.user?.id ?? null);
+  const authReady = useAppStore((s) => s.authReady);
+  const live = useRef(userId); live.current = userId;
+  const request = useRef(0);
   const [entries, setEntries] = useState<PMOSSymptomEntry[]>([]);
-  const [todayEntry, setTodayEntry] = useState<Partial<PMOSSymptomEntry> | null>(null);
+  const [todayEntry, setTodayEntry] = useState<PMOSSymptomEntry | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
 
   const loadEntries = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    const user = session?.user;
-    if (!user) { setLoading(false); return; }
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    const fromDate = toISODate(thirtyDaysAgo);
+    const token = ++request.current;
+    setEntries([]); setTodayEntry(null);
+    if (!authReady || !userId) { setLoading(false); return; }
+    setLoading(true); setError(false);
+    const today = toISODate(new Date());
+    const from = new Date(); from.setDate(from.getDate() - days);
+    const fromDate = toISODate(from);
     try {
-      const { data, error } = await supabase
-        .from('pcos_symptoms')
-        .select('*')
-        .eq('user_id', user.id)
-        .gte('date', fromDate)
-        .order('date', { ascending: true });
-      let all = error ? [] : ((data as PMOSSymptomEntry[]) ?? []);
-      // Overlay entries saved locally that have not reached Supabase yet.
-      const pending = await getUnsyncedPMOSEntries(user.id, fromDate);
+      const { data, error: remoteError } = await supabase.from('pcos_symptoms').select('*')
+        .eq('user_id', userId).gte('date', fromDate).lte('date', today).order('date');
+      const pending = await getUnsyncedPMOSEntries(userId, fromDate);
+      let all = remoteError ? [] : ((data as PMOSSymptomEntry[]) ?? []);
       all = all.filter((e) => !pending.some((p) => p.date === e.date));
-      for (const p of pending) {
-        all.push({
-          id: `local-${p.id}`, user_id: p.userId, date: p.date, acne: p.acne, fatigue: p.fatigue,
-          hirsutism: p.hirsutism, hair_loss: p.hairLoss, mood_swings: p.moodSwings, bloating: p.bloating,
-        });
-      }
-      all.sort((a, b) => a.date.localeCompare(b.date));
-      setEntries(all);
-      const today = toISODate(new Date());
-      const existing = all.find((e) => e.date === today);
-      setTodayEntry(existing ?? { acne: 0, fatigue: 0, hirsutism: 0, hair_loss: 0, mood_swings: 0, bloating: 0 });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { loadEntries(); }, [loadEntries]);
-
-  const saveToday = async (values: Record<SymptomKey, number>) => {
-    setSaving(true);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const user = session?.user;
-      if (!user) return;
-      const today = toISODate(new Date());
-      await savePMOSEntryOffline({
-        userId: user.id,
-        date: today,
-        acne: values.acne,
-        fatigue: values.fatigue,
-        hirsutism: values.hirsutism,
-        hairLoss: values.hair_loss,
-        moodSwings: values.mood_swings,
-        bloating: values.bloating,
+      for (const p of pending.filter((p) => p.date <= today)) all.push({
+        id: `local-${p.id}`, user_id: p.userId, date: p.date, acne: p.acne, fatigue: p.fatigue,
+        hirsutism: p.hirsutism, hair_loss: p.hairLoss, mood_swings: p.moodSwings, bloating: p.bloating,
+        symptom_scores: p.symptomScores, skin_areas: p.skinAreas, skin_notes: p.skinNotes,
       });
-      if (navigator.onLine) await syncAll();
-      await loadEntries();
-    } finally {
-      setSaving(false);
-    }
+      if (live.current !== userId || token !== request.current) return;
+      all.sort((a, b) => a.date.localeCompare(b.date));
+      setEntries(all); setTodayEntry(all.find((e) => e.date === today) ?? null);
+      setError(!!remoteError);
+    } catch { if (live.current === userId && token === request.current) setError(true); }
+    finally { if (live.current === userId && token === request.current) setLoading(false); }
+  }, [userId, authReady, days]);
+
+  useEffect(() => {
+    void loadEntries();
+    const refresh = () => { void loadEntries(); };
+    window.addEventListener(TODAY_CHANGED_EVENT, refresh);
+    return () => { ++request.current; window.removeEventListener(TODAY_CHANGED_EVENT, refresh); };
+  }, [loadEntries]);
+
+  const saveToday = async (values: SymptomScores, skin?: { areas: string[]; notes: string }): Promise<boolean> => {
+    if (!userId || live.current !== userId) return false;
+    setSaving(true); setError(false);
+    try {
+      const scores = validScores(values);
+      const legacy = (key: keyof SymptomScores) => scores[key] ?? scoresFromEntry(todayEntry ?? {})[key] ?? 0;
+      await savePMOSEntryOffline({
+        userId, date: toISODate(new Date()),
+        acne: legacy('acne'), fatigue: legacy('fatigue'), hirsutism: legacy('hirsutism'),
+        hairLoss: legacy('hair_loss'), moodSwings: legacy('mood_swings'), bloating: legacy('bloating'),
+        symptomScores: scores,
+        skinAreas: (skin?.areas ?? todayEntry?.skin_areas ?? []).filter((area) => area in SKIN_AREAS),
+        skinNotes: (skin?.notes ?? todayEntry?.skin_notes ?? '').slice(0, 2000),
+      });
+      // A missing migration must leave the complete new payload queued, never retry without its scores.
+      if (navigator.onLine) { try { await syncAll(); } catch { /* local save remains durable */ } }
+      if (live.current !== userId) return false;
+      window.dispatchEvent(new Event(TODAY_CHANGED_EVENT));
+      return true;
+    } catch { if (live.current === userId) setError(true); return false; }
+    finally { if (live.current === userId) setSaving(false); }
   };
 
-  const alerts: string[] = (() => {
-    if (entries.length < ALERT_WINDOW_DAYS) return [];
-    const recent = entries.slice(-ALERT_WINDOW_DAYS);
-    const result: string[] = [];
-
-    for (const key of SYMPTOM_KEYS) {
-      const avg = recent.reduce((sum, e) => sum + (e[key] ?? 0), 0) / recent.length;
-      if (avg >= ALERT_THRESHOLD) {
-        result.push(key);
-      }
-    }
-    return result;
-  })();
-
-  return { entries, todayEntry, loading, saving, saveToday, alerts, SYMPTOM_KEYS };
+  const alerts = SYMPTOM_KEYS.filter((key) => {
+    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 6);
+    const values = entries.filter((e) => e.date >= toISODate(cutoff))
+      .flatMap((e) => { const score = scoresFromEntry(e)[key]; return score == null ? [] : [score]; });
+    return values.length >= 7 && values.reduce((a, b) => a + b, 0) / values.length >= 2;
+  });
+  return { entries, todayEntry, loading, saving, saveToday, alerts, SYMPTOM_KEYS, error, reload: loadEntries };
 }

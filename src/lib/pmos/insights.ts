@@ -430,3 +430,36 @@ export function buildInsights(input: InsightInput): Insight[] {
   const order: Record<InsightTone, number> = { attention: 0, positive: 1, neutral: 2 };
   return list.sort((a, b) => order[a.tone] - order[b.tone]);
 }
+
+
+export function todayNutritionTips(input: { sleepHours?: number | null; fatigue?: number | null; stress?: number | null }, lang: 'es' | 'en') {
+  const shortSleep = input.sleepHours != null && input.sleepHours >= 0 && input.sleepHours < 6;
+  const tired = input.fatigue != null && input.fatigue >= 3;
+  const stressed = input.stress != null && input.stress >= 3;
+  const tips: { id: string; title: string; body: string }[] = [];
+  if (shortSleep || tired) {
+    tips.push(lang === 'es' ? {
+      id: 'rest',
+      title: shortSleep ? 'Descansaste poco' : 'Día de poca energía',
+      body: (shortSleep ? 'Dormir poco puede afectar temporalmente la sensibilidad a la insulina. ' : '') +
+        'Si te apetece un desayuno sencillo, prueba huevos con palta o yogur natural con fruta y semillas.',
+    } : {
+      id: 'rest',
+      title: shortSleep ? 'After a short night' : 'A low-energy day',
+      body: (shortSleep ? 'Short sleep can temporarily affect insulin sensitivity. ' : '') +
+        'For a simple breakfast, try eggs with avocado or plain yogurt with fruit and seeds.',
+    });
+  }
+  if (stressed) {
+    tips.push(lang === 'es' ? {
+      id: 'stress',
+      title: 'En un día de estrés alto',
+      body: 'Puedes incluir alimentos con magnesio, como lentejas, espinaca o semillas de calabaza. Si el café te pone más inquieta, prueba una porción menor con el desayuno o una bebida sin cafeína. Consulta antes de usar suplementos adaptógenos.',
+    } : {
+      id: 'stress',
+      title: 'On a high-stress day',
+      body: 'Try foods with magnesium, such as lentils, spinach, or pumpkin seeds. If coffee makes you feel jittery, try a smaller portion with breakfast or a caffeine-free drink. Ask a healthcare professional before using adaptogen supplements.',
+    });
+  }
+  return tips;
+}

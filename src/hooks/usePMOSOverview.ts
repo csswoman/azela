@@ -1,4 +1,6 @@
 'use client';
+import { scoresFromEntry } from '@/lib/pmos/symptomCatalog';
+import type { PMOSSymptomEntry } from '@/types';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { toLocalISO } from '@/lib/medications/schedule';
@@ -76,7 +78,7 @@ export function usePMOSOverview() {
         rows<{ last_period_start: string | null }>(supabase.from('cycle_config').select('last_period_start').eq('user_id', uid).limit(1)),
         rows<Medication>(supabase.from('medications').select('*').eq('user_id', uid).order('created_at')),
         rows<MedicationLog>(supabase.from('medication_logs').select('*').eq('user_id', uid).gte('date', daysAgo(180))),
-        rows<Record<string, number | string>>(supabase.from('pcos_symptoms').select('*').eq('user_id', uid).gte('date', daysAgo(400))),
+        rows<PMOSSymptomEntry>(supabase.from('pcos_symptoms').select('*').eq('user_id', uid).gte('date', daysAgo(400))),
         rows<{ date: string; glucose_mg_dl: number | null; glucose_context: string | null; systolic?: number | null; diastolic?: number | null; waist_cm?: number | null; weight_kg?: number | null }>(
           supabase.from('pmos_metrics').select('*').eq('user_id', uid)),
         // '*' so the lab range columns come along once their migration is applied.
@@ -117,10 +119,12 @@ export function usePMOSOverview() {
         })),
         medications: meds,
         medLogs: logs,
-        symptomTotals: symptoms.map((s) => ({
-          date: String(s.date).slice(0, 10),
-          total: SYMPTOM_KEYS.reduce((sum, k) => sum + (Number(s[k]) || 0), 0),
-        })),
+        // Existing aggregate insights compare the same six symptoms, only on complete check-ins.
+        symptomTotals: symptoms.flatMap((entry) => {
+          const scores = scoresFromEntry(entry);
+          if (!SYMPTOM_KEYS.every((key) => scores[key] != null)) return [];
+          return [{ date: entry.date.slice(0, 10), total: SYMPTOM_KEYS.reduce((sum, key) => sum + scores[key]!, 0) }];
+        }),
         fastingGlucose: metrics
           .filter((m) => m.glucose_context === 'fasting' && m.glucose_mg_dl != null)
           .map((m) => ({ date: m.date, value: Number(m.glucose_mg_dl) }))
@@ -138,7 +142,7 @@ export function usePMOSOverview() {
         sideEffects: sideEffects.map((e) => ({ ...e, date: String(e.date).slice(0, 10) })),
         workoutDates: [...new Set(workouts.map((w) => String(w.date).slice(0, 10)))],
         healthData: health.map((h) => ({ ...h, date: String(h.date).slice(0, 10) })),
-        acne: symptoms.map((x) => ({ date: String(x.date).slice(0, 10), value: Number(x.acne) || 0 })),
+        acne: symptoms.flatMap((x) => { const score = scoresFromEntry(x).acne; return score == null ? [] : [{ date: x.date.slice(0, 10), value: score }]; }),
         hirsutism: hirsutism.map((h) => ({ date: String(h.date).slice(0, 10), total: Number(h.total) })),
         waist: metrics.filter((m) => m.waist_cm != null).map((m) => ({ date: String(m.date).slice(0, 10), value: Number(m.waist_cm) })),
         mealReadings: mealRows.map((m) => ({

@@ -1,3 +1,4 @@
+import { SYMPTOM_CATALOG } from '@/lib/pmos/symptomCatalog';
 export interface SummarizedFAQ {
   cause: { es: string; en: string };
   tips: { es: string[]; en: string[] };
@@ -272,3 +273,17 @@ export const PMOS_SYMPTOM_CONFIGS: Record<string, SymptomConfig> = {
     },
   },
 };
+
+for (const [key, , es, en] of SYMPTOM_CATALOG) {
+  if (PMOS_SYMPTOM_CONFIGS[key]) continue;
+  PMOS_SYMPTOM_CONFIGS[key] = {
+    key, name: { es, en }, tagline: { es: 'Tu observación personal', en: 'Your own observation' },
+    icon: 'monitoring', color: 'text-primary', accentBg: 'bg-primary/10', accentBorder: 'border-primary/30',
+    levels: { es: ['Ninguno', 'Leve', 'Moderado', 'Intenso'], en: ['None', 'Mild', 'Moderate', 'Intense'] },
+    faqSummary: {
+      cause: { es: 'Este registro describe lo que observas; no identifica su causa.', en: 'This record describes what you notice; it does not identify a cause.' },
+      tips: { es: ['Anota cuándo aparece y qué cambió en tu rutina.'], en: ['Note when it appears and what changed in your routine.'] },
+      doctor: { es: 'Comenta los cambios nuevos o que te preocupan con tu profesional de salud.', en: 'Discuss new or concerning changes with your healthcare professional.' },
+    },
+  };
+}

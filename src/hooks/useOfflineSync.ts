@@ -4,18 +4,55 @@ import { useEffect, useCallback, useRef } from 'react';
 import { db } from '@/lib/offlineDb';
 import { supabase } from '@/lib/supabase';
 
+const stressRpcRetryAt = new Map<string, number>();
+
+function isMissingRpc(error: { code?: string; message?: string }) {
+  return error.code === 'PGRST202' || error.code === '42883' ||
+    /could not find the function|function .* does not exist/i.test(error.message ?? '');
+}
+
 async function syncDailyLogs(uid: string) {
-  const pending = await db.dailyLogs.filter((r) => !r.synced && r.userId === uid).toArray();
+  const pending = await db.dailyLogs
+    .filter((r) => (!r.synced || r.dirtyFields?.includes('stress')) && r.userId === uid)
+    .toArray();
   for (const log of pending) {
-    const columns: Record<string, string> = { mood: 'mood', energyLevel: 'energy_level', sleepHours: 'sleep_hours', sleepQuality: 'sleep_quality', symptoms: 'symptoms', notes: 'notes', cravings: 'cravings', cravingIntensity: 'craving_intensity', motivation: 'motivation' };
+    if (Date.now() < (stressRpcRetryAt.get(uid) ?? 0) && log.dirtyFields?.length &&
+      log.dirtyFields.every((field) => field === 'stress')) {
+      continue;
+    }
+    const columns: Record<string, string> = { mood: 'mood', energyLevel: 'energy_level', sleepHours: 'sleep_hours', sleepQuality: 'sleep_quality', symptoms: 'symptoms', notes: 'notes', cravings: 'cravings', cravingIntensity: 'craving_intensity', motivation: 'motivation', stress: 'stress' };
     const fields = log.dirtyFields ?? Object.keys(columns);
     const patch = Object.fromEntries(fields.filter((field) => columns[field] && log[field as keyof typeof log] !== undefined).map((field) => [columns[field], log[field as keyof typeof log]]));
-    const { error } = await supabase.rpc('patch_daily_log', { p_date: log.date, p_patch: patch });
+    let { error } = await supabase.rpc('sync_owned_daily_log', {
+      p_user_id: uid, p_date: log.date, p_patch: patch,
+    });
+    let stressStillPending = false;
+    let usedLegacyRpc = false;
+    if (error && isMissingRpc(error)) {
+      usedLegacyRpc = true;
+      const legacyPatch = { ...patch };
+      stressStillPending = Object.prototype.hasOwnProperty.call(legacyPatch, 'stress');
+      delete legacyPatch.stress;
+      if (stressStillPending) stressRpcRetryAt.set(uid, Date.now() + 5 * 60_000);
+      if (stressStillPending && Object.keys(legacyPatch).length === 0) {
+        continue;
+      }
+      const fallback = await supabase.rpc('patch_daily_log', {
+        p_date: log.date, p_patch: legacyPatch,
+      });
+      error = fallback.error;
+      if (error) continue;
+    } else if (!error && Object.prototype.hasOwnProperty.call(patch, 'stress')) {
+      stressRpcRetryAt.delete(uid);
+    }
     if (!error && log.id != null) {
       await db.transaction('rw', db.dailyLogs, async () => {
         const current = await db.dailyLogs.get(log.id!);
         if (current && (log.revision ? current.revision === log.revision : current.updatedAt === log.updatedAt)) {
-          await db.dailyLogs.update(log.id!, { synced: true, dirtyFields: [] });
+          await db.dailyLogs.update(log.id!, {
+            synced: true,
+            dirtyFields: usedLegacyRpc && stressStillPending ? ['stress'] : [],
+          });
         }
       });
     }
@@ -41,7 +78,13 @@ async function syncHabitLogs(uid: string) {
   }
 }
 
+let symptomSync: Promise<void> = Promise.resolve();
 async function syncPMOSEntries(uid: string) {
+  const run = symptomSync.then(() => flushPMOSEntries(uid));
+  symptomSync = run.catch(() => { /* retain the queue for the next retry */ });
+  await run;
+}
+async function flushPMOSEntries(uid: string) {
   const pending = await db.pcosEntries.filter((r) => !r.synced && r.userId === uid).toArray();
   for (const entry of pending) {
     const { error } = await supabase.from('pcos_symptoms').upsert(
@@ -54,11 +97,15 @@ async function syncPMOSEntries(uid: string) {
         hair_loss: entry.hairLoss,
         mood_swings: entry.moodSwings,
         bloating: entry.bloating,
+        ...(entry.symptomScores != null ? { symptom_scores: entry.symptomScores, skin_areas: entry.skinAreas ?? [], skin_notes: entry.skinNotes ?? '' } : {}),
       },
       { onConflict: 'user_id,date' },
     );
     if (!error && entry.id != null) {
-      await db.pcosEntries.update(entry.id, { synced: true });
+      await db.transaction('rw', db.pcosEntries, async () => {
+        const current = await db.pcosEntries.get(entry.id!);
+        if (current && (entry.revision ? current.revision === entry.revision : current.updatedAt === entry.updatedAt)) await db.pcosEntries.update(entry.id!, { synced: true });
+      });
     }
   }
 }
@@ -126,13 +173,32 @@ async function syncCycleSigns(uid: string) {
     }
   }
 }
+let dailySync: Promise<void> = Promise.resolve();
+
+export async function syncDailyLogQueue() {
+  const run = dailySync.then(async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+    const uid = session.user.id;
+    if (navigator.locks) {
+      await navigator.locks.request(`cyclesync:daily-logs:${uid}`, () => syncDailyLogs(uid));
+    } else {
+      await syncDailyLogs(uid);
+    }
+  });
+  dailySync = run.catch(() => {
+    // Keep local rows pending and allow the next attempt to run.
+  });
+  await dailySync;
+}
+
 export async function syncAll() {
   try {
     // Only the signed-in user's rows: RLS rejects other users' rows and they would retry forever.
     const { data: { session } } = await supabase.auth.getSession();
     const uid = session?.user.id;
     if (!uid) return;
-    await Promise.all([syncDailyLogs(uid), syncHabitLogs(uid), syncPMOSEntries(uid), syncWorkoutLogs(uid), syncCycleSigns(uid)]);
+    await Promise.all([syncDailyLogQueue(), syncHabitLogs(uid), syncPMOSEntries(uid), syncWorkoutLogs(uid), syncCycleSigns(uid)]);
   } catch {
     // Will retry on next online event
   }
@@ -153,12 +219,16 @@ export function useOfflineSync() {
 
   useEffect(() => {
     window.addEventListener('online', handleSync);
+    const retry = window.setInterval(() => {
+      if (navigator.onLine && document.visibilityState === 'visible') void syncDailyLogQueue();
+    }, 30_000);
 
     if (navigator.onLine) {
       handleSync();
     }
 
     return () => {
+      window.clearInterval(retry);
       window.removeEventListener('online', handleSync);
     };
   }, [handleSync]);
