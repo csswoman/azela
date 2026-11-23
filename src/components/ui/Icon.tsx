@@ -112,6 +112,7 @@ import {
   Footprints,
   PersonSimpleWalk,
   Steps,
+  SidebarSimple,
 } from '@phosphor-icons/react';
 
 export type { IconWeight };
@@ -159,6 +160,8 @@ const ICON_MAP: Record<string, IconComponent> = {
   login: SignIn,
   logout: SignOut,
   menu: List,
+  sidebar: SidebarSimple,
+  sidebar_simple: SidebarSimple,
   language: Globe,
   light_mode: Sun,
   dark_mode: Moon,

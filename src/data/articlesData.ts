@@ -2286,5 +2286,159 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
         'Downside 4, more cortisol: Very long aerobic sessions raise cortisol, a hormone that breaks down tissue, and can interfere with gains in strength and muscle size. The answer is not to drop cardio, but to dose it and combine it with strength training.'
       ]
     }
+  },
+  {
+    id: 'criterios-rotterdam-diagnostico-sop',
+    category: 'pmos',
+    targetAudience: 'pmos',
+    readTimeMinutes: 4,
+    imageUrl: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=800&auto=format&fit=crop&q=80',
+    tags: ['sop', 'pmos', 'rotterdam', 'diagnostico', 'ovulacion', 'androgenos', 'ecografia'],
+    es: {
+      title: 'Cómo se diagnostica el SOP: los Criterios de Rotterdam y mitos de la ecografía',
+      summary: 'El diagnóstico de SOP no requiere tener "quistes" visibles. Conoce cómo los Criterios de Rotterdam evalúan ovulación, andrógenos y morfología ovárica.',
+      keyTakeaway: 'Para diagnosticar SOP según los criterios médicos oficiales, debes cumplir al menos 2 de los 3 criterios de Rotterdam y descartar otras causas (tiroides, prolactina). Tener ovarios de apariencia normal no descarta el síndrome.',
+      regularCycleTips: 'Si tus ciclos son regulares (24-35 días) y no presentas signos de andrógenos elevados ni antecedentes familiares, tu salud ovulatoria suele estar en buen equilibrio.',
+      pmosTips: 'Los llamados "quistes" son en realidad folículos inmaduros detenidos en su desarrollo (morfología poliquística). No son tumores ni necesitan cirugía para eliminarse.',
+      appAction: 'Anota en tu Registro Diario la duración de cada ciclo y lleva tu historial de ecografías y analíticas al módulo PMOS para tu próxima cita médica.',
+      fullText: [
+        'Los criterios de Rotterdam: Desde 2003, el consenso médico internacional establece que para diagnosticar el Síndrome de Ovario Poliquístico (SOP / PMOS), una persona debe presentar al menos 2 de estos 3 hallazgos, habiendo descartado previamente otras alteraciones hormonales como problemas de tiroides o hiperprolactinemia.',
+        '1) Oligo-ovulación o anovulación: Ciclos menstruales infrecuentes, muy alargados (más de 35 días entre periodos) o ausencia total de menstruación por meses, lo que refleja que la ovulación no ocurre de manera regular y predecible.',
+        '2) Hiperandrogenismo clínico o bioquímico: Exceso de hormonas masculinas manifestado en analíticas de sangre (niveles altos de testosterona libre, DHEA-S o androstenediona) o a través de signos físicos visibles (hirsutismo o vello terminal en rostro/pecho/abdomen, acné quístico resistente o alopecia androgenética).',
+        '3) Ovarios con morfología poliquística en ecografía: Presencia de 20 o más folículos pequeños (de 2 a 9 mm) por ovario o un volumen ovárico aumentado (más de 10 ml), que suele verse como un "collar de perlas" en la imagen ecográfica.',
+        'El gran mito de los quistes: Muchas personas creen erróneamente que "poliquístico" significa tener quistes peligrosos. En realidad, son folículos completamente normales que comenzaron a madurar pero se detuvieron antes de ovular debido al entorno hormonal. Puedes tener SOP sin tener esa imagen ecográfica (si cumples los dos primeros criterios), e igualmente puedes tener ovarios con aspecto multifolicular temporal sin tener el síndrome.',
+        'Por qué importa un diagnóstico formal: Tener un diagnóstico claro permite orientar el tratamiento hacia la raíz metabólica e inflamatoria, protegiendo tu salud cardiovascular, ósea y metabólica a largo plazo en lugar de limitarse a tapar síntomas aislados.'
+      ]
+    },
+    en: {
+      title: 'How PCOS Is Diagnosed: The Rotterdam Criteria and the Cyst Myth',
+      summary: 'A PCOS diagnosis does not require visible "cysts". Understand how the Rotterdam Criteria evaluate ovulation, androgens, and ovarian morphology.',
+      keyTakeaway: 'To diagnose PCOS under official medical guidelines, you must meet at least 2 of the 3 Rotterdam criteria after ruling out other conditions. Having normal-appearing ovaries does not rule out PCOS.',
+      regularCycleTips: 'If your cycles are regular (24-35 days) with no signs of androgen elevation or metabolic disruption, your ovulatory physiology is generally well-balanced.',
+      pmosTips: 'The so-called "cysts" are actually small, arrested follicles paused in maturation. They are not tumors and do not require surgical removal.',
+      appAction: 'Track your cycle length in your Daily Log and record your ultrasounds and lab work in the PMOS module for your next doctor visit.',
+      fullText: [
+        'The Rotterdam criteria: Established in 2003 by international consensus, diagnosing Polycystic Ovary Syndrome (PCOS / PMOS) requires meeting at least 2 of 3 core features, once other endocrine conditions (such as thyroid disorders or hyperprolactinemia) have been excluded.',
+        '1) Oligo-ovulation or anovulation: Infrequent, delayed cycles (longer than 35 days apart) or absent periods, demonstrating that ovulation is not taking place on a regular schedule.',
+        '2) Clinical or biochemical hyperandrogenism: Elevated androgen levels confirmed via blood work (free testosterone, DHEA-S, androstenedione) or physical signs (excess facial/body terminal hair, cystic acne, or male-pattern scalp hair thinning).',
+        '3) Polycystic ovarian morphology on ultrasound: An ultrasound showing 20 or more small antral follicles (2-9 mm) per ovary or an enlarged ovarian volume (>10 mL), commonly creating a "string of pearls" appearance.',
+        'The myth about cysts: The name PCOS is notoriously misleading. These are not true ovarian cysts or tumors; they are normal follicles whose maturation paused before releasing an egg. You can have PCOS without visible ultrasound changes (if you meet criteria 1 and 2), and you can have temporary multifollicular ovaries without having the metabolic syndrome.',
+        'Why an accurate diagnosis matters: Receiving an accurate evaluation helps tailor care toward the underlying metabolic and hormonal mechanisms, protecting cardiovascular, bone, and metabolic health rather than masking individual symptoms.'
+      ]
+    }
+  },
+  {
+    id: 'resistencia-insulina-motor-sop',
+    category: 'pmos',
+    targetAudience: 'pmos',
+    readTimeMinutes: 5,
+    imageUrl: 'https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=800&auto=format&fit=crop&q=80',
+    tags: ['insulina', 'resistencia-insulina', 'sop', 'pmos', 'metabolismo', 'glucosa', 'ovulacion'],
+    es: {
+      title: 'Resistencia a la insulina en el SOP: el motor silencioso detrás de los síntomas',
+      summary: 'Aproximadamente el 70-80% de las personas con SOP tienen resistencia a la insulina. Descubre por qué la insulina alta bloquea la ovulación y eleva los andrógenos.',
+      keyTakeaway: 'La insulina no solo gestiona el azúcar en sangre: en niveles elevados, estimula directamente a los ovarios a producir más testosterona y reduce la proteína que la neutraliza (SHBG), impidiendo que el óvulo madure.',
+      regularCycleTips: 'Mantener la glucosa estable combinando carbohidratos con fibra y proteína previene picos de insulina y ayuda a sostener una energía constante a lo largo de todo tu ciclo.',
+      pmosTips: 'Incluso con peso normal (SOP no fenotípico de sobrepeso o "lean PCOS"), puede existir resistencia a la insulina a nivel celular. Mejorar la masa muscular es la intervención más potente para absorber glucosa.',
+      appAction: 'Revisa tus registros de glucosa posprandial en la sección PMOS y asegúrate de incluir una fuente de proteína en cada comida de tu planificador.',
+      fullText: [
+        'Qué es la resistencia a la insulina: Cuando comes carbohidratos, el cuerpo los transforma en glucosa y el páncreas secreta insulina para permitir que entre en las células y se use como energía. En la resistencia a la insulina, las células de los músculos y del hígado no responden eficientemente a la señal, obligando al páncreas a bombear más y más insulina para mantener el azúcar bajo control.',
+        'La conexión directa con los ovarios: Los ovarios conservan su sensibilidad a la insulina incluso cuando el resto del cuerpo se resiste a ella. Los niveles altos y crónicos de insulina actúan en dos frentes perjudiciales: 1) ordenan a las células de la teca ovárica que sinteticen más andrógenos (testosterona), y 2) le ordenan al hígado que reduzca la producción de SHBG (globulina fijadora de hormonas sexuales), dejando más testosterona libre y activa en tu sangre.',
+        'El bloqueo de la ovulación: El exceso de andrógenos y la hiperinsulinemia detienen el desarrollo normal de los folículos ováricos en etapas tempranas. Al no madurar un folículo dominante, no se produce el pico de LH ni la ovulación, lo que alarga la fase folicular y genera periodos irregulares o ausentes.',
+        'Señales cotidianas de resistencia a la insulina: Sensación de cansancio abrumador después de comer, antojos intensos de azúcar o carbohidratos refinados, dificultad para perder volumen abdominal, oscurecimiento de la piel en pliegues del cuello o axilas (acantosis nigricans) y neblina mental.',
+        'Cómo revertir el círculo vicioso: Entrenar fuerza para que el músculo absorba glucosa sin depender tanto de la insulina, caminar 10-15 minutos después de las comidas principales, priorizar fibra y proteína en el desayuno y consultar con tu médico sobre opciones como inositol o metformina si los cambios de hábitos no son suficientes.'
+      ]
+    },
+    en: {
+      title: 'Insulin Resistance in PCOS: The Silent Engine Driving Symptoms',
+      summary: 'Around 70-80% of people with PCOS experience insulin resistance. Learn how high insulin halts ovulation and triggers excess androgens.',
+      keyTakeaway: 'Insulin is more than a blood sugar regulator: elevated insulin directly prompts the ovaries to produce testosterone while suppressing SHBG, stalling egg maturation.',
+      regularCycleTips: 'Balancing carbohydrates with dietary fiber and protein stabilizes blood sugar surges and supports steady, all-day vitality across every phase of your cycle.',
+      pmosTips: 'Even at a lower or average body weight ("lean PCOS"), cellular insulin resistance can still be present. Building skeletal muscle is the most potent intervention to clear glucose.',
+      appAction: 'Log post-meal glucose in your PMOS metrics and verify that each meal in your weekly meal planner includes an adequate protein anchor.',
+      fullText: [
+        'Understanding insulin resistance: When you digest carbohydrates, glucose enters the bloodstream and the pancreas releases insulin to unlock cellular doors for energy. In insulin resistance, muscle and liver cells become less responsive, forcing the pancreas to pump out ever-higher amounts of insulin to maintain blood sugar balance.',
+        'The direct ovarian connection: Unlike skeletal muscle, the ovaries retain sensitivity to insulin. Persistently high circulating insulin harms endocrine balance in two ways: 1) it directly stimulates ovarian theca cells to manufacture excess androgens (testosterone), and 2) it prompts the liver to decrease SHBG (sex hormone-binding globulin), leaving more unbound, biologically active testosterone free in your bloodstream.',
+        'Halting ovulation: High intraovarian androgens combined with hyperinsulinemia arrest follicular development prematurely. Without a dominant follicle reaching full maturity, the mid-cycle LH surge does not trigger ovulation, leading to prolonged cycles or amenorrhea.',
+        'Everyday indicators of insulin resistance: Post-meal fatigue or energy crashes, persistent cravings for sweets and refined carbs, abdominal adiposity resistance, darkened skin patches in body folds (acanthosis nigricans), and brain fog.',
+        'Breaking the cycle: Progressive strength training prompts muscles to absorb glucose independently of high insulin, 10-15 minute post-meal walks flatten glucose peaks, pairing fiber with protein at breakfast prevents morning spikes, and evidence-backed supplements like inositol can be evaluated with your clinician.'
+      ]
+    }
+  },
+  {
+    id: 'fertilidad-embarazo-y-sop-mitos-realidades',
+    category: 'pmos',
+    targetAudience: 'pmos',
+    readTimeMinutes: 4,
+    imageUrl: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?w=800&auto=format&fit=crop&q=80',
+    tags: ['fertilidad', 'embarazo', 'sop', 'pmos', 'ovulacion', 'anticonceptivos', 'mitos'],
+    es: {
+      title: 'Fertilidad, embarazo y SOP: desmintiendo el mito de la infertilidad',
+      summary: 'Recibir un diagnóstico de SOP no significa que no puedas tener hijos. Comprende cómo la ovulación irregular afecta los tiempos y qué estrategias existen.',
+      keyTakeaway: 'El SOP causa subfertilidad por ovulación infrecuente, no esterilidad absoluta. Muchas personas con SOP conciben de forma espontánea o con apoyos médicos sencillos una vez que se restablece la ovulación.',
+      regularCycleTips: 'Identificar tu moco cervical fértil (tipo clara de huevo) y monitorear tu temperatura basal te permite conocer con exactitud tu ventana de concepción natural.',
+      pmosTips: 'Si no buscas un embarazo actualmente, no confíes en los ciclos irregulares como anticonceptivo: la ovulación puede ocurrir de forma espontánea en cualquier momento.',
+      appAction: 'Registra tus señales de fertilidad (moco cervical, temperatura basal, tests de LH) en el Registro Diario para mapear tus ventanas ovulatorias reales.',
+      fullText: [
+        'El mito más doloroso: Uno de los temores más frecuentes tras el diagnóstico es pensar que el SOP equivale a no poder concebir jamás. Los estudios clínicos demuestran que las personas con SOP tienen tasas de maternidad a lo largo de su vida muy similares a quienes no tienen el síndrome, aunque a menudo les toma más tiempo o requieren ajustes en sus hábitos.',
+        'Por qué cuesta más calcular la ventana fértil: En un ciclo regular de 28 días, la ovulación ocurre alrededor del día 14. En personas con SOP cuyos ciclos duran 45, 60 o 90 días, la ovulación puede darse en el día 32 o el día 75. Esa irregularidad hace que los cálculos basados en calendarios genéricos fallen, pero el óvulo sigue teniendo la capacidad de ser fecundado cuando se libera.',
+        'La trampa de descuidar la anticoncepción: Debido al mito de la infertilidad, muchas mujeres con SOP asumen que no necesitan métodos de barrera o anticonceptivos si no desean embarazarse. Sin embargo, un folículo puede madurar y ovular de forma imprevista, por lo que la protección sigue siendo fundamental si el embarazo no está en tus planes inmediatos.',
+        'Estrategias para restaurar la ovulación: Mejorar la sensibilidad a la insulina mediante entrenamiento de fuerza y alimentación balanceada es el primer escalón terapéutico. Si tras varios meses persiste la anovulación, los especialistas en fertilidad pueden indicar inductores ovulatorios orales sencillos (como letrozol o citrato de clomifeno) con altas tasas de éxito.',
+        'Acompañamiento médico integral: Monitorear la salud metabólica antes de buscar el embarazo reduce de forma drástica riesgos gestacionales como la diabetes gestacional o la preeclampsia, garantizando un embarazo más seguro y tranquilo.'
+      ]
+    },
+    en: {
+      title: 'Fertility, Pregnancy, and PCOS: Debunking the Infertility Myth',
+      summary: 'A PCOS diagnosis is not a verdict of permanent infertility. Understand how irregular ovulation impacts conception timing and what options exist.',
+      keyTakeaway: 'PCOS causes subfertility due to irregular ovulation, not absolute sterility. Many people with PCOS conceive spontaneously or with straightforward medical guidance once ovulation resumes.',
+      regularCycleTips: 'Tracking cervical fluid (egg-white consistency) and basal body temperature pinpoints your natural fertile window with scientific precision.',
+      pmosTips: 'If you are not currently trying to conceive, do not rely on irregular periods as natural birth control: spontaneous ovulation can occur at any unexpected time.',
+      appAction: 'Track fertility signs (cervical fluid, basal body temperature, LH strips) in your Daily Log to map your actual ovulatory patterns.',
+      fullText: [
+        'The most distressing myth: One of the biggest fears following a PCOS diagnosis is the belief that pregnancy is impossible. Long-term medical research demonstrates that individuals with PCOS have cumulative lifetime pregnancy rates comparable to those without the condition, even if conception takes more time or requires lifestyle adjustments.',
+        'Why predicting the fertile window is challenging: In an average 28-day cycle, ovulation happens near day 14. In PCOS, where cycles might span 45, 60, or 90 days, ovulation could occur on day 31 or day 74. Generic calendar math fails, but the released egg remains entirely viable for fertilization.',
+        'The contraception pitfall: Believing they cannot get pregnant, many individuals with PCOS skip barrier methods or contraception when not seeking pregnancy. Because an egg can mature and release unexpectedly, dependable birth control remains essential if pregnancy is not currently desired.',
+        'Strategies to restore ovulation: Improving insulin sensitivity via progressive resistance training and nutrient-dense nutrition is the foundational first step. When cycles remain anovulatory, reproductive endocrinologists frequently prescribe simple oral ovulatory inductors (such as letrozole or clomiphene citrate) with high clinical success.',
+        'Proactive preconception wellness: Optimizing metabolic health, glycemic balance, and micronutrient status before pregnancy significantly lowers gestational diabetes and hypertension risks, ensuring a healthier pregnancy for parent and baby.'
+      ]
+    }
+  },
+  {
+    id: 'salud-mental-ansiedad-y-sop',
+    category: 'pmos',
+    targetAudience: 'pmos',
+    readTimeMinutes: 4,
+    imageUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=800&auto=format&fit=crop&q=80',
+    tags: ['salud-mental', 'ansiedad', 'depresion', 'sop', 'pmos', 'cortisol', 'bienestar'],
+    es: {
+      title: 'Salud mental y SOP: por qué la ansiedad y el ánimo bajo no son tu culpa',
+      summary: 'Las personas con SOP tienen un riesgo hasta 3 veces mayor de experimentar ansiedad y depresión. Aprende sobre los vínculos biológicos entre hormonas, inflamación y ánimo.',
+      keyTakeaway: 'Tus cambios de humor y ansiedad tienen raíces biológicas reales en el SOP: fluctuaciones de andrógenos, resistencia a la insulina e inflamación celular, sumados a la carga emocional de los síntomas.',
+      regularCycleTips: 'El bajón de estrógenos previo a la menstruación puede acentuar la irritabilidad o el cansancio; reconocerlo te ayuda a darte espacio para descansar sin juzgarte.',
+      pmosTips: 'Si experimentas desánimo persistente o ansiedad intensa, háblalo con tu equipo médico. La salud mental es una parte esencial del tratamiento del PMOS, no un aspecto secundario.',
+      appAction: 'Registra tu estado de ánimo, niveles de estrés y calidad de sueño en tu Registro Diario para visualizar la relación entre tus hábitos y tu bienestar emocional.',
+      fullText: [
+        'Una realidad clínica documentada: Las directrices médicas internacionales reconocen formalmente que las personas diagnosticadas con SOP presentan tasas significativamente más altas de síntomas de ansiedad y depresión en comparación con la población general. No se trata de "falta de fuerza de voluntad" ni de una debilidad de carácter.',
+        'Los impulsores neurobiológicos: La inflamación crónica de bajo grado presente en el SOP aumenta citoquinas proinflamatorias que pueden alterar la síntesis de neurotransmisores como la serotonina y la dopamina. Además, la resistencia a la insulina en el cerebro y las fluctuaciones abruptas de glucosa provocan sensación de pánico, temblores e inquietud inexplicable.',
+        'El eje del estrés y el cortisol: Quienes viven con SOP a menudo tienen un eje hipotálamo-hipofisario-adrenal (HHA) hiperreactivo, lo que significa que el cuerpo produce más cortisol en respuesta a situaciones estresantes cotidianas, interfiriendo con el sueño y el descanso profundo.',
+        'La carga psicológica del síndrome: Lidiar a diario con el acné persistente, el vello facial no deseado, la irregularidad del ciclo, la fluctuación del peso y las dudas sobre la fertilidad genera una fatiga mental continua y afecta la imagen corporal.',
+        'Herramientas integrales para el bienestar: El ejercicio de fuerza moderado libera endorfinas y mejora la regulación del azúcar; técnicas de respiración diafragmática calman el sistema nervioso simpático; y el acompañamiento psicológico brinda herramientas efectivas para recuperar la tranquilidad y la autoaceptación.'
+      ]
+    },
+    en: {
+      title: 'Mental Health and PCOS: Why Anxiety and Low Mood Are Not Your Fault',
+      summary: 'Individuals with PCOS face up to a 3-fold higher risk of anxiety and depression. Learn the neurobiological links between hormones, inflammation, and mood.',
+      keyTakeaway: 'Mood shifts and anxiety in PCOS have real biological drivers: androgen shifts, insulin resistance, and low-grade inflammation, combined with the emotional strain of chronic symptoms.',
+      regularCycleTips: 'The premenstrual dip in estrogen can heighten fatigue or mood sensitivity; noticing the timing helps you prioritize restorative rest without self-criticism.',
+      pmosTips: 'If you experience persistent low mood or heightened anxiety, discuss it with your medical team. Emotional wellbeing is an integral component of PCOS care.',
+      appAction: 'Track your mood, stress levels, and sleep quality in the Daily Log to uncover the connection between daily rhythms and your emotional state.',
+      fullText: [
+        'A documented medical reality: International clinical guidelines formally acknowledge that individuals living with PCOS experience significantly higher rates of anxiety and depressive symptoms compared to peers. It is never a lack of willpower or emotional resilience.',
+        'Neurobiological drivers: Chronic low-grade systemic inflammation elevates pro-inflammatory cytokines that can interfere with normal neurotransmitter pathways like serotonin and dopamine. Furthermore, glycemic instability and brain insulin resistance can mimic or trigger acute panic and irritability.',
+        'The stress axis and cortisol: Many individuals with PCOS exhibit an overreactive hypothalamic-pituitary-adrenal (HPA) axis, resulting in exaggerated cortisol responses to everyday stressors that disrupt sleep architecture and heighten baseline tension.',
+        'The psychological weight of chronic symptoms: Navigating cystic acne, hirsutism, hair shedding, weight fluctuations, and fertility uncertainties places an ongoing toll on self-esteem and body image.',
+        'Holistic tools for mental wellbeing: Moderate resistance training boosts endorphins while steadying glucose, diaphragmatic breathing activates parasympathetic tone, and trauma-informed psychological support equips you with compassionate coping strategies.'
+      ]
+    }
   }
 ];

@@ -35,6 +35,9 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
   const {
     mobileMenuOpen,
     setMobileMenuOpen,
+    sidebarCollapsed,
+    setSidebarCollapsed,
+    toggleSidebarCollapsed,
     isAssistantOpen,
     toggleAssistant,
     setAssistantOpen,
@@ -50,6 +53,15 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
   useMedicationReminders();
 
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem('sidebar_collapsed');
+      if (saved === 'true') {
+        setSidebarCollapsed(true);
+      }
+    } catch {
+      // storage blocked
+    }
+
     supabase.auth.getUser().then(({ data: { user } }) => {
       setUser(user);
       setAuthReady(true);
@@ -145,12 +157,23 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
         {/* TOP NAVBAR */}
         <header className="flex items-center justify-between border-b border-border/60 bg-background/95 backdrop-blur-xl shadow-[0_6px_12px_-8px_rgba(0,0,0,0.18)] z-20 px-4 sm:px-6 py-2 sm:py-3.5 transition-colors">
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+            {/* Mobile menu trigger */}
             <button
               className="md:hidden text-foreground p-1.5 -ml-1 min-h-10 min-w-10 inline-flex items-center justify-center rounded-full hover:bg-card/70 transition-colors"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label={language === 'es' ? 'Abrir menú' : 'Open menu'}
             >
               <Icon name="menu" size={24} />
+            </button>
+            {/* Desktop sidebar toggle trigger */}
+            <button
+              type="button"
+              onClick={toggleSidebarCollapsed}
+              className="hidden md:inline-flex text-muted-foreground hover:text-foreground size-9 items-center justify-center rounded-full hover:bg-card/70 transition-colors"
+              title={sidebarCollapsed ? (language === 'es' ? 'Expandir barra lateral' : 'Expand sidebar') : (language === 'es' ? 'Colapsar barra lateral' : 'Collapse sidebar')}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              <Icon name="sidebar" size={20} />
             </button>
             <div className="hidden sm:flex items-center gap-2 min-w-0">
               <span className="font-semibold text-lg sm:text-xl text-foreground tracking-tight truncate">
