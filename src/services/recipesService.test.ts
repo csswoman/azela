@@ -8,9 +8,9 @@ vi.mock('@/lib/supabase', async () => {
 });
 
 import { installBrowser } from '../test/hookHarness';
-import { listLibrary, saveUserState, createCustomRecipe, migrateLegacyRecipes } from './recipesService';
+import { listLibrary, listRecipePhotos, saveUserState, createCustomRecipe, migrateLegacyRecipes } from './recipesService';
 import { CATALOG_RECIPES } from '@/data/seedRecipes';
-import { clearPersonalKeys, userKey } from '@/lib/privacy/userStorage';
+import { clearPersonalKeys, userKey, writeUserJson } from '@/lib/privacy/userStorage';
 import type { NewRecipe } from '@/types/recipes';
 
 const fake = () => h.fake as ReturnType<typeof import('../test/fakeSupabase').createFakeSupabase>;
@@ -32,6 +32,40 @@ beforeEach(() => {
 });
 
 const fav = async () => (await listLibrary()).find((r) => r.id === catalogId)?.isFavorite;
+
+describe('dashboard recipe photos', () => {
+  it('requests only photo fields rather than the full remote library', async () => {
+    fake().state.sessionUserId = 'a';
+    fake().state.tables.recipes = [{ title: 'Soup', image_url: '/soup.webp', ingredients: ['private content'] }];
+    const query = realFrom('recipes');
+    const select = vi.spyOn(query, 'select');
+    fake().supabase.from = () => query;
+    expect(await listRecipePhotos()).toEqual([{ title: 'Soup', imageUrl: '/soup.webp' }]);
+    expect(select).toHaveBeenCalledWith('title, image_url');
+  });
+
+  it('keeps guest photo references without assigning them to another account', async () => {
+    await createCustomRecipe({ ...input, imageUrl: '/guest.webp' });
+    expect(await listRecipePhotos()).toEqual([{ title: input.title, imageUrl: '/guest.webp' }]);
+    fake().state.sessionUserId = 'b';
+    expect(await listRecipePhotos()).toEqual([]);
+  });
+
+  it('preserves inferred dish photos for remote recipes without an image', async () => {
+    fake().state.sessionUserId = 'a';
+    fake().state.tables.recipes = [{ title: 'Hamburguesa especial', image_url: null }];
+    const photos = await listRecipePhotos();
+    expect(photos[0].title).toBe('Hamburguesa especial');
+    expect(photos[0].imageUrl).toBeTruthy();
+  });
+
+  it('retains the current account local photo references when remote reads fail', async () => {
+    fake().state.sessionUserId = 'a';
+    writeUserJson('a', 'custom_recipes', [{ ...input, id: 'local', imageUrl: '/local.webp' }]);
+    fake().state.failReads = true;
+    expect(await listRecipePhotos()).toEqual([{ title: input.title, imageUrl: '/local.webp' }]);
+  });
+});
 
 describe('recipesService local storage', () => {
   it('A\'s favorites do not show for B on the same device', async () => {

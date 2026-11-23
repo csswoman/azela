@@ -69,6 +69,7 @@ export function findSimilarImage(title: string, candidates: { title: string; ima
   for (const c of candidates) {
     if (!c.imageUrl) continue;
     const tc = titleTokens(c.title);
+    if (t.size === 0 || tc.length === 0) continue;
     if (!(main && tc.includes(main)) && !isSimilarTitle(title, c.title)) continue;
     const shared = tc.filter((w) => t.has(w)).length;
     const score = shared / (t.size + tc.length - shared);

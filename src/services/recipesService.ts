@@ -2,7 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { aiFetch } from '@/lib/ai/consent';
 import { titleKey, isSimilarTitle, findSimilarImage } from '@/lib/recipes/normalize';
 import type { LibraryRecipe, NewRecipe, Recipe, RecipeLanguage } from '@/types/recipes';
-import { CATALOG_RECIPES } from '@/data/seedRecipes';
+import { photos as catalogPhotos } from '@/data/catalogPreview.generated.json';
 import { LEGACY_RECIPE_KEYS, readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
 
 const SUGGESTED_TAGS: Record<RecipeLanguage, string[]> = {
@@ -101,7 +101,8 @@ export async function listLibrary(): Promise<LibraryRecipe[]> {
     const localState = getLocalState(userId);
     const localCustom = getLocalCustomRecipes(userId);
 
-    // Start with pre-seeded rich catalog recipes (85 recipes)
+    // Load recipe content only in consumers that need the library, not in the dashboard bundle.
+    const { CATALOG_RECIPES } = await import('@/data/seedRecipes');
     const baseRecipes: LibraryRecipe[] = CATALOG_RECIPES.map((r) => {
         const s = localState[r.id];
         return {
@@ -148,6 +149,24 @@ export async function listLibrary(): Promise<LibraryRecipe[]> {
     } catch (err) {
         console.warn('Falling back to local recipes catalog:', err);
         return [...localCustom, ...baseRecipes];
+    }
+}
+
+/** Photo references for the dashboard; does not download recipe ingredients or steps. */
+export async function listRecipePhotos(): Promise<{ title: string; imageUrl: string | null }[]> {
+    migrateLegacyRecipes();
+    const userId = await currentUserId();
+    const local = getLocalCustomRecipes(userId).map(({ title, imageUrl }) => ({ title, imageUrl }));
+    if (!userId) return local;
+    try {
+        const { data, error } = await supabase.from('recipes')
+            .select('title, image_url').order('created_at', { ascending: false }).limit(1000);
+        if (error) return local;
+        const photos = [...(data ?? []).map((row) => ({ title: row.title, imageUrl: row.image_url })), ...local];
+        const candidates = [...photos, ...catalogPhotos].filter((photo) => photo.imageUrl);
+        return photos.map((photo) => photo.imageUrl ? photo : { ...photo, imageUrl: findSimilarImage(photo.title, candidates) });
+    } catch {
+        return local;
     }
 }
 

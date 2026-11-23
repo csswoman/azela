@@ -4,6 +4,11 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LibraryRecipe } from '@/types/recipes';
 import { recipeTitle, recipeDescription } from '@/lib/recipes/normalize';
+import { GlucoseCurveChart } from './GlucoseCurveChart';
+import { PmosImpactPills } from './PmosImpactPills';
+import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
+import { GlycemicScoreBadge } from './GlycemicScoreBadge';
+import { glycemicScore, ingredientSwaps } from '@/lib/nutrition/glycemicImpact';
 import { TagEditor } from './TagEditor';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { useLanguage } from '@/i18n/LanguageContext';
@@ -39,6 +44,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
   suggestions,
 }) => {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const showPmos = usePmosToolsVisible();
   const { hideNumbers } = useDisplayPrefs();
   const { language } = useLanguage();
   const isEs = language === 'es';
@@ -53,6 +59,8 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
 
   const tags = Array.from(new Map(recipe.tags.map((t) => [tagKey(t), tagLabel(t)])).values());
   const n = recipe.nutrition;
+  const grade = glycemicScore(n?.carbohydrates, n?.fiber, n?.protein, n?.fat);
+  const swaps = ingredientSwaps(recipe.ingredients, isEs);
   const macros = n && !hideNumbers
     ? [
         { label: 'kcal', value: n.calories },
@@ -141,6 +149,19 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-8">
+            {showPmos && <PmosImpactPills isEs={isEs} ingredients={recipe.ingredients} carbs={n?.carbohydrates} fiber={n?.fiber} sugars={n?.sugars} />}
+            {grade != null && <GlycemicScoreBadge scoreValue={grade} isEs={isEs} />}
+            {!hideNumbers && n?.carbohydrates != null && n.fiber != null && n.sugars != null && n.protein != null && n.fat != null && (
+              <GlucoseCurveChart carbs={n.carbohydrates} fiber={n.fiber} sugars={n.sugars} protein={n.protein} fat={n.fat} isEs={isEs} />
+            )}
+            {swaps.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="font-semibold">{isEs ? 'Intercambios y mejoras' : 'Swaps and improvements'}</h3>
+                <ul className="list-disc ps-5 text-sm text-muted-foreground">
+                  {swaps.map((swap) => <li key={swap.title}>{swap.detail}</li>)}
+                </ul>
+              </section>
+            )}
             {recipe.ingredients.length > 0 && (
               <section>
                 <h3 className="text-lg font-semibold text-foreground mb-3">{isEs ? 'Ingredientes' : 'Ingredients'}</h3>

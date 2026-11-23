@@ -25,6 +25,7 @@ function cleanNutrition(v: any): NutritionInfo | null {
     carbohydrates: num(v.carbohydrates),
     fat: num(v.fat),
     fiber: num(v.fiber),
+    sugars: num(v.sugars),
   };
   return Object.values(n).some((x) => x !== undefined) ? n : null;
 }

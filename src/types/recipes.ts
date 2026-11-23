@@ -7,6 +7,7 @@ export interface NutritionInfo {
     carbohydrates?: number;
     fat?: number;
     fiber?: number;
+    sugars?: number;
 }
 
 /** A recipe as stored in public.recipes (catalog or private). */

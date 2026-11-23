@@ -9,7 +9,7 @@ const SCHEMA = `{
       "servings": number,
       "ingredients": string[] (each with amount, e.g. "200 g de lentejas"),
       "steps": string[] (one short step per item, no numbering),
-      "nutrition": { "calories": number, "protein": number, "carbohydrates": number, "fat": number, "fiber": number } per serving,
+      "nutrition": { "calories": number, "protein": number, "carbohydrates": number, "fat": number, "fiber": number, "sugars": number } per serving,
       "tags": string[]
     }
   ]

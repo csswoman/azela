@@ -8,12 +8,14 @@ import { useLanguage } from '@/i18n/LanguageContext';
 
 interface RecipeCardProps {
   recipe: LibraryRecipe;
+  /** Visible first-row images should not wait for lazy-loading layout checks. */
+  eagerImage?: boolean;
   /** Left out in read-only (guest) mode, which hides the favorite button. */
   onToggleFavorite?: (recipe: LibraryRecipe) => void;
   onOpen: (recipe: LibraryRecipe) => void;
 }
 
-export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, onToggleFavorite, onOpen }) => {
+export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, eagerImage = false, onToggleFavorite, onOpen }) => {
   const { language } = useLanguage();
   const isEs = language === 'es';
   const displayTitle = recipeTitle(r, isEs ? 'es' : 'en');
@@ -55,7 +57,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, onToggleFavor
           </button>
         )}
         {r.imageUrl ? (
-          <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src={r.imageUrl} alt={displayTitle} />
+          <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src={r.imageUrl} alt={displayTitle} loading={eagerImage ? 'eager' : 'lazy'} decoding="async" />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-primary/40">
             <span className="material-symbols-outlined text-6xl">restaurant</span>

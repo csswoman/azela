@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import type { NewRecipe, RecipeLanguage } from '@/types/recipes';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
+import type { NewRecipe, NutritionInfo, RecipeLanguage } from '@/types/recipes';
 import { TagEditor } from './TagEditor';
 
 interface RecipeFormProps {
@@ -15,6 +16,12 @@ const inputClass =
   'w-full px-3 py-2.5 bg-background border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary';
 
 export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, language, suggestions }) => {
+  const { hideNumbers } = useDisplayPrefs();
+  const [nutrition, setNutrition] = useState<NutritionInfo>({});
+  const fields = [
+    ['carbohydrates', 'Carbohidratos', 'Carbs'], ['fiber', 'Fibra', 'Fiber'],
+    ['protein', 'Proteína', 'Protein'], ['fat', 'Grasas', 'Fat'], ['sugars', 'Azúcares', 'Sugars'],
+  ] as const;
   const isEn = language === 'en';
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -49,6 +56,7 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
         ingredients: ingredients.split('\n').map((l) => l.trim()).filter(Boolean),
         steps: steps.split('\n').map((l) => l.trim()).filter(Boolean),
         tags,
+        nutrition: !hideNumbers && Object.values(nutrition).some((value) => value != null) ? nutrition : undefined,
       });
       onClose();
     } catch (err) {
@@ -109,6 +117,19 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
           <textarea value={steps} onChange={(e) => setSteps(e.target.value)} className={inputClass} rows={5} />
         </label>
 
+        {!hideNumbers && (
+          <fieldset className="grid grid-cols-2 gap-3">
+            <legend className="mb-2 text-sm font-semibold">{isEn ? 'Nutrition per serving (optional)' : 'Nutrición por porción (opcional)'}</legend>
+            {fields.map(([key, es, en]) => (
+              <label key={key} className="text-sm">
+                {isEn ? en : es} (g)
+                <input type="number" min={0} step="any" value={nutrition[key] ?? ''}
+                  onChange={(e) => setNutrition({ ...nutrition, [key]: e.target.value === '' ? undefined : e.target.valueAsNumber })}
+                  className={inputClass} />
+              </label>
+            ))}
+          </fieldset>
+        )}
         <div>
           <span className="block text-sm font-bold text-foreground mb-2">{isEn ? 'Tags' : 'Etiquetas'}</span>
           <TagEditor tags={tags} onChange={setTags} suggestions={suggestions} />
