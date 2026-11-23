@@ -26,7 +26,7 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => null);
   const language = body?.language === 'en' ? 'en' : 'es';
-  const phase = PHASES.includes(body?.phase) ? body.phase : 'Follicular';
+  const phase = PHASES.includes(body?.phase) ? body.phase : '';
   const includeMeals = body?.includeMeals !== false;
   const includeWorkouts = body?.includeWorkouts !== false;
   if (!includeMeals && !includeWorkouts) {
@@ -40,11 +40,12 @@ export async function POST(request: Request) {
     let videos: CandidateVideo[] = [];
     if (includeWorkouts) {
       const supabase = await createClient();
-      const { data, error } = await supabase
+      let query = supabase
         .from('workout_videos')
         .select('id, title, category, duration_minutes, intensity, phases')
-        .or(`phases.cs.{${phase.toLowerCase()}},phases.cs.{any}`)
         .limit(80);
+      if (phase) query = query.or(`phases.cs.{${phase.toLowerCase()}},phases.cs.{any}`);
+      const { data, error } = await query;
       if (error) throw error;
       videos = (data ?? []).map((v) => ({
         id: v.id,

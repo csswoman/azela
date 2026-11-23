@@ -50,7 +50,7 @@ export interface PlanRequest {
 export function buildPlanPrompt(req: PlanRequest): string {
   const lang = req.language === 'es' ? 'Spanish' : 'English';
   const parts: string[] = [
-    `You plan one week (Monday to Sunday, day 0 to 6) for a woman who tracks her menstrual cycle. Current cycle phase: ${req.phase}.`,
+    `You plan one week (Monday to Sunday, day 0 to 6) for a woman who tracks her menstrual cycle. ${req.phase ? `Estimated cycle phase: ${req.phase}.` : 'Cycle phase is unknown.'}`,
     `Write all text in ${lang}.`,
   ];
   if (req.includeMeals) {
@@ -59,7 +59,7 @@ export function buildPlanPrompt(req: PlanRequest): string {
       only && only.length
         ? `Meals: plan ONLY these slots (day:slot): ${only.map((o) => `${o.day}:${o.slot}`).join(', ')}. Do not return any other slot.`
         : 'Meals: for every day 0-6 give breakfast, lunch, snack and dinner.',
-      `Favor foods that suit the ${req.phase} phase. Reuse ingredients across the week to keep shopping simple.`,
+      'Reuse ingredients across the week to keep shopping simple.',
       req.pantry.length ? `Prefer using these ingredients she already has: ${req.pantry.join(', ')}.` : '',
       req.dietary.length ? `Dietary preferences/restrictions: ${req.dietary.join(', ')}.` : '',
       req.avoid?.length ? `She dislikes or avoids: ${req.avoid.join(', ')}. Never use them.` : '',
@@ -69,7 +69,7 @@ export function buildPlanPrompt(req: PlanRequest): string {
   }
   if (req.includeWorkouts) {
     parts.push(
-      `Workouts: one entry per day 0-6. Match intensity to the ${req.phase} phase, include 1 or 2 rest days, and vary categories.`,
+      'Workouts: one entry per day 0-6. Include 1 or 2 rest days and vary categories. Let the user adjust intensity to how she feels.',
       'Use kind "video" with the exact id of one video from the list below, kind "gym" for a strength session without video (give a descriptive title and durationMinutes), or kind "rest".',
       req.videos.length
         ? `Videos (id | title | category | minutes | intensity):\n${req.videos

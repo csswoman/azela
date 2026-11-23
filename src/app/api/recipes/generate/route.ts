@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     (Array.isArray(v) ? v : []).map((i: unknown) => clean(i, 40)).filter(Boolean).slice(0, 40);
   const likes = names(body?.likes);
   const avoid = names(body?.avoid);
-  const phase = clean(body?.phase, 30) || 'Follicular';
+  const phase = clean(body?.phase, 30);
   const range: number[] = Array.isArray(body?.proteinPerMeal) ? body.proteinPerMeal.map(Number) : [];
   const proteinPerMeal: [number, number] | undefined =
     range.length === 2 && range.every((n) => Number.isFinite(n) && n >= 10 && n <= 120) && range[0] <= range[1]
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
       : undefined;
 
   const focus = FOOD_FOCUS[toPhaseKey(phase)];
-  const phaseFocus = `${focus.nutrients.map((n) => n.en).join(', ')}. ${focus.why.en}`;
+  const phaseFocus = phase ? `${focus.nutrients.map((n) => n.en).join(', ')}. ${focus.why.en}` : undefined;
   if (ingredients.length === 0) {
     return NextResponse.json({ error: 'ingredients are required' }, { status: 400 });
   }

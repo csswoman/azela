@@ -44,7 +44,7 @@ export function buildGeneratePrompt(opts: {
   const [pMin, pMax] = proteinPerMeal ?? [25, 40];
   return `You are a nutrition expert specialized in cycle-synced eating and blood-sugar-friendly food${pmos ? ' that also suits PMOS (insulin resistance)' : ''}.
 Create 3 different recipes using these ingredients (you may add common pantry items): ${ingredients.join(', ')}.
-Current cycle phase: ${phase}. ${dietary.length ? `Dietary restrictions: ${dietary.join(', ')}.` : ''}
+${phase ? `Estimated cycle phase: ${phase}.` : 'Cycle phase is unknown.'} ${dietary.length ? `Dietary restrictions: ${dietary.join(', ')}.` : ''}
 ${phaseFocus ? `Phase focus: ${phaseFocus} Reflect it in the ingredient choices.` : ''}
 Prefer low glycemic index and anti-inflammatory ingredients: whole grains, legumes, vegetables and healthy fats, pairing carbs with protein or fiber.
 Do not make medical claims (no diagnosing, treating or curing), and no detox, "fat burning" or weight-loss claims in titles or descriptions.

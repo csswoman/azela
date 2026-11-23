@@ -7,6 +7,9 @@ import { Icon } from '@/components/ui/Icon';
 import { TitleSprig, WeekSprouts } from '@/components/ui/Botanical';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useCycleInfo } from '@/hooks/useCycleInfo';
+import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
+import { usesHormonalContraception } from '@/features/setup/onboarding';
+import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 import { listLibrary } from '@/services/recipesService';
 import { CATALOG_RECIPES, CATALOG_ORIGINAL_TITLES } from '@/data/seedRecipes';
 import { foodImageFor } from '@/lib/planner/foodImage';
@@ -247,8 +250,10 @@ const WeeklyPlanner: React.FC = () => {
     const isEs = language === 'es';
     const tx = TEXT[isEs ? 'es' : 'en'];
     const { cycleInfo } = useCycleInfo();
-    const phase = cycleInfo?.phase ?? 'Follicular';
-    const phaseLabel = PHASE_NAMES[phase] ? PHASE_NAMES[phase][isEs ? 'es' : 'en'] : phase;
+    const answers = useOnboardingAnswers();
+    const phaseReliable = !!cycleInfo && !cycleInfo.paused && !phaseIsUnreliable({ ...cycleInfo, hormonal: usesHormonalContraception(answers) });
+    const phase = phaseReliable ? cycleInfo.phase : '';
+    const phaseLabel = phase ? (PHASE_NAMES[phase]?.[isEs ? 'es' : 'en'] ?? phase) : (isEs ? 'Fase sin determinar' : 'Phase undetermined');
 
     const [weekStart, setWeekStart] = useState(() => weekStartOf());
     const [meals, setMeals] = useState<MealEntry[]>([]);
@@ -330,7 +335,7 @@ const WeeklyPlanner: React.FC = () => {
     /** Projects the cycle phase onto any date; null when the cycle cannot be projected reliably. */
     const phaseOn = (iso: string): BloomTone | null => {
         const ci = cycleInfo;
-        if (!ci || ci.paused || ci.overdue || ci.periodLength == null || ci.ovulationDay == null) return null;
+        if (!ci || !phaseReliable || ci.periodLength == null || ci.ovulationDay == null) return null;
         const diff = Math.round((parseISODate(iso).getTime() - parseISODate(todayISO).getTime()) / 86400000);
         const len = ci.cycleLength;
         const day = ((((ci.cycleDay - 1 + diff) % len) + len) % len) + 1;

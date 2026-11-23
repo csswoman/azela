@@ -37,7 +37,9 @@ import { latestWeight } from '@/lib/body/progress';
 import { todayLocal } from '@/features/health/pmos/shared';
 import { GardenCorner } from '@/components/ui/Botanical';
 import { useGuest } from '@/hooks/useGuest';
-import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
+import { useOnboardingAnswers, usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
+import { usesHormonalContraception } from '@/features/setup/onboarding';
+import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 
 const TAGS_COLLAPSED = 8;
 type ActiveTab = 'plate' | 'calculator' | 'progress' | 'tastes' | 'recipes' | 'analyze';
@@ -73,6 +75,8 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const savedAnalyses = useMealAnalyses();
   const [analysisSaved, setAnalysisSaved] = useState<boolean | null>(null);
   const { cycleInfo } = useCycleInfo();
+  const answers = useOnboardingAnswers();
+  const phaseReliable = !!cycleInfo && !cycleInfo.paused && !phaseIsUnreliable({ ...cycleInfo, hormonal: usesHormonalContraception(answers) });
   const { language, t } = useLanguage();
   const isEs = language === 'es';
   const { isGuest, promptSignup } = useGuest();
@@ -240,8 +244,8 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const phaseKey = toPhaseKey(phase);
   const phaseFocus = FOOD_FOCUS[phaseKey];
   const phasePicks = useMemo(
-    () => rankRecipesForPhase(library.recipes.filter((r) => avoidedIn(r, avoid).length === 0), phaseKey, isEs ? 'es' : 'en', 6),
-    [library.recipes, avoid, phaseKey, isEs]
+    () => phaseReliable ? rankRecipesForPhase(library.recipes.filter((r) => avoidedIn(r, avoid).length === 0), phaseKey, isEs ? 'es' : 'en', 6) : [],
+    [library.recipes, avoid, phaseKey, isEs, phaseReliable]
   );
   const filtersActive = library.filters.favoritesOnly || library.filters.mineOnly || library.filters.skipAvoided
     || library.filters.withLiked || library.filters.tags.length > 0 || !!library.filters.text || !!library.filters.category;
@@ -312,7 +316,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     return FOOD_DATABASE.find((fd) => fd.imageUrl && keys.some((k) => (' ' + normalize(fd.name)).includes(' ' + k)))?.imageUrl;
   };
   const ideaSeen = new Set<string>();
-  const ingredientIdeas = phaseFocus.foods
+  const ingredientIdeas = (phaseReliable ? phaseFocus.foods : [])
     .map((fd) => ({ name: fd.label[language === 'en' ? 'en' : 'es'], img: ideaImage(fd.stem, fd.label.es) }))
     .filter(({ name }) => !ideaSeen.has(name) && ideaSeen.add(name))
     .filter(({ name }) => !ingredients.includes(name) && !avoidedNames.includes(name.toLowerCase()))
@@ -334,7 +338,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     try {
       const result = await generateRecipes({
         ingredients: ingredients.length > 0 ? ingredients : entriesToNames(likes, language).slice(0, 20),
-        phase,
+        phase: phaseReliable ? phase : '',
         dietary: dietaryPrefs,
         language,
         proteinPerMeal: hideNumbers ? undefined : mealPlan.perMealRange,
@@ -388,7 +392,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               <Icon name="drop" size={16} weight="bold" />
               {cycleInfo?.paused
                 ? (isEs ? 'Modo embarazo' : 'Pregnancy mode')
-                : isEs
+                : !phaseReliable ? (isEs ? 'Fase sin determinar' : 'Phase undetermined') : isEs
                   ? `Fase ${phaseDisplay.toLowerCase()}${cycleInfo ? `, día ${cycleInfo.cycleDay}` : ''}`
                   : `${phase} phase${cycleInfo ? `, day ${cycleInfo.cycleDay}` : ''}`}
             </p>
@@ -1074,15 +1078,15 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                   <h3 id="ai-recipe-title" className="text-foreground text-lg sm:text-xl font-semibold text-balance">{isEs ? 'Generador de recetas con IA' : 'AI recipe generator'}</h3>
                   <p className="text-muted-foreground text-sm text-pretty">
                     {isEs
-                      ? 'Dinos qué tienes en casa y creamos 3 recetas que respetan tus gustos y tu fase.'
-                      : 'Tell us what you have at home and we create 3 recipes that fit your tastes and phase.'}
+                      ? 'Dinos qué tienes en casa y creamos 3 recetas que respetan tus gustos.'
+                      : 'Tell us what you have at home and we create 3 recipes that fit your tastes.'}
                   </p>
                 </div>
               </div>
-              <div className="bg-phase-soft rounded-xl p-4 flex flex-col gap-2">
+              {phaseReliable && <div className="bg-phase-soft rounded-xl p-4 flex flex-col gap-2">
                 <p className="text-phase text-sm font-semibold">{isEs ? `Fase ${phaseDisplay}` : `${phase} phase`}</p>
                 <p className="text-foreground/90 text-sm text-pretty">{phaseFocus.why[isEs ? 'es' : 'en']}</p>
-              </div>
+              </div>}
 
               {/* Ingredient Input */}
               <div>
@@ -1198,7 +1202,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                 className="w-full bg-bloom hover:brightness-105 text-primary-foreground font-semibold min-h-12 py-3 rounded-xl transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg shadow-primary/20"
               >
                 <span className={`material-symbols-outlined ${generation.loading ? 'animate-spin' : ''}`} aria-hidden="true">{generation.loading ? 'progress_activity' : 'auto_awesome'}</span>
-                {generation.loading ? (isEs ? 'Creando recetas, puede tardar unos segundos...' : 'Creating recipes, this can take a few seconds...') : (isEs ? `Generar recetas para la fase ${phaseDisplay}` : `Generate ${phase}-Phase Recipes`)}
+                {generation.loading ? (isEs ? 'Creando recetas, puede tardar unos segundos...' : 'Creating recipes, this can take a few seconds...') : (isEs ? 'Generar recetas' : 'Generate recipes')}
               </button>
             </div>
 

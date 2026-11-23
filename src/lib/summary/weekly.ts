@@ -116,7 +116,7 @@ export function buildWeeklySummary(params: {
   const repeated = Array.from(counts.entries()).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3);
   if (repeated.length) {
     const list = repeated.map(([s, n]) => `${s} (${n} ${es ? 'días' : 'days'})`).join(', ');
-    insights.push(es ? `Síntomas que se repitieron: ${list}.` : `Symptoms that repeated: ${list}.`);
+    insights.push(es ? `Síntomas en ${thisWeek.length} días con registro: ${list}.` : `Symptoms across ${thisWeek.length} logged days: ${list}.`);
   }
 
   // 5. Cravings: phase concentration and short sleep, over both weeks for enough days
