@@ -4,6 +4,7 @@ import React from 'react';
 import type { LibraryRecipe } from '@/types/recipes';
 import { tagKey, tagLabel } from '@/lib/nutrition/recipeTags';
 import { recipeTitle, recipeDescription } from '@/lib/recipes/normalize';
+import { countryLabel } from '@/lib/nutrition/countryNames';
 import { useLanguage } from '@/i18n/LanguageContext';
 
 interface RecipeCardProps {
@@ -22,7 +23,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, eagerImage = 
   const isEs = language === 'es';
   const displayTitle = recipeTitle(r, isEs ? 'es' : 'en');
   const displayDesc = recipeDescription(r, isEs ? 'es' : 'en');
-  const allTags = Array.from(new Map([...r.tags, ...r.myTags].map((t) => [tagKey(t), tagLabel(t)])).values());
+  const allTags = Array.from(new Map([...r.tags, ...r.myTags].map((t) => [tagKey(t), tagLabel(t, isEs ? 'es' : 'en')])).values());
   const tags = allTags.slice(0, 3);
   const hiddenTags = allTags.length - tags.length;
   return (
@@ -88,8 +89,13 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, eagerImage = 
             )}
           </div>
         )}
-        {tags.length > 0 && (
-          <div className="mt-auto pt-2 flex flex-wrap gap-2">
+        {(tags.length > 0 || r.country) && (
+          <div className="mt-auto pt-2 flex flex-wrap gap-2 items-center">
+            {r.country && (
+              <span className="px-2.5 py-1 rounded-full bg-secondary text-foreground text-xs font-semibold">
+                {countryLabel(r.country, isEs ? 'es' : 'en')}
+              </span>
+            )}
             {tags.map((tag) => (
               <span key={tag} className="px-2.5 py-1 rounded-full border border-border text-muted-foreground text-xs font-medium">{tag}</span>
             ))}

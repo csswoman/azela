@@ -862,6 +862,145 @@ export const RECIPE_TRANSLATIONS: Record<string, {
     titleEn: "Peruvian Lúcuma & Vanilla Cloud Cake",
     descriptionEn: "Tender gluten-free cake topped with a silky, butterscotch-noted mousse of pure Andean lúcuma fruit and vanilla."
   }
+,
+  "Tacos al Pastor Saludables en Tortilla de Nopal": {
+      "titleEs": "Tacos al Pastor Saludables en Tortilla de Nopal",
+      "descriptionEs": "Tacos mexicanos de lomo de cerdo marinado con achiote y especias, servidos sobre tortillas de nopal con piña fresca y cilantro.",
+      "titleEn": "Healthy Tacos al Pastor on Nopal Tortillas",
+      "descriptionEn": "Mexican pork tenderloin tacos marinated in achiote and spices, served on nopal cactus tortillas with fresh pineapple and cilantro."
+  },
+  "Enchiladas Verdes Ligeras de Pollo": {
+      "titleEs": "Enchiladas Verdes Ligeras de Pollo",
+      "descriptionEs": "Enchiladas mexicanas horneadas con tortillas de maíz nixtamalizado, pechuga deshebrada y salsa verde de tomatillo con yogur griego.",
+      "titleEn": "Light Chicken Green Enchiladas",
+      "descriptionEn": "Baked Mexican enchiladas made with nixtamalized corn tortillas, shredded chicken breast, and a light tomatillo salsa blended with Greek yogurt."
+  },
+  "Bandeja Paisa Saludable": {
+      "titleEs": "Bandeja Paisa Saludable",
+      "descriptionEs": "Versión equilibrada del clásico colombiano con frijoles rojos caseros, carne magra molida, huevo a la plancha, arroz de coliflor y aguacate.",
+      "titleEn": "Healthy Colombian Paisa Platter",
+      "descriptionEn": "A balanced take on the Colombian classic featuring stewed red beans, lean ground beef, a pan-seared egg, cauliflower rice, and avocado."
+  },
+  "Ajiaco Bogotano Ligero": {
+      "titleEs": "Ajiaco Bogotano Ligero",
+      "descriptionEs": "Sopa tradicional colombiana de pechuga de pollo, mazorca tierna y guascas, con consistencia espesada con calabacín en lugar de exceso de almidón.",
+      "titleEn": "Light Bogota Chicken & Potato Soup",
+      "descriptionEn": "Traditional Colombian soup made with chicken breast, sweet corn, and guascas herb, naturally thickened with zucchini instead of excess starch."
+  },
+  "Empanadas Criollas al Horno con Masa Integral": {
+      "titleEs": "Empanadas Criollas al Horno con Masa Integral",
+      "descriptionEs": "Empanadas tradicionales argentinas horneadas, con masa fina de harina integral y relleno jugoso de carne cortada a cuchillo, cebolla y comino.",
+      "titleEn": "Baked Argentine Empanadas with Whole Wheat Crust",
+      "descriptionEn": "Traditional baked Argentine empanadas featuring a thin whole wheat crust and a juicy filling of knife-cut lean beef, onions, and cumin."
+  },
+  "Feijoada Fit con Frijol Negro y Lomo Magro": {
+      "titleEs": "Feijoada Fit con Frijol Negro y Lomo Magro",
+      "descriptionEs": "Guiso brasileño adaptado con frijoles negros, lomo de cerdo magro y pechuga de pavo ahumada, acompañado de col verde salteada al ajo.",
+      "titleEn": "Fit Brazilian Black Bean Stew",
+      "descriptionEn": "Brazilian black bean stew adapted with lean pork tenderloin and smoked turkey breast, served with garlic-sautéed collard greens."
+  },
+  "Pastel de Choclo Saludable con Carne Magra": {
+      "titleEs": "Pastel de Choclo Saludable con Carne Magra",
+      "descriptionEs": "Cazuela chilena horneada con pino de carne magra de res y cebolla, cubierta por una crema suave de choclo con leche de almendras y albahaca.",
+      "titleEn": "Healthy Chilean Corn Pie",
+      "descriptionEn": "Chilean baked casserole with a savory filling of lean ground beef and onions, topped with a tender sweet corn and fresh basil puree."
+  },
+  "Ropa Vieja Saludable con Arroz de Coliflor": {
+      "titleEs": "Ropa Vieja Saludable con Arroz de Coliflor",
+      "descriptionEs": "Plato cubano clásico de falda de res magra deshebrada, cocinada a fuego lento en sofrito de pimientos, tomate y vino blanco sobre arroz de coliflor.",
+      "titleEn": "Healthy Cuban Shredded Beef with Cauliflower Rice",
+      "descriptionEn": "Classic Cuban shredded lean flank steak slow-cooked in a rich bell pepper, tomato, and white wine sofrito, served over cauliflower rice."
+  },
+  "Encebollado Ecuatoriano de Pescado": {
+      "titleEs": "Encebollado Ecuatoriano de Pescado",
+      "descriptionEs": "Sopa reparadora ecuatoriana de atún fresco o albacora con yuca tierna, cilantro y abundante curtido de cebolla roja marinada en limón.",
+      "titleEn": "Ecuadorian Fish & Red Onion Soup",
+      "descriptionEn": "Invigorating Ecuadorian soup with fresh tuna, tender cassava, cilantro, and crisp lime-marinated pickled red onions."
+  },
+  "Gallo Pinto Tradicional Saludable con Huevo": {
+      "titleEs": "Gallo Pinto Tradicional Saludable con Huevo",
+      "descriptionEs": "Desayuno tradicional costarricense de arroz integral y frijoles negros sazonados con culantro y cebolla, servido con huevo a la plancha y aguacate.",
+      "titleEn": "Healthy Costa Rican Gallo Pinto with Egg",
+      "descriptionEn": "Traditional Costa Rican breakfast of brown rice and black beans seasoned with cilantro and onions, served with a seared egg and fresh avocado."
+  },
+  "Tortilla Española Ligera de Calabacín y Cebolla": {
+      "titleEs": "Tortilla Española Ligera de Calabacín y Cebolla",
+      "descriptionEs": "Versión ligera de la tortilla española donde parte de la patata se sustituye por calabacín pochado al vapor, logrando jugosidad sin exceso calórico.",
+      "titleEn": "Light Spanish Zucchini & Onion Omelet",
+      "descriptionEn": "A lighter Spanish omelet where part of the potato is substituted with steamed zucchini, keeping it tender and juicy with less starch."
+  },
+  "Gazpacho Andaluz Refrescante": {
+      "titleEs": "Gazpacho Andaluz Refrescante",
+      "descriptionEs": "Sopa fría andaluza a base de tomates maduros, pepino, pimiento y aceite de oliva virgen extra, elaborada sin pan para un perfil bajo en carbohidratos.",
+      "titleEn": "Refreshing Andalusian Gazpacho",
+      "descriptionEn": "Chilled Andalusian soup made with ripe tomatoes, cucumber, bell pepper, and extra virgin olive oil, crafted without bread for a low-carb profile."
+  },
+  "Paella Saludable de Mariscos y Arroz Integral": {
+      "titleEs": "Paella Saludable de Mariscos y Arroz Integral",
+      "descriptionEs": "Paella marinera tradicional preparada con arroz integral, gambas, calamar y mejillones en sofrito de azafrán, tomate y pimentón dulce.",
+      "titleEn": "Healthy Seafood Paella with Brown Rice",
+      "descriptionEn": "Traditional Spanish seafood paella prepared with brown rice, shrimp, calamari, and mussels in a fragrant saffron, tomato, and paprika sofrito."
+  },
+  "Mac and Cheese Proteico con Salsa de Calabaza y Coliflor": {
+      "titleEs": "Mac and Cheese Proteico con Salsa de Calabaza y Coliflor",
+      "descriptionEs": "Comida reconfortante clásica americana en versión saludable: pasta de lentejas con salsa cremosa de calabaza, coliflor y levadura nutricional.",
+      "titleEn": "Protein Mac and Cheese with Pumpkin & Cauliflower Sauce",
+      "descriptionEn": "Healthy comfort food classic: red lentil pasta tossed in a velvety, dairy-free sauce made from pumpkin puree, steamed cauliflower, and nutritional yeast."
+  },
+  "Buffalo Wings Horneadas con Dip de Yogur": {
+      "titleEs": "Buffalo Wings Horneadas con Dip de Yogur",
+      "descriptionEs": "Alitas de pollo horneadas crujientes sin freír, bañadas en salsa picante ligera con vinagre de manzana y servidas con dip fresco de yogur y eneldo.",
+      "titleEn": "Crispy Baked Buffalo Wings with Greek Yogurt Dip",
+      "descriptionEn": "Crispy oven-baked chicken wings without frying, glazed in a mild buffalo sauce with apple cider vinegar, served with a fresh Greek yogurt dill dip."
+  },
+  "Poutine Saludable con Papas al Horno y Gravy de Champiñones": {
+      "titleEs": "Poutine Saludable con Papas al Horno y Gravy de Champiñones",
+      "descriptionEs": "Versión ligera del clásico canadiense con bastones de patata horneados con piel, salsa gravy cremosa de champiñones y queso mozzarella fresco.",
+      "titleEn": "Healthy Canadian Poutine with Mushroom Gravy",
+      "descriptionEn": "A lightened-up Canadian classic featuring skin-on oven-baked potato fries, rich umami mushroom gravy, and fresh part-skim mozzarella curds."
+  },
+  "Ramen Saludable con Caldo Miso y Huevo Marinado": {
+      "titleEs": "Ramen Saludable con Caldo Miso y Huevo Marinado",
+      "descriptionEs": "Ramen japonés casero preparado con fideos de trigo sarraceno (soba), caldo digestivo de pasta de miso, pechuga de pollo, pak choi y huevo tierno.",
+      "titleEn": "Healthy Miso Ramen with Marinated Egg",
+      "descriptionEn": "Homemade Japanese ramen made with pure buckwheat soba noodles, digestive miso broth, sliced chicken breast, pak choi, and a soft-boiled egg."
+  },
+  "Teriyaki de Salmón con Brócoli y Semillas de Sésamo": {
+      "titleEs": "Teriyaki de Salmón con Brócoli y Semillas de Sésamo",
+      "descriptionEs": "Lomo de salmón a la plancha glaseado con salsa teriyaki casera sin azúcar a base de tamari y jengibre, acompañado de brócoli al vapor.",
+      "titleEn": "Salmon Teriyaki with Broccoli & Sesame Seeds",
+      "descriptionEn": "Pan-seared salmon fillet glazed with homemade sugar-free teriyaki sauce made from tamari and fresh ginger, served with steamed broccoli florets."
+  },
+  "Pollo Kung Pao Saludable con Cacahuates y Verduras": {
+      "titleEs": "Pollo Kung Pao Saludable con Cacahuates y Verduras",
+      "descriptionEs": "Plato tradicional de Sichuan con dados de pollo salteados al wok, pimientos, calabacín, cacahuates tostados y salsa ligera de tamari y vinagre de arroz.",
+      "titleEn": "Healthy Kung Pao Chicken with Peanuts & Veggies",
+      "descriptionEn": "Traditional Sichuan stir-fry featuring tender chicken breast cubes, crisp bell peppers, zucchini, toasted peanuts, and a light tamari ginger sauce."
+  },
+  "Bibimbap Saludable con Carne Magra y Verduras Salteadas": {
+      "titleEs": "Bibimbap Saludable con Carne Magra y Verduras Salteadas",
+      "descriptionEs": "Tazón coreano tradicional servido sobre base de arroz de coliflor y arroz integral, con tiras de carne magra marinada, verduras salteadas y huevo.",
+      "titleEn": "Healthy Korean Bibimbap with Lean Beef & Vegetables",
+      "descriptionEn": "Traditional Korean grain and vegetable bowl over cauliflower and brown rice, topped with marinated lean beef, sautéed veggies, and an egg."
+  },
+  "Panqueques de Avena y Plátano con Frutos Rojos y Yogur Griego": {
+      "titleEs": "Panqueques de Avena y Plátano con Frutos Rojos y Yogur Griego",
+      "descriptionEs": "Un desayuno nutritivo y saciante, ideal para la fase folicular, cargado de fibra, proteína y probióticos para un comienzo de día lleno de energía.",
+      "titleEn": "Oatmeal & Banana Pancakes with Berries and Greek Yogurt",
+      "descriptionEn": "A nutrient-dense, satisfying breakfast ideal for the follicular phase, packed with fiber, protein, and probiotics for an energetic start to your day."
+  },
+  "Arepa Rellena de Pollo Mechado con Frijoles Negros y Aguacate": {
+      "titleEs": "Arepa Rellena de Pollo Mechado con Frijoles Negros y Aguacate",
+      "descriptionEs": "Una versión nutritiva y alta en proteína de la arepa clásica, con pollo desmenuzado y frijoles para potenciar la fibra y la saciedad, ideal para el almuerzo.",
+      "titleEn": "Shredded Chicken Stuffed Arepa with Black Beans & Avocado",
+      "descriptionEn": "A nutritious, high-protein take on the classic Venezuelan arepa, featuring shredded chicken breast and black beans for sustained fiber and satiety."
+  },
+  "Hamburguesa de Lentejas y Res con Camote Asado y Ensalada Cítrica": {
+      "titleEs": "Hamburguesa de Lentejas y Res con Camote Asado y Ensalada Cítrica",
+      "descriptionEs": "Una hamburguesa nutritiva y saciante, combinando carne magra y lentejas, servida con camote asado y una refrescante ensalada antiinflamatoria, perfecta para la cena.",
+      "titleEn": "Lentil & Beef Burger with Roasted Sweet Potato & Citrus Salad",
+      "descriptionEn": "A satisfying high-protein dinner pairing lean beef and fiber-rich lentils, accompanied by roasted sweet potato fries and a refreshing anti-inflammatory citrus salad."
+  }
 };
 
 // Check if all recipes in catalog have a translation
@@ -873,7 +1012,7 @@ catalog.forEach((r: any) => {
   }
 });
 if (missingCount === 0) {
-  console.log('All 142 catalog recipes have translations mapped successfully!');
+  console.log(`All ${catalog.length} catalog recipes have translations mapped successfully!`);
 } else {
   console.error(`Total missing: ${missingCount}`);
 }

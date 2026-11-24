@@ -78,8 +78,10 @@ function NutritionTodayTip({ lang }: { lang: 'es' | 'en' }) {
 }
 
 const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
+  const { language, t } = useLanguage();
+  const isEs = language === 'es';
   const foodPrefs = useFoodPreferences();
-  const library = useRecipes(foodPrefs.prefs);
+  const library = useRecipes(foodPrefs.prefs, isEs ? 'es' : 'en');
   const { hideNumbers } = useDisplayPrefs();
   const showPmos = usePmosToolsVisible();
   const { analysis, analyzePlate, analyzeBarcode, analyzeText } = useNutritionAI(hideNumbers, showPmos);
@@ -91,8 +93,6 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const { cycleInfo } = useCycleInfo();
   const answers = useOnboardingAnswers();
   const phaseReliable = !!cycleInfo && !cycleInfo.paused && !phaseIsUnreliable({ ...cycleInfo, hormonal: usesHormonalContraception(answers) });
-  const { language, t } = useLanguage();
-  const isEs = language === 'es';
   const { isGuest, promptSignup } = useGuest();
   const phaseTagsRef = useRef<HTMLDivElement>(null);
 

@@ -54,6 +54,18 @@ describe('useRecipes country filter', () => {
     await flush();
     expect(hook.result.current.filtered.map((r) => r.id)).toEqual(['p']);
   });
+
+  it('translates tag options according to language', async () => {
+    switchTo('a');
+    h.lists.a = [{ ...recipe('r1'), tags: ['antiinflamatorio', 'bajo ig'] }];
+    const hookEs = renderHook(() => useRecipes(undefined, 'es'));
+    await flush();
+    expect(hookEs.result.current.tagOptions.map((t) => t.label)).toEqual(['Antiinflamatorio', 'Bajo IG']);
+
+    const hookEn = renderHook(() => useRecipes(undefined, 'en'));
+    await flush();
+    expect(hookEn.result.current.tagOptions.map((t) => t.label)).toEqual(['Anti-inflammatory', 'Low GI']);
+  });
 });
 describe('useRecipes', () => {
   it('does not load before auth is ready', async () => {

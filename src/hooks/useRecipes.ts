@@ -47,7 +47,10 @@ import { tagKey, tagLabel } from '@/lib/nutrition/recipeTags';
 
 const allTagsOf = (r: LibraryRecipe) => [...r.tags, ...r.myTags];
 
-export function useRecipes(foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { likes: [], avoid: [] }) {
+export function useRecipes(
+    foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { likes: [], avoid: [] },
+    lang: 'es' | 'en' = 'es'
+) {
     const [recipes, setRecipes] = useState<LibraryRecipe[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -125,10 +128,10 @@ export function useRecipes(foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { l
             for (const key of new Set(allTagsOf(r).map(tagKey))) counts.set(key, (counts.get(key) ?? 0) + 1);
         }
         const labelOf = new Map<string, string>();
-        for (const r of recipes) for (const t of allTagsOf(r)) if (!labelOf.has(tagKey(t))) labelOf.set(tagKey(t), tagLabel(t));
+        for (const r of recipes) for (const t of allTagsOf(r)) if (!labelOf.has(tagKey(t))) labelOf.set(tagKey(t), tagLabel(t, lang));
         return Array.from(counts, ([key, count]) => ({ key, label: labelOf.get(key) ?? key, count }))
             .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-    }, [recipes]);
+    }, [recipes, lang]);
 
     const countryOptions = useMemo(
         () => Array.from(new Set(recipes.map((r) => r.country).filter((c): c is string => !!c))).sort(),
@@ -152,13 +155,24 @@ export function useRecipes(foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { l
                 if (!filters.tags.every((t) => keys.includes(t))) return false;
             }
             if (text) {
-                const haystack = [r.title, r.titleEn, r.description, r.descriptionEn, r.country, r.region, ...allTagsOf(r), ...r.ingredients].filter(Boolean).join(' ').toLowerCase();
+                const haystack = [
+                    r.title,
+                    r.titleEn,
+                    r.description,
+                    r.descriptionEn,
+                    r.country,
+                    r.region,
+                    ...allTagsOf(r),
+                    ...r.ingredients,
+                    ...(r.ingredientsEn || []),
+                ].filter(Boolean).join(' ').toLowerCase();
                 if (!haystack.includes(text)) return false;
             }
             return true;
         });
 
         // Sorting
+        const titleOf = (r: LibraryRecipe) => (lang === 'en' && r.titleEn ? r.titleEn : r.title);
         const sortBy = filters.sortBy || 'recommended';
         return [...base].sort((a, b) => {
             // Favorites always bubble up slightly when in recommended mode
@@ -178,34 +192,34 @@ export function useRecipes(foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { l
                 const protA = a.nutrition?.protein ?? 0;
                 if (protB !== protA) return protB - protA;
 
-                return a.title.localeCompare(b.title);
+                return titleOf(a).localeCompare(titleOf(b));
             }
 
             if (sortBy === 'protein') {
                 const protB = b.nutrition?.protein ?? 0;
                 const protA = a.nutrition?.protein ?? 0;
-                return protB - protA || a.title.localeCompare(b.title);
+                return protB - protA || titleOf(a).localeCompare(titleOf(b));
             }
 
             if (sortBy === 'time') {
                 const timeA = a.readyInMinutes ?? 999;
                 const timeB = b.readyInMinutes ?? 999;
-                return timeA - timeB || a.title.localeCompare(b.title);
+                return timeA - timeB || titleOf(a).localeCompare(titleOf(b));
             }
 
             if (sortBy === 'calories') {
                 const calA = a.nutrition?.calories ?? 9999;
                 const calB = b.nutrition?.calories ?? 9999;
-                return calA - calB || a.title.localeCompare(b.title);
+                return calA - calB || titleOf(a).localeCompare(titleOf(b));
             }
 
             if (sortBy === 'alphabetical') {
-                return a.title.localeCompare(b.title);
+                return titleOf(a).localeCompare(titleOf(b));
             }
 
             return 0;
         });
-    }, [recipes, filters, likes, avoid]);
+    }, [recipes, filters, likes, avoid, lang]);
 
     return {
         recipes,

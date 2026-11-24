@@ -83,12 +83,16 @@ const rowToRecipe = (row: any): Recipe => ({
     source: row.source,
     language: row.language,
     title: row.title,
+    titleEn: row.title_en ?? row.titleEn ?? undefined,
     description: row.description ?? '',
+    descriptionEn: row.description_en ?? row.descriptionEn ?? undefined,
     imageUrl: row.image_url ?? null,
     readyInMinutes: row.ready_in_minutes ?? null,
     servings: row.servings ?? null,
     ingredients: (row.ingredients ?? []) as string[],
     steps: (row.steps ?? []) as string[],
+    ingredientsEn: (row.ingredients_en ?? row.ingredientsEn ?? undefined) as string[] | undefined,
+    stepsEn: (row.steps_en ?? row.stepsEn ?? undefined) as string[] | undefined,
     country: row.country ?? undefined,
     region: row.region ?? undefined,
     nutrition: row.nutrition ?? undefined,
@@ -130,19 +134,50 @@ export async function listLibrary(): Promise<LibraryRecipe[]> {
 
         const remoteRecipes: LibraryRecipe[] = (recipesRes.data ?? []).map((row) => {
             const s = remoteState.get(row.id);
-            return { ...rowToRecipe(row), isFavorite: !!s?.is_favorite, myTags: s?.tags ?? [] };
+            const r = rowToRecipe(row);
+            const cat = baseRecipes.find(
+                (c) => c.id === row.id || c.title.toLowerCase() === row.title.toLowerCase() || isSimilarTitle(c.title, row.title)
+            );
+            return {
+                ...r,
+                titleEn: r.titleEn ?? cat?.titleEn,
+                descriptionEn: r.descriptionEn ?? cat?.descriptionEn,
+                ingredientsEn: r.ingredientsEn ?? cat?.ingredientsEn,
+                stepsEn: r.stepsEn ?? cat?.stepsEn,
+                country: r.country ?? cat?.country,
+                region: r.region ?? cat?.region,
+                imageUrl: r.imageUrl || cat?.imageUrl || null,
+                isFavorite: !!s?.is_favorite,
+                myTags: s?.tags ?? [],
+            };
         });
 
         // Merge: remote recipes take precedence, catalog items complement if not present
         const merged: LibraryRecipe[] = [...remoteRecipes];
         for (const cat of baseRecipes) {
-            if (!merged.some((m) => isSimilarTitle(m.title, cat.title))) {
+            const existingIndex = merged.findIndex(
+                (m) => m.id === cat.id || m.title.toLowerCase() === cat.title.toLowerCase() || isSimilarTitle(m.title, cat.title)
+            );
+            if (existingIndex === -1) {
                 const s = remoteState.get(cat.id);
                 merged.push({
                     ...cat,
                     isFavorite: s ? !!s.is_favorite : cat.isFavorite,
                     myTags: s?.tags ?? cat.myTags,
                 });
+            } else {
+                // Ensure existing remote recipe has all catalog translation fields
+                const cur = merged[existingIndex];
+                merged[existingIndex] = {
+                    ...cur,
+                    titleEn: cur.titleEn ?? cat.titleEn,
+                    descriptionEn: cur.descriptionEn ?? cat.descriptionEn,
+                    ingredientsEn: cur.ingredientsEn ?? cat.ingredientsEn,
+                    stepsEn: cur.stepsEn ?? cat.stepsEn,
+                    country: cur.country ?? cat.country,
+                    region: cur.region ?? cat.region,
+                    imageUrl: cur.imageUrl || cat.imageUrl || null,
+                };
             }
         }
 

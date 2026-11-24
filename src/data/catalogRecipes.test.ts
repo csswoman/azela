@@ -30,4 +30,13 @@ describe('catalog recipes', () => {
       }
     }
   });
+
+  it('ensures all catalog recipes have english translations for ingredients and instructions', () => {
+    for (const r of catalogData as any[]) {
+      expect(r.ingredientsEn, `${r.title} missing ingredientsEn`).toBeDefined();
+      expect(r.instructionsEn, `${r.title} missing instructionsEn`).toBeDefined();
+      expect(r.ingredientsEn.length, `${r.title} ingredients length mismatch`).toBe(r.ingredients.length);
+      expect(r.instructionsEn.length, `${r.title} instructions length mismatch`).toBe(r.instructions.length);
+    }
+  });
 });

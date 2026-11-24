@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LibraryRecipe } from '@/types/recipes';
-import { recipeTitle, recipeDescription } from '@/lib/recipes/normalize';
+import { recipeTitle, recipeDescription, recipeIngredients, recipeSteps } from '@/lib/recipes/normalize';
+import { countryLabel } from '@/lib/nutrition/countryNames';
 import { GlucoseCurveChart } from './GlucoseCurveChart';
 import { PmosImpactPills } from './PmosImpactPills';
 import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
@@ -50,6 +51,8 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
   const isEs = language === 'es';
   const displayTitle = recipeTitle(recipe, isEs ? 'es' : 'en');
   const displayDesc = recipeDescription(recipe, isEs ? 'es' : 'en');
+  const displayIngredients = recipeIngredients(recipe, isEs ? 'es' : 'en');
+  const displaySteps = recipeSteps(recipe, isEs ? 'es' : 'en');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -57,7 +60,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const tags = Array.from(new Map(recipe.tags.map((t) => [tagKey(t), tagLabel(t)])).values());
+  const tags = Array.from(new Map(recipe.tags.map((t) => [tagKey(t), tagLabel(t, isEs ? 'es' : 'en')])).values());
   const n = recipe.nutrition;
   const grade = glycemicScore(n?.carbohydrates, n?.fiber, n?.protein, n?.fat);
   const swaps = ingredientSwaps(recipe.ingredients, isEs);
@@ -104,6 +107,11 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                     {recipe.servings} {isEs ? (recipe.servings === 1 ? 'porción' : 'porciones') : recipe.servings === 1 ? 'serving' : 'servings'}
                   </span>
                 ) : null}
+                {recipe.country && (
+                  <span className="inline-flex items-center px-3 min-h-8 rounded-full bg-secondary text-foreground font-medium">
+                    {countryLabel(recipe.country, isEs ? 'es' : 'en')}{recipe.region ? ` · ${recipe.region}` : ''}
+                  </span>
+                )}
                 {tags.slice(0, 4).map((tag) => (
                   <span key={tag} className="inline-flex items-center px-3 min-h-8 rounded-full bg-secondary text-muted-foreground">{tag}</span>
                 ))}
@@ -149,8 +157,12 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-8">
-            {showPmos && <PmosImpactPills isEs={isEs} ingredients={recipe.ingredients} carbs={n?.carbohydrates} fiber={n?.fiber} sugars={n?.sugars} />}
-            {grade != null && <GlycemicScoreBadge scoreValue={grade} isEs={isEs} />}
+            {(showPmos || grade != null) && (
+              <div className="md:col-span-2 flex flex-col gap-3">
+              {showPmos && <PmosImpactPills isEs={isEs} ingredients={recipe.ingredients} carbs={n?.carbohydrates} fiber={n?.fiber} sugars={n?.sugars} />}
+              {grade != null && <GlycemicScoreBadge scoreValue={grade} isEs={isEs} />}
+              </div>
+            )}
             {!hideNumbers && n?.carbohydrates != null && n.fiber != null && n.sugars != null && n.protein != null && n.fat != null && (
               <GlucoseCurveChart carbs={n.carbohydrates} fiber={n.fiber} sugars={n.sugars} protein={n.protein} fat={n.fat} isEs={isEs} />
             )}
@@ -162,21 +174,21 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                 </ul>
               </section>
             )}
-            {recipe.ingredients.length > 0 && (
+            {displayIngredients.length > 0 && (
               <section>
                 <h3 className="text-lg font-semibold text-foreground mb-3">{isEs ? 'Ingredientes' : 'Ingredients'}</h3>
                 <ul className="divide-y divide-border border-y border-border text-base text-foreground">
-                  {recipe.ingredients.map((ing, i) => (
+                  {displayIngredients.map((ing, i) => (
                     <li key={i} className="py-2.5">{ing}</li>
                   ))}
                 </ul>
               </section>
             )}
-            {recipe.steps.length > 0 && (
+            {displaySteps.length > 0 && (
               <section>
                 <h3 className="text-lg font-semibold text-foreground mb-3">{isEs ? 'Preparación' : 'Instructions'}</h3>
                 <ol className="flex flex-col gap-4">
-                  {recipe.steps.map((step, i) => (
+                  {displaySteps.map((step, i) => (
                     <li key={i} className="flex gap-3">
                       <span className="size-8 shrink-0 rounded-full bg-phase-soft text-phase text-sm font-semibold inline-flex items-center justify-center tabular-nums" aria-hidden="true">{i + 1}</span>
                       <p className="text-base text-foreground leading-relaxed pt-0.5 text-pretty">{step}</p>

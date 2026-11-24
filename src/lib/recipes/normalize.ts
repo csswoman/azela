@@ -57,6 +57,20 @@ export function recipeDescription(recipe: { description: string; descriptionEn?:
   return recipe.description;
 }
 
+export function recipeIngredients(recipe: { ingredients: string[]; ingredientsEn?: string[] }, language: 'es' | 'en' = 'es'): string[] {
+  if (language === 'en' && recipe.ingredientsEn && recipe.ingredientsEn.length > 0) {
+    return recipe.ingredientsEn;
+  }
+  return recipe.ingredients;
+}
+
+export function recipeSteps(recipe: { steps: string[]; stepsEn?: string[] }, language: 'es' | 'en' = 'es'): string[] {
+  if (language === 'en' && recipe.stepsEn && recipe.stepsEn.length > 0) {
+    return recipe.stepsEn;
+  }
+  return recipe.steps;
+}
+
 const DISH_WORDS = new Set(
   ['arepa', 'hamburguesa', 'panqueque', 'tortilla', 'pizza', 'empanada', 'ensalada', 'sandwich', 'tostada', 'galleta', 'bowl', 'wrap', 'taco', 'burrito', 'sopa', 'crema', 'batido', 'smoothie', 'granola', 'pancake', 'waffle', 'omelette', 'pasta', 'tamal', 'noqui', 'albondiga', 'avena'].map(singular)
 );
