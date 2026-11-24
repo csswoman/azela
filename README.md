@@ -45,8 +45,16 @@ It is designed as a **daily log**: every screen helps record something quickly a
 
 **Cycle & daily log**
 - Period history, bleeding intensity, cycle signs and a calendar with phase predictions (Menstrual, Follicular, Ovulatory, Luteal).
-- Quick daily check-in for mood, energy, sleep, cravings and symptoms, and a "today at a glance" summary on the dashboard.
+- Quick daily check-in for mood, energy, sleep, stress, cravings and symptoms, and a "today at a glance" summary on the dashboard.
+- Basal body temperature (BBT) chart and body signs for fertility-awareness tracking.
 - Trends across cycles to spot hormonal patterns, plus habit tracking.
+
+**Sharing with your partner**
+- Link two accounts by email invitation (pending for 7 days, verified email required) or by a one-time code (valid 24 hours). Each person uses her or his own account.
+- Sharing is directional and explicit: the account that invites decides what the other sees, from **Settings → Share with my partner**. New links start with every permission off.
+- Wellbeing card: a short message (up to 500 characters, visible for 24 hours) about how you feel and what you need, with suggested phrases you can edit.
+- Shared calendar: recorded periods from a start date you choose, and individually selected intimate dates. The partner never sees encounter counts or protection data.
+- Either side can unlink at any time; access stops immediately. Details in [docs/parejas.md](docs/parejas.md).
 
 **PMOS care**
 - 24 configurable symptoms in four groups, rated 0–3. Unrecorded values remain distinct from an explicit zero. The six original symptom columns and legacy entries remain supported.
@@ -58,12 +66,15 @@ It is designed as a **daily log**: every screen helps record something quickly a
 - Lab results with reference ranges, which can be **read automatically from a photo or PDF** of the report.
 - Glucose, insulin, weight, waist and blood pressure, plus body goals and measurements; medication schedules, dose changes and side effects.
 - Appointments, questions for the doctor and private progress photos.
+- Optional self-care entries (routines and products) and habit tracking.
 
 **Nutrition & planning**
-- Recipe library: a shared catalog (imported from PDFs or generated with AI, deduplicated by title) plus your own recipes, favorites and pantry.
+- Recipe library: a shared catalog (imported from PDFs, in JSON batches or generated with AI, deduplicated by title) with photos, thumbnails, country of origin and Spanish/English titles, plus your own recipes, favorites and pantry. See [docs/catalogo-recetas.md](docs/catalogo-recetas.md).
 - Weekly planner for meals and workouts, filled from the library first and with AI only for the gaps.
 - Grocery list built from the plan.
-- Meal analysis from a photo (saved to your history), a macro and water calculator, a plate builder and food preferences that filter recipes.
+- Meal analysis from a photo or text (saved to your history), with an estimated glucose curve, glycemic score and PMOS impact tags.
+- Barcode scanner for packaged foods (Open Food Facts lookup).
+- Macro, calorie-goal and water calculator, a plate builder and food preferences that filter recipes.
 
 **Training**
 - Routines and programs with an exercise dataset (GIFs © [Gym visual](https://gymvisual.com/)), guided YouTube workouts and a workout journal with a training calendar, history and session logger.
@@ -94,10 +105,10 @@ It is designed as a **daily log**: every screen helps record something quickly a
 | Area | Approach |
 | --- | --- |
 | **Offline-first** | Daily logs, habits, PMOS entries, workouts and cycle signs are written to IndexedDB (Dexie) first and synced to Supabase when online (`useOfflineSync`). Sign-out uploads pending entries before wiping the device. |
-| **Security by design** | RLS on all 37 tables, server-only secrets, hashed webhook tokens, CSP and HSTS headers, generic API errors. See [Security & privacy](#security--privacy). |
+| **Security by design** | RLS on all 41 tables, server-only secrets, hashed webhook tokens, CSP and HSTS headers, generic API errors. See [Security & privacy](#security--privacy). |
 | **Responsible AI** | Explicit consent enforced on the server, data minimization with explicit column lists, and a per-user daily quota enforced in Postgres. |
 | **Cost-aware AI** | The planner fills meals from the recipe library before calling the model, and AI-generated recipes are saved to a shared, deduplicated catalog so they are reused instead of regenerated. |
-| **Testable domain logic** | Cycle prediction, PMOS metrics, nutrition targets, exercise math and data export are pure functions in `src/lib/`, covered by **360+ Vitest tests**. |
+| **Testable domain logic** | Cycle prediction, PMOS metrics, nutrition targets, exercise math and data export are pure functions in `src/lib/`, covered by **500+ Vitest tests**. |
 | **Thin API layer** | Third-party keys live only in Next.js route handlers (`src/app/api/`), each guarded by a server-side `getUser()` check. |
 
 ---
@@ -130,7 +141,7 @@ src/
 │   ├── (app)/          # App screens: dashboard, log, trends, habits, nutrition, planner,
 │   │                   #   routines, pmos, medications, period-history, export, settings…
 │   ├── (auth)/         # Login, register, password reset
-│   ├── api/            # ai, labs, planner, recipes, articles, health, account
+│   ├── api/            # ai, food, labs, planner, recipes, articles, health, progress-photos, account
 │   └── privacy/ terms/ # Legal pages
 ├── features/           # Feature modules (UI + feature logic)
 ├── hooks/              # Data hooks (useOfflineSync, useWorkoutLogs…)
@@ -168,7 +179,8 @@ CycleSync stores sensitive health data (menstrual cycle, sexual activity, lab re
 
 **Data isolation**
 - RLS on every table: each user can only read and write her own rows.
-- Progress photos live in a **private** storage bucket, in a per-user folder, and are shown through short-lived signed URLs.
+- Progress photos live in a **private** storage bucket, in a per-user folder, and are served only through an authenticated API route to the owner. See [docs/fotos-privadas.md](docs/fotos-privadas.md).
+- Partner sharing is opt-in and revocable. The partner reads only what the owner publishes, through `SECURITY DEFINER` functions (`read_partner_messages`, `read_partner_calendar`); table access stays restricted to the owner by RLS.
 - Only the Supabase URL and anon key are public. The service-role, Gemini and NewsAPI keys are read only by server code. The service-role client is used only where there is no user session (the Health Connect webhook), for account deletion, and to write to the shared recipe catalog.
 
 **AI**
@@ -198,14 +210,15 @@ CycleSync stores sensitive health data (menstrual cycle, sexual activity, lab re
 
 ## Database
 
-All **37 tables** use Row Level Security. Tables with user data are restricted to their owner (`auth.uid() = user_id`); the recipe and video catalogs are shared and read-only for users.
+All **41 tables** use Row Level Security. Tables with user data are restricted to their owner (`auth.uid() = user_id`); the recipe and video catalogs are shared and read-only for users.
 
 | Area | Tables |
 | --- | --- |
 | Cycle | `cycle_config`, `periods`, `cycle_signs`, `daily_logs`, `pregnancies` |
+| Partner | `partner_connections`, `partner_email_invitations`, `partner_shared_dates` |
 | PMOS & health | `pcos_symptoms`, `pmos_metrics`, `pmos_diagnosis`, `lab_results`, `hirsutism_scores`, `wellbeing_checks`, `progress_photos`, `appointments`, `doctor_questions`, `health_events` |
 | Medication | `medications`, `medication_logs`, `medication_dose_changes`, `medication_side_effects` |
-| Habits & training | `habits`, `habit_logs`, `routines`, `workout_logs`, `workout_plan_entries`, `workout_videos` |
+| Habits & training | `habits`, `habit_logs`, `self_care_entries`, `routines`, `workout_logs`, `workout_plan_entries`, `workout_videos` |
 | Nutrition | `recipes`, `user_recipes`, `meal_plan_entries`, `grocery_checks`, `pantry_items`, `user_food_preferences`, `meal_analyses` |
 | Wearables | `health_data`, `health_records`, `health_webhook_tokens`, `fitbit_tokens` |
 | Internal | `ai_usage` |
@@ -256,6 +269,9 @@ npm run dev                  # http://localhost:3000
 | `npm test` | Run the Vitest suite |
 | `npm run recipes:import -- <folder> [--lang es\|en] [--dry-run]` | Import recipes from PDFs into the catalog |
 | `npm run recipes:images -- <folder> [--dry-run]` | Attach photos to catalog recipes (`--list` shows recipes without one) |
+| `npm run recipes:batch -- <file.json>` | Apply a JSON batch of new catalog recipes (see `docs/batches/ejemplo.json`) |
+| `npm run recipes:thumbs` | Generate 400 px WebP thumbnails in `public/recipes/thumbs` |
+| `npm run recipes:images:audit` / `recipes:images:optimize` | Check recipe images against the size budget / shrink those that exceed it |
 | `npm run videos:import [-- --dry-run]` | Sync the guided-workout videos into the database |
 
 The import scripts need `SUPABASE_SERVICE_ROLE_KEY`.
@@ -280,7 +296,11 @@ Current release scope, selected after the [Josie comparison](docs/comparativa-jo
 - Selectable medical-PDF sections and accurate energy/sleep sample counts.
 - Extended severity-rated symptoms, integrated skin care and visible before/after observations for medication and care changes.
 - Apply and verify `supabase/migrations/20261211000000_extended_symptoms_skin.sql` in the intended environment before claiming hosted availability. Also apply and verify `20261212000000_private_body_photos.sql` for body areas, private-photo policies and recoverable uploads. Pending extended symptom records remain queued if the server has not received the migration; no fallback silently discards their additional fields.
+- Partner sharing needs `20261203000000` to `20261207000000` (partner tables, calendar, email invitations, period start date). Apply them in order; see [docs/parejas.md](docs/parejas.md).
+- Recipe origin and translations need `20261213000000_recipes_origin.sql` and `20261214000000_recipes_translations.sql`.
 - Symptom/skin observations use the existing offline queue. Routine/product editing and comparison source reads need a connection; this revision does not make every screen offline-capable.
+
+Design in progress, not implemented: a gentle gamification layer ("Mi Jardín Botánico", plants that never wilt) described in [docs/jardin-gamificacion-design.md](docs/jardin-gamificacion-design.md).
 
 Native Apple Health and Android integrations belong to the later mobile app. Additional report formats, audio libraries, secure medical links and an expanded editorial library are not launch requirements. Product direction is in [PRODUCT.md](PRODUCT.md).
 

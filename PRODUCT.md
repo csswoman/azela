@@ -26,13 +26,14 @@ Existen competidoras especializadas, como Josie y AskPMOS. No afirmar que ningun
 La ficha de Josie en App Store consultada el 23 de noviembre de 2026 enumera inglés, francés y neerlandés, sin español. Es una ventaja actual frente a esa oferta, no una barrera permanente ni una afirmación sobre todo el mercado. Véase [comparación y prioridades](docs/comparativa-josie.md).
 
 ## Operating Context
-PWA offline-first con sincronización a la nube cuando hay conexión. Registros diarios de ánimo, energía, síntomas, entrenamientos, recetas y planificador semanal. Asistente de IA (Gemini). Datos opcionales de Android mediante el puente HC Webhook / Health Connect (no una integración móvil nativa) y exportación de informes PDF para consultas médicas. La interfaz y el copy están en español.
+PWA offline-first con sincronización a la nube cuando hay conexión. Registros diarios de ánimo, energía, síntomas, entrenamientos, recetas y planificador semanal. Compartir con la pareja (tarjeta de bienestar y fechas elegidas del calendario). Análisis de comidas por foto, texto o código de barras. Asistente de IA (Gemini). Datos opcionales de Android mediante el puente HC Webhook / Health Connect (no una integración móvil nativa) y exportación de informes PDF para consultas médicas. La interfaz y el copy están en español.
 
 ## Capabilities and Constraints
 - Terminología: usar "PMOS", no "PCOS". El nombre PCOS ya no es el vigente. Aplica a UI, copy y documentación.
 - La app no da diagnósticos. Solo ofrece sugerencias y registro. No prometer lógica que la app no tiene. Las observaciones no demuestran causas ni eficacia de un tratamiento.
 - El informe PDF permite elegir secciones; historial médico y chequeo de salud mental están desactivados inicialmente. La selección se aplica en el generador, no solo en pantalla. El nombre y la fecha se incluyen siempre; no se envía automáticamente al profesional.
 - Fotos personales de piel y cuerpo: fecha, zona, ángulo, comparación de dos registros y descarga voluntaria. Vista y descarga requieren sesión y propiedad; las previsualizaciones se crean en memoria al solicitarlas y se ocultan al perder el foco. No se generan enlaces públicos/firmados desde esta interfaz.
+- Compartir con la pareja es direccional y explícito: la titular decide qué ve la otra cuenta (tarjeta de bienestar de 500 caracteres que dura 24 horas, periodos desde una fecha elegida y fechas íntimas marcadas una a una). Todos los permisos empiezan desactivados. No se comparten número de encuentros, protección, fotos ni síntomas. La invitación vence a los 7 días (correo) o 24 horas (código) y el correo no se envía automáticamente. Cualquiera de las dos puede desvincular. Véase [parejas](docs/parejas.md).
 - Fotos de progreso y campos estructurados de actividad sexual quedan fuera del PDF. Revisar notas, preguntas y otros textos libres antes de compartir: pueden contener información sensible escrita por la usuaria.
 - Los promedios de energía y sueño del PDF excluyen campos vacíos y muestran el número de mediciones. El informe mantiene ventanas de 30 días para diario y medicación y de 7 días para hábitos; no dispone todavía de selector general de fechas.
 - Registro offline no implica que toda pantalla, informe o integración funcione sin red. Las migraciones y controles de privacidad requieren verificación en el entorno desplegado.
@@ -45,7 +46,8 @@ Nombre: CycleSync. Sin emojis ni glifos como sustituto de iconos en la UI (se us
 ## Product Principles
 - Registro diario primero: cada pantalla ayuda a registrar rápido y a ver avances.
 - Síntomas y contexto personal antes que una fase estimada. Sin datos suficientes, mostrar incertidumbre.
-- Compartir es una decisión explícita: explicar contenido, destino y límites antes de exportar.
+- Compartir es una decisión explícita: explicar contenido, destino y límites antes de exportar o compartir con la pareja.
+- Gamificación amable (idea en diseño, no implementada): sin rachas punitivas ni plantas que mueren. Véase [jardín botánico](docs/jardin-gamificacion-design.md).
 - Español natural desde el inicio; adaptar alimentos y ejemplos a las usuarias objetivo con investigación local.
 - Sugerir, no diagnosticar.
 - PMOS es central, no una opción secundaria.
@@ -67,6 +69,9 @@ Estado al 23 de noviembre de 2026; el código local no acredita disponibilidad e
 | P0 | Piel y cuidado personal | Implementado en código: acné, acantosis observada, irritación y otros cambios; zonas y notas diarias; historial; rutinas y productos existentes con inicio/fin. |
 | P0 | Fotos privadas de piel y cuerpo | Implementado en código: zonas como abdomen, cintura, caderas, cuello y axilas; comparación por fecha/ángulo, descarga confirmada y recuperación de cargas interrumpidas. Requiere migración `20261212000000_private_body_photos.sql` y verificación alojada. |
 | P0 | Antes y después de cambios | Implementado en código: inicio de medicación, cambio de dosis y rutina/producto; ventanas de 14/28/56 días; n por síntoma y al menos tres días por lado para una diferencia. No expresa eficacia ni causalidad. |
+| P1 | Compartir con la pareja | Implementado en código: invitación por correo o código, tarjeta de bienestar, calendario compartido con periodos e fechas íntimas elegidas, desvinculación. Requiere migraciones `20261203000000` a `20261207000000` y verificación alojada. |
+| P1 | Nutrición con impacto en PMOS | Implementado en código: escáner de código de barras, curva de glucosa estimada, puntuación glucémica y etiquetas de impacto en PMOS. Son estimaciones, no mediciones. |
+| P1 | Catálogo de recetas ampliado | Implementado en código: importación por lotes, miniaturas, país de origen y títulos en español/inglés. Requiere `20261213000000` y `20261214000000`. |
 
 La usuaria seleccionó estas mejoras y descartó ampliar ahora los informes, la biblioteca, los audios y otros módulos de la comparación. No son requisitos de lanzamiento. La revisión de síntomas y piel requiere aplicar `20261211000000_extended_symptoms_skin.sql` en el entorno correspondiente. Las fotos requieren conexión y acceso restringido por cuenta, sin cifrado de extremo a extremo; las copias descargadas quedan fuera de la protección de la app. Véase [fotos privadas](docs/fotos-privadas.md). El registro de síntomas y piel conserva la cola offline; editar rutinas/productos requiere conexión.
 

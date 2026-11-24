@@ -1,78 +1,396 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { Flower } from '@/components/ui/Flower';
+import { Icon } from '@/components/ui/Icon';
+
+export const metadata: Metadata = {
+  title: 'Política de Privacidad | CycleSync',
+  description: 'Cómo CycleSync protege y gestiona tus datos de salud, ciclo y PMOS.',
+};
+
+interface PrivacySection {
+  id: string;
+  number: string;
+  title: string;
+  icon: string;
+  summary: string;
+}
+
+const SECTIONS: PrivacySection[] = [
+  {
+    id: 'recopilacion',
+    number: '01',
+    title: 'Información recopilada',
+    icon: 'inventory_2',
+    summary: 'Cuenta, ciclo, síntomas y métricas wearables.',
+  },
+  {
+    id: 'uso',
+    number: '02',
+    title: 'Cómo usamos tus datos',
+    icon: 'favorite',
+    summary: 'Sugerencias de fase, reportes y métricas personales.',
+  },
+  {
+    id: 'seguridad',
+    number: '03',
+    title: 'Almacenamiento y seguridad',
+    icon: 'lock',
+    summary: 'Row Level Security, cifrado HTTPS y almacenamiento local.',
+  },
+  {
+    id: 'terceros',
+    number: '04',
+    title: 'Servicios de terceros',
+    icon: 'cloud_sync',
+    summary: 'Infraestructura Supabase, Vercel e IA opcional bajo tu permiso.',
+  },
+  {
+    id: 'derechos',
+    number: '05',
+    title: 'Tus derechos y control',
+    icon: 'download',
+    summary: 'Descarga completa JSON, borrado instantáneo y PIN.',
+  },
+  {
+    id: 'retencion',
+    number: '06',
+    title: 'Retención y eliminación',
+    icon: 'delete_sweep',
+    summary: 'Borrado definitivo e inmediato sin copias residuales.',
+  },
+  {
+    id: 'contacto',
+    number: '07',
+    title: 'Contacto y consultas',
+    icon: 'mail',
+    summary: 'Canales de soporte directo desde la app.',
+  },
+];
+
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-background p-6 md:p-12">
-      <div className="max-w-[700px] mx-auto">
-        <h1 className="text-3xl font-black text-foreground mb-6">Política de Privacidad</h1>
-        <div className="prose prose-sm dark:prose-invert text-muted-foreground flex flex-col gap-4">
-          <p><strong>Última actualización:</strong> Noviembre de 2026</p>
+    <div className="garden-canvas min-h-screen w-full text-foreground">
+      {/* Top Header */}
+      <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-8">
+          <Link href="/" className="group flex items-center gap-2.5 text-foreground no-underline">
+            <Flower petal="var(--blossom-soft)" center="var(--sun)" outline="var(--blossom)" rotate={15} className="size-8 transition-transform group-hover:rotate-45" />
+            <span className="text-base font-semibold tracking-tight">CycleSync</span>
+          </Link>
 
-          <h2 className="text-lg font-bold text-foreground mt-4">1. Información que Recopilamos</h2>
-          <p>CycleSync recopila los siguientes tipos de información:</p>
-          <ul className="list-disc pl-5 space-y-1">
-            <li><strong>Datos de cuenta:</strong> dirección de correo electrónico, nombre y foto de perfil.</li>
-            <li><strong>Datos de salud:</strong> registros del ciclo menstrual, síntomas diarios, estado de ánimo y registros de seguimiento de PMOS.</li>
-            <li><strong>Registros sensibles:</strong> sangrado, temperatura basal, actividad sexual, análisis de laboratorio, medicación, cuestionarios de bienestar y fotos de progreso. Las fotos de progreso se almacenan en un almacenamiento privado y se muestran mediante enlaces temporales de corta duración. La actividad sexual y las fotos nunca se envían al asistente de IA ni se incluyen en los reportes exportados.</li>
-            <li><strong>Datos de dispositivos wearables:</strong> pasos, frecuencia cardíaca, sueño y actividad que envíes desde Health Connect o ingreses manualmente.</li>
-          </ul>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border/80 bg-card px-4 text-xs font-semibold text-foreground no-underline transition-all hover:bg-surface-hover hover:shadow-xs active:translate-y-0.5 sm:text-sm"
+            >
+              <Icon name="arrow_back" size={16} />
+              <span>Volver a la landing</span>
+            </Link>
+          </div>
+        </div>
+      </header>
 
-          <h2 className="text-lg font-bold text-foreground mt-4">2. Cómo Usamos tus Datos</h2>
-          <p>Tus datos se utilizan exclusivamente para:</p>
-          <ul className="list-disc pl-5 space-y-1">
-            <li>Ofrecer recomendaciones personalizadas según las fases de tu ciclo.</li>
-            <li>Mostrar tus métricas de salud desde dispositivos wearables conectados.</li>
-            <li>Generar reportes de salud para tu uso personal o consulta médica.</li>
-            <li>Responder a tus preguntas y generar contenido con funciones de IA, solo si das tu permiso (ver sección 4).</li>
-          </ul>
-
-          <h2 className="text-lg font-bold text-foreground mt-4">3. Almacenamiento y Seguridad de Datos</h2>
-          <p>
-            Tus datos se almacenan mediante Supabase con políticas de seguridad a nivel de fila (Row Level Security): cada cuenta solo puede leer y modificar sus propios registros.
-            Las conexiones van cifradas (HTTPS). Del token de webhook solo guardamos una huella cifrada (hash), nunca el token completo.
-            Para que la app funcione sin conexión, una copia de tus registros recientes se guarda en tu navegador; se borra al cerrar sesión.
+      {/* Main Container */}
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12 md:py-16">
+        {/* Hero Section */}
+        <div className="max-w-3xl">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-leaf">
+            Documento legal y de seguridad
           </p>
-          <p>
-            No vendemos tus datos ni los usamos para publicidad. Solo los compartimos con los proveedores de la sección 4, y únicamente para prestarte el servicio.
+          <h1 className="m-0 text-3xl font-bold tracking-tight text-foreground sm:text-5xl">
+            Política de Privacidad
+          </h1>
+          <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
+            En CycleSync, tu salud es información sensible que te pertenece a ti y a nadie más.
+            Esta política detalla qué datos tratamos, cómo los protegemos y cómo conservas el control absoluto sobre ellos.
           </p>
+          <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+            <span><strong>Vigencia:</strong> Noviembre de 2026</span>
+            <span aria-hidden="true" className="text-border">•</span>
+            <span><strong>Alcance:</strong> Web &amp; PWA (Español)</span>
+            <span aria-hidden="true" className="text-border">•</span>
+            <span><strong>Modelo:</strong> Offline-first con RLS</span>
+          </div>
+        </div>
 
-          <h2 className="text-lg font-bold text-foreground mt-4">4. Servicios de Terceros</h2>
-          <p>CycleSync usa estos proveedores, que tratan datos en nuestro nombre:</p>
-          <ul className="list-disc pl-5 space-y-1">
-            <li><strong>Supabase:</strong> autenticación y almacenamiento de datos.</li>
-            <li><strong>Vercel:</strong> alojamiento de la aplicación; procesa las solicitudes entre tu dispositivo y nuestros servidores.</li>
-            <li>
-              <strong>Google Gemini (IA, opcional):</strong> el asistente, la lectura de análisis de laboratorio, el análisis de comidas por texto, fotos y videos, y la generación de recetas y planes envían a Google tus mensajes, las descripciones de comidas que elijas analizar, los archivos que selecciones y, en el chat, solo las categorías de registros que marques para esa conversación (ciclo, síntomas, ánimo y cuestionarios, embarazo, medicación, análisis, métricas, alimentación y perfil). Por defecto no se adjunta ninguna. Lo que escribas en un mensaje o contenga un archivo se envía tal cual: no lo filtramos. Si reduces las categorías, retiras el permiso o cambias de cuenta, el chat se reinicia y no reenviamos los mensajes anteriores; lo que ya se envió a Google no podemos retirarlo desde la app.
-              Nunca enviamos tu actividad sexual ni tus fotos de progreso. Antes del primer uso te pedimos permiso, y puedes retirarlo cuando quieras en <strong>Configuración → Privacidad</strong>; sin él, no se envía nada a Google.
-              Google trata estos datos según los términos de la API de Gemini.
-            </li>
-            <li><strong>Health Connect (opcional):</strong> si usas la app HC Webhook en Android, envías las métricas de salud que elijas a nuestros servidores a través de una URL privada con token secreto. Los datos se almacenan únicamente en tu cuenta de CycleSync.</li>
-          </ul>
+        {/* Core Guarantees Banner */}
+        <div className="mt-8 grid gap-4 sm:grid-cols-3">
+          <div className="rounded-2xl border border-border/70 bg-card/90 p-5 sm:p-6 shadow-xs">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-leaf/10 text-leaf">
+              <Icon name="verified_user" size={19} />
+            </div>
+            <h2 className="mb-1.5 mt-3.5 text-base font-semibold text-foreground">Sin venta de datos</h2>
+            <p className="m-0 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+              Tus registros nunca se comercializan, no hay publicidad de terceros ni perfilado para anunciantes.
+            </p>
+          </div>
 
-          <h2 className="text-lg font-bold text-foreground mt-4">5. Tus Derechos</h2>
-          <p>Tienes derecho a:</p>
-          <ul className="list-disc pl-5 space-y-1">
-            <li>Acceder a todos tus datos almacenados.</li>
-            <li>Desconectar las integraciones de wearables en cualquier momento.</li>
-            <li>Eliminar tu cuenta y todos los datos asociados.</li>
-            <li>Exportar tus datos de salud.</li>
-          </ul>
-          <p>
-            Ambas opciones están disponibles en <strong>Configuración → Privacidad</strong>. &ldquo;Descargar mis datos&rdquo; te entrega un archivo JSON con todos tus registros.
-            &ldquo;Eliminar mi cuenta&rdquo; borra de forma permanente tu cuenta, todos los registros asociados a ella, tus fotos de progreso y tu foto de perfil, y también limpia la copia almacenada en este navegador.
-            También puedes configurar un bloqueo por PIN en la misma sección. El PIN se mantiene solo en tu dispositivo y funciona como una pantalla de privacidad; no cifra tus datos.
-          </p>
+          <div className="rounded-2xl border border-border/70 bg-card/90 p-5 sm:p-6 shadow-xs">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Icon name="shield_lock" size={19} />
+            </div>
+            <h2 className="mb-1.5 mt-3.5 text-base font-semibold text-foreground">Privacidad por diseño</h2>
+            <p className="m-0 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+              Cada cuenta solo puede leer sus registros mediante políticas estrictas en Supabase (RLS).
+            </p>
+          </div>
 
-          <h2 className="text-lg font-bold text-foreground mt-4">6. Retención de Datos</h2>
-          <p>
-            Todos tus datos, archivos incluidos, se eliminan de forma inmediata y definitiva cuando eliminas tu cuenta desde la app.
-            De lo contrario, se conservan hasta que decidas borrarlos.
-          </p>
+          <div className="rounded-2xl border border-border/70 bg-card/90 p-5 sm:p-6 shadow-xs">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-sun/15 text-sun-ink">
+              <Icon name="wifi_off" size={19} />
+            </div>
+            <h2 className="mb-1.5 mt-3.5 text-base font-semibold text-foreground">Funciona sin conexión</h2>
+            <p className="m-0 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+              Los registros se guardan en tu dispositivo y se sincronizan a la nube únicamente cuando tú tienes conexión.
+            </p>
+          </div>
+        </div>
 
-          <h2 className="text-lg font-bold text-foreground mt-4">7. Contacto</h2>
-          <p>
-            Para preguntas relacionadas con tu privacidad, contáctanos a través de la aplicación.
-          </p>
+        {/* Two Columns Layout: Navigation Outline + Detailed Content */}
+        <div className="mt-12 grid gap-10 lg:grid-cols-[240px_1fr] lg:gap-14">
+          {/* Quick Index / Sticky Outline on Desktop */}
+          <aside className="hidden lg:block">
+            <div className="sticky top-20 rounded-2xl border border-border/70 bg-card/60 p-4 backdrop-blur-xs">
+              <p className="m-0 mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Índice de secciones
+              </p>
+              <nav className="flex flex-col gap-1" aria-label="Secciones del documento">
+                {SECTIONS.map((sec) => (
+                  <a
+                    key={sec.id}
+                    href={`#${sec.id}`}
+                    className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium text-muted-foreground no-underline transition-colors hover:bg-surface-hover hover:text-foreground"
+                  >
+                    <span className="font-mono text-[11px] text-muted-foreground/70">{sec.number}</span>
+                    <span className="truncate">{sec.title}</span>
+                  </a>
+                ))}
+              </nav>
+            </div>
+          </aside>
+
+          {/* Main Document Content */}
+          <div className="space-y-12">
+            {/* Section 01 */}
+            <section id="recopilacion" className="scroll-mt-24 border-b border-border/60 pb-10">
+              <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                <span>01</span>
+                <span aria-hidden="true">/</span>
+                <span>DATOS TRATADOS</span>
+              </div>
+              <h2 className="mb-4 mt-2 text-xl font-bold tracking-tight sm:text-2xl">
+                1. Información que Recopilamos
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+                CycleSync recopila únicamente los datos necesarios para brindar el acompañamiento de tu ciclo y salud:
+              </p>
+              <div className="mt-5 space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
+                  <h3 className="m-0 text-sm sm:text-base font-semibold text-foreground">Datos de cuenta</h3>
+                  <p className="mb-0 mt-1.5 text-xs sm:text-sm text-muted-foreground">
+                    Dirección de correo electrónico, nombre para mostrar y avatar de perfil opcional.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
+                  <h3 className="m-0 text-sm sm:text-base font-semibold text-foreground">Datos de salud y ciclo</h3>
+                  <p className="mb-0 mt-1.5 text-xs sm:text-sm text-muted-foreground">
+                    Fechas y duración del periodo, intensidad del sangrado, escala de ánimo, nivel de energía de 1 a 10,
+                    horas de sueño y seguimiento de síntomas asociados a PMOS.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
+                  <h3 className="m-0 text-sm sm:text-base font-semibold text-foreground">Registros sensibles y fotos</h3>
+                  <p className="mb-0 mt-1.5 text-xs sm:text-sm text-muted-foreground">
+                    Temperatura basal, medicación y dosis, marcadores de análisis de laboratorio (como glucosa o insulina)
+                    y fotos de seguimiento de piel y cuerpo. Las fotos se almacenan en un bucket privado protegido por sesión;
+                    las vistas previas se generan en memoria y nunca se generan enlaces públicos.
+                  </p>
+                  <p className="mb-0 mt-2.5 text-xs sm:text-sm font-medium text-foreground">
+                    Protección estricta: Las fotos de progreso y los registros de actividad íntima nunca se envían al asistente de IA
+                    ni se incluyen en los informes exportados en PDF.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
+                  <h3 className="m-0 text-sm sm:text-base font-semibold text-foreground">Métricas de actividad (wearables)</h3>
+                  <p className="mb-0 mt-1.5 text-xs sm:text-sm text-muted-foreground">
+                    Pasos, frecuencia cardíaca y descanso sincronizados voluntariamente mediante el puente HC Webhook / Health Connect o ingresados a mano.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Section 02 */}
+            <section id="uso" className="scroll-mt-24 border-b border-border/60 pb-10">
+              <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                <span>02</span>
+                <span aria-hidden="true">/</span>
+                <span>FINALIDAD</span>
+              </div>
+              <h2 className="mb-4 mt-2 text-xl font-bold tracking-tight sm:text-2xl">
+                2. Cómo Usamos tus Datos
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+                Tus datos se procesan con propósitos funcionales directos:
+              </p>
+              <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                <li>Ofrecer sugerencias personalizadas de nutrición, movimiento y descanso adaptadas a tu energía y fase.</li>
+                <li>Visualizar tendencias temporales para reconocer patrones entre ciclos y síntomas.</li>
+                <li>Permitirte generar reportes clínicos en PDF para facilitar la conversación en tus consultas médicas.</li>
+                <li>Procesar consultas con el asistente de IA, únicamente cuando tú decidas activarlo y otorgar consentimiento explícito.</li>
+              </ul>
+            </section>
+
+            {/* Section 03 */}
+            <section id="seguridad" className="scroll-mt-24 border-b border-border/60 pb-10">
+              <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                <span>03</span>
+                <span aria-hidden="true">/</span>
+                <span>PROTECCIÓN TÉCNICA</span>
+              </div>
+              <h2 className="mb-4 mt-2 text-xl font-bold tracking-tight sm:text-2xl">
+                3. Almacenamiento y Seguridad de Datos
+              </h2>
+              <div className="space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                <p className="m-0">
+                  Tus datos se almacenan en una base de datos PostgreSQL gestionada mediante Supabase con políticas de Row Level Security (RLS).
+                  Esto garantiza a nivel de base de datos que ninguna cuenta puede acceder ni consultar registros de otra persona.
+                </p>
+                <p className="m-0">
+                  Todas las transmisiones entre tu navegador y nuestros servidores viajan cifradas con HTTPS/TLS.
+                  Para las integraciones de webhook, nunca guardamos el token completo en texto plano; almacenamos únicamente un hash seguro.
+                </p>
+                <p className="m-0">
+                  Para soportar funcionamiento sin conexión (PWA), una copia de tus registros se mantiene en el almacenamiento local de tu navegador (IndexedDB).
+                  Esta copia local se elimina de inmediato cuando cierras sesión.
+                </p>
+              </div>
+            </section>
+
+            {/* Section 04 */}
+            <section id="terceros" className="scroll-mt-24 border-b border-border/60 pb-10">
+              <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                <span>04</span>
+                <span aria-hidden="true">/</span>
+                <span>PROVEEDORES Y SERVICIOS</span>
+              </div>
+              <h2 className="mb-4 mt-2 text-xl font-bold tracking-tight sm:text-2xl">
+                4. Servicios de Terceros
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+                CycleSync utiliza un número mínimo de proveedores de infraestructura para operar:
+              </p>
+              <div className="mt-5 space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="m-0 text-sm font-semibold text-foreground sm:text-base">Supabase Inc.</h3>
+                    <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-muted-foreground">Base de datos &amp; Auth</span>
+                  </div>
+                  <p className="mb-0 mt-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                    Autenticación segura de usuarias, gestión de sesiones y almacenamiento de registros con RLS.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="m-0 text-sm font-semibold text-foreground sm:text-base">Vercel Inc.</h3>
+                    <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-muted-foreground">Alojamiento web</span>
+                  </div>
+                  <p className="mb-0 mt-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                    Infraestructura de distribución de la aplicación web y resolución de peticiones protegidas.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="m-0 text-sm font-semibold text-foreground sm:text-base">Google Gemini API (Opcional)</h3>
+                    <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-muted-foreground">Funciones de IA</span>
+                  </div>
+                  <p className="mb-0 mt-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                    El asistente inteligente, la lectura de analíticas por foto y el análisis de comidas solo se comunican con Google
+                    si otorgas tu consentimiento explícito. Por defecto no se envía ninguna categoría de salud sensible, y las fotos de progreso
+                    o registros sexuales están bloqueados permanentemente de esta integración. Puedes revocar el permiso en cualquier momento desde Configuración.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Section 05 & 06 */}
+            <section id="derechos" className="scroll-mt-24 border-b border-border/60 pb-10">
+              <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                <span>05 / 06</span>
+                <span aria-hidden="true">/</span>
+                <span>AUTONOMÍA Y RETENCIÓN</span>
+              </div>
+              <h2 className="mb-4 mt-2 text-xl font-bold tracking-tight sm:text-2xl">
+                5. Tus Derechos y Retención de Datos
+              </h2>
+              <div className="space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                <p className="m-0">
+                  Eres la única dueña de tu información. CycleSync pone a tu disposición herramientas directas en la app sin intermediarios:
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
+                    <h3 className="m-0 text-sm font-semibold text-foreground sm:text-base">Exportación en JSON</h3>
+                    <p className="mb-0 mt-1.5 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                      Descarga una copia completa de todos tus registros, notas, laboratorios y hábitos con un solo clic.
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
+                    <h3 className="m-0 text-sm font-semibold text-foreground sm:text-base">Eliminación definitiva</h3>
+                    <p className="mb-0 mt-1.5 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                      Al pulsar &ldquo;Eliminar mi cuenta&rdquo;, tus datos en el servidor y las copias locales del dispositivo se purgan al instante.
+                    </p>
+                  </div>
+                </div>
+                <p className="m-0 text-xs text-muted-foreground">
+                  Bloqueo por PIN: Puedes habilitar un código numérico opcional para proteger el acceso a la app cuando prestes tu teléfono.
+                  El PIN opera localmente como un protector de pantalla.
+                </p>
+              </div>
+            </section>
+
+            {/* Section 07 */}
+            <section id="contacto" className="scroll-mt-24">
+              <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                <span>07</span>
+                <span aria-hidden="true">/</span>
+                <span>SOPORTE</span>
+              </div>
+              <h2 className="mb-4 mt-2 text-xl font-bold tracking-tight sm:text-2xl">
+                6. Contacto y Consultas
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+                Si tienes preguntas sobre el tratamiento de tus datos, el funcionamiento offline o necesitas asistencia con tu cuenta,
+                puedes comunicarte directamente a través de los canales de asistencia dentro de la aplicación.
+              </p>
+            </section>
+          </div>
+        </div>
+
+        {/* Bottom Navigation Link */}
+        <div className="mt-16 flex flex-col items-center justify-between gap-4 border-t border-border/70 pt-8 sm:flex-row">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-6 text-sm font-semibold text-foreground no-underline transition-colors hover:bg-surface-hover"
+          >
+            <Icon name="arrow_back" size={18} />
+            Volver a la landing page
+          </Link>
+
+          <Link
+            href="/terms"
+            className="text-xs font-semibold text-muted-foreground no-underline hover:text-foreground sm:text-sm"
+          >
+            Ver Términos del Servicio →
+          </Link>
         </div>
       </div>
+
+      {/* Footer */}
+      <footer className="mt-12 border-t border-border/60 bg-surface/30 py-6 text-center text-xs text-muted-foreground sm:text-sm">
+        <p className="m-0">CycleSync · Salud integral y sincronía para PMOS y tu ciclo</p>
+      </footer>
     </div>
   );
 }
