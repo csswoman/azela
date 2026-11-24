@@ -781,9 +781,9 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
           {loggedMsg}
         </div>
       )}
-      <div className="grid gap-5 lg:gap-5 xl:gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-5 lg:gap-0 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:bg-card lg:rounded-3xl lg:border lg:border-border lg:shadow-sm lg:overflow-hidden">
       {/* ── LEFT: filters + vertical program list with days as sub-items ── */}
-      <div className={`flex flex-col gap-3 lg:gap-4 ${mobileDetail ? 'max-lg:hidden' : ''}`}>
+      <div className={`flex flex-col gap-3 lg:gap-4 lg:p-4 lg:border-r lg:border-border ${mobileDetail ? 'max-lg:hidden' : ''}`}>
         <div role="group" aria-label={isEn ? 'Training location' : 'Lugar de entrenamiento'} className="flex bg-secondary/60 p-1 rounded-xl border border-border gap-1">
           {([
             { id: 'home', label: isEn ? 'At home' : 'En casa', first: 'home-abdomen' },
@@ -904,7 +904,7 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
       </div>
 
       {/* ── RIGHT: selected program and routine ── */}
-      <section aria-label={isEn ? 'Selected program' : 'Programa seleccionado'} className={`bg-card rounded-3xl border border-border shadow-sm overflow-hidden min-w-0 ${mobileDetail ? '' : 'max-lg:hidden'}`}>
+      <section aria-label={isEn ? 'Selected program' : 'Programa seleccionado'} className={`bg-card rounded-3xl border border-border shadow-sm overflow-hidden min-w-0 lg:rounded-none lg:border-0 lg:shadow-none ${mobileDetail ? '' : 'max-lg:hidden'}`}>
         {activeProgram && (
           <div className="flex flex-col">
             <header className="flex flex-col gap-1.5 px-4 py-3 sm:px-6 xl:px-8 xl:py-6 border-b border-border">

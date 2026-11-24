@@ -165,16 +165,6 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
             >
               <Icon name="menu" size={24} />
             </button>
-            {/* Desktop sidebar toggle trigger */}
-            <button
-              type="button"
-              onClick={toggleSidebarCollapsed}
-              className="hidden md:inline-flex text-muted-foreground hover:text-foreground size-9 items-center justify-center rounded-full hover:bg-card/70 transition-colors"
-              title={sidebarCollapsed ? (language === 'es' ? 'Expandir barra lateral' : 'Expand sidebar') : (language === 'es' ? 'Colapsar barra lateral' : 'Collapse sidebar')}
-              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            >
-              <Icon name="sidebar" size={20} />
-            </button>
             <div className="hidden sm:flex items-center gap-2 min-w-0">
               <span className="font-semibold text-lg sm:text-xl text-foreground tracking-tight truncate">
                 {currentTitle}

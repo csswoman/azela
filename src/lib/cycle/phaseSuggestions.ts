@@ -7,6 +7,8 @@
  * With PMOS the weekly pattern matters more than the phase, so these suggestions only re-rank.
  */
 
+import { tagLabel } from '@/lib/nutrition/recipeTags';
+
 export type PhaseKey = 'menstrual' | 'follicular' | 'ovulation' | 'luteal';
 type Lang = 'es' | 'en';
 type Text = Record<Lang, string>;
@@ -192,7 +194,7 @@ export function scoreRecipeForPhase<R extends RecipeLike>(recipe: R, phase: Phas
     if (tags.includes(tag)) {
       score += 2;
       const original = [...recipe.tags, ...(recipe.myTags ?? [])].find((t) => normalize(t) === tag);
-      if (original) reasons.push(original.toLowerCase());
+      if (original) reasons.push(tagLabel(original, lang));
     }
   }
 
