@@ -45,9 +45,47 @@ export interface LandingText {
   phases: {
     title: string;
     subtitle: string;
-    items: Record<PhaseKey, { name: string; season: string; desc: string }>;
+    items: Record<
+      PhaseKey,
+      {
+        name: string;
+        season: string;
+        desc: string;
+        energy: string;
+        food: string;
+        workout: string;
+      }
+    >;
   };
-  features: { title: string; subtitle: string; items: LandingFeature[]; more: string; less: string };
+  symptomChips: {
+    label: string;
+    title: string;
+    subtitle: string;
+    chips: string[];
+  };
+  features: {
+    title: string;
+    subtitle: string;
+    interactiveTitle: string;
+    interactiveSubtitle: string;
+    tabs: {
+      id: string;
+      label: string;
+      icon: string;
+      headline: string;
+      desc: string;
+      bulletPoints: string[];
+      preview: {
+        badge: string;
+        title: string;
+        metrics: { label: string; value: string; icon: string }[];
+        tip: string;
+      };
+    }[];
+    items: LandingFeature[];
+    more: string;
+    less: string;
+  };
   pmos: {
     title: string;
     body: string;
@@ -55,6 +93,24 @@ export interface LandingText {
     cta: string;
   };
   steps: { title: string; items: { title: string; desc: string }[] };
+  medicalReport: {
+    tag: string;
+    title: string;
+    body: string;
+    bulletPoints: string[];
+    pdfPreview: {
+      title: string;
+      subtitle: string;
+      sections: { name: string; status: string }[];
+      footnote: string;
+    };
+    cta: string;
+  };
+  faq: {
+    title: string;
+    subtitle: string;
+    items: { q: string; a: string }[];
+  };
   privacy: { title: string; subtitle: string; items: { icon: string; title: string; desc: string }[] };
   finalCta: { title: string; body: string; primary: string; secondary: string };
   footer: { disclaimer: string; privacy: string; terms: string; rights: string };
@@ -62,7 +118,7 @@ export interface LandingText {
 
 const es: LandingText = {
   tips: {
-    pmos: 'PMOS es el síndrome metabólico ovárico poliquístico. CycleSync registra tus síntomas y datos y da sugerencias. No diagnostica.',
+    pmos: 'PMOS es el síndrome metabólico ovárico poliquístico. Azela registra tus síntomas y datos y da sugerencias. No diagnostica.',
     phases: {
       menstrual: 'Empieza el primer día de sangrado y suele durar de 3 a 7 días.',
       follicular: 'Va del primer día del periodo hasta la ovulación. Suben los estrógenos y suele haber más energía.',
@@ -83,14 +139,14 @@ const es: LandingText = {
   toggleLanguage: 'Switch to English',
   toggleTheme: 'Cambiar tema claro u oscuro',
   hero: {
-    eyebrow: 'Registro diario hecho para PMOS',
-    title: 'Tu ciclo, tu cuerpo y tus rutinas,',
+    eyebrow: 'Acompañamiento diario para PMOS en español',
+    title: 'Tu ciclo, tus síntomas y tus rutinas,',
     titleAccent: 'en sincronía.',
     subtitle:
-      'Seguimiento del ciclo con nutrición, ejercicio y bienestar para cada fase. Pensada para PMOS, útil para cualquiera.',
+      'Registra tu día en segundos, reconoce patrones reales y llega preparada a tu próxima consulta médica. Útil con ciclos regulares, irregulares o en búsqueda de diagnóstico.',
     primaryCta: 'Crear cuenta',
     secondaryCta: 'Probar sin cuenta',
-    note: 'Funciona sin conexión. Tus datos son tuyos.',
+    note: 'Funciona sin conexión. Tus datos se quedan contigo.',
   },
   mock: {
     day: 'Ejemplo · Día 9 de 29',
@@ -102,19 +158,156 @@ const es: LandingText = {
   },
   phases: {
     title: 'Cada fase, como una estación de la flor',
-    subtitle: 'La app adapta sugerencias de comida, movimiento y descanso a la fase en la que estás.',
+    subtitle: 'Toca cada fase para ver cómo Azela ajusta tus hábitos, alimentos y entrenamientos.',
     items: {
-      menstrual: { name: 'Menstrual', season: 'Capullo', desc: 'Descanso, movimiento suave y alimentos ricos en hierro.' },
-      follicular: { name: 'Folicular', season: 'Brote', desc: 'La energía sube: ideal para probar cosas nuevas y entrenar fuerza.' },
-      ovulation: { name: 'Ovulación', season: 'Flor abierta', desc: 'Pico de energía y ánimo social. Entrenamientos más intensos.' },
-      luteal: { name: 'Lútea', season: 'Fruto', desc: 'Antojos y cansancio: comidas estables y rutinas más tranquilas.' },
+      menstrual: {
+        name: 'Menstrual',
+        season: 'Capullo',
+        desc: 'Prioriza descanso, calidez y restauración.',
+        energy: 'Baja e introspectiva · Ritmo pausado',
+        food: 'Alimentos calientes, ricos en hierro y magnesio',
+        workout: 'Caminatas lentas, estiramientos y yoga restaurativo',
+      },
+      follicular: {
+        name: 'Folicular',
+        season: 'Brote',
+        desc: 'Los estrógenos suben y la vitalidad renace.',
+        energy: 'En aumento · Claridad y motivación',
+        food: 'Proteína magra, vegetales crucíferos y semillas fermentadas',
+        workout: 'Entrenamiento de fuerza progresivo y actividades creativas',
+      },
+      ovulation: {
+        name: 'Ovulación',
+        season: 'Flor abierta',
+        desc: 'Pico hormonal de energía y expresión.',
+        energy: 'Máxima · Comunicación y dinamismo',
+        food: 'Antioxidantes, grasas saludables (aguacate, nueces) y fibra alta',
+        workout: 'Sesiones de alta intensidad, fuerza pesada o entrenamientos grupales',
+      },
+      luteal: {
+        name: 'Lútea',
+        season: 'Fruto',
+        desc: 'Progesterona alta: prepara el terreno para la estabilidad.',
+        energy: 'Descendente · Enfoque en detalles y confort',
+        food: 'Carbohidratos complejos (camote, avena) para estabilizar glucosa y antojos',
+        workout: 'Pilates, fuerza moderada sin agotar y respiración diafragmática',
+      },
     },
+  },
+  symptomChips: {
+    label: 'PMOS en la vida real',
+    title: 'Tu experiencia no se reduce a un calendario',
+    subtitle: 'El síndrome metabólico ovárico poliquístico afecta todo tu cuerpo. Azela acompaña lo que de verdad sientes:',
+    chips: [
+      'Resistencia a la insulina',
+      'Fatiga crónica y caídas de energía',
+      'Acné hormonal en mandíbula/espalda',
+      'Ciclos largos o ausentes (amenorrea)',
+      'Hirsutismo (escala Ferriman-Gallwey)',
+      'Antojos intensos de dulce / carbohidratos',
+      'Niebla mental matutina',
+      'Inflamación abdominal / digestiva',
+      'Caída difusa del cabello',
+      'Cambios de humor premenstruales',
+    ],
   },
   features: {
     title: 'Todo lo que registras, en un solo lugar',
     more: 'Ver más funciones',
     less: 'Ver menos',
     subtitle: 'Cada pantalla te ayuda a anotar rápido y a ver tu avance con el tiempo.',
+    interactiveTitle: 'Explora cómo funciona en tu día a día',
+    interactiveSubtitle: 'Selecciona un área para ver cómo se adapta a tus necesidades.',
+    tabs: [
+      {
+        id: 'cycle',
+        label: 'Ciclo & Check-in',
+        icon: 'daily_log',
+        headline: 'Registro diario en menos de 60 segundos',
+        desc: 'Sin cuestionarios interminables. Registra cómo amaneciste, tu nivel de flujo y tu energía con un par de toques.',
+        bulletPoints: [
+          'Seguimiento visual del ciclo con estimación adaptativa de fases',
+          'Historial de sangrado con escalas médicas de intensidad',
+          'Compatible con ciclos irregulares: sin estimaciones falsas forzadas',
+        ],
+        preview: {
+          badge: 'Check-in rápido',
+          title: 'Registro de Hoy · 09:30 AM',
+          metrics: [
+            { label: 'Energía', value: '7 / 10', icon: 'bolt' },
+            { label: 'Ánimo', value: 'Tranquila', icon: 'sentiment_satisfied' },
+            { label: 'Flujo', value: 'Moderado', icon: 'water_drop' },
+          ],
+          tip: 'Fase folicular en curso: buen momento para tareas que requieran enfoque.',
+        },
+      },
+      {
+        id: 'pmos',
+        label: 'PMOS & Síntomas',
+        icon: 'pmos',
+        headline: 'Manejo integral de raíz metabólica y hormonal',
+        desc: 'Puntuación objetiva de 24 síntomas específicos para entender tu progreso y evaluar qué rutinas te generan alivio real.',
+        bulletPoints: [
+          'Escala de hirsutismo Ferriman-Gallwey por zonas corporales',
+          'Seguimiento de glucosa, insulina en ayunas y medidas',
+          'Registro de salud de la piel y cuidado personal sin sesgos',
+        ],
+        preview: {
+          badge: 'Marcadores PMOS',
+          title: 'Tendencia de Síntomas · Últimos 28 días',
+          metrics: [
+            { label: 'Antojos dulce', value: '-35%', icon: 'trending_down' },
+            { label: 'Glucosa ayunas', value: '88 mg/dL', icon: 'health_and_safety' },
+            { label: 'Acné activo', value: 'Bajo (Leve)', icon: 'spa' },
+          ],
+          tip: 'Tu estabilidad de glucosa ha mejorado tras incorporar proteína en el desayuno.',
+        },
+      },
+      {
+        id: 'nutrition',
+        label: 'Nutrición Glucémica',
+        icon: 'nutrition',
+        headline: 'Comidas que cuidan tu curva de glucosa y saciedad',
+        desc: 'Más de 160 recetas creadas para estabilizar picos de azúcar, reducir inflamación y adaptarse a tu disponibilidad de energía.',
+        bulletPoints: [
+          'Filtros por impacto glucémico y compatibilidad PMOS',
+          'Planificador semanal automático con lista de compras',
+          'Ideas prácticas con ingredientes locales y familiares',
+        ],
+        preview: {
+          badge: 'Receta recomendada',
+          title: 'Bowl de Salmón, Quinoa & Aguacate',
+          metrics: [
+            { label: 'Proteína', value: '32 g', icon: 'restaurant' },
+            { label: 'Fibra', value: '9 g', icon: 'grain' },
+            { label: 'Impacto', value: 'Bajo (Estable)', icon: 'check_circle' },
+          ],
+          tip: 'Rica en omega-3 y grasas antiinflamatorias, perfecta para la fase folicular.',
+        },
+      },
+      {
+        id: 'workouts',
+        label: 'Entreno por Fase',
+        icon: 'routines',
+        headline: 'Muévete a favor de tus hormonas, no en su contra',
+        desc: 'Evita el agotamiento adrenal o entrenar con alta intensidad cuando tu cuerpo necesita recuperación.',
+        bulletPoints: [
+          'Sugerencias basadas en tu nivel real de energía de hoy',
+          'Biblioteca de rutinas para casa o gimnasio guiadas',
+          'Calculadora 1RM para medir tu progreso de fuerza con seguridad',
+        ],
+        preview: {
+          badge: 'Entrenamiento sugerido',
+          title: 'Fuerza Tronco Inferior · Moderada',
+          metrics: [
+            { label: 'Duración', value: '35 min', icon: 'schedule' },
+            { label: 'Intensidad', value: 'Moderada', icon: 'fitness_center' },
+            { label: 'Descanso', value: '90s / serie', icon: 'timer' },
+          ],
+          tip: 'Prioriza sentadillas y peso muerto rumano con peso controlado.',
+        },
+      },
+    ],
     items: [
       {
         icon: 'daily_log',
@@ -157,7 +350,7 @@ const es: LandingText = {
   pmos: {
     title: 'Hecha desde PMOS, no adaptada a él.',
     body:
-      'CycleSync parte de PMOS: síntomas, análisis, medicación y consejos por fase en un mismo lugar, para llevar un registro claro a tu consulta.',
+      'Azela parte de PMOS: síntomas, análisis, medicación y consejos por fase en un mismo lugar, para llevar un registro claro a tu consulta.',
     points: [
       { title: 'Síntomas con escala', desc: 'Puntuación de síntomas, incluido el exceso de vello (hirsutismo) con la escala Ferriman-Gallwey.' },
       { title: 'Análisis desde una foto', desc: 'Sube una foto o PDF de tus resultados y se leen con sus rangos de referencia.' },
@@ -172,6 +365,51 @@ const es: LandingText = {
       { title: 'Cuéntanos de tu ciclo', desc: 'Duración, último periodo y si tienes PMOS. Toma un par de minutos.' },
       { title: 'Registra cada día', desc: 'Un check-in rápido de ánimo, energía, síntomas, comidas y rutinas.' },
       { title: 'Mira cómo florece', desc: 'Tendencias, patrones por fase y un reporte listo para tu consulta.' },
+    ],
+  },
+  medicalReport: {
+    tag: 'Diferencial clave para tu salud',
+    title: 'Llega a tu consulta con datos claros, no solo recuerdos',
+    body:
+      'Explicar meses de síntomas en 15 minutos de consulta es difícil. Azela genera un informe clínico en PDF estructurado con tus medias reales de energía, severidad de síntomas, evolución de análisis y respuesta a tratamientos.',
+    bulletPoints: [
+      'Tú eliges qué secciones incluir y qué mantener en privado antes de exportar.',
+      'Cálculo riguroso de promedios (excluye días sin registro y muestra muestras n reales).',
+      'Listo para imprimir o compartir con tu ginecología o endocrinología.',
+    ],
+    pdfPreview: {
+      title: 'Informe de Salud · Azela',
+      subtitle: 'Resumen clínico de 30 días para revisión médica',
+      sections: [
+        { name: 'Historial de ciclo y sangrado', status: 'Incluido' },
+        { name: 'Escala de síntomas y severidad (24 marcadores)', status: 'Incluido' },
+        { name: 'Medicación y cambios de dosis observados', status: 'Incluido' },
+        { name: 'Evolución de laboratorios (glucosa, insulina)', status: 'Incluido' },
+      ],
+      footnote: 'Documento objetivo para soporte en consulta. No emite diagnósticos automáticos.',
+    },
+    cta: 'Probar exportación en la app',
+  },
+  faq: {
+    title: 'Preguntas frecuentes',
+    subtitle: 'Respuestas directas sobre PMOS, privacidad y funcionamiento diario.',
+    items: [
+      {
+        q: '¿Me sirve si mis ciclos son totalmente irregulares o anovulatorios?',
+        a: 'Sí. A diferencia de las calculadoras tradicionales que asumen 28 días perfectos, Azela prioriza cómo te sientes hoy (energía, síntomas y medicación). Si no hay datos suficientes de ciclo, el sistema asume incertidumbre y no fuerza predicciones irreales.',
+      },
+      {
+        q: '¿Qué es PMOS y por qué no le llaman PCOS?',
+        a: 'PMOS hace referencia al Síndrome Metabólico Ovárico Poliquístico. La app está pensada considerando la raíz metabólica (resistencia a la insulina, fatiga, perfil hormonal) y no únicamente la fertilidad o el aspecto ovárico.',
+      },
+      {
+        q: '¿Mis datos de salud están protegidos y seguros?',
+        a: 'Totalmente. Azela está diseñada bajo el principio de privacidad: no vendemos datos a anunciantes ni a terceros. Además, funciona sin conexión (offline-first), por lo que tus registros se guardan en tu dispositivo y se sincronizan solo cuando tú decides.',
+      },
+      {
+        q: '¿Puedo usar la app gratis sin crear una cuenta de inmediato?',
+        a: 'Sí. Puedes acceder a las herramientas, recetas y explorador desde el modo de prueba. Cuando quieras persistir tu historial y sincronizar entre dispositivos, puedes registrarte en segundos.',
+      },
     ],
   },
   privacy: {
@@ -191,7 +429,7 @@ const es: LandingText = {
     secondary: 'Probar sin cuenta',
   },
   footer: {
-    disclaimer: 'CycleSync ofrece sugerencias y registros. No da diagnósticos ni sustituye la consulta médica.',
+    disclaimer: 'Azela ofrece sugerencias y registros. No da diagnósticos ni sustituye la consulta médica.',
     privacy: 'Privacidad',
     terms: 'Términos',
     rights: 'Todos los derechos reservados.',
@@ -200,7 +438,7 @@ const es: LandingText = {
 
 const en: LandingText = {
   tips: {
-    pmos: 'PMOS is polycystic ovarian metabolic syndrome. CycleSync records your symptoms and data and gives suggestions. It does not diagnose.',
+    pmos: 'PMOS is polycystic ovarian metabolic syndrome. Azela records your symptoms and data and gives suggestions. It does not diagnose.',
     phases: {
       menstrual: 'Starts on the first day of bleeding and usually lasts 3 to 7 days.',
       follicular: 'Runs from the first day of your period to ovulation. Estrogen rises and energy is often higher.',
@@ -221,14 +459,14 @@ const en: LandingText = {
   toggleLanguage: 'Cambiar a español',
   toggleTheme: 'Toggle light or dark theme',
   hero: {
-    eyebrow: 'A daily log built for PMOS',
-    title: 'Your cycle, your body and your routines,',
+    eyebrow: 'Daily tracking built for PMOS in Spanish & English',
+    title: 'Your cycle, your symptoms and your routines,',
     titleAccent: 'in sync.',
     subtitle:
-      'Cycle tracking with nutrition, training and wellbeing for each phase. Built for PMOS, useful for anyone.',
+      'Log your day in seconds, recognize real patterns, and arrive prepared for your next medical appointment. Helpful with regular, irregular, or undiagnosed cycles.',
     primaryCta: 'Create account',
     secondaryCta: 'Try it without an account',
-    note: 'Works offline. Your data stays yours.',
+    note: 'Works offline. Your data stays with you.',
   },
   mock: {
     day: 'Example · Day 9 of 29',
@@ -240,19 +478,156 @@ const en: LandingText = {
   },
   phases: {
     title: 'Each phase, like a season of a flower',
-    subtitle: 'The app adapts food, movement and rest suggestions to the phase you are in.',
+    subtitle: 'Tap each phase to see how Azela adapts your habits, meals, and workouts.',
     items: {
-      menstrual: { name: 'Menstrual', season: 'Bud', desc: 'Rest, gentle movement and iron-rich foods.' },
-      follicular: { name: 'Follicular', season: 'Sprout', desc: 'Energy rises: a great time to try new things and lift.' },
-      ovulation: { name: 'Ovulation', season: 'Full bloom', desc: 'Peak energy and social mood. Harder workouts.' },
-      luteal: { name: 'Luteal', season: 'Fruit', desc: 'Cravings and tiredness: steady meals and calmer routines.' },
+      menstrual: {
+        name: 'Menstrual',
+        season: 'Bud',
+        desc: 'Prioritize rest, warmth, and recovery.',
+        energy: 'Low & reflective · Slower pace',
+        food: 'Warm, iron-rich and magnesium-heavy meals',
+        workout: 'Gentle walks, stretching, and restorative yoga',
+      },
+      follicular: {
+        name: 'Follicular',
+        season: 'Sprout',
+        desc: 'Estrogen rises and natural vitality returns.',
+        energy: 'Rising · Clarity and drive',
+        food: 'Lean protein, cruciferous vegetables, and fermented foods',
+        workout: 'Progressive strength training and creative projects',
+      },
+      ovulation: {
+        name: 'Ovulation',
+        season: 'Full bloom',
+        desc: 'Hormonal peak of energy and social mood.',
+        energy: 'Peak · High stamina and confidence',
+        food: 'Antioxidants, healthy fats (avocado, nuts) and high fiber',
+        workout: 'High intensity sessions, heavier lifts, or group training',
+      },
+      luteal: {
+        name: 'Luteal',
+        season: 'Fruit',
+        desc: 'High progesterone: grounding routines and comfort.',
+        energy: 'Winding down · Focus on stability',
+        food: 'Complex carbs (sweet potatoes, oats) to stabilize glucose',
+        workout: 'Pilates, moderate strength without burning out, breathwork',
+      },
     },
+  },
+  symptomChips: {
+    label: 'Real PMOS Experience',
+    title: 'Your journey is more than just a calendar',
+    subtitle: 'Polycystic ovarian metabolic syndrome affects your whole body. Azela supports what you actually feel:',
+    chips: [
+      'Insulin resistance',
+      'Chronic fatigue & energy crashes',
+      'Hormonal jawline/back acne',
+      'Long or missing cycles (amenorrhea)',
+      'Hirsutism (Ferriman-Gallwey scale)',
+      'Intense sugar / carb cravings',
+      'Morning brain fog',
+      'Abdominal bloating & inflammation',
+      'Diffuse hair shedding',
+      'Premenstrual mood shifts',
+    ],
   },
   features: {
     title: 'Everything you log, in one place',
     more: 'Show more features',
     less: 'Show less',
     subtitle: 'Every screen helps you record quickly and see your progress over time.',
+    interactiveTitle: 'Explore how it works day-to-day',
+    interactiveSubtitle: 'Select a pillar to see how it adapts to your needs.',
+    tabs: [
+      {
+        id: 'cycle',
+        label: 'Cycle & Check-in',
+        icon: 'daily_log',
+        headline: 'Daily logging in under 60 seconds',
+        desc: 'No endless surveys. Record how you woke up, bleeding flow, and energy in just a few taps.',
+        bulletPoints: [
+          'Visual cycle tracking with adaptive phase estimation',
+          'Period history with medical bleeding intensity scales',
+          'Built for irregular cycles: no forced false predictions',
+        ],
+        preview: {
+          badge: 'Quick check-in',
+          title: "Today's Log · 09:30 AM",
+          metrics: [
+            { label: 'Energy', value: '7 / 10', icon: 'bolt' },
+            { label: 'Mood', value: 'Calm', icon: 'sentiment_satisfied' },
+            { label: 'Flow', value: 'Moderate', icon: 'water_drop' },
+          ],
+          tip: 'Follicular phase active: great timing for high-focus tasks.',
+        },
+      },
+      {
+        id: 'pmos',
+        label: 'PMOS & Symptoms',
+        icon: 'pmos',
+        headline: 'Targeting metabolic and hormonal roots',
+        desc: 'Objective scoring of 24 symptoms to track real progress and discover which habits provide genuine relief.',
+        bulletPoints: [
+          'Ferriman-Gallwey hirsutism scoring by body zone',
+          'Fasting glucose, insulin, and body measurements',
+          'Skin health tracking and personalized care without bias',
+        ],
+        preview: {
+          badge: 'PMOS Markers',
+          title: 'Symptom Trends · Last 28 Days',
+          metrics: [
+            { label: 'Sugar cravings', value: '-35%', icon: 'trending_down' },
+            { label: 'Fasting glucose', value: '88 mg/dL', icon: 'health_and_safety' },
+            { label: 'Active acne', value: 'Mild (Low)', icon: 'spa' },
+          ],
+          tip: 'Glucose stability improved after prioritizing breakfast protein.',
+        },
+      },
+      {
+        id: 'nutrition',
+        label: 'Glycemic Nutrition',
+        icon: 'nutrition',
+        headline: 'Meals designed for steady glucose curves and satiety',
+        desc: 'Over 160 recipes crafted to prevent glucose spikes, reduce inflammation, and match your daily energy level.',
+        bulletPoints: [
+          'Filters for glycemic impact and PMOS friendliness',
+          'Automated weekly meal planner with smart grocery lists',
+          'Easy, familiar meals using everyday ingredients',
+        ],
+        preview: {
+          badge: 'Recommended Recipe',
+          title: 'Salmon, Quinoa & Avocado Bowl',
+          metrics: [
+            { label: 'Protein', value: '32 g', icon: 'restaurant' },
+            { label: 'Fiber', value: '9 g', icon: 'grain' },
+            { label: 'Impact', value: 'Low (Steady)', icon: 'check_circle' },
+          ],
+          tip: 'Packed with omega-3s and anti-inflammatory fats, ideal for follicular energy.',
+        },
+      },
+      {
+        id: 'workouts',
+        label: 'Phase Workouts',
+        icon: 'routines',
+        headline: 'Move with your hormones, not against them',
+        desc: 'Avoid adrenal fatigue and overtraining when your body needs recovery and restoration.',
+        bulletPoints: [
+          'Recommendations tailored to your real energy score today',
+          'Guided workout library for home or gym training',
+          '1RM calculator to track strength progression safely',
+        ],
+        preview: {
+          badge: 'Suggested Workout',
+          title: 'Lower Body Strength · Moderate',
+          metrics: [
+            { label: 'Duration', value: '35 min', icon: 'schedule' },
+            { label: 'Intensity', value: 'Moderate', icon: 'fitness_center' },
+            { label: 'Rest', value: '90s / set', icon: 'timer' },
+          ],
+          tip: 'Focus on squats and Romanian deadlifts with controlled tempo.',
+        },
+      },
+    ],
     items: [
       {
         icon: 'daily_log',
@@ -295,7 +670,7 @@ const en: LandingText = {
   pmos: {
     title: 'Built around PMOS, not adapted to it.',
     body:
-      'CycleSync starts from PMOS: symptoms, lab results, medication and phase-aware advice in one place, so you can bring a clear record to your appointment.',
+      'Azela starts from PMOS: symptoms, lab results, medication and phase-aware advice in one place, so you can bring a clear record to your appointment.',
     points: [
       { title: 'Scored symptoms', desc: 'Symptom scoring, including excess hair growth (hirsutism) with the Ferriman-Gallwey scale.' },
       { title: 'Labs from a photo', desc: 'Upload a photo or PDF of your results and they are read with their reference ranges.' },
@@ -310,6 +685,51 @@ const en: LandingText = {
       { title: 'Tell us about your cycle', desc: 'Cycle length, last period and whether you have PMOS. It takes a couple of minutes.' },
       { title: 'Log each day', desc: 'A quick check-in for mood, energy, symptoms, meals and routines.' },
       { title: 'Watch it bloom', desc: 'Trends, patterns by phase and a report ready for your appointment.' },
+    ],
+  },
+  medicalReport: {
+    tag: 'Key feature for your health',
+    title: 'Bring clear data to your appointment, not just memories',
+    body:
+      'Explaining months of symptoms in a 15-minute appointment is hard. Azela generates a structured PDF clinical report with your real average energy, symptom severity, lab trends, and treatment responses.',
+    bulletPoints: [
+      'You choose which sections to include and what to keep private before exporting.',
+      'Rigorous average calculations (excludes untracked days and shows verified sample sizes).',
+      'Ready to print or share with your gynecologist or endocrinologist.',
+    ],
+    pdfPreview: {
+      title: 'Health Report · Azela',
+      subtitle: '30-day clinical overview for medical review',
+      sections: [
+        { name: 'Cycle and bleeding history', status: 'Included' },
+        { name: 'Symptom severity scale (24 indicators)', status: 'Included' },
+        { name: 'Medications and observed dosage changes', status: 'Included' },
+        { name: 'Laboratory trends (glucose, insulin)', status: 'Included' },
+      ],
+      footnote: 'Objective document to support clinical visits. Does not provide automatic diagnosis.',
+    },
+    cta: 'Explore export in app',
+  },
+  faq: {
+    title: 'Frequently Asked Questions',
+    subtitle: 'Clear answers about PMOS, privacy, and daily tracking.',
+    items: [
+      {
+        q: 'Does it work if my cycles are irregular or anovulatory?',
+        a: 'Yes. Unlike traditional calendar apps that force a 28-day model, Azela prioritizes how you feel today (energy, symptoms, and medication). If cycle data is insufficient, it accounts for uncertainty rather than forcing false predictions.',
+      },
+      {
+        q: 'What is PMOS and why is it not called PCOS?',
+        a: 'PMOS stands for Polycystic Metabolic Ovarian Syndrome. The app addresses the metabolic foundation (insulin resistance, energy dips, hormonal balance) instead of focusing solely on fertility or ovarian symptoms.',
+      },
+      {
+        q: 'Are my health records private and secure?',
+        a: 'Completely. Azela is built with privacy-first standards: we never sell your data or display ads. Plus, it operates offline-first, meaning records stay on your device and sync only when you choose.',
+      },
+      {
+        q: 'Can I try it without creating an account first?',
+        a: 'Yes. You can explore the tools, recipes, and planner in demo mode. Whenever you are ready to save history across devices, create an account in seconds.',
+      },
     ],
   },
   privacy: {
@@ -329,7 +749,7 @@ const en: LandingText = {
     secondary: 'Try it without an account',
   },
   footer: {
-    disclaimer: 'CycleSync offers suggestions and records. It does not diagnose or replace medical advice.',
+    disclaimer: 'Azela offers suggestions and records. It does not diagnose or replace medical advice.',
     privacy: 'Privacy',
     terms: 'Terms',
     rights: 'All rights reserved.',

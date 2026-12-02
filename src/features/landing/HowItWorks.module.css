@@ -1,0 +1,172 @@
+.band {
+  background: var(--surface);
+  padding-block: 88px;
+}
+
+.inner {
+  width: min(1184px, calc(100% - 96px));
+  margin-inline: auto;
+}
+
+.eyebrow {
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+
+.title {
+  margin-top: 10px;
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  color: var(--foreground);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin-top: 40px;
+}
+
+.card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+  min-width: 0;
+}
+
+.num {
+  display: block;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.card h3 {
+  margin-top: 10px;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--foreground);
+}
+
+.card p {
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.energyPill,
+.moodPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.energyPill {
+  background: var(--leaf-soft);
+  color: var(--leaf);
+}
+
+.moodPill {
+  background: var(--blush);
+  color: var(--foreground);
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 52px;
+}
+
+.bar,
+.barActive {
+  flex: 1;
+  border-radius: 6px;
+  min-height: 14px;
+}
+
+.bar {
+  background: var(--blush);
+}
+
+.barActive {
+  background: var(--primary);
+}
+
+.pdfPill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 12px 16px;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pdfPill svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+@media (max-width: 1050px) {
+  .inner {
+    width: calc(100% - 64px);
+  }
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}
+
+@media (max-width: 760px) {
+  .band {
+    padding-block: 56px;
+  }
+
+  .inner {
+    width: calc(100% - 40px);
+  }
+
+  .grid {
+    margin-top: 28px;
+  }
+
+  .card {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 390px) {
+  .inner {
+    width: calc(100% - 32px);
+  }
+}
