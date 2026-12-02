@@ -36,7 +36,7 @@ export default function AiConsentDialog() {
         aria-labelledby="ai-consent-title"
         className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl"
       >
-        <Icon name="shield_lock" size={40} weight="duotone" className="text-primary" />
+        <Icon name="shield_lock" size={40} weight="regular" className="text-primary" />
         <h2 id="ai-consent-title" className="mt-2 text-lg font-bold text-foreground">
           {es ? 'Antes de usar la IA' : 'Before you use AI'}
         </h2>

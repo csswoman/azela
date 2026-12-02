@@ -112,19 +112,6 @@ export async function POST(request: NextRequest) {
     return bad('Unsupported type');
   }
 
-  // steps/sleep keep one manual row per day: remove the old value first so
-  // editing a day replaces it even if the shape of the key ever changes.
-  if (record.metric === 'steps' || record.metric === 'sleep') {
-    const { error: delErr } = await supabase
-      .from('health_records')
-      .delete()
-      .eq('user_id', user.id)
-      .eq('source', 'manual')
-      .eq('metric', record.metric)
-      .eq('local_date', date);
-    if (delErr) return serverError('health', delErr.message, 'Could not save health data');
-  }
-
   const saved = await upsertRecords(supabase, user.id, [record]);
   if (saved.error) return serverError('health', saved.error, 'Could not save health data');
 

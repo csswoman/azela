@@ -65,17 +65,6 @@ const SETS = {
 } satisfies Record<string, Item[]>;
 
 /**
- * Large faint illustrations cropped by a card's edges: the app's flower doodles, the
- * Botanical set and the big pieces in BigBotanicals. The card needs
- * `relative isolate overflow-hidden`: the art sits at z -1, above the card background
- * and below its content, so the content needs no extra wrapper.
+ * Decorative card flowers disabled per CycleSync flat design rules.
  */
-export const CardFlowers: React.FC<{ variant: keyof typeof SETS }> = ({ variant }) => (
-    <>
-        {(SETS[variant] as Item[]).map((item, i) => (
-            <div key={i} aria-hidden="true" className={`pointer-events-none absolute -z-10 ${item.at} ${item.opacity ?? FAINT}`}>
-                {ART[item.kind]}
-            </div>
-        ))}
-    </>
-);
+export const CardFlowers: React.FC<{ variant: keyof typeof SETS }> = () => null;

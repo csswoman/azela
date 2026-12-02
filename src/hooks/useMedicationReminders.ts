@@ -48,7 +48,7 @@ export function useMedicationReminders() {
       localStorage.setItem(key, '1');
       const es = (document.documentElement.lang || navigator.language).startsWith('es');
       const title = es ? 'Recordatorio de cuidado' : 'Care reminder';
-      const body = es ? 'Tienes un recordatorio pendiente en CycleSync.' : 'You have a pending reminder in CycleSync.';
+      const body = es ? 'Tienes un recordatorio pendiente en Azela.' : 'You have a pending reminder in Azela.';
       await show(title, body, key);
     };
 

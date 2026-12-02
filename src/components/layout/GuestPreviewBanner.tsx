@@ -30,8 +30,8 @@ export default function GuestPreviewBanner({ message, className = '' }: GuestPre
   };
   return (
     // Right padding keeps the buttons clear of the floating chat button.
-    <section className={`w-full flex items-center gap-3 rounded-2xl border border-primary/25 bg-primary/5 pl-4 pr-20 py-2 min-h-12 ${className}`}>
-      <p className="flex-1 min-w-0 text-sm text-muted-foreground max-sm:line-clamp-2">{message}</p>
+    <section className={`w-full flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 rounded-2xl border border-primary/25 bg-primary/5 pl-4 pr-4 sm:pr-20 py-3 sm:py-2 min-h-12 ${className}`}>
+      <p className="basis-full sm:basis-0 flex-1 min-w-0 text-sm text-muted-foreground">{message}</p>
       <button
         type="button"
         onClick={promptSignup}
@@ -45,7 +45,7 @@ export default function GuestPreviewBanner({ message, className = '' }: GuestPre
         aria-label={language === 'en' ? 'Dismiss' : 'Cerrar'}
         className="shrink-0 size-10 -mr-2 rounded-full text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
       >
-        <span aria-hidden className="material-symbols-outlined text-xl">close</span>
+        <span aria-hidden className="material-symbols-outlined !text-xl">close</span>
       </button>
     </section>
   );

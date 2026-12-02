@@ -34,18 +34,19 @@ function PartnerSharingInner({ userId, es }: { userId: string | null; es: boolea
       supabase.from('partner_email_invitations').select('recipient_email,expires_at').eq('user_id', userId).maybeSingle(),
       supabase.rpc('get_partner_email_invitations'),
     ]);
-    if (own.error || incoming.error || signs.error || shared.error || incomingCalendar.error || sentInvite.error || pendingInvites.error) { setError(true); return; }
-    setInvitedEmail(sentInvite.data?.expires_at && new Date(sentInvite.data.expires_at).getTime() > Date.now() ? sentInvite.data.recipient_email : '');
-    setEmailInvitations(pendingInvites.data ?? []);
+    if (own.error) { setError(true); return; }
+    const sent = sentInvite.error ? null : sentInvite.data;
+    setInvitedEmail(sent?.expires_at && new Date(sent.expires_at).getTime() > Date.now() ? sent.recipient_email : '');
+    setEmailInvitations(pendingInvites.error ? [] : pendingInvites.data ?? []);
     setConnected(!!own.data?.partner_id);
     setSharePeriods(!!own.data?.share_periods);
     setPeriodStart(own.data?.share_periods_from ?? toISODate(new Date()));
     setShareIntimacy(!!own.data?.share_intimacy);
-    setIntimateDates((signs.data ?? []).map((row: { date: string }) => row.date));
-    setSelectedDates((shared.data ?? []).map((row: { date: string }) => row.date));
-    setCalendar(incomingCalendar.data ?? []);
+    setIntimateDates(signs.error ? [] : (signs.data ?? []).map((row: { date: string }) => row.date));
+    setSelectedDates(shared.error ? [] : (shared.data ?? []).map((row: { date: string }) => row.date));
+    setCalendar(incomingCalendar.error ? [] : incomingCalendar.data ?? []);
     setMessage(own.data?.message_expires_at && new Date(own.data.message_expires_at).getTime() > Date.now() ? own.data.message ?? '' : '');
-    setReceived((incoming.data ?? []).map((row: { message: string }) => row.message));
+    setReceived(incoming.error ? [] : (incoming.data ?? []).map((row: { message: string }) => row.message));
   }, [userId]);
   useEffect(() => { void load(); }, [load]);
   const run = async (action: () => PromiseLike<{ error: unknown }>) => {
@@ -63,7 +64,7 @@ function PartnerSharingInner({ userId, es }: { userId: string | null; es: boolea
       <label className="block text-sm">{es ? 'Correo de tu pareja' : 'Partner email'}<input type="email" autoComplete="email" maxLength={254} className="w-full rounded-xl border border-border bg-background px-3 py-2" value={partnerEmail} onChange={(event) => setPartnerEmail(event.target.value)} required /></label>
       <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-primary px-4 text-primary-foreground">{es ? 'Invitar a mi pareja' : 'Invite partner'}</button>
     </form>
-    {invitedEmail && <div className="space-y-2 text-sm"><p>{es ? `Invitación pendiente para ${invitedEmail}. Puede aceptarla en Ajustes con su cuenta verificada. Caduca en 7 días.` : `Invitation pending for ${invitedEmail}. They can accept it in Settings using their verified account. It expires in 7 days.`}</p><a className="inline-flex min-h-11 items-center underline" href={`mailto:${encodeURIComponent(invitedEmail)}?subject=${encodeURIComponent(es ? 'Te invito a CycleSync' : 'Join me on CycleSync')}&body=${encodeURIComponent(es ? `Te invité a conectar nuestras cuentas en CycleSync. Inicia sesión o regístrate con este correo, verifica tu cuenta y abre Ajustes para aceptar la invitación. ${typeof window !== 'undefined' ? window.location.origin : ''}` : `I invited you to connect on CycleSync. Sign in or register with this email, verify your account, and open Settings to accept. ${typeof window !== 'undefined' ? window.location.origin : ''}`)}`}>{es ? 'Abrir invitación en mi correo' : 'Open invitation in email'}</a><button type="button" disabled={busy} className="min-h-11 px-3 underline" onClick={() => void run(() => supabase.from('partner_email_invitations').delete().eq('user_id', userId))}>{es ? 'Cancelar invitación' : 'Cancel invitation'}</button></div>}
+    {invitedEmail && <div className="space-y-2 text-sm"><p>{es ? `Invitación pendiente para ${invitedEmail}. Puede aceptarla en Ajustes con su cuenta verificada. Caduca en 7 días.` : `Invitation pending for ${invitedEmail}. They can accept it in Settings using their verified account. It expires in 7 days.`}</p><a className="inline-flex min-h-11 items-center underline" href={`mailto:${encodeURIComponent(invitedEmail)}?subject=${encodeURIComponent(es ? 'Te invito a Azela' : 'Join me on Azela')}&body=${encodeURIComponent(es ? `Te invité a conectar nuestras cuentas en Azela. Inicia sesión o regístrate con este correo, verifica tu cuenta y abre Ajustes para aceptar la invitación. ${typeof window !== 'undefined' ? window.location.origin : ''}` : `I invited you to connect on Azela. Sign in or register with this email, verify your account, and open Settings to accept. ${typeof window !== 'undefined' ? window.location.origin : ''}`)}`}>{es ? 'Abrir invitación en mi correo' : 'Open invitation in email'}</a><button type="button" disabled={busy} className="min-h-11 px-3 underline" onClick={() => void run(() => supabase.from('partner_email_invitations').delete().eq('user_id', userId))}>{es ? 'Cancelar invitación' : 'Cancel invitation'}</button></div>}
     {emailInvitations.map((item) => <div key={item.inviter_id} className="rounded-xl border border-border p-3"><p className="text-sm">{es ? `${item.inviter_email} quiere compartir contigo.` : `${item.inviter_email} wants to share with you.`}</p><button type="button" disabled={busy} className="min-h-11 underline" onClick={() => void run(async () => { const result = await supabase.rpc('accept_partner_email_invitation', { p_inviter: item.inviter_id }); return result.error || !result.data ? { error: result.error ?? 'invalid' } : result; })}>{es ? 'Aceptar invitación' : 'Accept invitation'}</button></div>)}
     <button type="button" disabled={busy} className="min-h-11 rounded-full border border-border px-4" onClick={() => void run(async () => { const result = await supabase.rpc('create_partner_invitation'); if (!result.error) setInvitation(result.data ?? ''); return result; })}>{es ? 'Crear invitación' : 'Create invitation'}</button>
     {invitation && <p className="break-all text-sm select-all">{invitation}</p>}

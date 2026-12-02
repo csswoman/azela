@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await supabase
     .from('health_data')
-    .select('*')
+    .select('date, steps, distance_meters, active_calories, total_calories, active_minutes, resting_heart_rate, avg_heart_rate, sleep_duration_seconds, sleep_stages, weight_kg, source, synced_at')
     .eq('user_id', user.id)
     .eq('date', day)
     .maybeSingle();

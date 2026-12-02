@@ -8,6 +8,7 @@ interface InfoTooltipProps {
     label: string;
     children: React.ReactNode;
     className?: string;
+    icon?: string;
 }
 
 const WIDTH = 320;
@@ -19,7 +20,7 @@ const MARGIN = 12;
  * tap; closes on Escape, outside click or leaving. Rendered in a portal so card
  * `overflow-hidden` never clips it.
  */
-export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, className = '' }) => {
+export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, className = '', icon = 'help' }) => {
     const [open, setOpen] = useState(false);
     const [pos, setPos] = useState<{ top: number; left: number; above: boolean } | null>(null);
     const btnRef = useRef<HTMLButtonElement>(null);
@@ -42,7 +43,7 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, class
     }, []);
 
     useLayoutEffect(() => {
-        if (open) place();
+        if (open) place(); else setPos(null);
     }, [open, place]);
 
     useEffect(() => {
@@ -92,7 +93,7 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, class
                 onBlur={hide}
                 className={`relative inline-flex shrink-0 items-center justify-center size-6 rounded-full align-middle text-muted-foreground transition-colors hover:text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring before:absolute before:-inset-2 before:content-[''] ${open ? 'bg-secondary text-foreground' : ''} ${className}`}
             >
-                <Icon name="help" size={16} />
+                <Icon name={icon} size={16} />
             </button>
             {open && typeof document !== 'undefined' && createPortal(
                 <div
@@ -101,8 +102,8 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, class
                     role="tooltip"
                     onMouseEnter={show}
                     onMouseLeave={hide}
-                    style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: `min(${WIDTH}px, calc(100vw - ${MARGIN * 2}px))` }}
-                    className="fixed z-50 max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-border bg-card p-4 text-sm leading-relaxed text-foreground shadow-xl text-pretty flex flex-col gap-2 animate-in fade-in zoom-in-95 duration-150"
+                    style={{ top: pos?.top ?? 0, left: pos?.left ?? 0, visibility: pos ? "visible" : "hidden", width: `min(${WIDTH}px, calc(100vw - ${MARGIN * 2}px))` }}
+                    className="fixed z-50 max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-border bg-card p-4 text-sm leading-relaxed text-foreground shadow-xl text-pretty flex flex-col gap-2 animate-in fade-in duration-150"
                 >
                     {children}
                 </div>,

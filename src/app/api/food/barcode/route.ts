@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   try {
     const res = await fetch(url, {
       headers: {
-        'User-Agent': 'CycleSync - WebApp - https://cyclesync.app - dev@cyclesync.app',
+        'User-Agent': 'Azela - WebApp - https://azela.app - dev@azela.app',
         'Accept': 'application/json',
       },
       signal: AbortSignal.timeout(8000),

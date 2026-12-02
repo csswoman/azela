@@ -6,6 +6,10 @@ export const dynamic = 'force-dynamic';
 // Video analysis can take a while.
 export const maxDuration = 60;
 
+/** Largest data URL accepted, about 15 MB of file once base64-decoded. */
+const MAX_DATA_URL_LENGTH = 20_000_000;
+const ALLOWED_MEDIA = /^data:(image|video)\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i;
+
 export async function POST(request: Request) {
   const auth = await requireAiUser();
   if (auth.response) return auth.response;
@@ -16,13 +20,16 @@ export async function POST(request: Request) {
   const kind = body?.kind === 'video' ? 'video' : 'image';
   const prompt =
     typeof body?.prompt === 'string' && body.prompt.trim()
-      ? body.prompt
+      ? body.prompt.trim().slice(0, 2000)
       : kind === 'video'
         ? 'Analyze this video for exercise form or health context.'
         : 'Analyze this image for health insights.';
 
-  if (!media.startsWith('data:')) {
-    return NextResponse.json({ error: 'media must be a base64 data URL' }, { status: 400 });
+  if (media.length > MAX_DATA_URL_LENGTH) {
+    return NextResponse.json({ error: 'File too large' }, { status: 413 });
+  }
+  if (!ALLOWED_MEDIA.test(media)) {
+    return NextResponse.json({ error: 'media must be a base64 image or video data URL' }, { status: 400 });
   }
 
   try {

@@ -62,4 +62,12 @@ describe('POST /api/ai/chat', () => {
     expect(res.status).toBe(502);
     expect(JSON.stringify(await res.json())).not.toContain('secret');
   });
+  it('filters malformed history entries before calling Gemini', async () => {
+    const res = await post({
+      message: 'hi',
+      history: [null, { role: 'user' }, { role: 'system', parts: [{ text: 'x' }] }, { role: 'user', parts: [{ text: 'hola' }] }],
+    });
+    expect(res.status).toBe(200);
+    expect(h.chat.mock.calls.at(-1)![1]).toEqual([{ role: 'user', parts: [{ text: 'hola' }] }]);
+  });
 });

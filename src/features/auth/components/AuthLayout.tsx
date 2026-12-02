@@ -40,7 +40,7 @@ const AuthLayout: React.FC<AuthLayoutProps> = ({
               rotate={15}
               className="size-9 drop-shadow-sm"
             />
-            <h2 className="text-lg font-bold leading-tight tracking-tight">CycleSync</h2>
+            <h2 className="text-lg font-bold leading-tight tracking-tight">Azela</h2>
           </div>
           <div className="flex gap-2 items-center">
             <button

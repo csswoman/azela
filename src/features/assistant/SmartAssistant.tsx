@@ -18,8 +18,8 @@ const SmartAssistant: React.FC<SmartAssistantProps> = ({ onClose }) => {
   const [activeTab, setActiveTab] = useState<AssistantTab>(AssistantTab.CHAT);
 
   const initialGreeting = language === 'es'
-    ? '¡Hola! Soy Luna, tu compañera en CycleSync. ¿Cómo te sientes hoy o con qué comida o rutina te ayudo?'
-    : 'Hi! I am Luna, your CycleSync companion. How are you feeling today, or what meal or routine can I help with?';
+    ? '¡Hola! Soy Luna, tu compañera en Azela. ¿Cómo te sientes hoy o con qué comida o rutina te ayudo?'
+    : 'Hi! I am Luna, your Azela companion. How are you feeling today, or what meal or routine can I help with?';
 
   const {
     messages,
@@ -169,7 +169,7 @@ const SmartAssistant: React.FC<SmartAssistantProps> = ({ onClose }) => {
                   : 'text-muted-foreground hover:text-foreground hover:bg-secondary/80'
               }`}
             >
-              <Icon name={tab.icon} size={15} weight={activeTab === tab.id ? 'duotone' : 'regular'} />
+              <Icon name={tab.icon} size={15} weight={activeTab === tab.id ? 'bold' : 'regular'} />
               <span>{tab.label}</span>
             </button>
           ))}

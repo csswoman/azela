@@ -59,8 +59,8 @@ export const FOOD_FOCUS: Record<PhaseKey, FoodFocus> = {
       { es: 'Comidas calientes', en: 'Warm meals' },
     ],
     why: {
-      es: 'Repones el hierro que pierdes con el sangrado; la vitamina C ayuda a absorberlo y el omega 3 puede aliviar cólicos.',
-      en: 'Replace the iron lost with bleeding; vitamin C helps absorb it and omega 3 may ease cramps.',
+      es: 'Hierro, vitamina C y omega 3 para reponer energía y aliviar molestias.',
+      en: 'Iron, vitamin C and omega 3 to replenish energy and ease cramps.',
     },
     tags: ['hierro', 'iron', 'antiinflamatorio', 'antiinflamatoria', 'anti-inflammatory', 'omega 3', 'vitamina c', 'fase menstrual'],
     foods: [
@@ -86,8 +86,8 @@ export const FOOD_FOCUS: Record<PhaseKey, FoodFocus> = {
       { es: 'Granos integrales', en: 'Whole grains' },
     ],
     why: {
-      es: 'Con la energía en subida, proteína y granos integrales apoyan el entrenamiento; fibra y fermentados cuidan tu digestión.',
-      en: 'As energy rises, protein and whole grains support training; fiber and fermented foods support digestion.',
+      es: 'Proteína y fibra para acompañar tu energía en subida.',
+      en: 'Protein and fiber to back up your rising energy.',
     },
     tags: ['fibra', 'fiber', 'digestion', 'digestiva', 'energia natural', 'ganar-musculo', 'proteina', 'fase folicular'],
     foods: [
@@ -109,8 +109,8 @@ export const FOOD_FOCUS: Record<PhaseKey, FoodFocus> = {
       { es: 'Hidratación', en: 'Hydration' },
     ],
     why: {
-      es: 'Es tu pico de energía: verduras, frutas y fibra acompañan el esfuerzo, y la hidratación sostiene el rendimiento.',
-      en: 'Peak energy: vegetables, fruit and fiber back up the effort, and hydration supports performance.',
+      es: 'Fibra, antioxidantes e hidratación para sostener tu pico de energía.',
+      en: 'Fiber, antioxidants and hydration to support peak energy.',
     },
     tags: ['antioxidante', 'antioxidantes', 'antioxidant', 'fibra', 'fiber', 'hidratacion', 'vitamina c', 'fase ovulatoria'],
     foods: [
@@ -133,8 +133,8 @@ export const FOOD_FOCUS: Record<PhaseKey, FoodFocus> = {
       { es: 'Índice glucémico bajo', en: 'Low glycemic index' },
     ],
     why: {
-      es: 'La progesterona sube el apetito: carbohidratos complejos y magnesio ayudan a estabilizar el azúcar, los antojos y el ánimo.',
-      en: 'Progesterone raises appetite: complex carbs and magnesium help steady blood sugar, cravings and mood.',
+      es: 'Magnesio y carbohidratos complejos para los antojos.',
+      en: 'Magnesium and complex carbs to steady cravings.',
     },
     tags: ['magnesio', 'magnesium', 'bajo ig', 'low gi', 'fibra', 'fiber', 'salud cardiovascular', 'fase lutea', 'seed cycling'],
     foods: [

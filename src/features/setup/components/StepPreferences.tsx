@@ -47,7 +47,7 @@ const OptionTile: React.FC<{
                 {failed ? (
                     <span className="absolute inset-0 garden-wash wash-leaf pattern-leaves flex items-center justify-center">
                         <span className="size-14 rounded-full bg-leaf-soft text-leaf flex items-center justify-center">
-                            <Icon name={option.icon} size={28} weight="duotone" />
+                            <Icon name={option.icon} size={28} weight="regular" />
                         </span>
                     </span>
                 ) : (

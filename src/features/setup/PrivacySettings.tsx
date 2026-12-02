@@ -18,7 +18,7 @@ const inputCls = 'w-full bg-secondary border border-border rounded-xl py-2.5 px-
 async function fetchAll(table: string, userId: string): Promise<unknown[] | null> {
   const rows: unknown[] = [];
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from(table).select('*').eq('user_id', userId).range(from, from + PAGE - 1);
+    const { data, error } = await supabase.from(table).select('*').eq(table === 'recipes' ? 'owner_id' : 'user_id', userId).range(from, from + PAGE - 1);
     if (error) return null; // table missing (migration not applied) or not readable
     rows.push(...(data ?? []));
     if (!data || data.length < PAGE) return rows;
@@ -82,7 +82,7 @@ const PrivacySettings: React.FC = () => {
       const out = buildExport({ id: user.id, email: user.email }, results);
       const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
       const a = document.createElement('a');
-      a.href = url; a.download = `cyclesync-data-${out.exportedAt.slice(0, 10)}.json`; a.click();
+      a.href = url; a.download = `azela-data-${out.exportedAt.slice(0, 10)}.json`; a.click();
       URL.revokeObjectURL(url);
     } catch {
       setMsg({ ok: false, text: es ? 'No se pudieron descargar tus datos.' : 'Could not download your data.' });

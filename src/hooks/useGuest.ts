@@ -11,6 +11,7 @@ export function useGuest() {
   const authReady = useAppStore((s) => s.authReady);
   const setSignupPromptOpen = useAppStore((s) => s.setSignupPromptOpen);
   return {
+    authReady,
     isGuest: authReady && !user,
     promptSignup: () => setSignupPromptOpen(true),
   };

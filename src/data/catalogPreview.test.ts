@@ -17,5 +17,8 @@ describe('dashboard catalog projection', () => {
     for (const recipe of [...CATALOG_RECIPES, ...CATALOG_ORIGINAL_TITLES]) {
       if (recipe.imageUrl) expect(preview.photos).toContainEqual({ title: recipe.title, imageUrl: recipe.imageUrl });
     }
+    for (const recipe of CATALOG_RECIPES) {
+      if (recipe.imageUrl && recipe.titleEn) expect(preview.photos).toContainEqual({ title: recipe.titleEn, imageUrl: recipe.imageUrl });
+    }
   });
 });

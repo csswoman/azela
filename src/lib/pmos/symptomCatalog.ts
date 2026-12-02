@@ -1,4 +1,5 @@
 import type { PMOSSymptomEntry } from '@/types';
+import { SKIN_ZONES, ZONE_KEYS, type SkinZone } from '@/lib/skincare/skincare';
 
 export const LEGACY_SYMPTOM_KEYS = ['acne', 'fatigue', 'hirsutism', 'hair_loss', 'mood_swings', 'bloating'] as const;
 export const SYMPTOM_GROUPS = {
@@ -38,12 +39,10 @@ export type SymptomKey = typeof SYMPTOM_CATALOG[number][0];
 export type Severity = 0 | 1 | 2 | 3;
 export type SymptomScores = Partial<Record<SymptomKey, Severity>>;
 export const SYMPTOM_KEYS = SYMPTOM_CATALOG.map(([key]) => key);
-export const SKIN_AREAS = {
-  face: { es: 'Rostro', en: 'Face' }, neck: { es: 'Cuello', en: 'Neck' },
-  armpits: { es: 'Axilas', en: 'Armpits' }, folds: { es: 'Pliegues', en: 'Skin folds' },
-  chest: { es: 'Pecho y espalda', en: 'Chest & back' }, scalp: { es: 'Cuero cabelludo', en: 'Scalp' },
-  other: { es: 'Otra zona', en: 'Other area' },
-};
+/** Skin areas for the daily log: the same list (keys and labels) as the skincare zones. */
+export const SKIN_AREAS: Record<SkinZone, { es: string; en: string }> = Object.fromEntries(
+  ZONE_KEYS.map((zone) => [zone, { es: SKIN_ZONES[zone].es, en: SKIN_ZONES[zone].en }]),
+) as Record<SkinZone, { es: string; en: string }>;
 export function symptomLabel(key: string, lang: 'es' | 'en'): string {
   const item = SYMPTOM_CATALOG.find(([k]) => k === key);
   return item ? item[lang === 'es' ? 2 : 3] : key;

@@ -94,7 +94,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
             >
               {!isUser && (
                 <div className="size-7 rounded-xl bg-blossom-soft/40 border border-blossom/20 flex items-center justify-center shrink-0 text-primary mt-0.5 shadow-xs">
-                  <Icon name="sparkle" size={14} weight="duotone" />
+                  <Icon name="sparkle" size={14} weight="regular" />
                 </div>
               )}
               <div
@@ -128,7 +128,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
         {isChatLoading && (
           <div className="flex items-start gap-2 animate-in fade-in duration-200">
             <div className="size-7 rounded-xl bg-blossom-soft/40 border border-blossom/20 flex items-center justify-center shrink-0 text-primary mt-0.5 shadow-xs">
-              <Icon name="sparkle" size={14} weight="duotone" />
+              <Icon name="sparkle" size={14} weight="regular" />
             </div>
             <div className="bg-secondary/80 border border-border/60 rounded-2xl rounded-tl-xs px-4 py-3 flex items-center gap-1.5 shadow-xs">
               <span className="size-1.5 rounded-full bg-primary/70 animate-bounce [animation-delay:-0.3s]"></span>
@@ -193,7 +193,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
           className="cursor-pointer flex items-center justify-center size-10 rounded-xl bg-secondary/70 hover:bg-secondary text-foreground/70 hover:text-primary transition-all active:scale-95 border border-border/60 shrink-0 shadow-2xs"
           title={t.uploadTooltip}
         >
-          <Icon name="add_a_photo" size={19} weight="duotone" />
+          <Icon name="add_a_photo" size={19} weight="regular" />
           <input
             type="file"
             className="hidden"

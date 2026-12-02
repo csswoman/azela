@@ -28,13 +28,7 @@ export async function POST(request: NextRequest) {
     admin = createAdminClient();
   } catch (e: any) {
     console.error('Health webhook: admin client failed', e.message);
-    return NextResponse.json(
-      {
-        error: 'Server misconfiguration',
-        hint: 'Add SUPABASE_SERVICE_ROLE_KEY to Vercel env (Settings → API → service_role in Supabase dashboard).',
-      },
-      { status: 503 }
-    );
+    return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
   }
 
   const token = extractToken(request);

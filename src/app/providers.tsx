@@ -25,7 +25,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider>
       <AstryxTheme>
-        <IconContext.Provider value={{ weight: 'duotone', size: 20 }}>
+        <IconContext.Provider value={{ weight: 'regular', size: 20 }}>
           <LanguageProvider>{children}</LanguageProvider>
         </IconContext.Provider>
       </AstryxTheme>

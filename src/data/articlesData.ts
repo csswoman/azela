@@ -69,7 +69,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Your calendar is an observation tool, not an absolute rule. Your actual performance and feelings always come first.',
       regularCycleTips: 'With regular ovulatory cycles, hormonal shifts between estrogen and progesterone provide natural windows to adjust volume and intensity.',
       pmosTips: 'With PMOS or irregular cycles, avoid forcing routines into calendar math. Build regular strength habits and adjust based on sleep and fatigue.',
-      appAction: 'Log your perceived exertion (RPE 1-10) after each workout in CycleSync to uncover personal performance patterns.',
+      appAction: 'Log your perceived exertion (RPE 1-10) after each workout in Azela to uncover personal performance patterns.',
       fullText: [
         'The menstrual cycle often comes with natural fluctuations in energy, recovery capacity, fluid retention, and perceived exertion. However, cycle syncing should never be a rigid straitjacket dictating rigid workout types on specific days.',
         'Instead of chasing a predetermined "perfect workout" for each calendar day, treat your cycle as one valuable biological signal alongside sleep quality, cumulative stress, and daily nutrition.',
@@ -226,7 +226,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Reducir el número de series o tomar más descanso intermedio en fase lútea protege tu sistema nervioso y consolida tus ganancias.',
       regularCycleTips: 'En la semana previa a la menstruación, mantén el peso en barra pero reduce series totales (ej. de 4 a 2 series) si sientes cansancio o pesadez.',
       pmosTips: 'Si ovulaste y entraste en fase lútea, cuida especialmente tus horas de sueño y la ingesta calórica para evitar caídas bruscas de glucosa y fatiga adrenal.',
-      appAction: 'Utiliza el medidor de recuperación en CycleSync para decidir si hoy toca sesión pesada o una caminata relajante.',
+      appAction: 'Utiliza el medidor de recuperación en Azela para decidir si hoy toca sesión pesada o una caminata relajante.',
       fullText: [
         'Tras la ovulación, el cuerpo lúteo secreta progesterona, la hormona dominante de la segunda mitad del ciclo. La progesterona tiene un efecto termogénico (eleva la temperatura corporal en 0.5°C) e incrementa la tasa de ventilación en reposo.',
         'En los días previos a la menstruación (lútea tardía), algunas mujeres experimentan mayor percepción del esfuerzo, retención de líquidos e irritabilidad. Es totalmente normal sentir que la misma carga pesa un poco más.',
@@ -239,7 +239,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Trimming workout volume or extending rest intervals during late luteal days protects your nervous system and consolidates strength gains.',
       regularCycleTips: 'In the premenstrual week, keep weights stable while reducing total working sets (e.g., from 4 to 2 sets) if you notice heightened fatigue.',
       pmosTips: 'If you successfully ovulated and entered a luteal phase, prioritize restorative sleep and steady caloric intake to prevent blood sugar drops.',
-      appAction: 'Use the daily recovery tracker in CycleSync to decide between a demanding session and restorative walking.',
+      appAction: 'Use the daily recovery tracker in Azela to decide between a demanding session and restorative walking.',
       fullText: [
         'Following ovulation, the corpus luteum releases progesterone, which dominates the second half of the cycle. Progesterone increases resting body temperature and resting respiration rates.',
         'In late luteal days, higher central nervous system fatigue and mild fluid retention are common. Weights that felt light two weeks prior might feel heavier—this is biological, not a decline in fitness.',
@@ -273,7 +273,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Capitalize on peak insulin sensitivity with complex carbohydrates paired with iron and vitamin C rich whole foods.',
       regularCycleTips: 'Pair legumes, lean proteins, spinach, and seeds with vitamin C sources (bell peppers, citrus) to optimize non-heme iron bioavailability.',
       pmosTips: 'Even with favorable insulin dynamics, focus on slow-digesting whole grains and tubers to maintain steady glycemic balance and promote follicle health.',
-      appAction: 'Browse the "Nutrition" section in CycleSync for iron-rich, high-protein recipe inspirations.',
+      appAction: 'Browse the "Nutrition" section in Azela for iron-rich, high-protein recipe inspirations.',
       fullText: [
         'Following menstruation, replenishing iron and ferritin stores is vital for optimal cellular oxygen delivery and mitochondrial stamina.',
         'As estrogen climbs, the body handles carbohydrates efficiently, storing muscle glycogen effectively to power vigorous exercise.',
@@ -328,7 +328,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Califica tus síntomas del 0 al 10 en la app. Descubrirás que tienen un inicio y un final predecibles, devolviéndote el control.',
       regularCycleTips: 'Limita el exceso de sodio procesado y el alcohol en los 5 días previos a la menstruación para reducir la retención de agua y la reactividad emocional.',
       pmosTips: 'En PMOS con predominio androgénico o resistencia a la insulina, los síntomas premenstruales pueden confundirse con caídas de glucosa. Mantén comidas regulares.',
-      appAction: 'Utiliza el registro de síntomas de CycleSync para identificar si tus molestias son leves (SPM) o severas (criterio de TDPM).',
+      appAction: 'Utiliza el registro de síntomas de Azela para identificar si tus molestias son leves (SPM) o severas (criterio de TDPM).',
       fullText: [
         'El Síndrome Premenstrual (SPM) agrupa síntomas físicos (tensión mamaria, distensión abdominal, cefaleas) y emocionales (irritabilidad, vulnerabilidad, tristeza) durante la fase lútea tardía que remiten al comenzar el sangrado.',
         'La causa principal reside en la sensibilidad del sistema nervioso a la fluctuación y descenso de progesterona y alopregnanolona sobre los receptores GABA del cerebro.',
@@ -341,7 +341,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Rating your symptoms 0 to 10 in the app helps you recognize predictable patterns and regain emotional confidence.',
       regularCycleTips: 'Moderate sodium and alcohol intake in the 5 days before your period to prevent fluid retention and nervous system hypersensitivity.',
       pmosTips: 'With PMOS, hypoglycemia swings can mimic or amplify PMS distress. Consuming balanced meals every 3-4 hours provides mood stability.',
-      appAction: 'Log daily symptom severity in CycleSync to differentiate mild PMS from severe Premenstrual Dysphoric Disorder (PMDD).',
+      appAction: 'Log daily symptom severity in Azela to differentiate mild PMS from severe Premenstrual Dysphoric Disorder (PMDD).',
       fullText: [
         'Premenstrual Syndrome (PMS) encompasses physical sensations (bloating, breast tenderness, headaches) and emotional changes (irritability, anxiety, sadness) that emerge during the late luteal phase and fade with menses.',
         'Research suggests these symptoms stem from central nervous system responsiveness to fluctuating progesterone and its neurosteroid allopregnanolone interacting with GABA receptors.',
@@ -375,7 +375,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Cooler bedroom ambient temperatures (18-20°C / 65-68°F) help offset luteal temperature rises triggered by progesterone.',
       regularCycleTips: 'Luteal basal body temperature rises by ~0.5°C, occasionally disrupting deep REM sleep. Keep bedrooms cool and avoid heavy late dinners.',
       pmosTips: 'Women with PMOS experience higher rates of nocturnal awakenings linked to cortisol spikes or insulin swings. Create a consistent screen-free evening wind-down.',
-      appAction: 'Sync your sleep data or log hours rested in CycleSync to cross-examine sleep quality against daily workout performance.',
+      appAction: 'Sync your sleep data or log hours rested in Azela to cross-examine sleep quality against daily workout performance.',
       fullText: [
         'High-quality nighttime sleep drives muscular tissue repair, memory consolidation, and neuroendocrine equilibrium.',
         'While progesterone initially promotes drowsiness, elevated core body temperature during the luteal phase can shorten restorative sleep stages.',
@@ -477,7 +477,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Use mobility to improve daily functional movement, not merely to check off a calendar milestone.',
       regularCycleTips: 'Around ovulation, avoid aggressive ballistic stretching due to higher ligament laxity. During menstruation, restorative poses soothe the lower back and pelvis.',
       pmosTips: 'Gentle mobility flows and foam rolling alleviate muscular tightness and enhance lymphatic drainage, easing sensations of lower-body heaviness.',
-      appAction: 'Check the "Routines" tab in CycleSync for quick, guided mobility sessions tailored to your needs.',
+      appAction: 'Check the "Routines" tab in Azela for quick, guided mobility sessions tailored to your needs.',
       fullText: [
         'Connective tissues and tendons respond to estrogen and collagen turnover. High-estrogen windows provide expanded joint range of motion but slightly reduced passive ligament stiffness.',
         'Controlled active warm-ups remain superior to extreme static stretching before loading exercises with weights.',
@@ -512,7 +512,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Hormonal contraceptives create steady hormone levels. Rely on classic progressive overload rather than natural 4-phase syncing.',
       regularCycleTips: 'With combined pills, patches, or rings, ovulation is suspended. Withdrawal bleeding does not require drastic training overhauls.',
       pmosTips: 'Many women with PMOS take oral contraceptives for symptom suppression. Remember they do not resolve underlying metabolic drivers: prioritize strength and nutrition.',
-      appAction: 'Indicate contraceptive use in "Settings" so CycleSync adapts its algorithmic guidance appropriately.',
+      appAction: 'Indicate contraceptive use in "Settings" so Azela adapts its algorithmic guidance appropriately.',
       fullText: [
         'Combined hormonal contraceptives deliver steady synthetic progestins and estrogens, suppressing the hypothalamic pulses that lead to natural ovulation.',
         'Clinical studies demonstrate that muscle hypertrophy and strength gains progress successfully on hormonal birth control, with individual responses varying slightly.',
@@ -572,7 +572,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       fullText: [
         'La gran mayoría de aplicaciones menstruales se crearon asumiendo ciclos idénticos de 28 días con ovulación en el día 14. Para millones de mujeres con ciclos irregulares o PMOS, esto genera ansiedad e informaciones inexactas.',
         'El verdadero autoconocimiento consiste en aprender a monitorizar síntomas guía: calidad del moco cervical, cambios en la temperatura basal matutina, consistencia de la energía, patrones de apetito y estado de la piel.',
-        'Tus datos diarios son la verdad fisiológica de tu cuerpo. CycleSync te permite registrar lo que sientes hoy para ayudarte a encontrar tu ritmo biológico real.'
+        'Tus datos diarios son la verdad fisiológica de tu cuerpo. Azela te permite registrar lo que sientes hoy para ayudarte a encontrar tu ritmo biológico real.'
       ]
     },
     en: {
@@ -585,7 +585,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       fullText: [
         'Most legacy menstrual apps were designed assuming identical 28-day cycles with day-14 ovulation. For women with irregular cycles or PMOS, this fosters frustration.',
         'Genuine cycle literacy means tracking core biomarkers: cervical fluid quality, morning basal temperature trends, digestive comfort, skin clarity, and steady energy.',
-        'Your daily data represents your biological reality. CycleSync is built to honor your unique experience and reveal your authentic body rhythm.'
+        'Your daily data represents your biological reality. Azela is built to honor your unique experience and reveal your authentic body rhythm.'
       ]
     }
   },
@@ -615,7 +615,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'PMOS is not just about ovarian cysts: it is an overarching endocrine, metabolic, and low-grade inflammatory condition.',
       regularCycleTips: 'Understanding PMOS expands health literacy and helps you support friends or spot early metabolic shifts in your own body.',
       pmosTips: 'Log hair shedding, acne flare-ups, waist circumference, sugar cravings, and post-meal energy alongside menstrual bleeding.',
-      appAction: 'Explore the "PMOS Toolkit" in CycleSync for metabolic risk assessments, lab result tracking, and specialized tools.',
+      appAction: 'Explore the "PMOS Toolkit" in Azela for metabolic risk assessments, lab result tracking, and specialized tools.',
       fullText: [
         'The conventional label Polycystic Ovary Syndrome (PCOS) is frequently misleading: the "cysts" are actually small, arrested follicles paused in development.',
         'This is why modern clinicians increasingly favor PMOS (Polyendocrine Metabolic Ovarian Syndrome), reflecting its roots in insulin resistance, adrenal hyperresponsiveness, and systemic low-grade inflammation.',
@@ -670,7 +670,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'La consistencia en hábitos saludables supera con creces cualquier micro-optimización de suplementos o días exactos.',
       regularCycleTips: '¿Puedo ganar músculo en fase lútea? Sí, el estímulo de hipertrofia ocurre siempre que haya suficiente tensión mecánica, proteína y descanso.',
       pmosTips: '¿El cardio suave o la fuerza es mejor para el PMOS? La combinación de pesas (sensibilidad insulínica) con caminatas diarias (baja cortisol) es la más efectiva.',
-      appAction: 'Guarda tus preguntas frecuentes para consultarlas con el Asistente Inteligente de CycleSync.',
+      appAction: 'Guarda tus preguntas frecuentes para consultarlas con el Asistente Inteligente de Azela.',
       fullText: [
         '¿Debo entrenar si tengo cólicos menstruales? Solo si la actividad es tolerable. Una caminata o estiramientos pueden aliviar el dolor, pero el descanso total es plenamente válido.',
         '¿El PMOS me impide perder grasa o ganar fuerza? En absoluto. Aunque la resistencia a la insulina dificulta el proceso inicial, el entrenamiento de fuerza y una nutrición rica en proteína restauran la capacidad metabólica con enorme éxito.',
@@ -684,7 +684,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Consistent healthy lifestyle habits far outweigh micro-optimizations over single calendar dates.',
       regularCycleTips: 'Can I build muscle in the luteal phase? Yes, hypertrophy occurs across all phases given sufficient mechanical tension, protein, and recovery.',
       pmosTips: 'Is cardio or strength better for PMOS? A synergistic blend of progressive resistance training (insulin sensitivity) and daily walking (lowers cortisol) is best.',
-      appAction: 'Ask follow-up questions anytime inside the Smart Assistant in CycleSync.',
+      appAction: 'Ask follow-up questions anytime inside the Smart Assistant in Azela.',
       fullText: [
         'Should I work out with menstrual cramps? Only if tolerable. Gentle walking or light yoga often soothes discomfort, but complete rest is equally honorable and restorative.',
         'Does PMOS prevent fat loss or strength gains? Not at all. While insulin resistance poses initial hurdles, progressive resistance exercise and protein sufficiency effectively restore metabolic vigor.',
@@ -701,29 +701,29 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     imageUrl: 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800&auto=format&fit=crop&q=80',
     tags: ['datos', 'app', 'habitos', 'registro'],
     es: {
-      title: 'Cómo convertir tu ciclo en datos útiles dentro de CycleSync',
+      title: 'Cómo convertir tu ciclo en datos útiles dentro de Azela',
       summary: 'Una rutina de 60 segundos al día para transformar el seguimiento menstrual en tu mejor herramienta de bienestar preventivo.',
       keyTakeaway: 'No se trata de registrarlo todo, sino de ser consistente con los 3 o 4 biomarcadores que más impacto tienen en tu día.',
       regularCycleTips: 'Registra el primer día de sangrado, anota tu energía al despertar y marca si completaste tu sesión de entrenamiento.',
       pmosTips: 'Prioriza registrar tus horas de sueño, nivel de saciedad tras las comidas y si lograste tu caminata o entrenamiento de fuerza.',
-      appAction: 'Configura un recordatorio diario en Ajustes para dedicar un minuto cada noche a tu registro en CycleSync.',
+      appAction: 'Configura un recordatorio diario en Ajustes para dedicar un minuto cada noche a tu registro en Azela.',
       fullText: [
         'El valor del seguimiento digital no consiste en que un algoritmo te dicte cómo debes sentirte hoy, sino en devolverte un espejo nítido de tus propios patrones corporales.',
         'Un protocolo ágil de registro diario: 1. Registra tu nivel de descanso y energía (1-10). 2. Añade síntomas destacados si los hay (dolor, hinchazón, humor). 3. Marca tus hábitos completados (movimiento, nutrición, medicación).',
-        'Con esta sencilla rutina de un minuto, CycleSync se convierte en tu aliado para anticipar necesidades, prevenir el agotamiento y celebrar tu vitalidad en cada etapa.'
+        'Con esta sencilla rutina de un minuto, Azela se convierte en tu aliado para anticipar necesidades, prevenir el agotamiento y celebrar tu vitalidad en cada etapa.'
       ]
     },
     en: {
-      title: 'How to Turn Your Cycle into Actionable App Insights in CycleSync',
+      title: 'How to Turn Your Cycle into Actionable App Insights in Azela',
       summary: 'A 60-second daily routine to transform cycle tracking into your most potent preventive wellness tool.',
       keyTakeaway: 'You do not need to log every minor detail; consistent tracking of your 3-4 primary bio-signals produces the greatest reward.',
       regularCycleTips: 'Log your cycle start date, note morning energy levels, and check off completed workouts.',
       pmosTips: 'Prioritize logging sleep hours, post-meal satiety, and whether you accomplished your daily walk or resistance session.',
-      appAction: 'Set up an evening reminder in Settings to dedicate 60 seconds to your CycleSync log.',
+      appAction: 'Set up an evening reminder in Settings to dedicate 60 seconds to your Azela log.',
       fullText: [
         'The true power of digital tracking is not an algorithm prescribing your mood, but providing a transparent mirror of your body signals.',
         'A seamless 60-second daily flow: 1. Rate energy and sleep restfulness (1-10). 2. Note notable symptoms if present (cramps, bloating, mood). 3. Mark completed daily habits (training, whole foods, hydration).',
-        'With this effortless ritual, CycleSync helps you anticipate recovery needs, avoid burnout, and thrive across every phase of life.'
+        'With this effortless ritual, Azela helps you anticipate recovery needs, avoid burnout, and thrive across every phase of life.'
       ]
     }
   },
@@ -790,7 +790,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'The goal is never to punish yourself for your current body, but to build a stronger, more capable, and healthier version of yourself.',
       regularCycleTips: 'Align fitness goals with personal values: building lean muscle, improving athletic stamina, or enjoying daily movement.',
       pmosTips: 'You do not have to fit beauty stereotypes. Expanding muscle tissue and managing visceral fat directly protects ovarian and cardiovascular health.',
-      appAction: 'Check your Archetype in CycleSync and decide whether this month focus is progressive strength or habit consistency.',
+      appAction: 'Check your Archetype in Azela and decide whether this month focus is progressive strength or habit consistency.',
       fullText: [
         'Living with PMOS does not mean conforming to an aesthetic stereotype or enduring lifelong punitive diets. Your health roadmap must respect your lifestyle, capacity, and personal desires.',
         'Some women seek to reduce adipose tissue to improve insulin dynamics; others prioritize gaining muscle to overcome fatigue, while many aim to build sustainable routines and find joy in movement.',
@@ -848,7 +848,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'La meta no es terminar destruida después de cada entrenamiento, sino darle a tu cuerpo un estímulo de fuerza que puedas repetir y progresar en el tiempo.',
       regularCycleTips: 'El entrenamiento de fuerza fortalece los huesos, protege las articulaciones y mejora la postura diaria.',
       pmosTips: 'La contracción muscular activa transportadores GLUT4 que absorben glucosa sin necesidad de insulina, siendo el tratamiento más potente para PMOS.',
-      appAction: 'Explora las rutinas de fuerza básicas en CycleSync (sentadillas, empujes, remos) y anota tus repeticiones.',
+      appAction: 'Explora las rutinas de fuerza básicas en Azela (sentadillas, empujes, remos) y anota tus repeticiones.',
       fullText: [
         'La masa muscular es uno de los componentes más importantes de una buena composición corporal y de la salud endocrina femenina. Lejos de ser un asunto meramente estético, el músculo es un reservorio metabólico vital.',
         'El entrenamiento de fuerza ayuda a desarrollar y sostener masa magra, incrementa la densidad ósea y hace que tu cuerpo sea más fuerte y ágil para las tareas cotidianas. No necesitas entrenar como una fisicoculturista ni pasar horas en el gimnasio.',
@@ -862,7 +862,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'The goal is never to finish destroyed after each workout, but to stimulate muscle tissue in a way you can repeat and progress over time.',
       regularCycleTips: 'Resistance exercise bolsters bone mineral density, strengthens joint integrity, and improves posture.',
       pmosTips: 'Muscular contractions mobilize GLUT4 glucose transporters without requiring insulin, making strength training the most potent therapy for PMOS.',
-      appAction: 'Explore essential strength workouts in CycleSync (squats, hip hinges, rows) and record your repetitions.',
+      appAction: 'Explore essential strength workouts in Azela (squats, hip hinges, rows) and record your repetitions.',
       fullText: [
         'Muscle tissue is a cornerstone of female metabolic and hormonal health. Far beyond aesthetic vanity, skeletal muscle acts as your body primary glucose disposal organ.',
         'Resistance training builds and preserves lean tissue, enhances bone density, and empowers you to navigate everyday physical tasks with ease. You do not need to train like an elite bodybuilder.',
@@ -884,7 +884,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Fuerza + actividad diaria (caminar) + alimentación adecuada + descanso de calidad forman una estrategia mucho más sostenible que el cardio extenuante.',
       regularCycleTips: 'El cardio moderado (ciclismo, natación, elíptica) es excelente para el corazón, pero debe complementar la fuerza, no reemplazarla.',
       pmosTips: 'El exceso de HIIT y cardio intenso eleva crónicamente el cortisol, lo que en PMOS puede empeorar la retención de líquidos y los andrógenos suprarrenales.',
-      appAction: 'Sincroniza tus pasos diarios con tu reloj o podómetro en CycleSync y busca alcanzar una meta cómoda (ej. 7,000 a 9,000 pasos).',
+      appAction: 'Sincroniza tus pasos diarios con tu reloj o podómetro en Azela y busca alcanzar una meta cómoda (ej. 7,000 a 9,000 pasos).',
       fullText: [
         'Existe la creencia popular de que para perder grasa es obligatorio pasar una hora diaria corriendo en la cinta o asistiendo a clases extenuantes de spinning. La ciencia demuestra lo contrario.',
         'El ejercicio cardiovascular es una herramienta fantástica para la salud del corazón, los pulmones y la capacidad mitocondrial. Sin embargo, no necesitas convertir cada sesión en una prueba de resistencia extrema.',
@@ -898,7 +898,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Strength training + daily walking (NEAT) + nourishing whole foods + quality sleep is far more sustainable than exhausting cardio.',
       regularCycleTips: 'Moderate aerobic activity (cycling, swimming) supports cardiovascular endurance but should complement rather than replace resistance work.',
       pmosTips: 'Excessive daily HIIT spikes cortisol, which in PMOS can exacerbate abdominal fat retention and trigger intense sugar cravings.',
-      appAction: 'Track daily walking steps in CycleSync aiming for an attainable baseline (such as 7,000 to 9,000 daily steps).',
+      appAction: 'Track daily walking steps in Azela aiming for an attainable baseline (such as 7,000 to 9,000 daily steps).',
       fullText: [
         'A pervasive fitness myth claims that fat loss requires an hour of daily treadmill running or punishing spin classes. Exercise science proves otherwise.',
         'Cardiovascular exercise offers magnificent benefits for heart health and mitochondrial density. However, you do not need to convert every workout into an endurance marathon.',
@@ -920,7 +920,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Una alimentación que disfrutas y puedes mantener durante meses supera con creces una dieta "perfecta" que abandonas a los cinco días.',
       regularCycleTips: 'Construye tus platos alrededor de proteína, vegetales abundantes, grasas buenas y carbohidratos complejos según tu gasto energético.',
       pmosTips: 'No necesitas eliminar los carbohidratos por completo. Acompáñalos siempre de fibra y proteína para evitar picos abruptos de insulina.',
-      appAction: 'Explora el recetario de CycleSync para descubrir comidas saciantes y nutritivas sin complicaciones.',
+      appAction: 'Explora el recetario de Azela para descubrir comidas saciantes y nutritivas sin complicaciones.',
       fullText: [
         'La nutrición tiene un papel primordial cuando el objetivo es mejorar la composición corporal y la salud ovárica. Sin embargo, tener PMOS no significa que debas vivir comiendo pechuga a la plancha con lechuga ni eliminar los carbohidratos por completo.',
         'Las dietas extremadamente restrictivas generan ansiedad, aislamiento social y aumentan el riesgo de atracones compensatorios. Para que un cambio en la composición corporal funcione, la estrategia debe sostenerse en el tiempo.',
@@ -934,7 +934,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'A nourishing approach you enjoy and sustain for months overwhelmingly outperforms a "perfect" diet abandoned after five days.',
       regularCycleTips: 'Anchor plates with quality proteins, colorful vegetables, healthy lipids, and complex carbs scaled to energy demands.',
       pmosTips: 'You do not need to eliminate carbohydrates entirely. Pair them with fiber and protein to blunt rapid insulin spikes.',
-      appAction: 'Check the recipe catalog in CycleSync for delicious, blood-sugar friendly meal ideas.',
+      appAction: 'Check the recipe catalog in Azela for delicious, blood-sugar friendly meal ideas.',
       fullText: [
         'Nutrition plays an essential role in optimizing body composition and ovarian health. However, a PMOS diagnosis does not condemn you to bland lettuce or complete carb phobia.',
         'Severe dietary restrictions fuel food fixation, social stress, and compensatory binge cycles. Long-term metabolic transformation requires a nutritional plan you can comfortably live with.',
@@ -956,7 +956,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'En lugar de preguntarte "¿cuánto peso hoy?", pregúntate "¿qué tendencia está siguiendo mi progreso a lo largo de varias semanas?".',
       regularCycleTips: 'En fase lútea, la aldosterona y la progesterona promueven retención de líquidos fisiológica que desaparece al iniciar la menstruación.',
       pmosTips: 'El estrés, la falta de sueño y la inflamación post-entrenamiento generan retención de agua temporal en mujeres con PMOS.',
-      appAction: 'Usa el registro de peso semanal en CycleSync para ver la gráfica suavizada en lugar de pesarte todos los días con angustia.',
+      appAction: 'Usa el registro de peso semanal en Azela para ver la gráfica suavizada en lugar de pesarte todos los días con angustia.',
       fullText: [
         'El peso corporal jamás es una cifra estática. Es completamente normal despertarte pesando 1.5 kg más que la mañana anterior, incluso habiendo comido de forma impecable y entrenado con disciplina.',
         'Factores que alteran el peso diario: 1) Nivel de hidratación celular. 2) Volumen de comida en digestión en el tracto intestinal. 3) Ingesta reciente de sodio (la sal retiene agua temporalmente). 4) Reparación muscular (el músculo inflamado tras entrenar retiene agua para sanar). 5) Tránsito intestinal lento o estreñimiento. 6) Niveles de cortisol por estrés laboral o personal. 7) Horas y calidad de sueño. 8) Cambios hormonales del ciclo.',
@@ -969,7 +969,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Instead of asking "what do I weigh today?", ask "what overall trend is my progress tracing over several weeks?".',
       regularCycleTips: 'During the luteal phase, aldosterone and progesterone stimulate transient water retention that naturally resolves with menses.',
       pmosTips: 'Heightened stress, inadequate sleep, and post-workout inflammation induce temporary fluid retention in PMOS.',
-      appAction: 'Log weight on a weekly basis in CycleSync to focus on the smoothed trendline rather than daily noise.',
+      appAction: 'Log weight on a weekly basis in Azela to focus on the smoothed trendline rather than daily noise.',
       fullText: [
         'Body weight is dynamic, not static. It is biologically standard to weigh 2 or 3 pounds more than yesterday morning, even after eating nutritious food and working out.',
         'Primary drivers of daily fluctuations: 1) Cellular hydration balance. 2) Food volume in the digestive tract. 3) Dietary sodium intake (salt holds temporary water). 4) Muscular micro-repair (exercised muscles hold water to regenerate). 5) Bowel regularity. 6) Elevated cortisol from life stress. 7) Sleep deprivation. 8) Hormonal shifts.',
@@ -1030,7 +1030,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'El cuerpo humano no responde de manera matemática ni perfectamente lineal. La paciencia y la consistencia siempre ganan.',
       regularCycleTips: 'Si el peso se estanca varias semanas pero tus marcas de fuerza suben, estás recomponiendo tu cuerpo (ganando músculo y perdiendo grasa).',
       pmosTips: 'En PMOS, periodos de alto estrés o poco sueño disparan el cortisol y frenan la pérdida de peso en la báscula. Prioriza descansar antes de recortar más calorías.',
-      appAction: 'Revisa tu registro de Hábitos de las últimas dos semanas en CycleSync para verificar tu constancia real antes de cambiar tu plan.',
+      appAction: 'Revisa tu registro de Hábitos de las últimas dos semanas en Azela para verificar tu constancia real antes de cambiar tu plan.',
       fullText: [
         'Estar varias semanas con el mismo peso en la báscula es una experiencia habitual que con frecuencia genera frustración innecesaria. Un estancamiento numérico no significa que tu esfuerzo haya sido en vano.',
         'Antes de recortar drásticamente tu comida o añadir horas de cardio agotador, realiza una auditoría honesta de tus hábitos: ¿Estoy siguiendo mi alimentación de forma constante o hay desajustes en fines de semana? ¿Estoy durmiendo al menos 7 horas de calidad? ¿Ha aumentado mi nivel de estrés laboral? ¿Me estoy moviendo lo suficiente durante el día?',
@@ -1044,7 +1044,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Human physiology does not change in a rigid linear graph. Calm patience and sustained consistency always prevail.',
       regularCycleTips: 'If scale weight stalls while gym performance improves, you are actively experiencing body recomposition (gaining muscle while losing fat).',
       pmosTips: 'With PMOS, acute stress and poor sleep elevate cortisol, halting scale weight loss. Prioritize restorative recovery before slashing calories.',
-      appAction: 'Review your Habits tracker in CycleSync over the past two weeks to assess authentic adherence before adjusting your program.',
+      appAction: 'Review your Habits tracker in Azela over the past two weeks to assess authentic adherence before adjusting your program.',
       fullText: [
         'Plateauing at the same scale weight for a few weeks is a natural biological occurrence that often prompts unwarranted self-doubt. A stagnant scale does not equate to failure.',
         'Before impulsively slashing food intake or doubling cardio, conduct an objective habit audit: Am I truly consistent with nutrition across weekends? Am I sleeping 7-8 restorative hours? Has life stress spiked? Am I hitting daily step targets?',
@@ -1066,7 +1066,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'El objetivo de trabajar tu composición corporal no es perseguir un cuerpo imposible, sino desarrollar hábitos que te hagan sentir fuerte, capaz y en paz.',
       regularCycleTips: 'Celebra tu capacidad física: poder cargar tus compras, levantarte con vitalidad y disfrutar de tus entrenamientos son el verdadero logro.',
       pmosTips: 'En PMOS, regularizar tus periodos, reducir los antojos de azúcar y tener energía estable valen infinitamente más que un número en la báscula.',
-      appAction: 'Anota en tus notas del día en CycleSync una victoria no relacionada con la báscula que hayas experimentado hoy.',
+      appAction: 'Anota en tus notas del día en Azela una victoria no relacionada con la báscula que hayas experimentado hoy.',
       fullText: [
         'Una de las trampas más dolorosas de la cultura del fitness es hacerte creer que el único progreso válido es tener un cuerpo visualmente transformado.',
         'Sin embargo, las victorias que de verdad cambian tu vida a menudo son invisibles a simple vista: progresas cuando levantas más peso que hace un mes, cuando caminas sin fatigarte, cuando duermes toda la noche de corrido, cuando recuperas tu ciclo menstrual o cuando disfrutas de una cena con amigos sin sentir culpa ni remordimientos.',
@@ -1080,7 +1080,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'The goal of improving body composition is not chasing impossible ideals, but nurturing habits that make you feel strong, capable, and healthy.',
       regularCycleTips: 'Celebrate functional vitality: lifting daily loads effortlessly and waking refreshed are true hallmarks of physical fitness.',
       pmosTips: 'In PMOS, restoring menstrual frequency, eliminating sugar crashes, and stabilizing daily mood far outweigh any scale metric.',
-      appAction: 'Log a non-scale victory in your CycleSync daily notes to celebrate qualitative wellness milestones.',
+      appAction: 'Log a non-scale victory in your Azela daily notes to celebrate qualitative wellness milestones.',
       fullText: [
         'A harmful fitness myth suggests that the only legitimate measure of progress is visible aesthetic transformation in the mirror.',
         'Yet the most profound health breakthroughs are often invisible to the eye: you are progressing when you lift heavier weights with poise, when you wake refreshed, when your menstrual cycle returns, and when you share meals with loved ones free of guilt.',
@@ -1157,7 +1157,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Dietary fats are not the enemy: they provide the building blocks for sex hormones. Consuming at least 1.0 g of fat per kg preserves your menstrual cycle.',
       regularCycleTips: 'Incorporate unsaturated fats (olive oil, avocados, nuts, salmon) especially in the luteal phase to support progesterone synthesis.',
       pmosTips: 'In PMOS, healthy fats paired with lean protein slow gastric emptying and blunt postprandial glucose and insulin spikes.',
-      appAction: 'Check your Nutrition goals in CycleSync to confirm you meet daily protein and healthy fat floors.',
+      appAction: 'Check your Nutrition goals in Azela to confirm you meet daily protein and healthy fat floors.',
       fullText: [
         'In pursuit of rapid weight loss, women frequently turn to extreme caloric cuts or very low-fat diets. This remains one of the primary drivers of ovarian dysfunction and functional hypothalamic amenorrhea.',
         'The hormonal lipid floor: In active women, dietary fat intake should never fall below 1.0 gram per kilogram of body weight per day. Cholesterol and essential fatty acids constitute the indispensable biochemical substrates for estrogen and progesterone synthesis. Breaching this minimum triggers energy deficiency signals that suppress ovulation.',
@@ -1424,7 +1424,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Con el visto bueno de tu ginecóloga u obstetra, moverte durante el embarazo es seguro y beneficioso. Prioriza actividades de bajo impacto y una intensidad que te permita hablar.',
       regularCycleTips: 'Si entrenabas antes del embarazo, normalmente puedes continuar adaptando cargas e intensidad. Si no, empieza poco a poco con caminatas o natación.',
       pmosTips: 'Con PMOS hay más riesgo de diabetes gestacional. La actividad física regular durante el embarazo ayuda a controlar la glucosa; coordínala con tu equipo médico.',
-      appAction: 'Si activaste el modo embarazo en CycleSync, registra tus sesiones y cómo te sentiste para comentarlo en tus consultas prenatales.',
+      appAction: 'Si activaste el modo embarazo en Azela, registra tus sesiones y cómo te sentiste para comentarlo en tus consultas prenatales.',
       fullText: [
         'Actividades recomendadas: caminar, natación, ejercicios aeróbicos de bajo impacto y bicicleta estática. Los ejercicios que no cargan peso, especialmente en el agua, son útiles para aliviar el dolor de espalda que aparece conforme avanza el embarazo.',
         'Recomendaciones: Entrena con regularidad (al menos 3 veces por semana; las guías actuales sugieren llegar a unos 150 minutos semanales de actividad moderada). Evita el calor excesivo, las competencias, los deportes de contacto, los esfuerzos máximos y muchas contracciones isométricas prolongadas. Evita ejercicios con riesgo de golpe en el abdomen y, después del primer trimestre, los ejercicios boca arriba prolongados o boca abajo; cambia de posición con frecuencia porque el retorno venoso disminuye. Mantén una nutrición e hidratación adecuadas.',
@@ -1440,7 +1440,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'With your OB-GYN\'s approval, moving during pregnancy is safe and beneficial. Favor low-impact activities and an intensity at which you can still talk.',
       regularCycleTips: 'If you trained before pregnancy, you can usually continue while adapting loads and intensity. If not, start gradually with walking or swimming.',
       pmosTips: 'PMOS raises the risk of gestational diabetes. Regular physical activity during pregnancy helps manage glucose; coordinate it with your medical team.',
-      appAction: 'If you have pregnancy mode on in CycleSync, log your sessions and how you felt to discuss them at your prenatal visits.',
+      appAction: 'If you have pregnancy mode on in Azela, log your sessions and how you felt to discuss them at your prenatal visits.',
       fullText: [
         'Recommended activities: walking, swimming, low-impact aerobics, and stationary cycling. Non-weight-bearing exercise, especially in water, helps relieve the back pain that appears as pregnancy progresses.',
         'Recommendations: Train regularly (at least 3 times a week; current guidelines suggest building up to about 150 minutes of moderate activity weekly). Avoid excessive heat, competitions, contact sports, maximal efforts, and lots of prolonged isometric holds. Avoid exercises with a risk of abdominal impact and, after the first trimester, prolonged lying on your back or face-down positions; change position often since venous return decreases. Maintain good nutrition and hydration.',

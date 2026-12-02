@@ -14,6 +14,8 @@ export const PHOTO_VIEWS = {
   back: { es: 'De espalda', en: 'Back' }, detail: { es: 'Detalle', en: 'Close-up' },
 };
 export type PhotoArea = keyof typeof PHOTO_AREAS;
+/** Body (non-skin) areas. Skin areas live in the skincare view (`SKIN_PHOTO_AREAS`). */
+export const BODY_PHOTO_AREAS = ['abdomen', 'waist', 'hips', 'arms', 'thighs', 'body'] as const satisfies readonly PhotoArea[];
 export type PhotoView = keyof typeof PHOTO_VIEWS;
 export interface ProgressPhoto {
   id: string; user_id: string; date: string; area: PhotoArea; path: string; note: string | null; view?: PhotoView; upload_status?: 'pending' | 'ready';
@@ -26,5 +28,5 @@ export function ownedPhotoPath(path: string, userId: string): boolean {
 }
 export function photoFileName(photo: Pick<ProgressPhoto, 'date' | 'area' | 'view' | 'id'>): string {
   const safe = (value: string) => value.replace(/[^a-zA-Z0-9_-]/g, '');
-  return `CycleSync_${safe(photo.area)}_${safe(photo.view ?? 'unspecified')}_${safe(photo.date)}_${safe(photo.id)}.jpg`;
+  return `Azela_${safe(photo.area)}_${safe(photo.view ?? 'unspecified')}_${safe(photo.date)}_${safe(photo.id)}.jpg`;
 }

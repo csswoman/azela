@@ -11,7 +11,7 @@ export interface SaveResult {
 }
 
 /** Titles already in the catalog for a language, newest first. */
-export async function listCatalogTitles(db: SupabaseClient, language: RecipeLanguage, limit = 1000): Promise<string[]> {
+export async function listCatalogTitles(db: SupabaseClient, language: RecipeLanguage, limit = 5000): Promise<string[]> {
   const { data, error } = await db
     .from('recipes')
     .select('title')

@@ -11,6 +11,20 @@ const TOPIC_QUERIES = {
     'menstrual-health': 'menstrual cycle OR period health OR hormonal health'
 };
 
+function mapArticles(raw: unknown): Article[] {
+    if (!Array.isArray(raw)) return [];
+    return raw.map((article: any, index: number) => ({
+        id: `${article?.publishedAt ?? ''}-${index}`,
+        title: article?.title ?? '',
+        description: article?.description || (typeof article?.content === 'string' ? article.content.substring(0, 150) + '...' : ''),
+        url: article?.url ?? '',
+        imageUrl: article?.urlToImage || '/exercise-fallback.png',
+        source: article?.source?.name ?? '',
+        publishedAt: article?.publishedAt ?? '',
+        author: article?.author ?? null,
+    }));
+}
+
 /**
  * Fetch health and wellness articles from NewsAPI
  */
@@ -39,16 +53,11 @@ export const fetchHealthArticles = async (
             throw new Error(data.message || 'NewsAPI request failed');
         }
 
-        return data.articles.map((article: any, index: number) => ({
-            id: `${article.publishedAt}-${index}`,
-            title: article.title,
-            description: article.description || article.content?.substring(0, 150) + '...',
-            url: article.url,
-            imageUrl: article.urlToImage || '/exercise-fallback.png',
-            source: article.source.name,
-            publishedAt: article.publishedAt,
-            author: article.author
-        }));
+        if (!Array.isArray(data.articles)) {
+            throw new Error('Invalid articles payload');
+        }
+
+        return mapArticles(data.articles);
     } catch (error) {
         console.error('Error fetching articles:', error);
         // Return fallback articles if API fails
@@ -78,16 +87,7 @@ export const searchArticles = async (
             throw new Error(data.message || 'NewsAPI request failed');
         }
 
-        return data.articles.map((article: any, index: number) => ({
-            id: `${article.publishedAt}-${index}`,
-            title: article.title,
-            description: article.description || article.content?.substring(0, 150) + '...',
-            url: article.url,
-            imageUrl: article.urlToImage || '/exercise-fallback.png',
-            source: article.source.name,
-            publishedAt: article.publishedAt,
-            author: article.author
-        }));
+        return mapArticles(data.articles);
     } catch (error) {
         console.error('Error searching articles:', error);
         return [];
@@ -150,9 +150,9 @@ const getFallbackArticles = (language: 'en' | 'es'): Article[] => {
             description: content.summary,
             url: `/articles?id=${a.id}`,
             imageUrl: a.imageUrl,
-            source: 'CycleSync Health Library',
+            source: 'Azela Health Library',
             publishedAt: new Date().toISOString(),
-            author: 'Dra. CycleSync & Medical Team'
+            author: 'Dra. Azela & Medical Team'
         };
     });
 };

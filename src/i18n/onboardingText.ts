@@ -84,7 +84,7 @@ const en: OnboardingText = {
     chooseOne: 'Choose one',
     chooseAny: 'Choose all that apply',
     questions: {
-      goal: { title: 'What do you want most from CycleSync?', hint: 'This sets your main profile.' },
+      goal: { title: 'What do you want most from Azela?', hint: 'This sets your main profile.' },
       diagnosis: { title: 'Have you been diagnosed with PCOS/PMOS?', hint: 'This decides which tools you see. You can change it anytime in Settings.' },
       regularity: { title: 'How would you describe your periods?', hint: 'An honest guess is fine. Your logged history will refine it.' },
       noPeriodReason: { title: 'Do you know why your period rarely comes?', hint: 'Many things can pause it. This keeps the app from assuming the wrong cause.' },
@@ -131,7 +131,7 @@ const en: OnboardingText = {
     notes: {
       hormonalContraception: 'With hormonal contraception there is usually no natural ovulation, so ovulation estimates will not apply to you.',
       irregular: 'With irregular cycles, estimates have a wider margin. The more history you add, the better they get.',
-      suspect: 'CycleSync does not diagnose, but it will show you the PMOS tools and questions to take to your doctor.',
+      suspect: 'Azela does not diagnose, but it will show you the PMOS tools and questions to take to your doctor.',
       noPeriodUnknown: 'Going 3 months or more without a period (when not pregnant or breastfeeding) is worth checking with a doctor.',
     },
   },
@@ -206,7 +206,7 @@ const es: OnboardingText = {
     chooseOne: 'Elige una opción',
     chooseAny: 'Elige todas las que apliquen',
     questions: {
-      goal: { title: '¿Qué quieres lograr con CycleSync?', hint: 'Esto define tu perfil principal.' },
+      goal: { title: '¿Qué quieres lograr con Azela?', hint: 'Esto define tu perfil principal.' },
       diagnosis: { title: '¿Te han diagnosticado SOP/PMOS?', hint: 'Esto decide qué herramientas ves. Puedes cambiarlo cuando quieras en Ajustes.' },
       regularity: { title: '¿Cómo describirías tus reglas?', hint: 'Una idea aproximada basta. Tu historial registrado la irá afinando.' },
       noPeriodReason: { title: '¿Sabes por qué casi no te llega?', hint: 'Muchas cosas pueden pausarla. Así la app no supone una causa equivocada.' },
@@ -253,7 +253,7 @@ const es: OnboardingText = {
     notes: {
       hormonalContraception: 'Con anticoncepción hormonal normalmente no hay ovulación natural, así que las estimaciones de ovulación no aplican en tu caso.',
       irregular: 'Con ciclos irregulares las estimaciones tienen un margen mayor. Mientras más historial agregues, mejores serán.',
-      suspect: 'CycleSync no diagnostica, pero te mostrará las herramientas de PMOS y preguntas para llevar a tu consulta.',
+      suspect: 'Azela no diagnostica, pero te mostrará las herramientas de PMOS y preguntas para llevar a tu consulta.',
       noPeriodUnknown: 'Pasar 3 meses o más sin regla (sin embarazo ni lactancia) es algo que vale la pena revisar con tu médica.',
     },
   },

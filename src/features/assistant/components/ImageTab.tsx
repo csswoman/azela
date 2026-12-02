@@ -43,7 +43,7 @@ export const ImageTab: React.FC<ImageTabProps> = ({
           <label className="cursor-pointer block">
             <div className="py-6 flex flex-col items-center">
               <div className="size-12 rounded-2xl bg-secondary/80 border border-border/70 flex items-center justify-center text-primary mb-2 shadow-2xs">
-                <Icon name="add_a_photo" size={24} weight="duotone" />
+                <Icon name="add_a_photo" size={24} weight="regular" />
               </div>
               <p className="text-xs font-semibold text-foreground">Seleccionar imagen</p>
               <p className="text-[11px] text-muted-foreground mt-0.5">Comida, suplementos o etiquetas</p>
@@ -79,7 +79,7 @@ export const ImageTab: React.FC<ImageTabProps> = ({
       {imageResult && (
         <div className="bg-secondary/50 rounded-2xl p-3.5 border border-border/70 animate-in fade-in slide-in-from-bottom-2 shadow-2xs">
           <h4 className="text-primary text-xs font-bold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-            <Icon name="sparkle" size={15} weight="duotone" />
+            <Icon name="sparkle" size={15} weight="regular" />
             Resultado del Análisis
           </h4>
           <p className="text-xs sm:text-sm text-foreground leading-relaxed whitespace-pre-wrap">

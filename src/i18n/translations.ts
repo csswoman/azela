@@ -14,6 +14,7 @@ export interface Translations {
     weeklyPlanner: string;
 
     habits: string;
+    skincare: string;
     medications: string;
 
     // Theme
@@ -259,6 +260,7 @@ export const translations: Record<Language, Translations> = {
         mealIdeas: 'Meal Ideas',
         weeklyPlanner: 'Weekly Plan',
         habits: 'Habits',
+        skincare: 'Skin care',
         medications: 'Medications',
 
         // Theme
@@ -281,7 +283,7 @@ export const translations: Record<Language, Translations> = {
         video: 'Video',
         typeMessage: 'Type your message...',
         send: 'Send',
-        assistantTitle: 'CycleSync AI',
+        assistantTitle: 'Azela AI',
         assistantSubtitle: 'Cycle & wellness companion',
         assistantOnline: 'Online',
         suggestMeals: 'Phase-friendly foods?',
@@ -300,7 +302,7 @@ export const translations: Record<Language, Translations> = {
 
         // Login
         welcomeBack: 'Welcome Back',
-        loginDescription: 'Log in to your CycleSync account to access your personalized cycle training.',
+        loginDescription: 'Log in to your Azela account to access your personalized cycle training.',
         emailLabel: 'Email',
         passwordLabel: 'Password',
         forgotPassword: 'Forgot Password?',
@@ -325,7 +327,7 @@ export const translations: Record<Language, Translations> = {
         dataSecurityInfo: 'Your data is encrypted and stored locally.',
         help: 'Help',
         createAccount: 'Create Account',
-        registerDescription: 'Join CycleSync to start your personalized journey today.',
+        registerDescription: 'Join Azela to start your personalized journey today.',
         fullNameLabel: 'Full name',
         confirmPasswordLabel: 'Confirm Password',
         registerButton: 'Create Account',
@@ -430,7 +432,7 @@ export const translations: Record<Language, Translations> = {
 
         healthWebhookSection: 'Samsung & Health Connect',
         healthWebhookDescription:
-            'Paste the webhook URL in the HC Webhook app on Android. Data from Samsung Health / Galaxy Watch (via Health Connect) syncs to CycleSync every 15+ minutes.',
+            'Paste the webhook URL in the HC Webhook app on Android. Data from Samsung Health / Galaxy Watch (via Health Connect) syncs to Azela every 15+ minutes.',
         healthWebhookLoading: 'Loading…',
         healthWebhookGenerate: 'Generate webhook URL',
         healthWebhookRotate: 'Regenerate URL (old link stops working)',
@@ -445,7 +447,7 @@ export const translations: Record<Language, Translations> = {
         healthWebhookStep4: 'Tap Sync Now in HC Webhook or wait for the interval.',
         wearableSectionTitle: 'Wearable',
         wearableHealthConnectHint:
-            'Galaxy Watch data reaches CycleSync through Health Connect and the HC Webhook app.',
+            'Galaxy Watch data reaches Azela through Health Connect and the HC Webhook app.',
         distanceLabel: 'Distance',
         weightLabel: 'Weight',
         bodyTodayTitle: 'Your body today',
@@ -483,7 +485,7 @@ export const translations: Record<Language, Translations> = {
         forRegularCycle: 'Regular Cycle',
         forPmos: 'With PMOS / PCOS',
         keyTakeaway: 'Key Takeaway',
-        actionInApp: 'In CycleSync App',
+        actionInApp: 'In Azela App',
         readArticle: 'Read article',
         closeArticle: 'Close',
         readTime: 'min read',
@@ -499,10 +501,11 @@ export const translations: Record<Language, Translations> = {
         personalizeExperience: 'Personalizar experiencia',
         setupProfile: 'Configurar perfil',
         pmosToolkit: 'Kit de PMOS',
-        routines: 'Entrenamientos',
+        routines: 'Rutinas',
         mealIdeas: 'Ideas de comidas',
         weeklyPlanner: 'Plan semanal',
         habits: 'Hábitos',
+        skincare: 'Piel',
         medications: 'Medicamentos',
 
         // Theme
@@ -525,7 +528,7 @@ export const translations: Record<Language, Translations> = {
         video: 'Video',
         typeMessage: 'Escribe tu mensaje...',
         send: 'Enviar',
-        assistantTitle: 'CycleSync AI',
+        assistantTitle: 'Azela AI',
         assistantSubtitle: 'Tu compañera de ciclo y bienestar',
         assistantOnline: 'En línea',
         suggestMeals: '¿Qué comer según mi fase?',
@@ -544,7 +547,7 @@ export const translations: Record<Language, Translations> = {
 
         // Login
         welcomeBack: 'Bienvenida de nuevo',
-        loginDescription: 'Inicia sesión en tu cuenta de CycleSync para acceder a tu entrenamiento personalizado del ciclo.',
+        loginDescription: 'Inicia sesión en tu cuenta de Azela para acceder a tu entrenamiento personalizado del ciclo.',
         emailLabel: 'Correo electrónico',
         passwordLabel: 'Contraseña',
         forgotPassword: '¿Olvidaste tu contraseña?',
@@ -569,7 +572,7 @@ export const translations: Record<Language, Translations> = {
         dataSecurityInfo: 'Tus datos están encriptados y se almacenan localmente.',
         help: 'Ayuda',
         createAccount: 'Crear cuenta',
-        registerDescription: 'Únete a CycleSync para comenzar tu viaje personalizado hoy mismo.',
+        registerDescription: 'Únete a Azela para comenzar tu viaje personalizado hoy mismo.',
         fullNameLabel: 'Nombre completo',
         confirmPasswordLabel: 'Confirmar Contraseña',
         registerButton: 'Crear cuenta',
@@ -674,7 +677,7 @@ export const translations: Record<Language, Translations> = {
 
         healthWebhookSection: 'Samsung y Health Connect',
         healthWebhookDescription:
-            'Pega la URL del webhook en la app HC Webhook en Android. Los datos de Samsung Health / Galaxy Watch (vía Health Connect) se sincronizan con CycleSync cada 15+ minutos.',
+            'Pega la URL del webhook en la app HC Webhook en Android. Los datos de Samsung Health / Galaxy Watch (vía Health Connect) se sincronizan con Azela cada 15+ minutos.',
         healthWebhookLoading: 'Cargando…',
         healthWebhookGenerate: 'Generar URL del webhook',
         healthWebhookRotate: 'Regenerar URL (el enlace anterior deja de funcionar)',
@@ -689,7 +692,7 @@ export const translations: Record<Language, Translations> = {
         healthWebhookStep4: 'Pulsa Sincronizar ahora en HC Webhook o espera el intervalo.',
         wearableSectionTitle: 'Wearable',
         wearableHealthConnectHint:
-            'Los datos del Galaxy Watch llegan a CycleSync mediante Health Connect y la app HC Webhook.',
+            'Los datos del Galaxy Watch llegan a Azela mediante Health Connect y la app HC Webhook.',
         distanceLabel: 'Distancia',
         weightLabel: 'Peso',
         bodyTodayTitle: 'Tu cuerpo hoy',
@@ -727,7 +730,7 @@ export const translations: Record<Language, Translations> = {
         forRegularCycle: 'En ciclo regular',
         forPmos: 'Con PMOS / SOP',
         keyTakeaway: 'Idea clave',
-        actionInApp: 'En la app CycleSync',
+        actionInApp: 'En la app Azela',
         readArticle: 'Leer artículo',
         closeArticle: 'Cerrar',
         readTime: 'min de lectura',

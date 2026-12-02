@@ -8,7 +8,7 @@
     "prebuild": "npm run recipes:preview",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "tsc --noEmit",
     "test": "vitest run",
     "recipes:import": "tsx scripts/import-recipes.ts",
     "recipes:preview": "tsx scripts/build-recipe-preview.ts",
@@ -44,7 +44,6 @@
     "zustand": "^5.0.12"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "^0.7.16",
     "@serwist/turbopack": "^9.5.7",
     "@types/node": "^22.14.0",
     "esbuild": "^0.27.4",

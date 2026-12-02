@@ -1,11 +1,11 @@
 {
-  "name": "CycleSync - Salud Integral",
-  "short_name": "CycleSync",
+  "name": "Azela - Salud Integral",
+  "short_name": "Azela",
   "description": "Sincroniza tu ciclo, tu nutrición y tu bienestar. Salud integral con soporte para PMOS.",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#fbf3ea",
-  "theme_color": "#fbf3ea",
+  "background_color": "#faf5ed",
+  "theme_color": "#faf5ed",
   "orientation": "portrait-primary",
   "categories": ["health", "lifestyle", "medical"],
   "icons": [

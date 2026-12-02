@@ -1,0 +1,54 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextResponse } from 'next/server';
+const h = vi.hoisted(() => ({ auth: { user: { id: 'u1' } } as any, gen: vi.fn(), save: vi.fn() }));
+vi.mock('@/lib/api/requireUser', () => ({
+  requireAiUser: async () => h.auth,
+  missingKey: () => NextResponse.json({ error: 'missing' }, { status: 500 }),
+}));
+vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({}) }));
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({}) }));
+vi.mock('@/lib/ai/gemini.server', () => ({ generateJson: h.gen }));
+vi.mock('@/lib/recipes/catalog.server', () => ({ saveCatalogRecipes: h.save }));
+import { POST } from './route';
+const post = (body: unknown) => POST(new Request('http://x/api/planner/generate', { method: 'POST', body: JSON.stringify(body) }));
+beforeEach(() => {
+  h.auth = { user: { id: 'u1' } };
+  h.gen.mockReset().mockResolvedValue('not json');
+  h.save.mockReset();
+  process.env.GEMINI_API_KEY = 'k';
+});
+describe('POST /api/planner/generate', () => {
+  it('returns the guard response before calling the AI', async () => {
+    h.auth = { response: NextResponse.json({ error: 'x' }, { status: 401 }) };
+    expect((await post({ includeWorkouts: false })).status).toBe(401);
+    expect(h.gen).not.toHaveBeenCalled();
+  });
+  it('rejects a request with nothing to generate', async () => {
+    expect((await post({ includeMeals: false, includeWorkouts: false })).status).toBe(400);
+    expect(h.gen).not.toHaveBeenCalled();
+  });
+  it('returns 502 and saves nothing when the AI output is invalid', async () => {
+    expect((await post({ includeWorkouts: false })).status).toBe(502);
+    expect(h.save).not.toHaveBeenCalled();
+  });
+  it('does not expose provider errors', async () => {
+    h.gen.mockRejectedValue(new Error('secret detail'));
+    const res = await post({ includeWorkouts: false });
+    expect(res.status).toBe(502);
+    expect(JSON.stringify(await res.json())).not.toContain('secret');
+  });
+  it('returns the plan without the recipe bodies and saves them to the catalog', async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 's';
+    h.save.mockResolvedValue({ saved: ['r1'] });
+    h.gen.mockResolvedValue(JSON.stringify({
+      meals: [{ day: 0, slot: 'lunch', title: 'Omelette', ingredients: ['egg'], steps: ['Cook'] }],
+    }));
+    const res = await post({ includeWorkouts: false });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.savedRecipes).toBe(1);
+    expect(body.meals).toHaveLength(1);
+    expect(body.meals[0]).not.toHaveProperty('recipe');
+    expect(h.save).toHaveBeenCalledTimes(1);
+  });
+});

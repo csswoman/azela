@@ -27,7 +27,7 @@ export const VideoTab: React.FC<VideoTabProps> = ({
         {selectedVideo ? (
           <div className="relative inline-block max-w-full">
             <div className="bg-secondary/60 rounded-xl p-6 flex items-center justify-center gap-2 border border-border">
-              <Icon name="videocam" size={28} weight="duotone" className="text-primary" />
+              <Icon name="videocam" size={28} weight="regular" className="text-primary" />
               <p className="text-xs font-semibold text-foreground">Video cargado y listo</p>
             </div>
             <button
@@ -42,7 +42,7 @@ export const VideoTab: React.FC<VideoTabProps> = ({
           <label className="cursor-pointer block">
             <div className="py-6 flex flex-col items-center">
               <div className="size-12 rounded-2xl bg-secondary/80 border border-border/70 flex items-center justify-center text-primary mb-2 shadow-2xs">
-                <Icon name="upload_file" size={24} weight="duotone" />
+                <Icon name="upload_file" size={24} weight="regular" />
               </div>
               <p className="text-xs font-semibold text-foreground">Seleccionar video</p>
               <p className="text-[11px] text-muted-foreground mt-0.5">Clips cortos de ejercicio o postura (&lt;10MB)</p>
@@ -78,7 +78,7 @@ export const VideoTab: React.FC<VideoTabProps> = ({
       {videoResult && (
         <div className="bg-secondary/50 rounded-2xl p-3.5 border border-border/70 animate-in fade-in slide-in-from-bottom-2 shadow-2xs">
           <h4 className="text-primary text-xs font-bold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-            <Icon name="sparkle" size={15} weight="duotone" />
+            <Icon name="sparkle" size={15} weight="regular" />
             Perspectivas de IA
           </h4>
           <p className="text-xs sm:text-sm text-foreground leading-relaxed whitespace-pre-wrap">

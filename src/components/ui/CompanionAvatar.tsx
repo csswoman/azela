@@ -10,7 +10,7 @@ interface CompanionAvatarProps {
 
 /**
  * Luna / Capi Companion Avatar
- * An organic, warm and mindful botanical mascot for CycleSync.
+ * An organic, warm and mindful botanical mascot for Azela.
  * Grounded in the app's palette (blossom, leaf, warm terracotta).
  */
 export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
@@ -21,7 +21,7 @@ export const CompanionAvatar: React.FC<CompanionAvatarProps> = ({
   return (
     <div
       role="img"
-      aria-label="CycleSync Companion"
+      aria-label="Azela Companion"
       className={`relative inline-flex items-center justify-center shrink-0 ${className}`}
       style={{ width: size, height: size }}
     >

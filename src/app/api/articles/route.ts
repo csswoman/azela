@@ -25,7 +25,18 @@ export async function GET(request: Request) {
     apiKey,
   });
 
-  const response = await fetch(`https://newsapi.org/v2/everything?${params}`);
-  const data = await response.json().catch(() => ({}));
-  return NextResponse.json(data, { status: response.status });
+  try {
+    const response = await fetch(`https://newsapi.org/v2/everything?${params}`, {
+      signal: AbortSignal.timeout(8000),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      console.error('NewsAPI error:', response.status, data);
+      return NextResponse.json({ status: 'error', message: 'Failed to contact news service' }, { status: 502 });
+    }
+    return NextResponse.json(data);
+  } catch (err) {
+    console.error('Error querying NewsAPI:', err);
+    return NextResponse.json({ status: 'error', message: 'Failed to contact news service' }, { status: 502 });
+  }
 }

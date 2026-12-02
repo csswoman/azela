@@ -13,8 +13,19 @@ export async function POST(request: Request) {
   if (!process.env.GEMINI_API_KEY) return missingKey('GEMINI_API_KEY');
 
   const body = await request.json().catch(() => null);
-  const message = typeof body?.message === 'string' ? body.message.trim() : '';
-  const history: ChatHistory = Array.isArray(body?.history) ? body.history : [];
+  const message = typeof body?.message === 'string' ? body.message.trim().slice(0, 4000) : '';
+  const history: ChatHistory = (Array.isArray(body?.history) ? body.history : [])
+    .filter((h: any): h is { role: 'user' | 'model'; parts: { text: string }[] } =>
+      (h?.role === 'user' || h?.role === 'model') && Array.isArray(h?.parts)
+    )
+    .map((h) => ({
+      role: h.role,
+      parts: h.parts
+        .filter((p): p is { text: string } => typeof p?.text === 'string' && p.text.length > 0)
+        .map((p) => ({ text: p.text.slice(0, 4000) })),
+    }))
+    .filter((h) => h.parts.length > 0)
+    .slice(-40);
   const language = body?.language === 'es' ? 'es' : 'en';
 
   if (!message) {

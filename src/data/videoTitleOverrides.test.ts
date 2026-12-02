@@ -17,6 +17,6 @@ describe('video titles', () => {
     }
   });
   it('keeps other titles as they are', () => {
-    expect(displayVideoTitle('Yoga suave de 20 minutos')).toBe('Yoga suave de 20 minutos');
+    expect(displayVideoTitle('Yoga suave')).toBe('Yoga suave');
   });
 });

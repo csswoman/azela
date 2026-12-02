@@ -113,6 +113,12 @@ import {
   PersonSimpleWalk,
   Steps,
   SidebarSimple,
+  HandSoap,
+  HandPalm,
+  PersonSimple,
+  DropHalfBottom,
+  SquareSplitHorizontal,
+  UserCircle,
 } from '@phosphor-icons/react';
 
 export type { IconWeight };
@@ -274,12 +280,23 @@ const ICON_MAP: Record<string, IconComponent> = {
   progress_activity: Spinner,
   description: FileText,
   menu_book: BookOpen,
+  // Skincare
+  skincare: Drop,
+  hand_soap: HandSoap,
+  hand_palm: HandPalm,
+  person_simple: PersonSimple,
+  drop_half: DropHalfBottom,
+  compare: SquareSplitHorizontal,
+  face: Smiley,
+  neck: UserCircle,
+  wb_sunny: Sun,
+  nightlight: Moon,
 };
 
 export interface IconProps extends Omit<PhosphorBaseProps, 'weight'> {
   /** Icon name (either material-symbol name like 'edit_calendar' or phosphor name like 'CalendarHeart'). */
   name: string;
-  /** Phosphor weight. Defaults to 'duotone' unless specified or className has 'fill-1' -> 'fill'. */
+  /** Phosphor weight. Defaults to 'regular' unless specified or className has 'fill-1' -> 'fill'. */
   weight?: IconWeight;
   className?: string;
   size?: number | string;
@@ -300,7 +317,7 @@ export const Icon: React.FC<IconProps> = ({
 
   // Resolve weight: if fill-1 is present in className and no weight passed, use 'fill'
   const resolvedWeight: IconWeight =
-    weight ?? (className.includes('fill-1') ? 'fill' : 'duotone');
+    weight ?? (className.includes('fill-1') ? 'fill' : 'regular');
 
   // Strip material-symbols-outlined / fill-1 classes that are no longer needed
   const cleanClassName = className

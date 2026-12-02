@@ -1,4 +1,5 @@
 /** Pure scheduling helpers for medications (no React, no Supabase). */
+import { parseLocalDate, toISODate as toLocalISO } from '@/lib/cycle/cycleEngine';
 
 export type InstructionKey =
   | 'fasting'
@@ -53,16 +54,7 @@ export interface DoseLog {
   taken_at?: string | null;
 }
 
-/** Parses 'YYYY-MM-DD' as a local date (avoids the UTC shift of `new Date(str)`). */
-export function parseLocalDate(iso: string): Date {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
-export function toLocalISO(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+export { parseLocalDate, toLocalISO };
 
 /** First day the medication is expected to be taken. */
 export function medicationStart(med: SchedulableMedication): string | null {

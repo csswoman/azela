@@ -4,8 +4,8 @@ import { Flower } from '@/components/ui/Flower';
 import { Icon } from '@/components/ui/Icon';
 
 export const metadata: Metadata = {
-  title: 'Términos del Servicio | CycleSync',
-  description: 'Condiciones de uso, responsabilidades y derechos en CycleSync.',
+  title: 'Términos del Servicio | Azela',
+  description: 'Condiciones de uso, responsabilidades y derechos en Azela.',
 };
 
 interface TermSection {
@@ -32,7 +32,7 @@ export default function TermsPage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-8">
           <Link href="/" className="group flex items-center gap-2.5 text-foreground no-underline">
             <Flower petal="var(--blossom-soft)" center="var(--sun)" outline="var(--blossom)" rotate={15} className="size-8 transition-transform group-hover:rotate-45" />
-            <span className="text-base font-semibold tracking-tight">CycleSync</span>
+            <span className="text-base font-semibold tracking-tight">Azela</span>
           </Link>
 
           <Link
@@ -56,12 +56,12 @@ export default function TermsPage() {
             Términos del Servicio
           </h1>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Reglas claras y transparentes para el uso de CycleSync. Nuestro compromiso es acompañar tu bienestar con honestidad técnica y sin promesas médicas irreales.
+            Reglas claras y transparentes para el uso de Azela. Nuestro compromiso es acompañar tu bienestar con honestidad técnica y sin promesas médicas irreales.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
             <span><strong>Última revisión:</strong> Noviembre de 2026</span>
             <span aria-hidden="true" className="text-border">•</span>
-            <span><strong>Aplicación:</strong> CycleSync Web &amp; PWA</span>
+            <span><strong>Aplicación:</strong> Azela Web &amp; PWA</span>
             <span aria-hidden="true" className="text-border">•</span>
             <span><strong>Uso:</strong> Personal y bienestar</span>
           </div>
@@ -75,7 +75,7 @@ export default function TermsPage() {
             </div>
             <h2 className="mb-1.5 mt-3.5 text-base font-semibold text-foreground">Acompañamiento, no diagnóstico</h2>
             <p className="m-0 text-xs sm:text-sm leading-relaxed text-muted-foreground">
-              CycleSync organiza tus datos y ofrece sugerencias. No reemplaza a tu profesional de salud.
+              Azela organiza tus datos y ofrece sugerencias. No reemplaza a tu profesional de salud.
             </p>
           </div>
 
@@ -136,7 +136,7 @@ export default function TermsPage() {
                 1. Aceptación de los Términos
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Al crear una cuenta, iniciar sesión o utilizar las herramientas web de CycleSync, aceptas cumplir íntegramente
+                Al crear una cuenta, iniciar sesión o utilizar las herramientas web de Azela, aceptas cumplir íntegramente
                 estos Términos del Servicio y nuestra Política de Privacidad. Si no estás de acuerdo con alguna disposición,
                 debes suspender el uso de la plataforma.
               </p>
@@ -154,7 +154,7 @@ export default function TermsPage() {
               </h2>
               <div className="space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
                 <p className="m-0">
-                  CycleSync es una aplicación de bienestar diseñada para facilitar el registro de ciclo menstrual, síntomas asociados a PMOS,
+                  Azela es una aplicación de bienestar diseñada para facilitar el registro de ciclo menstrual, síntomas asociados a PMOS,
                   hábitos de nutrición glucémica, rutinas de entrenamiento físico y preparación de resúmenes para consultas médicas.
                 </p>
                 <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
@@ -180,7 +180,7 @@ export default function TermsPage() {
               <div className="space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
                 <div className="rounded-2xl border border-border/80 bg-surface/60 p-5 sm:p-6">
                   <p className="m-0 font-medium text-foreground">
-                    Importante: CycleSync no es un dispositivo médico ni un centro de diagnóstico. La plataforma tiene fines
+                    Importante: Azela no es un dispositivo médico ni un centro de diagnóstico. La plataforma tiene fines
                     estrictamente informativos, de registro de estilo de vida y de apoyo organizativo personal.
                   </p>
                 </div>
@@ -204,7 +204,7 @@ export default function TermsPage() {
               </h2>
               <div className="space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
                 <p className="m-0">
-                  CycleSync ofrece conexiones opcionales con servicios externos (como Health Connect en Android o la API de Google Gemini para análisis con IA).
+                  Azela ofrece conexiones opcionales con servicios externos (como Health Connect en Android o la API de Google Gemini para análisis con IA).
                   Estas funciones operan bajo solicitud voluntaria de la usuaria y están sujetas a la disponibilidad y términos de dichos proveedores.
                 </p>
                 <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
@@ -228,11 +228,11 @@ export default function TermsPage() {
               </h2>
               <div className="space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
                 <p className="m-0">
-                  Tú eres la propietaria exclusiva de todos los registros, notas, fotografías y mediciones que ingreses en CycleSync.
+                  Tú eres la propietaria exclusiva de todos los registros, notas, fotografías y mediciones que ingreses en Azela.
                   No reclamamos titularidad alguna sobre tu información personal.
                 </p>
                 <p className="m-0">
-                  El diseño visual, ilustraciones botánicas, código fuente y marca CycleSync son propiedad protegida del proyecto.
+                  El diseño visual, ilustraciones botánicas, código fuente y marca Azela son propiedad protegida del proyecto.
                   Se concede una licencia limitada, personal y no transferible para el uso de la aplicación conforme a estos términos.
                 </p>
               </div>
@@ -278,7 +278,7 @@ export default function TermsPage() {
 
       {/* Footer */}
       <footer className="mt-12 border-t border-border/60 bg-surface/30 py-6 text-center text-xs text-muted-foreground sm:text-sm">
-        <p className="m-0">CycleSync · Salud integral y sincronía para PMOS y tu ciclo</p>
+        <p className="m-0">Azela · Salud integral y sincronía para PMOS y tu ciclo</p>
       </footer>
     </div>
   );

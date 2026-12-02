@@ -1,13 +1,32 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { signOutAndClearDevice } from '@/lib/signOut';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { useTheme } from '@/lib/theme';
 import { useAppStore } from '@/stores/appStore';
 import { isGuestRoute } from '@/lib/guestAccess';
-import { usePmosToolsVisible, useProfileLoaded } from '@/hooks/useOnboardingAnswers';
+import { useOnboardingAnswers, usePmosToolsVisible, useProfileLoaded } from '@/hooks/useOnboardingAnswers';
 import { Icon } from '@/components/ui/Icon';
 import { Flower } from '@/components/ui/Flower';
+
+const GOAL_SHORT_LABEL = {
+  es: { performance: 'Rendimiento', pmos: 'PMOS', fertility: 'Fertilidad', wellness: 'Bienestar' },
+  en: { performance: 'Performance', pmos: 'PMOS', fertility: 'Fertility', wellness: 'Wellness' },
+} as const;
+
+function getInitials(name?: string | null, email?: string | null, fallback = 'U'): string {
+  const source = name?.trim();
+  if (source) {
+    const parts = source.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return source.slice(0, 2).toUpperCase();
+  }
+  const mail = email?.trim();
+  if (mail) return mail.slice(0, 2).toUpperCase();
+  return fallback;
+}
 
 interface SidebarProps {
   onClose?: () => void;
@@ -49,16 +68,16 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, locked, onClose, c
           isActive ? '' : 'text-muted-foreground hover:text-foreground'
         } ${locked ? 'opacity-60' : ''}`}
         aria-current={isActive ? 'page' : undefined}
-        aria-disabled={locked || undefined}
+        aria-haspopup={locked ? 'dialog' : undefined}
       >
         <Icon
           name={icon}
           size={20}
-          weight={isActive ? 'duotone' : 'regular'}
-          className={isActive ? 'text-blossom' : 'text-muted-foreground group-hover:text-leaf transition-colors'}
+          weight={isActive ? 'bold' : 'regular'}
+          className={isActive ? 'text-primary-foreground' : 'text-muted-foreground group-hover:text-foreground transition-colors'}
         />
         {locked && (
-          <span className="absolute top-1 right-1 size-3.5 rounded-full bg-card border border-border/80 flex items-center justify-center shadow-xs">
+          <span className="absolute top-1 right-1 size-3.5 rounded-full bg-card border border-border flex items-center justify-center">
             <Icon name="lock" size={9} className="text-muted-foreground" />
           </span>
         )}
@@ -79,27 +98,63 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, locked, onClose, c
       <Icon
         name={icon}
         size={20}
-        weight={isActive ? 'duotone' : 'regular'}
-        className={isActive ? 'text-blossom' : 'text-muted-foreground group-hover:text-leaf transition-colors'}
+        weight={isActive ? 'bold' : 'regular'}
+        className={isActive ? 'text-primary-foreground' : 'text-muted-foreground group-hover:text-foreground transition-colors'}
       />
       <span className={`text-sm flex-1 ${isActive ? 'font-bold' : 'font-medium'}`}>{label}</span>
       {locked && <Icon name="lock" size={16} className="text-muted-foreground" />}
-      {isActive && !locked && (
-        <Flower petal="var(--petal)" center="var(--sun)" petals={5} rotate={18} className="size-4 shrink-0" />
-      )}
     </button>
   );
 };
 
 const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
-  const { t, language } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
+  const { theme, setTheme } = useTheme();
+  const isDarkMode = theme === 'dark';
   const router = useRouter();
   const { user, authReady, setSignupPromptOpen, sidebarCollapsed, toggleSidebarCollapsed } = useAppStore();
+  const goal = useOnboardingAnswers().goal;
   const isGuest = authReady && !user;
   // Wait for the stored profile so the PMOS link does not flash in and out.
   const pmosVisible = usePmosToolsVisible();
   const showPmos = useProfileLoaded() && pmosVisible;
   const isCollapsed = !onClose && sidebarCollapsed;
+
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setProfileMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [profileMenuOpen]);
+
+  const langKey = language === 'es' ? 'es' : 'en';
+  const displayName = isGuest
+    ? t.guestUser
+    : user?.user_metadata?.full_name || (language === 'es' ? 'Usuaria' : 'User');
+  const displayEmail = isGuest ? t.guestBrowsing : user?.email || '';
+  const avatarUrl = !isGuest ? (user?.user_metadata?.avatar_url as string | undefined) : undefined;
+  const initials = getInitials(
+    isGuest ? null : (user?.user_metadata?.full_name as string | undefined),
+    isGuest ? null : user?.email,
+    language === 'es' ? 'U' : 'U'
+  );
+  const focusText = isGuest
+    ? t.guestBrowsing
+    : `${language === 'es' ? 'Enfoque' : 'Focus'}: ${goal ? GOAL_SHORT_LABEL[langKey][goal] : GOAL_SHORT_LABEL[langKey].wellness} · ${language.toUpperCase()}`;
 
   const navGroups = [
     {
@@ -129,6 +184,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
       items: [
         ...(showPmos ? [{ href: '/pmos', label: t.pmosToolkit, icon: 'spa' }] : []),
         { href: '/habits', label: t.habits, icon: 'check_circle' },
+        { href: '/skincare', label: t.skincare, icon: 'skincare' },
         { href: '/articles', label: t.articles, icon: 'menu_book' },
         { href: '/export', label: t.exportReport, icon: 'download' },
       ],
@@ -137,9 +193,9 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
 
   return (
     <aside
-      className={`relative z-10 ${
+      className={`relative ${profileMenuOpen ? 'z-30' : 'z-10'} ${
         onClose ? 'w-full p-4' : isCollapsed ? 'w-20 p-2.5' : 'w-64 p-4'
-      } h-full flex-shrink-0 border-r border-border/60 bg-card/70 backdrop-blur-xl flex flex-col justify-between transition-all duration-300 ease-in-out ${
+      } h-full flex-shrink-0 border-r border-border bg-card flex flex-col justify-between transition-all duration-300 ease-in-out ${
         onClose ? 'flex' : 'hidden md:flex'
       }`}
     >
@@ -155,7 +211,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
               className="size-10 drop-shadow-sm shrink-0"
             />
             <div className="flex flex-col min-w-0">
-              <h1 className="text-foreground text-xl font-bold tracking-tight truncate">CycleSync</h1>
+              <span className="text-foreground text-xl font-bold tracking-tight truncate">Azela</span>
               <p className="text-muted-foreground text-xs font-normal truncate">
                 {language === 'es' ? 'Salud integral' : 'Holistic health'}
               </p>
@@ -214,7 +270,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
         {navGroups.map((group, groupIdx) => (
           <div key={group.label} className={`flex flex-col gap-1 mb-2 ${isCollapsed ? 'w-full items-center' : ''}`}>
             {!isCollapsed ? (
-              <p className="px-4 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">
+              <p className="px-4 pt-2 pb-1 text-xs font-semibold text-text-tertiary">
                 {group.label}
               </p>
             ) : groupIdx > 0 ? (
@@ -233,90 +289,217 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
         ))}
       </nav>
 
-      {/* Bottom Pinned Controls */}
-      <div className={`flex flex-col gap-1.5 pt-3 border-t border-border/40 flex-shrink-0 ${isCollapsed ? 'items-center' : ''}`}>
-        {!isCollapsed ? (
-          <button
-            onClick={() => {
-              if (isGuest) {
-                setSignupPromptOpen(true);
-              } else {
-                router.push('/archetype');
-              }
-              onClose?.();
-            }}
-            className="cta-bloom w-full rounded-2xl px-3.5 py-2.5 mb-1 flex items-center gap-3 text-left transition-transform hover:scale-[1.02] active:scale-95"
+      {/* Bottom Pinned Profile & Account Popover */}
+      <div
+        ref={profileMenuRef}
+        className={`relative pt-3 border-t border-border/60 flex-shrink-0 ${isCollapsed ? 'flex justify-center' : ''}`}
+      >
+        {profileMenuOpen && (
+          <div
+            role="menu"
+            aria-label={language === 'es' ? 'Menú de cuenta' : 'Account menu'}
+            className={`absolute z-50 bg-popover text-popover-foreground border border-border-separator rounded-3xl p-2 ${
+              isCollapsed ? 'bottom-0 left-full ml-3 w-72' : 'bottom-full left-0 right-0 mb-2'
+            }`}
           >
-            <Flower
-              petal="#ffffff"
-              center="var(--sun)"
-              outline="#ffffff"
-              petals={6}
-              rotate={10}
-              className="absolute -right-4 -bottom-5 size-16 opacity-25"
-            />
-            <span className="relative size-8 rounded-full bg-white/25 flex items-center justify-center shrink-0">
-              <Icon name="sparkle" size={18} weight="fill" />
-            </span>
-            <span className="relative flex-1 min-w-0">
-              <span className="block text-sm font-bold leading-tight">{t.personalizeExperience}</span>
-            </span>
-          </button>
-        ) : (
-          <button
-            onClick={() => {
-              if (isGuest) {
-                setSignupPromptOpen(true);
-              } else {
-                router.push('/archetype');
-              }
-              onClose?.();
-            }}
-            title={t.personalizeExperience}
-            aria-label={t.personalizeExperience}
-            className="cta-bloom size-11 mx-auto rounded-full flex items-center justify-center mb-1 text-white shadow-sm transition-transform hover:scale-105 active:scale-95"
-          >
-            <Icon name="sparkle" size={20} weight="fill" />
-          </button>
+            {/* User header */}
+            <div className="flex items-center gap-3 px-2.5 py-2">
+              <div className="size-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden">
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt={displayName} className="size-full object-cover" />
+                ) : (
+                  initials
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-foreground truncate">{displayName}</p>
+                {displayEmail && (
+                  <p className="text-xs text-muted-foreground truncate">{displayEmail}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="my-1.5 h-px bg-border" />
+
+            {/* Language segmented control */}
+            <div className="flex items-center justify-between gap-2 px-2.5 min-h-10">
+              <div className="flex items-center gap-2.5 text-sm font-medium text-foreground">
+                <Icon name="language" size={18} className="text-muted-foreground" />
+                <span>{language === 'es' ? 'Idioma' : 'Language'}</span>
+              </div>
+              <div className="inline-flex items-center bg-segmented p-0.5 rounded-full" role="group" aria-label={language === 'es' ? 'Idioma' : 'Language'}>
+                <button
+                  type="button"
+                  onClick={() => setLanguage('es')}
+                  aria-pressed={language === 'es'}
+                  className={`min-h-7 px-2.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                    language === 'es'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  ES
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLanguage('en')}
+                  aria-pressed={language === 'en'}
+                  className={`min-h-7 px-2.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                    language === 'en'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  EN
+                </button>
+              </div>
+            </div>
+
+            {/* Dark mode switch */}
+            <div className="flex items-center justify-between gap-2 px-2.5 min-h-10">
+              <div className="flex items-center gap-2.5 text-sm font-medium text-foreground">
+                <Icon name="dark_mode" size={18} className="text-muted-foreground" />
+                <span>{t.darkMode}</span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isDarkMode}
+                aria-label={t.darkMode}
+                onClick={() => setTheme(isDarkMode ? 'light' : 'dark')}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  isDarkMode ? 'bg-primary' : 'bg-segmented border border-border-empty'
+                }`}
+              >
+                <span
+                  className={`inline-block size-4 rounded-full bg-card transition-transform ${
+                    isDarkMode ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="my-1.5 h-px bg-border" />
+
+            {/* Account & preferences actions */}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setProfileMenuOpen(false);
+                if (isGuest) {
+                  setSignupPromptOpen(true);
+                } else {
+                  router.push('/archetype');
+                }
+                onClose?.();
+              }}
+              className="w-full flex items-center gap-2.5 px-2.5 min-h-10 rounded-xl text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer text-left"
+            >
+              <Icon name="sparkle" size={18} className="text-muted-foreground" />
+              <span className="truncate">{t.personalizeExperience}</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setProfileMenuOpen(false);
+                if (isGuest) {
+                  setSignupPromptOpen(true);
+                } else {
+                  router.push('/settings');
+                }
+                onClose?.();
+              }}
+              className="w-full flex items-center gap-2.5 px-2.5 min-h-10 rounded-xl text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer text-left"
+            >
+              <Icon name="settings" size={18} className="text-muted-foreground" />
+              <span className="truncate">{t.settings}</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setProfileMenuOpen(false);
+                router.push('/privacy');
+                onClose?.();
+              }}
+              className="w-full flex items-center gap-2.5 px-2.5 min-h-10 rounded-xl text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer text-left"
+            >
+              <Icon name="help" size={18} className="text-muted-foreground" />
+              <span className="truncate">{language === 'es' ? 'Ayuda y privacidad' : 'Help & privacy'}</span>
+            </button>
+
+            <div className="my-1.5 h-px bg-border" />
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setProfileMenuOpen(false);
+                if (isGuest) {
+                  router.push('/login');
+                  onClose?.();
+                } else {
+                  void signOutAndClearDevice(language === 'es');
+                }
+              }}
+              className={`w-full flex items-center gap-2.5 px-2.5 min-h-10 rounded-xl text-sm font-medium transition-colors cursor-pointer text-left ${
+                isGuest ? 'text-foreground hover:bg-muted' : 'text-vino hover:bg-rosa-soft'
+              }`}
+            >
+              <Icon
+                name={isGuest ? 'login' : 'logout'}
+                size={18}
+                className={isGuest ? 'text-muted-foreground' : 'text-vino'}
+              />
+              <span>{isGuest ? t.guestSignIn : t.logout}</span>
+            </button>
+          </div>
         )}
 
-        <NavItem
-          href="/settings"
-          label={t.settings}
-          icon="settings"
-          locked={isGuest}
-          onClose={onClose}
-          collapsed={isCollapsed}
-        />
-
         {!isCollapsed ? (
           <button
-            onClick={() => (isGuest ? router.push('/login') : void signOutAndClearDevice(language === 'es'))}
-            className={`flex items-center gap-3 px-4 min-h-10 py-2 rounded-full transition-all cursor-pointer group w-full text-muted-foreground ${
-              isGuest ? 'hover:bg-card hover:text-foreground' : 'hover:bg-destructive/10 hover:text-destructive'
-            }`}
+            type="button"
+            onClick={() => setProfileMenuOpen((open) => !open)}
+            aria-expanded={profileMenuOpen}
+            aria-haspopup="menu"
+            className="w-full flex items-center gap-3 px-2.5 py-2 min-h-12 rounded-2xl bg-muted hover:bg-segmented transition-colors text-left cursor-pointer"
           >
+            <div className="size-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt={displayName} className="size-full object-cover" />
+              ) : (
+                initials
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-foreground truncate">{displayName}</p>
+              <p className="text-xs text-muted-foreground truncate">{focusText}</p>
+            </div>
             <Icon
-              name={isGuest ? 'login' : 'logout'}
-              size={20}
-              className={isGuest ? 'group-hover:text-foreground' : 'group-hover:text-destructive'}
+              name={profileMenuOpen ? 'expand_less' : 'expand_more'}
+              size={18}
+              className="text-muted-foreground shrink-0"
             />
-            <p className="text-sm font-medium">{isGuest ? t.guestSignIn : t.logout}</p>
           </button>
         ) : (
           <button
-            onClick={() => (isGuest ? router.push('/login') : void signOutAndClearDevice(language === 'es'))}
-            title={isGuest ? t.guestSignIn : t.logout}
-            aria-label={isGuest ? t.guestSignIn : t.logout}
-            className={`size-11 mx-auto flex items-center justify-center rounded-full transition-all cursor-pointer group text-muted-foreground ${
-              isGuest ? 'hover:bg-card hover:text-foreground' : 'hover:bg-destructive/10 hover:text-destructive'
-            }`}
+            type="button"
+            onClick={() => setProfileMenuOpen((open) => !open)}
+            aria-expanded={profileMenuOpen}
+            aria-haspopup="menu"
+            title={displayName}
+            aria-label={displayName}
+            className="size-11 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold overflow-hidden hover:opacity-90 transition-opacity cursor-pointer"
           >
-            <Icon
-              name={isGuest ? 'login' : 'logout'}
-              size={20}
-              className={isGuest ? 'group-hover:text-foreground' : 'group-hover:text-destructive'}
-            />
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={displayName} className="size-full object-cover" />
+            ) : (
+              initials
+            )}
           </button>
         )}
       </div>

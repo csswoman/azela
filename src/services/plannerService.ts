@@ -249,7 +249,14 @@ export async function planMealsFromLibrary(
     opts: { language: 'es' | 'en'; pantry: string[]; avoid: string[]; likes: string[]; taken: Set<string> },
 ) {
     const library = await listLibrary();
-    const recipes = library.filter((r) => r.language === opts.language);
+    // The catalog is stored as 'es'; in English use its translated title/ingredients when present.
+    const recipes = library.flatMap((r) => {
+        if (r.language === opts.language) return [r];
+        if (opts.language === 'en' && r.titleEn && r.ingredientsEn?.length) {
+            return [{ ...r, title: r.titleEn, ingredients: r.ingredientsEn }];
+        }
+        return [];
+    });
     const result = buildPlanFromRecipes(recipes, opts);
     if (result.meals.length > 0) {
         await applyGeneratedPlan(weekStart, { meals: result.meals, workouts: [] }, { video: new Map() });

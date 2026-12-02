@@ -10,13 +10,13 @@ interface CardProps {
 }
 
 export const Card: React.FC<CardProps> = ({ children, className = '', onClick, hoverable = true }) => {
-    const hoverClasses = hoverable ? "transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-blossom/10" : "";
+    const hoverClasses = hoverable ? "transition-colors duration-200 hover:border-border-separator" : "";
     const cursorClasses = onClick ? "cursor-pointer" : "cursor-default";
 
     return (
         <AstryxCard
             onClick={onClick}
-            className={`relative overflow-hidden ${hoverClasses} ${cursorClasses} ${className} group`}
+            className={`relative overflow-hidden rounded-[28px] shadow-none ${hoverClasses} ${cursorClasses} ${className} group`}
         >
             {children}
         </AstryxCard>
@@ -31,7 +31,7 @@ export const CardHeader: React.FC<{ children?: React.ReactNode, icon?: string, t
                 <Icon
                     name={icon}
                     size={18}
-                    weight="duotone"
+                    weight="regular"
                     className="text-primary opacity-60 group-hover:opacity-100 transition-opacity"
                 />
             )}

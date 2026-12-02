@@ -220,7 +220,7 @@ export function useOfflineSync() {
   useEffect(() => {
     window.addEventListener('online', handleSync);
     const retry = window.setInterval(() => {
-      if (navigator.onLine && document.visibilityState === 'visible') void syncDailyLogQueue();
+      if (navigator.onLine && document.visibilityState === 'visible') void handleSync();
     }, 30_000);
 
     if (navigator.onLine) {

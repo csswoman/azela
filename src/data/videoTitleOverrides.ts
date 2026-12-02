@@ -47,5 +47,15 @@ export const VIDEO_TITLE_OVERRIDES: Record<string, string> = {
 export function displayVideoTitle(title: string): string {
   // Brand rule: no emojis in the UI, including third-party titles.
   const shown = VIDEO_TITLE_OVERRIDES[title] ?? title;
-  return shown.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s{2,}/g, ' ').replace(/\s+$/, '');
+  let t = shown.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '');
+  // Keep the first segment before " | " and drop durations: the card already shows them in its chip.
+  let head = t.split(/\s+[|\-–]\s+/)[0].replace(/\(?\b\d+\s*(?:min(?:utes?|utos?)?|m)\b\.?\)?/gi, '').replace(/^[\s:,.\-–]+|[\s:,.\-–]+$/g, '');
+  head = head.replace(/\s+(?:de|en|con|of|for)$/i, '');
+  if (head.split(/\s+/).length >= 2) t = head;
+  // Shouting titles become sentence case; short acronyms stay.
+  if ((t.match(/\b[A-ZÁÉÍÓÚÑ]{4,}\b/g) ?? []).length >= 2) {
+    t = t.replace(/\b[A-ZÁÉÍÓÚÑ]{3,}\b/g, (w) => (/^(HIIT|GAP|TRX)$/.test(w) ? w : w.toLowerCase()));
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  return t.replace(/\s{2,}/g, ' ').replace(/\s+$/, '');
 }

@@ -55,19 +55,29 @@ export function usePMOSSymptoms(days = 400) {
     return () => { ++request.current; window.removeEventListener(TODAY_CHANGED_EVENT, refresh); };
   }, [loadEntries]);
 
-  const saveToday = async (values: SymptomScores, skin?: { areas: string[]; notes: string }): Promise<boolean> => {
+  const entryFor = useCallback(
+    (date: string) => entries.find((e) => e.date === date) ?? null,
+    [entries],
+  );
+
+  const saveForDate = async (
+    targetDate: string,
+    values: SymptomScores,
+    skin?: { areas: string[]; notes: string },
+  ): Promise<boolean> => {
     if (!userId || live.current !== userId) return false;
     setSaving(true); setError(false);
     try {
+      const existing = entries.find((e) => e.date === targetDate) ?? null;
       const scores = validScores(values);
-      const legacy = (key: keyof SymptomScores) => scores[key] ?? scoresFromEntry(todayEntry ?? {})[key] ?? 0;
+      const legacy = (key: keyof SymptomScores) => scores[key] ?? scoresFromEntry(existing ?? {})[key] ?? 0;
       await savePMOSEntryOffline({
-        userId, date: toISODate(new Date()),
+        userId, date: targetDate,
         acne: legacy('acne'), fatigue: legacy('fatigue'), hirsutism: legacy('hirsutism'),
         hairLoss: legacy('hair_loss'), moodSwings: legacy('mood_swings'), bloating: legacy('bloating'),
         symptomScores: scores,
-        skinAreas: (skin?.areas ?? todayEntry?.skin_areas ?? []).filter((area) => area in SKIN_AREAS),
-        skinNotes: (skin?.notes ?? todayEntry?.skin_notes ?? '').slice(0, 2000),
+        skinAreas: (skin?.areas ?? existing?.skin_areas ?? []).filter((area) => area in SKIN_AREAS),
+        skinNotes: (skin?.notes ?? existing?.skin_notes ?? '').slice(0, 2000),
       });
       // A missing migration must leave the complete new payload queued, never retry without its scores.
       if (navigator.onLine) { try { await syncAll(); } catch { /* local save remains durable */ } }
@@ -78,11 +88,14 @@ export function usePMOSSymptoms(days = 400) {
     finally { if (live.current === userId) setSaving(false); }
   };
 
+  const saveToday = (values: SymptomScores, skin?: { areas: string[]; notes: string }) =>
+    saveForDate(toISODate(new Date()), values, skin);
+
   const alerts = SYMPTOM_KEYS.filter((key) => {
     const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 6);
     const values = entries.filter((e) => e.date >= toISODate(cutoff))
       .flatMap((e) => { const score = scoresFromEntry(e)[key]; return score == null ? [] : [score]; });
     return values.length >= 7 && values.reduce((a, b) => a + b, 0) / values.length >= 2;
   });
-  return { entries, todayEntry, loading, saving, saveToday, alerts, SYMPTOM_KEYS, error, reload: loadEntries };
+  return { entries, todayEntry, entryFor, loading, saving, saveToday, saveForDate, alerts, SYMPTOM_KEYS, error, reload: loadEntries };
 }

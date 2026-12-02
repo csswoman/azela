@@ -4,8 +4,8 @@ import { Flower } from '@/components/ui/Flower';
 import { Icon } from '@/components/ui/Icon';
 
 export const metadata: Metadata = {
-  title: 'Política de Privacidad | CycleSync',
-  description: 'Cómo CycleSync protege y gestiona tus datos de salud, ciclo y PMOS.',
+  title: 'Política de Privacidad | Azela',
+  description: 'Cómo Azela protege y gestiona tus datos de salud, ciclo y PMOS.',
 };
 
 interface PrivacySection {
@@ -76,7 +76,7 @@ export default function PrivacyPage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-8">
           <Link href="/" className="group flex items-center gap-2.5 text-foreground no-underline">
             <Flower petal="var(--blossom-soft)" center="var(--sun)" outline="var(--blossom)" rotate={15} className="size-8 transition-transform group-hover:rotate-45" />
-            <span className="text-base font-semibold tracking-tight">CycleSync</span>
+            <span className="text-base font-semibold tracking-tight">Azela</span>
           </Link>
 
           <div className="flex items-center gap-2">
@@ -102,7 +102,7 @@ export default function PrivacyPage() {
             Política de Privacidad
           </h1>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
-            En CycleSync, tu salud es información sensible que te pertenece a ti y a nadie más.
+            En Azela, tu salud es información sensible que te pertenece a ti y a nadie más.
             Esta política detalla qué datos tratamos, cómo los protegemos y cómo conservas el control absoluto sobre ellos.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
@@ -183,7 +183,7 @@ export default function PrivacyPage() {
                 1. Información que Recopilamos
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-                CycleSync recopila únicamente los datos necesarios para brindar el acompañamiento de tu ciclo y salud:
+                Azela recopila únicamente los datos necesarios para brindar el acompañamiento de tu ciclo y salud:
               </p>
               <div className="mt-5 space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
                 <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
@@ -278,7 +278,7 @@ export default function PrivacyPage() {
                 4. Servicios de Terceros
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-                CycleSync utiliza un número mínimo de proveedores de infraestructura para operar:
+                Azela utiliza un número mínimo de proveedores de infraestructura para operar:
               </p>
               <div className="mt-5 space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
                 <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
@@ -327,7 +327,7 @@ export default function PrivacyPage() {
               </h2>
               <div className="space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
                 <p className="m-0">
-                  Eres la única dueña de tu información. CycleSync pone a tu disposición herramientas directas en la app sin intermediarios:
+                  Eres la única dueña de tu información. Azela pone a tu disposición herramientas directas en la app sin intermediarios:
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
@@ -389,7 +389,7 @@ export default function PrivacyPage() {
 
       {/* Footer */}
       <footer className="mt-12 border-t border-border/60 bg-surface/30 py-6 text-center text-xs text-muted-foreground sm:text-sm">
-        <p className="m-0">CycleSync · Salud integral y sincronía para PMOS y tu ciclo</p>
+        <p className="m-0">Azela · Salud integral y sincronía para PMOS y tu ciclo</p>
       </footer>
     </div>
   );
