@@ -1,4 +1,4 @@
-# CycleSync
+# Azela
 
 **A Spanish-first daily health journal built around PMOS.** Record symptoms, cycle context, medication and routines, review changes over time, and prepare for appointments. An installable PWA with offline-capable logging, cloud sync and optional AI features with consent.
 
@@ -9,15 +9,15 @@
 ![PWA](https://img.shields.io/badge/PWA-offline--first-5A0FC8?logo=pwa&logoColor=fff)
 ![Vitest](https://img.shields.io/badge/tested%20with-Vitest-6E9F18?logo=vitest&logoColor=fff)
 
-![CycleSync](https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6)
+![Azela](https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6)
 
-> CycleSync is under active development. It keeps self-reported records and offers suggestions; it does not diagnose or replace professional care. Source availability is not evidence of production deployment or clinical validation.
+> Azela is under active development. It keeps self-reported records and offers suggestions; it does not diagnose or replace professional care. Source availability is not evidence of production deployment or clinical validation.
 
 ---
 
 ## Contents
 
-- [Why CycleSync](#why-cyclesync)
+- [Why Azela](#why-azela)
 - [Features](#features)
 - [Engineering highlights](#engineering-highlights)
 - [Architecture](#architecture)
@@ -29,9 +29,9 @@
 
 ---
 
-## Why CycleSync
+## Why Azela
 
-CycleSync puts PMOS at the centre of a Spanish-first experience: symptom scoring, lab records, medication and side-effect tracking, and appointment preparation in one place. Cycle estimates provide context; personal symptoms and readiness should guide everyday suggestions when cycle information is uncertain.
+Azela puts PMOS at the centre of a Spanish-first experience: symptom scoring, lab records, medication and side-effect tracking, and appointment preparation in one place. Cycle estimates provide context; personal symptoms and readiness should guide everyday suggestions when cycle information is uncertain.
 
 Specialist competitors already exist. Our product direction is to make everyday tracking and appointment preparation easier for Spanish-speaking users. Spanish is a current advantage relative to the languages listed for Josie, not a claim of market exclusivity. See the [dated comparison, source links and feature priorities](docs/comparativa-josie.md).
 
@@ -175,7 +175,7 @@ scripts/                # Data import tools (recipes, images, videos)
 
 ## Security & privacy
 
-CycleSync stores sensitive health data (menstrual cycle, sexual activity, lab results, mental-health questionnaires), so security was part of the design from the start.
+Azela stores sensitive health data (menstrual cycle, sexual activity, lab results, mental-health questionnaires), so security was part of the design from the start.
 
 **Data isolation**
 - RLS on every table: each user can only read and write her own rows.
@@ -280,7 +280,7 @@ The import scripts need `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## Health Connect webhook
 
-CycleSync receives steps, sleep, heart rate, distance, calories and weight from **[HC Webhook](https://github.com/mcnaveen/health-connect-webhook)** on Android (Samsung Health → Health Connect → CycleSync).
+Azela receives steps, sleep, heart rate, distance, calories and weight from **[HC Webhook](https://github.com/mcnaveen/health-connect-webhook)** on Android (Samsung Health → Health Connect → Azela).
 
 1. Set `SUPABASE_SERVICE_ROLE_KEY` locally and in Vercel. The webhook has no browser session, so it writes with the service role after resolving the token to a user.
 2. In the app, go to **Settings → Samsung & Health Connect → Generate webhook URL** and paste the URL into HC Webhook. The URL is shown only once; if you lose it, generate a new one (the old one stops working).

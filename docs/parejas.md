@@ -1,6 +1,6 @@
 # Compartir con mi pareja
 
-CycleSync permite vincular una cuenta para compartir una tarjeta de bienestar y fechas elegidas del calendario. Cada persona accede con su propia cuenta y la titular controla qué información comparte desde **Ajustes → Compartir con mi pareja**.
+Azela permite vincular una cuenta para compartir una tarjeta de bienestar y fechas elegidas del calendario. Cada persona accede con su propia cuenta y la titular controla qué información comparte desde **Ajustes → Compartir con mi pareja**.
 
 La vinculación es direccional. La cuenta que invita decide qué comparte con la cuenta invitada. Si ambas personas quieren compartir información, cada una debe crear su propia invitación y configurar sus permisos.
 
@@ -12,7 +12,7 @@ La vinculación es direccional. La cuenta que invita decide qué comparte con la
 4. La otra persona inicia sesión o crea una cuenta con el correo invitado y lo verifica. En **Ajustes → Compartir con mi pareja** verá quién la invitó y podrá pulsar **Aceptar invitación**.
 5. Al aceptar, se vinculan las cuentas. La titular puede activar los permisos y publicar una tarjeta.
 
-La aplicación guarda la invitación dentro de CycleSync. El botón **Abrir invitación en mi correo** abre la aplicación de correo del dispositivo con un mensaje preparado. La titular debe enviarlo para avisar a su pareja. CycleSync no envía ese mensaje automáticamente.
+La aplicación guarda la invitación dentro de Azela. El botón **Abrir invitación en mi correo** abre la aplicación de correo del dispositivo con un mensaje preparado. La titular debe enviarlo para avisar a su pareja. Azela no envía ese mensaje automáticamente.
 
 ## Invitar con código
 

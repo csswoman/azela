@@ -1,7 +1,7 @@
 # Documento de Diseño: Gamificación Amable ("Mi Jardín Botánico") y Benchmark de App Store
 
 **Fecha:** 23 de noviembre de 2026  
-**Proyecto:** CycleSync  
+**Proyecto:** Azela  
 **Estado:** Documento de Brainstorming / Especificación (Sin implementación)  
 **Documentos relacionados:** [PRODUCT.md](file:///d:/proyectos/cycle-sync/PRODUCT.md), [comparativa-josie.md](file:///d:/proyectos/cycle-sync/docs/comparativa-josie.md), [Botanical.tsx](file:///d:/proyectos/cycle-sync/src/components/ui/Botanical.tsx)
 
@@ -45,7 +45,7 @@ El síndrome de ovario poliquístico / síndrome ovárico metabólico poliendocr
 * Reutilizar y potenciar los componentes botánicos vectoriales ya existentes en [Botanical.tsx](file:///d:/proyectos/cycle-sync/src/components/ui/Botanical.tsx) (`Stem`, `Flower`, tulipanes, margaritas, capullos).
 * Calcular hitos históricos acumulados en tiempo real a partir de los datos que ya existen en el almacenamiento local del usuario (IndexedDB/Dexie).
 * Ofrecer un menú de personalización para asignar qué flor/especie corresponde a cada hábito.
-* Mantener el principio *offline-first* estricto de CycleSync: el jardín debe cargar y actualizarse al 100% sin conexión.
+* Mantener el principio *offline-first* estricto de Azela: el jardín debe cargar y actualizarse al 100% sin conexión.
 
 ### No-Objetivos (Non-Goals)
 * No es un videojuego complejo de gestión de recursos, granjas virtuales o recolección de monedas.
@@ -134,7 +134,7 @@ Aprovechando `FLOWER_HEADS` y las variables de color del sistema de diseño (`--
 
 ## 6. Funcionalidades Complementarias Aprendidas de los Competidores para Fases Posteriores
 
-A partir de la revisión de las apps investigadas, se identifican las siguientes extensiones sinérgicas para CycleSync:
+A partir de la revisión de las apps investigadas, se identifican las siguientes extensiones sinérgicas para Azela:
 1. **Escaneo de etiquetas nutricionales enfocado en PMOS:** Extender el uso de Gemini en la PWA (que ya lee analíticas médicas) para leer fotos de ingredientes y avisar de azúcares ocultos y relación fibra/carbohidratos netos, al estilo de *PCOS Food Scanner* y *PCOS AI v3.2*.
 2. **Tarjeta explicativa de Anticonceptivos:** Mostrar contexto clínico en el seguimiento del ciclo cuando se toman anticonceptivos hormonales (lección de *PCOS AI v2.9*).
 3. **Canal de feedback en Ajustes:** Añadir *"Sugerir una función / Enviar comentario"* para escuchar a las usuarias beta (lección de *Cystra v1.0.1*).

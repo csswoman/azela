@@ -1,6 +1,6 @@
 # 🔑 API Keys Setup Guide
 
-This guide will help you obtain the free API keys needed for CycleSync.
+This guide will help you obtain the free API keys needed for Azela.
 
 ## Required APIs
 

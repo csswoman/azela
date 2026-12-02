@@ -1,12 +1,12 @@
-# Josie y CycleSync: comparación y decisiones de producto
+# Josie y Azela: comparación y decisiones de producto
 
-Revisión del 23 de noviembre de 2026. Objetivo: aprender de problemas y soluciones públicas para mejorar CycleSync con implementación y contenido propios.
+Revisión del 23 de noviembre de 2026. Objetivo: aprender de problemas y soluciones públicas para mejorar Azela con implementación y contenido propios.
 
 ## Alcance de la evidencia
 
 Josie: web oficial y ficha de App Store del desarrollador Health Surfers, identificador `6781270808`. No se instaló la app, no se contrató Plus y no se verificaron sus algoritmos, seguridad, cumplimiento legal ni resultados clínicos. Una función anunciada es una declaración del proveedor, no una prueba de calidad. Otras apps llamadas Josie, como la de música, no pertenecen a esta comparación.
 
-CycleSync: lectura del código local, con cambios de otras tareas presentes. Esto permite distinguir implementación de intención, pero no acredita que todas las migraciones estén desplegadas ni que las funciones estén validadas con usuarias.
+Azela: lectura del código local, con cambios de otras tareas presentes. Esto permite distinguir implementación de intención, pero no acredita que todas las migraciones estén desplegadas ni que las funciones estén validadas con usuarias.
 
 Fuentes primarias de Josie:
 
@@ -19,15 +19,15 @@ Fuentes primarias de Josie:
 
 ## Qué merece aprenderse de Josie
 
-Su fortaleza comunicativa es una secuencia comprensible: registrar, revisar cambios y preparar una consulta. La cantidad de herramientas se subordina a ese recorrido. CycleSync ya tiene muchas piezas equivalentes; necesita conectarlas y explicarlas mejor antes de multiplicar módulos.
+Su fortaleza comunicativa es una secuencia comprensible: registrar, revisar cambios y preparar una consulta. La cantidad de herramientas se subordina a ese recorrido. Azela ya tiene muchas piezas equivalentes; necesita conectarlas y explicarlas mejor antes de multiplicar módulos.
 
 El español sí es una ventaja actual frente a la ficha consultada: Josie lista neerlandés, inglés y francés, sin español. No confundir que una tienda traduzca la descripción con que la app esté traducida. La ventaja puede desaparecer si el competidor añade español; debe acompañarse de una experiencia mejor y adaptación regional comprobada.
 
-Offline, planificación de comidas, lista de compras, entrenamiento y privacidad declarada no son exclusivos de CycleSync. La ficha de Josie también anuncia esas capacidades. Por tanto, no usar su ausencia como argumento comercial.
+Offline, planificación de comidas, lista de compras, entrenamiento y privacidad declarada no son exclusivos de Azela. La ficha de Josie también anuncia esas capacidades. Por tanto, no usar su ausencia como argumento comercial.
 
 ## Comparación con evidencia local
 
-| Necesidad | Josie declara | CycleSync tiene en código | Oportunidad real |
+| Necesidad | Josie declara | Azela tiene en código | Oportunidad real |
 | --- | --- | --- | --- |
 | Usar la app en español | Idiomas de App Store sin español | `src/i18n/`, textos ES/EN y español predeterminado | Ventaja de acceso actual; validar naturalidad, recetas y ejemplos para las usuarias objetivo. |
 | Registrar síntomas sin depender del ciclo | Registro de síntomas y contexto con ciclos ausentes o irregulares | `DailyLog.tsx`, `SymptomCheckin.tsx`, `useConfiguredSymptoms.ts`; perfiles de regularidad y sospecha en `onboarding.ts` | Ya existe gran parte. Revisar que cada pantalla admita desconocimiento de la fase y no dependa de un ciclo de 28 días. |

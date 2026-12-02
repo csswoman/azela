@@ -10,7 +10,7 @@ En **PMOS → Piel y vello → Mis fotos privadas**, o **Nutrición → Progreso
 2. Abrir Agregar foto personal, indicar fecha y ángulo, añadir una nota opcional y elegir JPG, PNG o WebP de hasta 12 MB. La fecha no puede estar en el futuro.
 3. Guardar con conexión. La imagen se convierte a JPG de hasta 1600 px en su lado mayor y como máximo 5 MB, sin subir el original si falla la conversión. En las nuevas imágenes, la recodificación elimina EXIF, incluida la ubicación.
 4. Elegir dos registros de la misma zona, opcionalmente filtrar por ángulo y pulsar Mostrar foto en cada uno. El historial permite elegir otras fechas. La imagen completa se ajusta al espacio sin recortar ni alterar el contorno.
-5. Descargar es voluntario y pide confirmación. Se descarga la copia procesada guardada en CycleSync, no necesariamente el original de la cámara. Las descargas y capturas quedan bajo el control del dispositivo y sus copias de seguridad; borrarlas en CycleSync no elimina esas copias.
+5. Descargar es voluntario y pide confirmación. Se descarga la copia procesada guardada en Azela, no necesariamente el original de la cámara. Las descargas y capturas quedan bajo el control del dispositivo y sus copias de seguridad; borrarlas en Azela no elimina esas copias.
 
 Usar luz, distancia, postura y ángulo similares facilita la comparación. No se calculan medidas corporales ni cambios de pigmentación a partir de las imágenes.
 

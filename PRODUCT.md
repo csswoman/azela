@@ -12,7 +12,7 @@ Mujeres hispanohablantes con PMOS como usuarias principales, con diagnóstico o 
 Escenas de uso prioritarias: registro breve desde el móvil, revisión de avances semanales y preparación de una consulta. El tiempo real de registro y la facilidad de uso deben medirse con usuarias; no se promete todavía un registro en un minuto.
 
 ## Product Purpose
-CycleSync ayuda a registrar cómo te sientes, reconocer cambios en tus propios datos y llegar mejor preparada a tus consultas. Reúne ciclo, síntomas, medicación, laboratorios y rutinas en español. Nutrición, movimiento y cuidado personal opcional acompañan ese registro.
+Azela ayuda a registrar cómo te sientes, reconocer cambios en tus propios datos y llegar mejor preparada a tus consultas. Reúne ciclo, síntomas, medicación, laboratorios y rutinas en español. Nutrición, movimiento y cuidado personal opcional acompañan ese registro.
 
 El ciclo aporta contexto cuando hay información suficiente. La utilidad no debe depender de tener ciclos regulares, conocer una fase ni buscar embarazo. Las sugerencias deben priorizar los síntomas, la energía y las preferencias registradas.
 
@@ -41,7 +41,7 @@ PWA offline-first con sincronización a la nube cuando hay conexión. Registros 
 - Una versión móvil (app) vendrá más adelante. Por ahora el producto es la web/PWA. Las integraciones nativas con Apple Health y los datos de Android se incorporarán con la versión móvil; no forman parte del cierre de la PWA.
 
 ## Brand Commitments
-Nombre: CycleSync. Sin emojis ni glifos como sustituto de iconos en la UI (se usa Material Symbols). Copy en español.
+Nombre: Azela. Sin emojis ni glifos como sustituto de iconos en la UI (se usa Material Symbols). Copy en español.
 
 ## Product Principles
 - Registro diario primero: cada pantalla ayuda a registrar rápido y a ver avances.
