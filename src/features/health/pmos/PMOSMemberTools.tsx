@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useAppStore } from '@/stores/appStore';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
@@ -10,8 +11,6 @@ import LabResultsSection from './LabResultsSection';
 import { CycleStatusCard, InsightsCard, MealGlucoseCard, ScreeningCard } from './PMOSOverviewCards';
 import WellbeingCheck from './WellbeingCheck';
 import HirsutismTracker from './HirsutismTracker';
-import ProgressPhotos from './ProgressPhotos';
-import SkinTracking from './SkinTracking';
 import DoctorQuestions from './DoctorQuestions';
 import DiagnosisCard from './DiagnosisCard';
 import { InductionCycleCard, PregnancyGlucoseCard, PregnancyMedicationCard, PreconceptionCard } from '@/features/pregnancy/PregnancyCards';
@@ -110,11 +109,14 @@ const MemberContent: React.FC<{ lang: 'es' | 'en' }> = ({ lang }) => {
       )}
       {tab === 'skin' && (
         <div className="space-y-8">
-          <SkinTracking lang={lang} />
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-6 items-start">
-            <HirsutismTracker lang={lang} />
-            <ProgressPhotos lang={lang} />
-          </div>
+          <Link href="/skincare" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-5 hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-primary">
+            <span>
+              <span className="block text-lg font-semibold text-foreground">{lang === 'es' ? 'Tu piel ahora tiene su propio espacio' : 'Your skin now has its own space'}</span>
+              <span className="block text-sm text-muted-foreground">{lang === 'es' ? 'Tu rutina, productos y fotos de piel están en Piel. Los síntomas de piel se registran en tu diario.' : 'Your skin routine, products and photos live in Skin care. Skin symptoms are recorded in your daily log.'}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 min-h-11 text-sm font-semibold text-vino">{lang === 'es' ? 'Ir a Piel' : 'Go to Skin care'}<Icon name="arrow_forward" size={16} /></span>
+          </Link>
+          <HirsutismTracker lang={lang} />
         </div>
       )}
       {tab === 'wellbeing' && <WellbeingCheck lang={lang} />}

@@ -5,7 +5,7 @@ import { SYMPTOM_KEYS, type SymptomKey } from '@/lib/pmos/symptomCatalog';
 import { useAppStore } from '@/stores/appStore';
 
 const STORAGE_NAME = 'configured_symptoms';
-const DEFAULT_SYMPTOMS = ['acne', 'fatigue', 'hirsutism', 'hair_loss', 'mood_swings', 'bloating'];
+const DEFAULT_SYMPTOMS = ['acne', 'bloating', 'cravings', 'fatigue', 'hair_loss', 'hirsutism', 'mood_swings', 'headache'];
 
 /** Symptoms the user wants in their daily routine, kept on this device under the account's own key. */
 export function useConfiguredSymptoms(): [string[], (next: string[]) => void] {

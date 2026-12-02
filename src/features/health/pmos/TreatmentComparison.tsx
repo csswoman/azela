@@ -6,9 +6,9 @@ import { supabase } from '@/lib/supabase';
 import { usePMOSSymptoms } from '@/hooks/usePMOSSymptoms';
 import { toISODate } from '@/lib/cycle/cycleEngine';
 import { compareTreatment, validDate, TREATMENTS_CHANGED_EVENT, type TreatmentAnchor } from '@/lib/pmos/treatmentComparison';
-import { symptomLabel, SYMPTOM_CATALOG } from '@/lib/pmos/symptomCatalog';
+import { symptomLabel } from '@/lib/pmos/symptomCatalog';
 
-function Comparison({ userId, lang, skinOnly }: { userId: string | null; lang: 'es' | 'en'; skinOnly: boolean }) {
+function Comparison({ userId, lang }: { userId: string | null; lang: 'es' | 'en' }) {
   const es = lang === 'es';
   const formId = useId();
   const { entries, loading: symptomsLoading, error: symptomError, reload } = usePMOSSymptoms();
@@ -42,7 +42,7 @@ function Comparison({ userId, lang, skinOnly }: { userId: string | null; lang: '
   const today = toISODate(new Date());
   const anchor = anchors.find((a) => a.id === selected);
   const comparison = anchor ? compareTreatment(entries, anchor, anchors, today, days) : null;
-  const rows = comparison?.rows.filter((r) => !skinOnly || SYMPTOM_CATALOG.some(([key, group]) => key === r.key && group === 'skin')) ?? [];
+  const rows = comparison?.rows ?? [];
   const format = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(es ? 'es-PE' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
   const kind = (a: TreatmentAnchor) => a.kind === 'care' ? (es ? 'Cuidado de piel' : 'Skin care') : a.kind === 'dose' ? (es ? 'Cambio de dosis' : 'Dose change') : (es ? 'Inicio de medicación' : 'Medication start');
   const metric = (v: { n: number; average: number | null }) => v.average == null ? (es ? 'Sin registros' : 'No records') : `${v.average.toFixed(1)}/3 · n=${v.n}`;
@@ -84,6 +84,6 @@ function Comparison({ userId, lang, skinOnly }: { userId: string | null; lang: '
     </>}
   </section>;
 }
-export default function TreatmentComparison({ lang, skinOnly = false, revision }: { lang: 'es' | 'en'; skinOnly?: boolean; revision?: string }) {
-  return <AccountScope>{(userId) => <Comparison key={`${userId}:${revision ?? ''}`} userId={userId} lang={lang} skinOnly={skinOnly} />}</AccountScope>;
+export default function TreatmentComparison({ lang, revision }: { lang: 'es' | 'en'; revision?: string }) {
+  return <AccountScope>{(userId) => <Comparison key={`${userId}:${revision ?? ''}`} userId={userId} lang={lang} />}</AccountScope>;
 }

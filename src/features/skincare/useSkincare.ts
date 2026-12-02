@@ -1,0 +1,93 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { supabase } from '@/lib/supabase';
+import { TREATMENTS_CHANGED_EVENT } from '@/lib/pmos/treatmentComparison';
+import { parseProduct, type RoutineTime, type SkinProduct, type SkinZone, ZONE_KEYS } from '@/lib/skincare/skincare';
+
+const COLUMNS = 'id,title,details,category,concentration,routine_times,zones,entry_date,end_date,paused_at,morning_position,evening_position';
+
+/** Free-text morning/evening routines saved with the earlier self-care form. */
+export interface RoutineNote { id: string; kind: RoutineTime; title: string; details: string }
+
+export type ProductInput = Pick<SkinProduct, 'title' | 'details' | 'category' | 'concentration' | 'routine_times' | 'zones' | 'entry_date' | 'end_date'>;
+
+/** Products (`self_care_entries` of kind 'product') and the zones a user cares for. */
+export function useSkincare(userId: string | null) {
+  const [products, setProducts] = useState<SkinProduct[]>([]);
+  const [zones, setZones] = useState<SkinZone[]>([]);
+  const [notes, setNotes] = useState<RoutineNote[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const seq = useRef(0);
+
+  const load = useCallback(async () => {
+    const token = ++seq.current;
+    if (!userId) { setLoading(false); return; }
+    setError(false);
+    const [p, n, z] = await Promise.all([
+      supabase.from('self_care_entries').select(COLUMNS).eq('user_id', userId).eq('kind', 'product').order('created_at'),
+      supabase.from('self_care_entries').select('id,kind,title,details').eq('user_id', userId).in('kind', ['morning', 'evening']).order('created_at'),
+      supabase.from('skin_care_zones').select('zones').eq('user_id', userId).maybeSingle(),
+    ]);
+    if (token !== seq.current) return;
+    if (p.error) setError(true);
+    else setProducts((p.data ?? []).map((row) => parseProduct(row as Record<string, unknown>)));
+    if (!n.error) setNotes((n.data ?? []) as RoutineNote[]);
+    if (!z.error) setZones(((z.data?.zones as string[] | undefined) ?? []).filter((v): v is SkinZone => ZONE_KEYS.includes(v as SkinZone)));
+    setLoading(false);
+  }, [userId]);
+
+  useEffect(() => { void load(); return () => { seq.current++; }; }, [load]);
+
+  /** Runs a write, reloads, and tells the before/after comparison that anchors changed. */
+  const write = useCallback(async (run: () => PromiseLike<{ error: unknown }>) => {
+    setError(false);
+    const { error: e } = await run();
+    if (e) { setError(true); return false; }
+    await load();
+    window.dispatchEvent(new Event(TREATMENTS_CHANGED_EVENT));
+    return true;
+  }, [load]);
+
+  const saveProduct = useCallback((input: ProductInput, id?: string) => {
+    if (!userId) return Promise.resolve(false);
+    const row = { ...input, user_id: userId, kind: 'product' as const };
+    return write(() => id
+      ? supabase.from('self_care_entries').update(row).eq('id', id).eq('user_id', userId)
+      : supabase.from('self_care_entries').insert(row));
+  }, [userId, write]);
+
+  const patchProduct = useCallback((id: string, patch: Partial<SkinProduct>) => {
+    if (!userId) return Promise.resolve(false);
+    // Optimistic so arrows and pause feel instant.
+    setProducts((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+    return write(() => supabase.from('self_care_entries').update(patch).eq('id', id).eq('user_id', userId));
+  }, [userId, write]);
+
+  const deleteProduct = useCallback((id: string) => {
+    if (!userId) return Promise.resolve(false);
+    return write(() => supabase.from('self_care_entries').delete().eq('id', id).eq('user_id', userId));
+  }, [userId, write]);
+
+  const setPositions = useCallback(async (time: RoutineTime, changes: { id: string; position: number }[]) => {
+    if (!userId || !changes.length) return;
+    const column = time === 'morning' ? 'morning_position' : 'evening_position';
+    setProducts((list) => list.map((p) => {
+      const c = changes.find((x) => x.id === p.id);
+      return c ? { ...p, [column]: c.position } : p;
+    }));
+    const results = await Promise.all(changes.map((c) =>
+      supabase.from('self_care_entries').update({ [column]: c.position }).eq('id', c.id).eq('user_id', userId)));
+    if (results.some((r) => r.error)) { setError(true); await load(); }
+  }, [userId, load]);
+
+  const toggleZone = useCallback(async (zone: SkinZone) => {
+    if (!userId) return;
+    const next = zones.includes(zone) ? zones.filter((z) => z !== zone) : [...zones, zone];
+    setZones(next);
+    const { error: e } = await supabase.from('skin_care_zones').upsert({ user_id: userId, zones: next, updated_at: new Date().toISOString() });
+    if (e) { setError(true); await load(); }
+  }, [userId, zones, load]);
+
+  return { products, zones, notes, loading, error, reload: load, saveProduct, patchProduct, deleteProduct, setPositions, toggleZone };
+}

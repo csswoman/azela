@@ -5,7 +5,10 @@ import { useAppStore } from '@/stores/appStore';
 import { supabase } from '@/lib/supabase';
 import { deleteProgressPhoto, readProgressPhoto, uploadProgressPhoto, recoverProgressPhotoUploads } from '@/services/progressPhotosService';
 import { prepareProgressPhoto } from '@/lib/photos/prepare';
-import { PHOTO_AREAS, PHOTO_VIEWS, PROGRESS_PHOTO_BUCKET, photoFileName, type ProgressPhoto, type PhotoArea, type PhotoView } from '@/lib/photos/progress';
+import { BODY_PHOTO_AREAS, PHOTO_AREAS, PHOTO_VIEWS, PROGRESS_PHOTO_BUCKET, photoFileName, type ProgressPhoto, type PhotoArea, type PhotoView } from '@/lib/photos/progress';
+
+/** Body photos only: skin areas are shown in the skincare view, so a photo never appears in both. */
+const BODY_AREAS = new Set<string>(BODY_PHOTO_AREAS);
 import { toLocalISO } from '@/lib/medications/schedule';
 
 type Lang = 'es' | 'en';
@@ -56,7 +59,7 @@ function PhotoTile({ photo, owner, lang, onDelete }: { photo: Photo; owner: stri
     finally { if (own() && request.current === controller) setBusy(false); }
   };
   const download = async () => {
-    if (!window.confirm(es ? 'La copia descargada quedará en tu dispositivo y podría entrar en sus copias de seguridad. CycleSync no podrá protegerla ni borrarla. ¿Descargar esta foto?' : 'The downloaded copy stays on your device and may enter its backups. CycleSync cannot protect or delete it. Download this photo?')) return;
+    if (!window.confirm(es ? 'La copia descargada quedará en tu dispositivo y podría entrar en sus copias de seguridad. Azela no podrá protegerla ni borrarla. ¿Descargar esta foto?' : 'The downloaded copy stays on your device and may enter its backups. Azela cannot protect or delete it. Download this photo?')) return;
     const controller = new AbortController(); downloadRequest.current = controller;
     setAction(true); setError(false);
     try {
@@ -72,7 +75,7 @@ function PhotoTile({ photo, owner, lang, onDelete }: { photo: Photo; owner: stri
     finally { if (own()) setAction(false); }
   };
   const remove = async () => {
-    if (!window.confirm(es ? '¿Eliminar esta foto de CycleSync? Las copias que descargaste no se borran.' : 'Delete this photo from CycleSync? Previously downloaded copies are not deleted.')) return;
+    if (!window.confirm(es ? '¿Eliminar esta foto de Azela? Las copias que descargaste no se borran.' : 'Delete this photo from Azela? Previously downloaded copies are not deleted.')) return;
     hide(); setAction(true); setError(false);
     const ok = await onDelete(photo.id);
     if (own()) { setError(!ok); setAction(false); }
@@ -132,7 +135,7 @@ function PhotoPanel({ lang, userId, defaultArea }: { lang: Lang; userId: string 
       } catch { if (own()) setError(true); }
       if (!own() || token !== sequence.current) return;
       if (result.error) { setError(true); return; }
-      setPhotos((result.data ?? []).filter((p) => p.user_id === userId && Object.hasOwn(PHOTO_AREAS, p.area) && (!p.view || Object.hasOwn(PHOTO_VIEWS, p.view))) as Photo[]);
+      setPhotos((result.data ?? []).filter((p) => p.user_id === userId && BODY_AREAS.has(p.area) && (!p.view || Object.hasOwn(PHOTO_VIEWS, p.view))) as Photo[]);
     } catch { if (own() && token === sequence.current) { setPhotos([]); setError(true); } }
     finally { if (own() && token === sequence.current) setLoading(false); }
   }, [userId, own]);
@@ -166,11 +169,11 @@ function PhotoPanel({ lang, userId, defaultArea }: { lang: Lang; userId: string 
   return <section className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby={`${id}-title`}>
     <div>
       <h2 id={`${id}-title`} className="text-xl font-semibold text-foreground">{es ? 'Mis fotos privadas' : 'My private photos'}</h2>
-      <p className="mt-2 max-w-prose text-sm text-muted-foreground">{es ? 'Piel, abdomen y otras zonas. El acceso desde la app está restringido a tu cuenta: no se comparten con tu pareja ni se incluyen en el PDF o la IA. Se muestran solo cuando lo decides y se ocultan al salir de esta ventana.' : 'Skin, abdomen and other areas. In-app access is restricted to your account: photos are not shared with your partner or included in PDFs or AI. They appear only when you choose and hide when this window loses focus.'}</p>
+      <p className="mt-2 max-w-prose text-sm text-muted-foreground">{es ? 'Abdomen, cintura y otras zonas del cuerpo; las fotos de piel están en Piel. El acceso desde la app está restringido a tu cuenta: no se comparten con tu pareja ni se incluyen en el PDF o la IA. Se muestran solo cuando lo decides y se ocultan al salir de esta ventana.' : 'Abdomen, waist and other body areas; skin photos live in Skin care. In-app access is restricted to your account: photos are not shared with your partner or included in PDFs or AI. They appear only when you choose and hide when this window loses focus.'}</p>
     </div>
     <div className="grid gap-4 sm:grid-cols-2">
       <div><label htmlFor={`${id}-area`} className="text-sm text-foreground">{es ? 'Zona corporal' : 'Body area'}</label>
-        <select id={`${id}-area`} className={`${control} mt-1`} value={area} disabled={busy} onChange={(e) => { setArea(e.target.value as PhotoArea); setSelected(['','']); setAll(false); }}>{Object.entries(PHOTO_AREAS).map(([key,label]) => <option key={key} value={key}>{label[lang]}</option>)}</select>
+        <select id={`${id}-area`} className={`${control} mt-1`} value={area} disabled={busy} onChange={(e) => { setArea(e.target.value as PhotoArea); setSelected(['','']); setAll(false); }}>{BODY_PHOTO_AREAS.map((key) => <option key={key} value={key}>{PHOTO_AREAS[key][lang]}</option>)}</select>
       </div>
       <div><label htmlFor={`${id}-filter`} className="text-sm text-foreground">{es ? 'Filtrar por ángulo' : 'Filter by angle'}</label>
         <select id={`${id}-filter`} className={`${control} mt-1`} value={angle} onChange={(e) => { setAngle(e.target.value as PhotoView | 'all'); setSelected(['','']); }}>{[['all', es ? 'Todos los ángulos' : 'All angles'], ...Object.entries(PHOTO_VIEWS).map(([key,label]) => [key,label[lang]])].map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select>
@@ -207,9 +210,9 @@ function PhotoPanel({ lang, userId, defaultArea }: { lang: Lang; userId: string 
         {uploadError && <p role="alert" className="text-sm text-destructive">{es ? 'No pudimos guardar la foto. Revisa el formato, tamaño, sesión y conexión e inténtalo de nuevo.' : 'Could not save the photo. Check its format, size, your session and connection, then retry.'}</p>}
       </form>
     </details>
-    <p className="text-sm text-muted-foreground">{es ? 'Descargar es opcional. Las copias descargadas o capturas de pantalla quedan fuera de la protección de CycleSync. Al eliminar una foto aquí, esas copias no se borran.' : 'Downloading is optional. Downloads and screenshots are outside CycleSync’s protection. Deleting a photo here does not delete those copies.'}</p>
+    <p className="text-sm text-muted-foreground">{es ? 'Descargar es opcional. Las copias descargadas o capturas de pantalla quedan fuera de la protección de Azela. Al eliminar una foto aquí, esas copias no se borran.' : 'Downloading is optional. Downloads and screenshots are outside Azela’s protection. Deleting a photo here does not delete those copies.'}</p>
   </section>;
 }
-export const ProgressPhotos: React.FC<{ lang: Lang; defaultArea?: PhotoArea }> = ({ lang, defaultArea = 'face' }) =>
+export const ProgressPhotos: React.FC<{ lang: Lang; defaultArea?: PhotoArea }> = ({ lang, defaultArea = 'abdomen' }) =>
   <AccountScope>{(userId) => <PhotoPanel lang={lang} userId={userId} defaultArea={defaultArea} />}</AccountScope>;
 export default ProgressPhotos;
