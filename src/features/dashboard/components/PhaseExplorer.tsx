@@ -80,7 +80,7 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.
 
     return (
         <div className="grid gap-4 sm:gap-6 xl:grid-cols-2 xl:items-start">
-            <section aria-labelledby="phase-explorer-title" data-phase={current.tone} className="relative isolate overflow-hidden bg-card rounded-2xl sm:rounded-3xl border border-border shadow-sm p-4 sm:p-6 flex flex-col gap-4 sm:gap-5">
+            <section aria-labelledby="phase-explorer-title" data-phase={current.tone} className="relative isolate overflow-hidden bg-card rounded-[28px] p-4 sm:p-6 flex flex-col gap-4 sm:gap-5">
                 <header>
                     <h2 id="phase-explorer-title" className="text-foreground text-xl font-semibold tracking-tight text-balance">{copy.title}</h2>
                     <p className="text-foreground/80 text-sm max-w-2xl text-pretty">{copy.subtitle}</p>

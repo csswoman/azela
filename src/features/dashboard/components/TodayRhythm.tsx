@@ -33,7 +33,7 @@ export const TodayRhythm: React.FC<{ overview: CycleOverview }> = ({ overview })
     return (
         <section
             aria-labelledby="today-rhythm-title"
-            className="relative isolate overflow-hidden bg-card rounded-2xl sm:rounded-3xl border border-border shadow-sm p-4 sm:p-6"
+            className="relative isolate overflow-hidden bg-card rounded-[28px] p-4 sm:p-6"
         >
             <CardFlowers variant="rhythm" />
             {/* Left: title + Hoy/Plan/Registro tabs. Right: cycle numbers as a compact side column. */}

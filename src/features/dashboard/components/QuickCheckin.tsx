@@ -98,7 +98,7 @@ const Row: React.FC<{ label: string; icon: string; children: React.ReactNode; mu
     <div className={`flex flex-col gap-2 min-w-0 rounded-xl bg-card/70 border border-border/50 p-2.5 ${wide ? 'col-span-2' : ''}`}>
         <p className="flex items-center gap-2 text-[13px] text-foreground font-semibold">
             <span className="grid place-items-center size-6 rounded-lg bg-blossom/10 text-blossom shrink-0">
-                <Icon name={icon} size={14} weight="duotone" />
+                <Icon name={icon} size={14} weight="regular" />
             </span>{label}
         </p>
         <div role={multi ? 'group' : 'radiogroup'} aria-label={label} className="flex flex-wrap gap-1.5">{children}</div>

@@ -1,61 +1,86 @@
 import React from 'react';
 import { Mood } from '@/types';
-import { Icon } from '@/components/ui/Icon';
+
 interface MoodSelectorProps {
-    selectedMood: Mood | null;
-    onMoodSelect: (mood: Mood) => void;
-    lang?: 'es' | 'en';
+  selectedMood: Mood | null;
+  onMoodSelect: (mood: Mood | null) => void;
+  lang?: 'es' | 'en';
 }
-const MOOD_ES: Record<Mood, string> = {
-    [Mood.ROUGH]: 'Muy mal', [Mood.DOWN]: 'Bajo', [Mood.OKAY]: 'Normal', [Mood.GOOD]: 'Bien', [Mood.GREAT]: 'Genial',
+
+export const MOOD_LABELS: Record<'es' | 'en', Record<Mood, string>> = {
+  es: {
+    [Mood.ROUGH]: 'Difícil',
+    [Mood.DOWN]: 'Baja',
+    [Mood.OKAY]: 'Normal',
+    [Mood.GOOD]: 'Bien',
+    [Mood.GREAT]: 'Muy bien',
+  },
+  en: {
+    [Mood.ROUGH]: 'Rough',
+    [Mood.DOWN]: 'Down',
+    [Mood.OKAY]: 'Okay',
+    [Mood.GOOD]: 'Good',
+    [Mood.GREAT]: 'Great',
+  },
 };
-/** Mood picker. Renders a bare section: the daily log wraps its sections in a single card. */
+
+const MOOD_OPTIONS = [
+  { type: Mood.ROUGH, icon: 'sentiment_very_dissatisfied' },
+  { type: Mood.DOWN, icon: 'sentiment_dissatisfied' },
+  { type: Mood.OKAY, icon: 'sentiment_neutral' },
+  { type: Mood.GOOD, icon: 'sentiment_satisfied' },
+  { type: Mood.GREAT, icon: 'sentiment_very_satisfied' },
+] as const;
+
+/** Mood picker rendered as five soft tiles inside the daily check-in card. */
 export const MoodSelector: React.FC<MoodSelectorProps> = ({ selectedMood, onMoodSelect, lang = 'en' }) => {
-    const moodOptions = [
-        { type: Mood.ROUGH, icon: 'sentiment_very_dissatisfied' },
-        { type: Mood.DOWN, icon: 'sentiment_dissatisfied' },
-        { type: Mood.OKAY, icon: 'sentiment_neutral' },
-        { type: Mood.GOOD, icon: 'sentiment_satisfied' },
-        { type: Mood.GREAT, icon: 'sentiment_very_satisfied' },
-    ];
-    const title = lang === 'es' ? 'Ánimo y estado mental' : 'Mood & Mental State';
-    return (
-        <section className="flex flex-col gap-3" aria-labelledby="log-mood-title">
-            <h2 id="log-mood-title" className="text-lg font-semibold text-foreground flex items-center gap-2 text-balance">
-                <Icon name="mood" size={22} weight="duotone" className="text-primary" />
-                {title}
-            </h2>
-            <div role="radiogroup" aria-labelledby="log-mood-title" className="grid grid-cols-5 gap-1 sm:gap-2 sm:max-w-md">
-                {moodOptions.map((option) => {
-                    const active = selectedMood === option.type;
-                    return (
-                        <button
-                            key={option.type}
-                            type="button"
-                            role="radio"
-                            aria-checked={active}
-                            onClick={() => onMoodSelect(option.type)}
-                            className="flex flex-col items-center gap-1 group rounded-2xl py-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                        >
-                            <span className={`size-11 rounded-full flex items-center justify-center border-2 transition-colors
-                ${active
-                                    ? 'bg-primary border-primary shadow-[var(--shadow-med)]'
-                                    : 'bg-secondary border-transparent group-hover:border-primary/50'}`}
-                            >
-                                <Icon
-                                    name={option.icon}
-                                    size={24}
-                                    weight={active ? 'fill' : 'duotone'}
-                                    className={active ? 'text-primary-foreground' : 'text-muted-foreground group-hover:text-foreground'}
-                                />
-                            </span>
-                            <span className={`text-sm leading-tight text-center ${active ? 'text-foreground font-semibold' : 'text-muted-foreground group-hover:text-foreground'}`}>
-                                {lang === 'es' ? MOOD_ES[option.type] : option.type}
-                            </span>
-                        </button>
-                    );
-                })}
-            </div>
-        </section>
-    );
+  const es = lang === 'es';
+  const title = es ? '¿Cómo te sientes hoy?' : 'How are you feeling today?';
+  const hint = es ? 'Toca una opción; puedes cambiarla después' : 'Tap an option; you can change it later';
+
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="log-mood-title">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="log-mood-title" className="text-lg font-semibold text-foreground tracking-[-0.015em]">
+          {title}
+        </h2>
+        <span className="text-xs text-text-tertiary">{hint}</span>
+      </div>
+      <div role="group" aria-labelledby="log-mood-title" className="grid grid-cols-5 gap-2 sm:gap-3">
+        {MOOD_OPTIONS.map((option) => {
+          const active = selectedMood === option.type;
+          const label = MOOD_LABELS[lang][option.type];
+          return (
+            <button
+              key={option.type}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onMoodSelect(active ? null : option.type)}
+              className={`min-h-[76px] sm:min-h-[82px] rounded-2xl border-[1.5px] flex flex-col items-center justify-center gap-1.5 px-1.5 sm:px-3 py-3 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                active
+                  ? 'bg-rosa-soft border-rosa text-vino'
+                  : 'bg-muted border-transparent text-foreground hover:bg-segmented'
+              }`}
+            >
+              <span
+                className={`material-symbols-outlined text-[24px] leading-none ${
+                  active ? 'text-rosa' : 'text-foreground/80'
+                }`}
+                aria-hidden="true"
+              >
+                {option.icon}
+              </span>
+              <span
+                className={`text-xs sm:text-sm leading-tight text-center ${
+                  active ? 'font-semibold text-vino' : 'font-medium text-foreground'
+                }`}
+              >
+                {label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
 };

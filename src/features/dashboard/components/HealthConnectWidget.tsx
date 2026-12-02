@@ -38,7 +38,7 @@ function todayLocal(): string {
 }
 
 /** Turns what she typed into the body the manual-entry API expects, or null when it is not valid. */
-function buildEntry(type: EntryType, raw: string): Record<string, unknown> | null {
+export function buildEntry(type: EntryType, raw: string): Record<string, unknown> | null {
   const text = raw.trim().toLowerCase();
   if (!text) return null;
   const date = todayLocal();

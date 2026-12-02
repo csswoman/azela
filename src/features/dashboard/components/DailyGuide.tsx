@@ -97,7 +97,7 @@ const MODE_STYLE: Record<MoveMode, string> = {
 const Tile: React.FC<{ icon: string; label: string; tip?: string; wide?: boolean; lead?: boolean; delay?: number; children: React.ReactNode }> = ({ icon, label, tip, wide, lead, delay = 0, children }) => (
     <div style={{ animationDelay: `${delay}ms` }} className={`flex flex-col gap-2.5 rounded-xl p-4 min-w-0 motion-safe:group-data-[active=true]/panel:animate-rise ${lead ? 'bg-leaf-soft/50' : 'bg-secondary/30'} ${wide ? 'sm:col-span-2' : ''}`}>
         <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <span className="grid place-items-center size-6 rounded-lg bg-blossom-soft text-blossom shrink-0"><Icon name={icon} size={14} weight="duotone" /></span>
+            <span className="grid place-items-center size-6 rounded-lg bg-blossom-soft text-blossom shrink-0"><Icon name={icon} size={14} weight="regular" /></span>
             {label}
             {tip && <InfoTooltip label={label}><p>{tip}</p></InfoTooltip>}
         </p>
@@ -235,7 +235,7 @@ export const DailyGuide: React.FC<{ state: TodayCheckinState; overview: CycleOve
                         <ul className="mt-auto flex flex-wrap gap-1.5 pt-2">
                             {focus.nutrients.slice(0, 3).map((n) => (
                                 <li key={n.en} className="inline-flex items-center gap-1.5 text-sm font-semibold px-2.5 py-1 rounded-full bg-phase-soft text-phase">
-                                    <Icon name="plant" size={14} weight="duotone" />{n[lang]}
+                                    <Icon name="plant" size={14} weight="regular" />{n[lang]}
                                 </li>
                             ))}
                         </ul>

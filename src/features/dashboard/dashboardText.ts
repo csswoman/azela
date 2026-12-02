@@ -14,6 +14,8 @@ interface PhaseCopy {
 }
 
 export interface DashboardText {
+  title: string;
+  sample: string;
   greeting: (name?: string) => string;
   subtitle: string;
   dayOf: (day: number, total: number) => string;
@@ -72,6 +74,8 @@ export interface DashboardText {
 }
 
 const en: DashboardText = {
+  title: 'Summary',
+  sample: 'Sample data',
   greeting: (name) => (name ? `Hi, ${name}!` : 'Your day'),
   subtitle: 'What matters today, based on your cycle.',
   dayOf: (d, t) => `Day ${d} of ~${t}`,
@@ -123,34 +127,36 @@ const en: DashboardText = {
   recommendSubtitle: 'Suggestions matched to your energy right now.',
   workoutCta: 'See routines',
   foodCta: 'See meal ideas',
-  lowActivityNote: 'You said you are mostly sedentary: keep sessions short and build up slowly.',
-  pmosNote: 'With PMOS the weekly total matters more than the cycle phase: aim for 150 min of moderate activity (or 75 vigorous) plus 2 strength days, and adjust each session to how you feel.',
-  disclaimer: 'This plan is based on your tracked data. Listen to your body first and consult a healthcare professional for medical decisions.',
+  lowActivityNote: 'Keep sessions short and build up gradually.',
+  pmosNote: 'With PMOS, weekly consistency matters most. Adjust to how you feel.',
+  disclaimer: 'Azela offers tracking and suggestions. It does not diagnose or replace medical care.',
   phases: {
     Menstrual: {
       name: 'Menstrual', focus: 'Rest and recovery', hormones: 'Low estrogen and progesterone', why: 'Hormones are at their lowest: rest, warmth and gentle movement.',
-      movement: { title: 'Gentle yoga and stretching', desc: 'Restorative flow and walking. Gentle movement can ease cramps.' },
-      food: { title: 'Iron and warm meals', desc: 'Lentils, leafy greens, red meat or fortified foods with vitamin C to replace iron.' },
+      movement: { title: 'Gentle yoga and stretching', desc: 'Restorative flow and light walks to ease cramps.' },
+      food: { title: 'Iron and warm meals', desc: 'Lentils, leafy greens and vitamin C to replenish iron.' },
     },
     Follicular: {
       name: 'Follicular', focus: 'Build strength', hormones: 'Rising estrogen', why: 'Estrogen is rising: a good time to train strength.',
-      movement: { title: 'Progressive strength training', desc: 'Energy rises: a good window for new exercises and heavier loads.' },
+      movement: { title: 'Move with energy', desc: 'Energy rises: a good window for new moves and heavier loads.' },
       food: { title: 'Fresh and light', desc: 'Vegetables, fermented foods, lean protein and whole grains.' },
     },
     Ovulation: {
       name: 'Ovulation', focus: 'Peak performance', hormones: 'Estrogen peak and LH surge', why: 'Estrogen peaks: energy and coordination are at their best.',
-      movement: { title: 'HIIT and power circuits', desc: 'Peak energy and coordination. Warm up well to protect your joints.' },
+      movement: { title: 'HIIT and power circuits', desc: 'Peak energy and coordination; warm up well to protect joints.' },
       food: { title: 'Fiber and antioxidants', desc: 'Raw vegetables, berries, quinoa and plenty of water.' },
     },
     Luteal: {
       name: 'Luteal', focus: 'Stabilize blood sugar', hormones: 'High progesterone', why: 'Progesterone is high: steady meals and lower intensity help.',
-      movement: { title: 'Low-impact strength and pilates', desc: 'Maintain muscle without adding stress. Lower the intensity as your period gets closer.' },
-      food: { title: 'Magnesium and complex carbs', desc: 'Nuts, seeds, dark chocolate and whole grains to reduce cravings and mood swings.' },
+      movement: { title: 'Low-impact and pilates', desc: 'Energy tends to dip: prioritize consistency over intensity.' },
+      food: { title: 'Satisfying meals', desc: 'Magnesium and complex carbs to steady cravings.' },
     },
   },
 };
 
 const es: DashboardText = {
+  title: 'Resumen',
+  sample: 'Datos de ejemplo',
   greeting: (name) => (name ? `¡Hola, ${name}!` : 'Tu día'),
   subtitle: 'Lo que importa hoy, según tu ciclo.',
   dayOf: (d, t) => `Día ${d} de ~${t}`,
@@ -202,29 +208,29 @@ const es: DashboardText = {
   recommendSubtitle: 'Sugerencias según tu energía de ahora.',
   workoutCta: 'Ver rutinas',
   foodCta: 'Ver ideas de comidas',
-  lowActivityNote: 'Dijiste que eres sedentaria casi siempre: mantén sesiones cortas y sube poco a poco.',
-  pmosNote: 'Con PMOS importa más el total semanal que la fase del ciclo: apunta a 150 min de actividad moderada (o 75 vigorosa) más 2 días de fuerza, y ajusta cada sesión a cómo te sientes.',
-  disclaimer: 'Este plan se basa en tus datos registrados. Escucha primero a tu cuerpo y consulta a un profesional de la salud para decisiones médicas.',
+  lowActivityNote: 'Mantén sesiones cortas y sube poco a poco.',
+  pmosNote: 'Con PMOS importa más la constancia semanal. Ajusta según cómo te sientas.',
+  disclaimer: 'Azela ofrece registro y sugerencias. No diagnostica ni sustituye la consulta médica.',
   phases: {
     Menstrual: {
       name: 'Menstrual', focus: 'Descanso y recuperación', hormones: 'Estrógeno y progesterona bajos', why: 'Las hormonas están en su punto más bajo: descanso, calor y movimiento suave.',
-      movement: { title: 'Yoga suave y estiramientos', desc: 'Flujo restaurativo y caminatas. El movimiento suave puede aliviar los cólicos.' },
-      food: { title: 'Hierro y comidas calientes', desc: 'Lentejas, hojas verdes, carne roja o alimentos fortificados con vitamina C para reponer hierro.' },
+      movement: { title: 'Yoga suave y estiramientos', desc: 'Flujo restaurativo y caminatas suaves para aliviar molestias.' },
+      food: { title: 'Hierro y comidas calientes', desc: 'Lentejas, hojas verdes y vitamina C para reponer hierro.' },
     },
     Follicular: {
       name: 'Folicular', focus: 'Ganar fuerza', hormones: 'Estrógeno en aumento', why: 'El estrógeno sube: buen momento para entrenar fuerza.',
-      movement: { title: 'Fuerza progresiva', desc: 'La energía sube: buen momento para ejercicios nuevos y más carga.' },
+      movement: { title: 'Muévete con energía', desc: 'La energía sube: buen momento para sumar carga.' },
       food: { title: 'Fresco y ligero', desc: 'Verduras, fermentados, proteína magra y cereales integrales.' },
     },
     Ovulation: {
       name: 'Ovulación', focus: 'Máximo rendimiento', hormones: 'Pico de estrógeno y de LH', why: 'El estrógeno llega a su pico: energía y coordinación al máximo.',
-      movement: { title: 'HIIT y circuitos de potencia', desc: 'Energía y coordinación al máximo. Calienta bien para cuidar tus articulaciones.' },
+      movement: { title: 'HIIT y circuitos de potencia', desc: 'Energía alta: calienta bien para cuidar tus articulaciones.' },
       food: { title: 'Fibra y antioxidantes', desc: 'Verduras crudas, frutos rojos, quinoa y mucha agua.' },
     },
     Luteal: {
       name: 'Lútea', focus: 'Estabilizar el azúcar en sangre', hormones: 'Progesterona alta', why: 'La progesterona está alta: comidas estables y menos intensidad ayudan.',
-      movement: { title: 'Fuerza de bajo impacto y pilates', desc: 'Mantén el músculo sin añadir estrés. Baja la intensidad al acercarse tu regla.' },
-      food: { title: 'Magnesio y carbohidratos complejos', desc: 'Nueces, semillas, chocolate oscuro y cereales integrales para reducir antojos y cambios de humor.' },
+      movement: { title: 'Bajo impacto y pilates', desc: 'La energía suele bajar: prioriza constancia sobre intensidad.' },
+      food: { title: 'Comidas que sacian', desc: 'Magnesio y carbohidratos complejos para los antojos.' },
     },
   },
 };

@@ -1,23 +1,20 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { View } from '@/types';
+import { useRouter } from 'next/navigation';
+import { View, CyclePhase } from '@/types';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { Icon } from '@/components/ui/Icon';
 import { useCycleOverview } from '@/hooks/useCycleOverview';
-import { CycleHero } from './components/CycleHero';
-import { TodayRhythm } from './components/TodayRhythm';
-import { InsightsCard, TrackingCard } from './components/DashboardGroups';
+import { CycleHero, type PhaseName } from './components/CycleHero';
+import { TodayNumbers } from './components/TodayNumbers';
+import { PhaseRecommendations } from './components/PhaseRecommendations';
 import { AppointmentBanner } from './components/AppointmentBanner';
 import { ProfileNudge } from './components/ProfileNudge';
 import { FertilityWindowCard, PregnancyHero } from '@/features/pregnancy/PregnancyCards';
 import { PhaseExplorer } from './components/PhaseExplorer';
-import Link from 'next/link';
-import { Icon } from '@/components/ui/Icon';
+import { useGuest } from '@/hooks/useGuest';
 import { dashboardText } from './dashboardText';
 
-const TRUST = {
-    es: { text: 'Herramienta de apoyo, no diagnóstica. Tus datos son privados y no se venden.', link: 'Cómo los cuidamos' },
-    en: { text: 'A support tool, not a diagnosis. Your data is private and never sold.', link: 'How we protect it' },
-};
 
 interface DashboardProps {
     onNavigate: (view: View) => void;
@@ -31,58 +28,152 @@ interface DashboardProps {
  * sections so the page still teaches something. Catalog content
  * (articles, recipes, videos) lives on its own pages.
  */
+const GUEST_CHECKIN_COPY = {
+    es: {
+        title: 'Registro rápido de prueba',
+        subtitle: 'Prueba cómo se siente registrar tu día; se guarda solo en esta sesión.',
+        moodLabel: 'Ánimo',
+        moods: ['Tranquila', 'Con energía', 'Cansada', 'Sensible'],
+        energyLabel: 'Energía hoy',
+        energies: [
+            { label: 'Baja', value: 3 },
+            { label: 'Media', value: 6 },
+            { label: 'Alta', value: 9 },
+        ],
+        save: 'Guardar prueba',
+        cancel: 'Cancelar',
+        saved: (mood: string, energyLabel: string) => `Prueba guardada en esta sesión (${mood} · energía ${energyLabel.toLowerCase()}).`,
+        createAccount: 'Crear cuenta para guardar tu historial',
+    },
+    en: {
+        title: 'Quick sample check-in',
+        subtitle: 'Try logging how you feel today; saved in memory for this session only.',
+        moodLabel: 'Mood',
+        moods: ['Calm', 'Energized', 'Tired', 'Sensitive'],
+        energyLabel: 'Energy today',
+        energies: [
+            { label: 'Low', value: 3 },
+            { label: 'Medium', value: 6 },
+            { label: 'High', value: 9 },
+        ],
+        save: 'Save sample',
+        cancel: 'Cancel',
+        saved: (mood: string, energyLabel: string) => `Sample saved for this session (${mood} · ${energyLabel.toLowerCase()} energy).`,
+        createAccount: 'Create account to keep your history',
+    },
+} as const;
+
 const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
+    const router = useRouter();
     const { language } = useLanguage();
     const lang = language === 'es' ? 'es' : 'en';
     const text = dashboardText[lang];
+    const gc = GUEST_CHECKIN_COPY[lang];
     const overview = useCycleOverview();
+    const { isGuest, promptSignup } = useGuest();
+    const [previewPhase, setPreviewPhase] = useState<PhaseName | null>(null);
+    const [guestCheckinOpen, setGuestCheckinOpen] = useState(false);
+    const [draftMood, setDraftMood] = useState<string>(gc.moods[0]);
+    const [draftEnergy, setDraftEnergy] = useState<number>(6);
+    const [guestSaved, setGuestSaved] = useState<{ mood: string; energy: number; energyLabel: string } | null>(null);
+    // Guests see the sample luteal phase; accounts without a period logged yet get the phase explorer instead.
+    const phase = overview.info?.phase ?? (isGuest ? CyclePhase.LUTEAL : null);
+    const activePhase = previewPhase ?? phase;
     const explore = !overview.loading && !overview.paused && !overview.info;
     // Formatted after mount: server and client timezones differ, which caused hydration error #418.
     const [now, setNow] = useState<Date | null>(null);
     useEffect(() => setNow(new Date()), []);
     const today = now ? new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long' }).format(now) : '';
+    const logLabel = lang === 'es' ? 'Registrar cómo te sientes hoy' : 'Log how you feel today';
 
-    // Lives in the footer so it does not sit loose between cards.
-    const trustLine = (cls: string) => (
-        <p className={`text-sm text-muted-foreground text-pretty ${cls}`}>
-            <Icon name="lock" size={16} className="inline align-[-3px] mr-1.5" />
-            {TRUST[lang].text}{' '}
-            <Link href="/privacy" className="font-medium text-foreground underline underline-offset-2 hover:text-primary">{TRUST[lang].link}</Link>
-        </p>
-    );
     return (
         <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
-            <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 pb-32">
-                <header className="flex flex-col gap-1">
-                    <h1 className="text-foreground text-3xl sm:text-4xl font-semibold leading-tight tracking-tight text-balance">
-                        {text.greeting(userName?.split(' ')[0])}
-                    </h1>
-                    <p className="text-muted-foreground text-sm sm:text-base text-pretty first-letter:uppercase">{today ? `${today}. ` : ''}{text.subtitle}</p>
+            <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 pb-[calc(9rem+env(safe-area-inset-bottom))] sm:pb-36">
+                <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="flex flex-col gap-0.5">
+                        <h1 className="text-foreground text-2xl sm:text-3xl font-semibold leading-tight tracking-tight">{text.title}</h1>
+                        <p className="text-muted-foreground text-sm first-letter:uppercase">{[today, isGuest ? text.sample : ''].filter(Boolean).join(' · ')}</p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => (isGuest ? setGuestCheckinOpen((v) => !v) : router.push('/log'))}
+                        className="w-full sm:w-auto justify-center inline-flex items-center gap-2 min-h-11 px-4 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 cursor-pointer transition-colors shrink-0"
+                    >
+                        <Icon name="edit_calendar" size={18} />
+                        {logLabel}
+                    </button>
                 </header>
-
+                {isGuest && guestCheckinOpen && (
+                    <section aria-label={gc.title} className="bg-card rounded-[28px] p-5 sm:p-6 flex flex-col gap-4 border border-border">
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <h2 className="text-foreground text-base font-semibold">{gc.title}</h2>
+                                <p className="text-xs text-muted-foreground mt-0.5">{gc.subtitle}</p>
+                            </div>
+                            <button type="button" onClick={() => setGuestCheckinOpen(false)} aria-label={gc.cancel} className="grid place-items-center size-10 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer">
+                                <Icon name="close" size={18} />
+                            </button>
+                        </div>
+                        <div className="flex flex-col sm:flex-row gap-4">
+                            <div className="flex-1 flex flex-col gap-2">
+                                <span className="text-xs font-medium text-muted-foreground">{gc.moodLabel}</span>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {gc.moods.map((m) => (
+                                        <button key={m} type="button" aria-pressed={draftMood === m} onClick={() => setDraftMood(m)}
+                                            className={`min-h-10 px-3.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${draftMood === m ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground hover:bg-segmented'}`}>
+                                            {m}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="flex flex-col gap-2">
+                                <span className="text-xs font-medium text-muted-foreground">{gc.energyLabel}</span>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {gc.energies.map((e) => (
+                                        <button key={e.value} type="button" aria-pressed={draftEnergy === e.value} onClick={() => setDraftEnergy(e.value)}
+                                            className={`min-h-10 px-3.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${draftEnergy === e.value ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground hover:bg-segmented'}`}>
+                                            {e.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-end gap-2">
+                            <button type="button" onClick={() => setGuestCheckinOpen(false)} className="min-h-10 px-4 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer">{gc.cancel}</button>
+                            <button type="button" onClick={() => {
+                                const energyLabel = gc.energies.find((x) => x.value === draftEnergy)?.label ?? gc.energies[1].label;
+                                setGuestSaved({ mood: draftMood, energy: draftEnergy, energyLabel });
+                                setGuestCheckinOpen(false);
+                            }} className="min-h-10 px-5 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 cursor-pointer">
+                                {gc.save}
+                            </button>
+                        </div>
+                    </section>
+                )}
+                {isGuest && guestSaved && !guestCheckinOpen && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-card px-4 py-3 text-xs text-foreground border border-border">
+                        <span>{gc.saved(guestSaved.mood, guestSaved.energyLabel)}</span>
+                        <button type="button" onClick={promptSignup} className="min-h-10 px-2 font-semibold text-vino-light hover:underline cursor-pointer">
+                            {gc.createAccount}
+                        </button>
+                    </div>
+                )}
                 <AppointmentBanner />
                 <ProfileNudge overview={overview} lang={lang} />
                 <div className="grid gap-6 lg:grid-cols-2">
                     <div className="flex flex-col gap-6 min-w-0 [&>*:first-child]:flex-1">
                         {overview.paused
                             ? <PregnancyHero overview={overview} lang={lang} />
-                            : <CycleHero overview={overview} />}
+                            : <CycleHero overview={overview} previewPhase={previewPhase} onPreviewPhase={setPreviewPhase} />}
                         <FertilityWindowCard overview={overview} lang={lang} />
                     </div>
-                    <TrackingCard />
+                    <TodayNumbers guestTodayEnergy={guestSaved?.energy ?? null} phase={activePhase} />
                 </div>
-                {explore ? (
-                    // Desktop: today's plan beside the phase explorer, then movement beside food; each row shares its tallest height.
-                    <PhaseExplorer answers={overview.answers} lead={<TodayRhythm overview={overview} />} />
-                ) : (
-                    <>
-                        <TodayRhythm overview={overview} />
-                        <InsightsCard overview={overview} showCycle={false} />
-                    </>
-                )}
-                <footer className="pt-4 border-t border-border/60 text-center flex flex-col gap-2">
-                    {trustLine('max-w-lg mx-auto')}
-                    <p className="text-sm text-muted-foreground max-w-lg mx-auto leading-relaxed text-pretty">{text.disclaimer}</p>
+                {overview.paused ? null : activePhase ? (
+                    <div className="grid gap-6 lg:grid-cols-2"><PhaseRecommendations phase={activePhase} answers={overview.answers} /></div>
+                ) : explore ? <PhaseExplorer answers={overview.answers} /> : null}
+                <footer className="pt-2 text-center">
+                    <p className="text-xs text-muted-foreground mx-auto text-pretty">{text.disclaimer}</p>
                 </footer>
             </div>
         </div>

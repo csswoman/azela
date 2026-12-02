@@ -1,104 +1,209 @@
 import React from 'react';
-import { Icon } from '@/components/ui/Icon';
+
 export type SleepQuality = 'restless' | 'solid' | 'deep';
+
 interface VitalsInputsProps {
-    energyLevel: number;
-    onEnergyLevelChange: (level: number) => void;
-    sleepHours: number;
-    energyRecorded?: boolean;
-    sleepRecorded?: boolean;
-    onSleepHoursChange: (hours: number) => void;
-    sleepQuality: SleepQuality | null;
-    onSleepQualityChange: (quality: SleepQuality | null) => void;
-    lang?: 'es' | 'en';
+  energyLevel: number;
+  onEnergyLevelChange: (level: number | null) => void;
+  sleepHours: number;
+  energyRecorded?: boolean;
+  sleepRecorded?: boolean;
+  onSleepHoursChange: (hours: number) => void;
+  sleepQuality: SleepQuality | null;
+  onSleepQualityChange: (quality: SleepQuality | null) => void;
+  stress: number | null;
+  onStressChange: (stress: number | null) => void;
+  lang?: 'es' | 'en';
 }
+
 const T = {
-    es: {
-        energy: 'Energía', low: 'Agotada', high: 'Con energía', sleep: 'Sueño', hrs: 'h', less: 'Menos horas', more: 'Más horas',
-        quality: { restless: 'Inquieto', solid: 'Bueno', deep: 'Profundo' }
-    },
-    en: {
-        energy: 'Energy', low: 'Exhausted', high: 'Energized', sleep: 'Sleep', hrs: 'hrs', less: 'Fewer hours', more: 'More hours',
-        quality: { restless: 'Restless', solid: 'Solid', deep: 'Deep' }
-    },
+  es: {
+    energy: 'Energía',
+    unrecorded: 'Sin registrar',
+    low: 'Agotada',
+    high: 'Con mucha energía',
+    sleep: 'Sueño',
+    hrs: 'h',
+    less: 'Menos horas de sueño',
+    more: 'Más horas de sueño',
+    confirmSleep: 'Confirmar horas de sueño',
+    quality: { restless: 'Inquieto', solid: 'Normal', deep: 'Profundo' },
+    stress: 'Estrés',
+    stressLevels: [
+      { value: 1, label: 'Bajo' },
+      { value: 2, label: 'Medio' },
+      { value: 3, label: 'Alto' },
+    ],
+  },
+  en: {
+    energy: 'Energy',
+    unrecorded: 'Not recorded',
+    low: 'Exhausted',
+    high: 'Energized',
+    sleep: 'Sleep',
+    hrs: 'hrs',
+    less: 'Fewer sleep hours',
+    more: 'More sleep hours',
+    confirmSleep: 'Confirm sleep hours',
+    quality: { restless: 'Restless', solid: 'Normal', deep: 'Deep' },
+    stress: 'Stress',
+    stressLevels: [
+      { value: 1, label: 'Low' },
+      { value: 2, label: 'Medium' },
+      { value: 3, label: 'High' },
+    ],
+  },
+} as const;
+
+export const SLEEP_QUALITY_LABELS: Record<'es' | 'en', Record<SleepQuality, string>> = {
+  es: T.es.quality,
+  en: T.en.quality,
 };
-/** Energy and sleep. Bare section: the daily log wraps its sections in a single card. */
+
+export const STRESS_LABELS: Record<'es' | 'en', Record<number, string>> = {
+  es: { 1: 'Bajo', 2: 'Medio', 3: 'Alto' },
+  en: { 1: 'Low', 2: 'Medium', 3: 'High' },
+};
+
+/** Energy blocks (1–5 mapped to 1–10), sleep stepper + quality pills, and stress pills. */
 export const VitalsInputs: React.FC<VitalsInputsProps> = ({
-    energyLevel,
-    onEnergyLevelChange,
-    sleepHours,
-    energyRecorded = true,
-    sleepRecorded = true,
-    onSleepHoursChange,
-    sleepQuality,
-    onSleepQualityChange,
-    lang = 'en',
+  energyLevel,
+  onEnergyLevelChange,
+  sleepHours,
+  energyRecorded = true,
+  sleepRecorded = true,
+  onSleepHoursChange,
+  sleepQuality,
+  onSleepQualityChange,
+  stress,
+  onStressChange,
+  lang = 'en',
 }) => {
-    const t = T[lang];
-    return (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-0 md:divide-x md:divide-border">
-            <section className="flex flex-col gap-4 md:pr-8" aria-labelledby="log-energy-title">
-                <div className="flex justify-between items-center gap-3">
-                    <h2 id="log-energy-title" className="text-lg font-semibold text-foreground flex items-center gap-2">
-                        <Icon name="bolt" size={20} weight="duotone" className="text-primary" />
-                        {t.energy}
-                    </h2>
-                    <span className="text-primary font-semibold text-lg tabular-nums">{energyRecorded ? `${energyLevel}/10` : (lang === 'es' ? 'Sin registrar' : 'Not recorded')}</span>
-                </div>
-                <input
-                    className="w-full h-11 cursor-pointer accent-primary"
-                    max="10"
-                    min="1"
-                    type="range"
-                    aria-labelledby="log-energy-title"
-                    aria-valuetext={`${energyLevel}/10`}
-                    value={energyLevel}
-                    onChange={(e) => onEnergyLevelChange(parseInt(e.target.value))}
+  const t = T[lang];
+  const filledBlocks = energyRecorded ? Math.max(1, Math.min(5, Math.ceil(energyLevel / 2))) : 0;
+  const sleepLabel = lang === 'es' ? String(sleepHours).replace('.', ',') : String(sleepHours);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+        {/* Energy 5-block selector */}
+        <section className="flex flex-col gap-2.5" aria-labelledby="log-energy-title">
+          <div className="flex items-center justify-between gap-2">
+            <h3 id="log-energy-title" className="text-sm font-semibold text-foreground">
+              {t.energy}
+            </h3>
+            <span className="text-xs font-medium text-vino tabular-nums">
+              {energyRecorded ? `${filledBlocks}/5` : t.unrecorded}
+            </span>
+          </div>
+          <div className="grid grid-cols-5 gap-2" role="group" aria-labelledby="log-energy-title">
+            {[1, 2, 3, 4, 5].map((block) => {
+              const active = block <= filledBlocks;
+              return (
+                <button
+                  key={block}
+                  type="button"
+                  aria-label={`${t.energy} ${block}/5`}
+                  aria-pressed={energyRecorded && filledBlocks === block}
+                  onClick={() => onEnergyLevelChange(energyRecorded && filledBlocks === block ? null : block * 2)}
+                  className={`min-h-[44px] rounded-xl border-[1.5px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                    active
+                      ? 'bg-rosa border-rosa'
+                      : 'bg-rosa-soft/55 dark:bg-muted border-transparent hover:border-rosa/40'
+                  }`}
                 />
-                <div className="flex justify-between text-sm text-muted-foreground">
-                    <span>{t.low}</span>
-                    <span>{t.high}</span>
-                </div>
-            </section>
-            <section className="flex flex-col gap-4 md:pl-8" aria-labelledby="log-sleep-title">
-                <h2 id="log-sleep-title" className="text-lg font-semibold text-foreground flex items-center gap-2">
-                    <Icon name="bedtime" size={20} weight="duotone" className="text-primary" />
-                    {t.sleep}
-                </h2>
-                <div className="flex items-center gap-3">
-                    <button
-                        type="button"
-                        onClick={() => onSleepHoursChange(Math.max(0, sleepHours - 0.5))}
-                        aria-label={t.less}
-                        className="size-11 shrink-0 rounded-full bg-secondary hover:bg-surface-hover flex items-center justify-center text-foreground transition-colors">
-                        <Icon name="remove" size={18} />
-                    </button>
-                    <div className="flex-1 text-center" role="status" aria-live="polite">
-                        <span className="text-3xl font-semibold text-foreground tabular-nums">{sleepRecorded ? sleepHours : '—'}</span>
-                        {sleepRecorded && <span className="text-sm text-muted-foreground ml-1">{t.hrs}</span>}
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => onSleepHoursChange(Math.min(24, sleepHours + 0.5))}
-                        aria-label={t.more}
-                        className="size-11 shrink-0 rounded-full bg-secondary hover:bg-surface-hover flex items-center justify-center text-foreground transition-colors">
-                        <Icon name="add" size={18} />
-                    </button>
-                </div>
-                <div className="grid grid-cols-3 gap-2" role="group" aria-label={t.sleep}>
-                    {(['restless', 'solid', 'deep'] as const).map((quality) => {
-                        const active = sleepQuality === quality;
-                        return (
-                            <button key={quality} type="button" aria-pressed={active}
-                                onClick={() => onSleepQualityChange(active ? null : quality)}
-                                className={`min-h-10 rounded-full text-sm font-semibold transition-colors border
-              ${active ? 'bg-primary text-primary-foreground border-primary' : 'bg-secondary text-muted-foreground border-transparent hover:bg-surface-hover hover:text-foreground'}`}>
-                                {t.quality[quality]}
-                            </button>
-                        );
-                    })}
-                </div>
-            </section>
-        </div>
-    );
+              );
+            })}
+          </div>
+          <div className="flex justify-between text-xs text-text-tertiary">
+            <span>{t.low}</span>
+            <span>{t.high}</span>
+          </div>
+        </section>
+
+        {/* Sleep stepper + quality */}
+        <section className="flex flex-col gap-2.5" aria-labelledby="log-sleep-title">
+          <div className="flex items-center justify-between gap-3">
+            <h3 id="log-sleep-title" className="text-sm font-semibold text-foreground">
+              {t.sleep}
+            </h3>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onSleepHoursChange(Math.max(0, Math.round((sleepHours - 0.5) * 2) / 2))}
+                aria-label={t.less}
+                className="size-10 shrink-0 rounded-full border border-border-separator bg-card hover:bg-muted flex items-center justify-center text-foreground transition-colors cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSleepHoursChange(sleepHours)}
+                aria-label={`${t.confirmSleep}: ${sleepLabel} ${t.hrs}`}
+                className={`min-w-[64px] min-h-10 px-2 rounded-full text-center text-sm font-semibold tabular-nums transition-colors cursor-pointer hover:bg-muted ${
+                  sleepRecorded ? 'text-foreground' : 'text-muted-foreground'
+                }`}
+              >
+                {sleepLabel} {t.hrs}
+              </button>
+              <button
+                type="button"
+                onClick={() => onSleepHoursChange(Math.min(24, Math.round((sleepHours + 0.5) * 2) / 2))}
+                aria-label={t.more}
+                className="size-10 shrink-0 rounded-full border border-border-separator bg-card hover:bg-muted flex items-center justify-center text-foreground transition-colors cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby="log-sleep-title">
+            {(['restless', 'solid', 'deep'] as const).map((quality) => {
+              const active = sleepQuality === quality;
+              return (
+                <button
+                  key={quality}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onSleepQualityChange(active ? null : quality)}
+                  className={`min-h-10 px-2 rounded-full text-sm font-medium border-[1.5px] transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-rosa-soft border-rosa text-vino font-semibold'
+                      : 'bg-muted border-transparent text-foreground hover:bg-segmented'
+                  }`}
+                >
+                  {t.quality[quality]}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      {/* Stress row */}
+      <div className="flex flex-wrap items-center gap-2.5" role="group" aria-labelledby="log-stress-title">
+        <span id="log-stress-title" className="text-sm font-semibold text-foreground mr-2">
+          {t.stress}
+        </span>
+        {t.stressLevels.map(({ value, label }) => {
+          const active = stress === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onStressChange(active ? null : value)}
+              className={`min-h-10 px-5 rounded-full text-sm font-medium border-[1.5px] transition-colors cursor-pointer ${
+                active
+                  ? 'bg-rosa-soft border-rosa text-vino font-semibold'
+                  : 'bg-muted border-transparent text-foreground hover:bg-segmented'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 };

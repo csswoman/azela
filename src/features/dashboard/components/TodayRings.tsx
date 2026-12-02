@@ -31,7 +31,7 @@ export const Rings: React.FC<{
                         <circle
                             cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={dotted ? stroke * 0.55 : stroke} strokeLinecap="round"
                             stroke={dotted ? ring.color : 'currentColor'}
-                            strokeOpacity={dotted ? 0.7 : 0.12}
+                            strokeOpacity={dotted ? 0.7 : (ring.value ?? 0) > 0 ? 0.12 : 0.22}
                             strokeDasharray={dotted ? `0.1 ${stroke * 1.15}` : undefined}
                             className="text-foreground"
                         />
@@ -76,7 +76,7 @@ const COPY = {
 };
 /** Amount one tap adds. Other habits are a single check. */
 const STEP: Record<string, number> = { water: 1, mindfulness: 5 };
-const COLOR: Record<string, string> = { water: '#7cc4e4', mindfulness: 'var(--leaf-fresh)' };
+const COLOR: Record<string, string> = { water: 'var(--agua)', mindfulness: 'var(--verde)' };
 
 const HabitTile: React.FC<{
     name: string; sub: string; done: number; goal: number; color: string;

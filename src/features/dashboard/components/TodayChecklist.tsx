@@ -48,7 +48,7 @@ interface HeadProps {
 const Head: React.FC<HeadProps> = ({ icon, title, detail, done, cta, onClick }) => (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className={`grid place-items-center size-6 rounded-lg shrink-0 ${done ? 'bg-leaf-soft text-leaf' : 'bg-blossom-soft text-blossom'}`}>
-            <Icon name={done ? 'check_circle' : icon} size={14} weight={done ? 'fill' : 'duotone'} />
+            <Icon name={done ? 'check_circle' : icon} size={14} weight={done ? 'fill' : 'regular'} />
         </span>
         <div className="flex-1 basis-36 min-w-0">
             <p className="text-foreground font-semibold text-sm leading-snug">{title}</p>

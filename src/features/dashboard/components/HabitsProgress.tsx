@@ -197,7 +197,7 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           <ul aria-hidden className="flex flex-col gap-1.5 opacity-60">
             {([['water', 5, 8], ['sleep', 6, 8], ['mindfulness', 1, 3]] as const).map(([type, done, total], row) => (
               <li key={type} className="flex items-center gap-3 rounded-lg bg-secondary/40 px-3 py-2 motion-safe:group-data-[active=true]/panel:animate-rise" style={{ animationDelay: `${row * 80}ms` }}>
-                <Icon name={HABIT_ICONS[type]} size={18} weight="duotone" className="text-leaf shrink-0" />
+                <Icon name={HABIT_ICONS[type]} size={18} weight="regular" className="text-leaf shrink-0" />
                 <span className="text-sm text-foreground w-24 truncate">{copy.names[type]}</span>
                 <span className="flex-1 flex gap-1">
                   {Array.from({ length: total }, (_, i) => (
@@ -389,7 +389,7 @@ function weekDays(logs: ReturnType<typeof useWorkoutLogs>['logs'], lang: string)
   });
 }
 /** KPI tile for a weekly goal: big number, goal and a thin bar. */
-const WeekKpi: React.FC<{ icon: string; tint: string; label: string; value: number; goal: number; unit?: string; done: boolean; fill: string }> = ({ icon, tint, label, value, goal, unit, done, fill }) => {
+export const WeekKpi: React.FC<{ icon: string; tint: string; label: string; value: number; goal: number; unit?: string; done: boolean; fill: string }> = ({ icon, tint, label, value, goal, unit, done, fill }) => {
   const pct = Math.min(100, Math.round((value / goal) * 100));
   return (
     <div className="rounded-xl sm:rounded-2xl border border-border/70 bg-secondary/40 px-3 py-2.5 flex flex-col gap-2">

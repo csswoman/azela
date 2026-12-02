@@ -56,7 +56,7 @@ interface ItemProps {
 const Item: React.FC<ItemProps> = ({ icon, label, title, detail, done, onToggle }) => (
     <div className="flex items-center gap-3 py-2.5">
         <div className="size-9 rounded-full bg-blossom-soft text-blossom flex items-center justify-center shrink-0">
-            <Icon name={icon} size={18} weight="duotone" />
+            <Icon name={icon} size={18} weight="regular" />
         </div>
         <div className="flex-1 min-w-0">
             <p className="text-sm text-muted-foreground">{label}</p>
@@ -113,7 +113,7 @@ const MealTile: React.FC<MealTileProps> = ({ slotLabel, meal, image, onBroken, o
                 />
             ) : (
                 <span className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-petal/30 to-leaf/20 text-foreground/60">
-                    <Icon name={SLOT_ICON[meal.slot] ?? 'restaurant'} size={32} weight="duotone" />
+                    <Icon name={SLOT_ICON[meal.slot] ?? 'restaurant'} size={32} weight="regular" />
                 </span>
             )}
             <button
@@ -238,7 +238,7 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                     <ul className="flex gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:grid sm:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3 sm:overflow-visible">
                         {sampleRoutines.map(({ id, name }) => (
                             <li key={id} className="shrink-0 snap-start max-sm:max-w-44 rounded-xl bg-secondary/40 px-3 py-2 sm:py-3 flex items-center gap-2 sm:gap-2.5">
-                                <Icon name="fitness_center" size={16} weight="duotone" className="text-blossom shrink-0" />
+                                <Icon name="fitness_center" size={16} weight="regular" className="text-blossom shrink-0" />
                                 <p className="text-sm font-medium text-foreground leading-snug line-clamp-2 text-pretty">{name}</p>
                             </li>
                         ))}
