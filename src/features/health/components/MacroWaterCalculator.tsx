@@ -182,7 +182,7 @@ export const MacroWaterCalculator: React.FC<MacroWaterCalculatorProps> = ({
         {stats.map((s) => (
           <div key={s.key} className="flex flex-col gap-1 max-sm:[&:nth-child(n+3)]:border-t max-sm:[&:nth-child(n+3)]:border-border max-sm:[&:nth-child(n+3)]:pt-4 sm:[&:nth-child(n+3)]:border-t sm:[&:nth-child(n+3)]:border-border sm:[&:nth-child(n+3)]:pt-6 lg:[&:nth-child(n+3)]:border-t-0 lg:[&:nth-child(n+3)]:pt-0">
             <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Icon name={s.icon} size={18} weight="duotone" className="text-leaf shrink-0 mt-0.5" />
+              <Icon name={s.icon} size={18} weight="regular" className="text-leaf shrink-0 mt-0.5" />
               <span className="min-w-0 text-balance">{s.label}</span>
               <InfoTooltip label={s.label} className="shrink-0">{s.detail}</InfoTooltip>
             </dt>

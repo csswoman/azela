@@ -43,6 +43,8 @@ export interface Routine {
     phase: string;
     /** 0 = Monday ... 6 = Sunday. */
     weekday?: number | null;
+    /** All planned days; `weekday` is the earliest. */
+    weekdays?: number[];
     muscle_groups?: string[];
     created_at: string;
 }

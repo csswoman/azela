@@ -7,7 +7,7 @@
 
 import { STRENGTH_DAYS_GOAL, WEEKLY_MINUTES_GOAL, type Effort, type WeeklyActivity } from './weeklyActivity';
 
-export interface SuggestRoutine { id: string; name: string; weekday: number | null; exerciseCount: number }
+export interface SuggestRoutine { id: string; name: string; weekday: number | null; weekdays?: number[]; exerciseCount: number }
 export interface SuggestProgram {
   id: string;
   name: string;
@@ -77,7 +77,7 @@ export function suggestWorkouts(input: SuggestInput, max = 3): Suggestion[] {
   const needsStrength = strengthLeft > 0 && !input.strengthYesterday;
 
   // 1. The routine she planned for this weekday.
-  const today = routines.find((r) => r.weekday === weekday);
+  const today = routines.find((r) => (r.weekdays?.length ? r.weekdays.includes(weekday) : r.weekday === weekday));
   if (today) {
     push({
       key: `routine:${today.id}`,

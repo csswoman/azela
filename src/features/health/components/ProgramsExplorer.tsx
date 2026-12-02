@@ -15,6 +15,7 @@ import {
 import { AccountScope } from '@/components/AccountScope';
 import { userKey } from '@/lib/privacy/userStorage';
 import { useGuest } from '@/hooks/useGuest';
+import { WorkoutPlayer, type SetState } from './WorkoutPlayer';
 const SESSION_NAME = 'routines_session';
 const PROGRAM_ICONS: Record<string, string> = {
   'home-bare-minimum': 'chair',
@@ -143,8 +144,6 @@ export interface ProgramItem {
 export interface ProgramsExplorerProps {
   /** Saves one exercise to the training log. Resolves to the log id, or null when it could not be saved. */
   onLogWorkout?: (entry: ProgramLogEntry) => Promise<string | null>;
-  /** Removes a log saved from this screen (used by "Editar"). */
-  onUndoLog?: (id: string) => Promise<boolean>;
   /** Called when the user finishes a started routine. */
   onFinishSession?: (summary: ProgramSessionSummary) => void;
   /** Sets from the user's last log of an exercise, used to prefill the form. */
@@ -185,7 +184,7 @@ const ExerciseVideoPlayer: React.FC<ExerciseVideoPlayerProps> = ({ exercise, onE
     return (
       <div className="w-full h-full garden-wash wash-leaf pattern-leaves flex flex-col items-center justify-center gap-2 text-muted-foreground p-4 text-center">
         <div className="size-10 rounded-full bg-primary/10 text-primary flex items-center justify-center">
-          <Icon name="barbell" size={22} weight="duotone" />
+          <Icon name="barbell" size={22} weight="regular" />
         </div>
         <span className="text-xs font-bold text-foreground">
           {displayName}
@@ -226,7 +225,7 @@ const ExerciseVideoPlayer: React.FC<ExerciseVideoPlayerProps> = ({ exercise, onE
           className="absolute bottom-2 right-2 bg-black/70 hover:bg-black/90 text-white p-1.5 rounded-lg opacity-80 hover:opacity-100 transition-opacity flex items-center justify-center shadow-md cursor-pointer"
           aria-label={language === 'en' ? 'Watch larger video' : 'Ver video en grande'}
         >
-          <span className="material-symbols-outlined text-[16px]">fullscreen</span>
+          <span className="material-symbols-outlined !text-[16px]">fullscreen</span>
         </button>
       )}
     </div>
@@ -303,7 +302,7 @@ const ExercisePreviewCard: React.FC<{ exercise: ExerciseItem; index: number; onO
       onBlur={stop}
       className="group w-full h-full text-left rounded-xl border border-border bg-background overflow-hidden flex flex-col max-sm:flex-row hover:border-primary/50 hover:shadow-sm transition-all cursor-pointer"
     >
-      <span className="relative block overflow-hidden aspect-[2/1] max-sm:aspect-square max-sm:w-28 max-sm:shrink-0 bg-black">
+      <span className="relative block overflow-hidden aspect-[4/3] max-sm:aspect-square max-sm:w-28 max-sm:shrink-0 bg-black">
         {src && near ? (
           isImage ? (
             <img
@@ -326,12 +325,12 @@ const ExercisePreviewCard: React.FC<{ exercise: ExerciseItem; index: number; onO
           )
         ) : (
           <span className="absolute inset-0 garden-wash wash-leaf flex items-center justify-center text-primary">
-            <Icon name="barbell" size={28} weight="duotone" />
+            <Icon name="barbell" size={28} weight="regular" />
           </span>
         )}
         <span className="absolute top-2 left-2 size-7 rounded-full bg-background/90 text-foreground text-xs font-bold flex items-center justify-center tabular-nums shadow-sm">{index + 1}</span>
         <span aria-hidden className="absolute bottom-2 right-2 size-7 rounded-full max-sm:hidden bg-black/60 text-white flex items-center justify-center">
-          <span className="material-symbols-outlined text-lg">open_in_full</span>
+          <span className="material-symbols-outlined !text-lg">open_in_full</span>
         </span>
       </span>
       <span className="p-3 flex flex-col gap-1 max-sm:flex-1 max-sm:min-w-0 max-sm:justify-center">
@@ -345,178 +344,7 @@ const ExercisePreviewCard: React.FC<{ exercise: ExerciseItem; index: number; onO
   );
 };
 
-interface SetRow { reps: string; weight: string }
-interface ParsedSet { reps: number | null; weight: number | null }
-const toNum = (v: string): number | null => {
-  const t = v.trim().replace(',', '.');
-  if (!t) return null;
-  const n = Number(t);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-};
-const fmtClock = (total: number) => {
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-};
-const logInputClass = 'w-full min-h-11 rounded-lg border border-border bg-card px-2.5 text-sm text-foreground tabular-nums placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary';
-interface ExerciseLogPanelProps {
-  exercise: ExerciseItem;
-  sessionActive: boolean;
-  saved: boolean;
-  canLog: boolean;
-  lastSets: { reps: number | null; weight: number | null }[] | null;
-  onSave: (rows: ParsedSet[]) => Promise<boolean>;
-  onUndo: () => Promise<boolean>;
-}
-const ExerciseLogPanel: React.FC<ExerciseLogPanelProps> = ({ exercise, sessionActive, saved, canLog, lastSets, onSave, onUndo }) => {
-  const { language } = useLanguage();
-  const isEn = language === 'en';
-  const [expanded, setExpanded] = useState(false);
-  const [rows, setRows] = useState<SetRow[]>(() =>
-    Array.from({ length: Math.min(Math.max(exercise.sets || 3, 1), 10) }, () => ({ reps: '', weight: '' })),
-  );
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const open = canLog && (expanded || (sessionActive && !saved));
-  // Typing in the first set carries over to the empty (or still copied) sets below it.
-  const update = (i: number, key: keyof SetRow, value: string) =>
-    setRows((r) => {
-      const prevFirst = r[0]?.[key] ?? '';
-      return r.map((row, idx) => {
-        if (idx === i) return { ...row, [key]: value };
-        if (i === 0 && idx > 0 && (row[key] === '' || row[key] === prevFirst)) return { ...row, [key]: value };
-        return row;
-      });
-    });
-  // "Editar" removes the saved log and reopens the same numbers, so editing never leaves a duplicate.
-  const edit = async () => {
-    setError(null);
-    const ok = await onUndo();
-    if (ok) setExpanded(true);
-    else setError(isEn ? 'Could not undo log. Try again.' : 'No se pudo deshacer el registro. Inténtalo de nuevo.');
-  };
-  const useLast = () => {
-    if (!lastSets) return;
-    setRows(lastSets.slice(0, 10).map((l) => ({ reps: l.reps != null ? String(l.reps) : '', weight: l.weight != null ? String(l.weight) : '' })));
-  };
-  const lastLabel = lastSets
-    ? lastSets.map((l) => `${l.reps ?? '–'}${l.weight != null ? ` × ${l.weight} kg` : ''}`).join(' · ')
-    : null;
-  const submit = async () => {
-    const parsed = rows
-      .map((r) => ({ reps: toNum(r.reps), weight: toNum(r.weight) }))
-      .filter((r) => r.reps != null || r.weight != null);
-    if (parsed.length === 0) return setError(isEn ? 'Enter reps or weight for at least one set.' : 'Anota las repeticiones o el peso de al menos una serie.');
-    setError(null);
-    setSaving(true);
-    const ok = await onSave(parsed);
-    setSaving(false);
-    if (ok) {
-      setExpanded(false);
-    } else {
-      setError(isEn ? 'Could not save. Sign in and try again.' : 'No se pudo guardar. Inicia sesión e inténtalo de nuevo.');
-    }
-  };
-  return (
-    <div className="flex flex-col gap-3 pt-3 border-t border-border/50 text-sm">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-muted-foreground flex items-center gap-1.5 text-sm font-semibold">
-          <span aria-hidden className="material-symbols-outlined text-base text-sun">hourglass_empty</span>
-          {isEn ? 'Rest' : 'Descanso'} {exercise.restSeconds}s
-        </span>
-        {canLog && (
-          <div className="flex items-center gap-2">
-            {saved ? (
-              <>
-                <span className="inline-flex items-center gap-1 text-sm font-semibold text-leaf">
-                  <span aria-hidden className="material-symbols-outlined text-lg">check_circle</span>
-                  {isEn ? 'Saved' : 'Guardado'}
-                </span>
-                <button
-                  type="button"
-                  onClick={edit}
-                  className="min-h-11 px-3.5 rounded-xl bg-secondary hover:bg-accent text-foreground text-sm font-semibold flex items-center gap-1.5 transition-colors border border-border cursor-pointer"
-                >
-                  <span aria-hidden className="material-symbols-outlined text-lg">edit</span>
-                  {isEn ? 'Edit' : 'Editar'}
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setExpanded((v) => !v)}
-                aria-expanded={open}
-                className="min-h-11 px-3.5 rounded-xl bg-secondary hover:bg-accent text-foreground text-sm font-semibold flex items-center gap-1.5 transition-colors border border-border cursor-pointer"
-              >
-                <span aria-hidden className="material-symbols-outlined text-lg">{open ? 'expand_less' : 'edit_note'}</span>
-                {open ? (isEn ? 'Close' : 'Cerrar') : (isEn ? 'Log sets' : 'Registrar series')}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-      {!open && error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
-      {open && (
-        <div className="flex flex-col gap-2.5 rounded-xl bg-secondary/40 border border-border/60 p-3">
-          {lastLabel && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <p className="text-muted-foreground tabular-nums">{isEn ? 'Last time:' : 'Última vez:'} <span className="font-semibold text-foreground">{lastLabel}</span></p>
-              <button type="button" onClick={useLast} className="min-h-9 px-2.5 font-semibold text-primary hover:underline cursor-pointer">{isEn ? 'Use these values' : 'Usar estos valores'}</button>
-            </div>
-          )}
-          <div className="grid grid-cols-[3.5rem_1fr_1fr] gap-2 text-xs font-semibold text-muted-foreground px-0.5">
-            <span>{isEn ? 'Set' : 'Serie'}</span>
-            <span>{isEn ? 'Reps' : 'Repeticiones'}</span>
-            <span>{isEn ? 'Weight (kg)' : 'Peso (kg)'}</span>
-          </div>
-          {rows.map((row, i) => (
-            <div key={i} className="grid grid-cols-[3.5rem_1fr_1fr] gap-2 items-center">
-              <span className="text-sm font-bold text-foreground tabular-nums px-0.5">{i + 1}</span>
-              <input
-                className={logInputClass}
-                inputMode="numeric"
-                aria-label={isEn ? `Reps for set ${i + 1}` : `Repeticiones de la serie ${i + 1}`}
-                placeholder={exercise.reps}
-                value={row.reps}
-                onChange={(e) => update(i, 'reps', e.target.value)}
-              />
-              <input
-                className={logInputClass}
-                inputMode="decimal"
-                aria-label={isEn ? `Weight for set ${i + 1} in kg` : `Peso de la serie ${i + 1} en kilos`}
-                placeholder="0"
-                value={row.weight}
-                onChange={(e) => update(i, 'weight', e.target.value)}
-              />
-            </div>
-          ))}
-          {error && <p role="alert" className="text-xs font-semibold text-destructive">{error}</p>}
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setRows((r) => (r.length < 10 ? [...r, { reps: '', weight: '' }] : r))}
-              disabled={rows.length >= 10}
-              className="min-h-11 px-3 rounded-lg text-sm font-semibold text-primary hover:underline disabled:opacity-40 flex items-center gap-1 cursor-pointer"
-            >
-              <span aria-hidden className="material-symbols-outlined text-lg">add</span>
-              {isEn ? 'Add set' : 'Añadir serie'}
-            </button>
-            <button
-              type="button"
-              onClick={submit}
-              disabled={saving}
-              className="min-h-11 px-5 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 disabled:opacity-60 transition-colors cursor-pointer"
-            >
-              {saving ? (isEn ? 'Saving…' : 'Guardando…') : (isEn ? 'Save exercise' : 'Guardar ejercicio')}
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
-const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string | null }> = ({ onLogWorkout, onUndoLog, onFinishSession, getLastSets, phaseKey, onAddToRoutine, userId }) => {
+const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string | null }> = ({ onLogWorkout, onFinishSession, getLastSets, phaseKey, onAddToRoutine, userId }) => {
   const SESSION_KEY = userKey(userId, SESSION_NAME);
   const { language } = useLanguage();
   const isEn = language === 'en';
@@ -532,14 +360,14 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
   const [selectedRoutineIndex, setSelectedRoutineIndex] = useState<number>(0);
   const [videoModalExercise, setVideoModalExercise] = useState<ExerciseItem | null>(null);
   const [loggedMsg, setLoggedMsg] = useState<string | null>(null);
-  const [session, setSession] = useState<{ label: string; startedAt: number; sessionId: string } | null>(null);
+  const [session, setSession] = useState<{ label: string; startedAt: number; sessionId: string; pausedAt: number | null } | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [savedKeys, setSavedKeys] = useState<Set<string>>(() => new Set());
+  const [setLog, setSetLog] = useState<SetState[][]>([]);
+  const [finishing, setFinishing] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState<null | 'empty' | 'partial' | 'ready'>(null);
   const [finishMinutes, setFinishMinutes] = useState('');
   const [finishNote, setFinishNote] = useState<string | null>(null);
-  const [savedIds, setSavedIds] = useState<Record<string, string>>({});
   const [hydrated, setHydrated] = useState(false);
   const [playerOpen, setPlayerOpen] = useState(false);
   // Restore a session that was running when the page was reloaded.
@@ -552,11 +380,10 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
           setActiveCategory(d.category === 'gym' ? 'gym' : 'home');
           setSelectedProgramId(d.programId);
           setSelectedRoutineIndex(Number(d.routineIndex) || 0);
-          setSavedKeys(new Set(Array.isArray(d.savedKeys) ? d.savedKeys : []));
-          setSavedIds(d.savedIds && typeof d.savedIds === 'object' ? d.savedIds : {});
+          setSetLog(Array.isArray(d.setLog) ? d.setLog : []);
           setCurrentIdx(Number(d.currentIdx) || 0);
-          setSession({ label: String(d.label ?? ''), startedAt: d.startedAt, sessionId: typeof d.sessionId === 'string' ? d.sessionId : crypto.randomUUID() });
-          setElapsed(Math.floor((Date.now() - d.startedAt) / 1000));
+          setSession({ label: String(d.label ?? ''), startedAt: d.startedAt, sessionId: typeof d.sessionId === 'string' ? d.sessionId : crypto.randomUUID(), pausedAt: typeof d.pausedAt === 'number' ? d.pausedAt : null });
+          setElapsed(Math.floor(((typeof d.pausedAt === 'number' ? d.pausedAt : Date.now()) - d.startedAt) / 1000));
           setPlayerOpen(true);
         }
       }
@@ -575,15 +402,14 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
         programId: selectedProgramId,
         routineIndex: selectedRoutineIndex,
         currentIdx,
-        savedKeys: Array.from(savedKeys),
-        savedIds,
+        setLog,
       }));
     } catch {
       /* ignore */
     }
-  }, [hydrated, session, activeCategory, selectedProgramId, selectedRoutineIndex, currentIdx, savedKeys, savedIds]);
+  }, [hydrated, session, activeCategory, selectedProgramId, selectedRoutineIndex, currentIdx, setLog]);
   React.useEffect(() => {
-    if (!session) return;
+    if (!session || session.pausedAt) return;
     const id = setInterval(() => setElapsed(Math.floor((Date.now() - session.startedAt) / 1000)), 1000);
     return () => clearInterval(id);
   }, [session]);
@@ -632,148 +458,89 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
     setLoggedMsg(msg);
     setTimeout(() => setLoggedMsg(null), 3500);
   };
-  const exerciseKey = (ex: ExerciseItem, idx: number) => `${activeProgram?.id}:${activeRoutine?.id}:${ex.id || idx}`;
-  const handleSaveExercise = async (ex: ExerciseItem, idx: number, rows: ParsedSet[]): Promise<boolean> => {
-    if (!onLogWorkout || !activeProgram || !activeRoutine || !session) return false;
-    const name = programExerciseDisplayName(ex, language);
-    const weights = rows.map((r) => r.weight).filter((w): w is number => w != null);
-    const detail = rows
-      .map((r) => `${r.reps ?? '–'}${r.weight != null ? ` × ${r.weight} kg` : ''}`)
-      .join(' · ');
-    const programName = programDisplayName(activeProgram, language);
-    const label = routineLabel(activeRoutine, activeProgram.routines, language);
-    const id = await onLogWorkout({
-      exercise: name.slice(0, 80),
-      sets: rows.length,
-      weightKg: weights.length ? Math.max(...weights) : null,
-      durationMinutes: null,
-      notes: `${detail} — ${programName}, ${label}`.slice(0, 300),
-      source: 'program',
-      refId: activeRoutine.id,
-      refName: `${programName} · ${label}`,
-      sessionId: session.sessionId,
-      setDetails: rows,
-    });
-    if (!id) return false;
-    const key = exerciseKey(ex, idx);
-    setSavedKeys((prev) => new Set(prev).add(key));
-    setSavedIds((prev) => ({ ...prev, [key]: id }));
-    setCurrentIdx((cur) => (cur === idx ? Math.min(idx + 1, activeRoutine.exercises.length - 1) : cur));
-    flash(isEn ? `"${name}" saved to your journal.` : `"${name}" guardado en tu diario.`);
-    return true;
+  // Sets of one exercise: what she did last time when known, else the program's prescription.
+  const rowsFor = (ex: ExerciseItem, idx: number): SetState[] => {
+    if (setLog[idx]) return setLog[idx];
+    const last = getLastSets?.(programExerciseDisplayName(ex, language).slice(0, 80));
+    if (last?.length) return last.slice(0, 10).map((l) => ({ reps: l.reps, weight: l.weight, done: false }));
+    const reps = parseInt(ex.reps, 10);
+    return Array.from({ length: Math.min(Math.max(ex.sets || 3, 1), 10) }, () => ({ reps: Number.isFinite(reps) ? reps : null, weight: null, done: false }));
   };
-  const handleUndoExercise = async (ex: ExerciseItem, idx: number): Promise<boolean> => {
-    const key = exerciseKey(ex, idx);
-    const id = savedIds[key];
-    if (!id || !onUndoLog) return false;
-    const ok = await onUndoLog(id);
-    if (!ok) return false;
-    setSavedKeys((prev) => { const n = new Set(prev); n.delete(key); return n; });
-    setSavedIds((prev) => { const n = { ...prev }; delete n[key]; return n; });
-    setCurrentIdx(idx);
-    flash(isEn ? 'Log removed. Correct numbers and save again.' : 'Registro eliminado. Corrige los números y guarda de nuevo.');
-    return true;
-  };
+  const allSets = activeRoutine ? activeRoutine.exercises.map(rowsFor) : [];
+  const loggedExercises = allSets.filter((rows) => rows.some((r) => r.done)).length;
+  const setSets = (idx: number, rows: SetState[]) => setSetLog((prev) => { const n = allSets.map((r, i) => prev[i] ?? r); n[idx] = rows; return n; });
   const startSession = () => {
     if (!activeProgram || !activeRoutine) return;
-    setSavedKeys(new Set());
+    setSetLog([]);
     setElapsed(0);
     setCurrentIdx(0);
     const pName = programDisplayName(activeProgram, language);
     const rName = routineLabel(activeRoutine, activeProgram.routines, language);
-    setSession({ label: `${pName}: ${rName}`, startedAt: Date.now(), sessionId: crypto.randomUUID() });
+    setSession({ label: `${pName}: ${rName}`, startedAt: Date.now(), sessionId: crypto.randomUUID(), pausedAt: null });
     setPlayerOpen(true);
   };
-  const savedInRoutine = activeRoutine ? activeRoutine.exercises.filter((ex, i) => savedKeys.has(exerciseKey(ex, i))).length : 0;
+  // Pausing moves startedAt forward on resume, so the clock and the saved duration skip the pause.
+  const togglePause = () => setSession((s) => (s ? (s.pausedAt ? { ...s, startedAt: s.startedAt + (Date.now() - s.pausedAt), pausedAt: null } : { ...s, pausedAt: Date.now() }) : s));
   const endSession = () => {
     setSession(null);
     setPlayerOpen(false);
-    setSavedKeys(new Set());
-    setSavedIds({});
+    setSetLog([]);
     setConfirmFinish(null);
     setFinishNote(null);
     setCurrentIdx(0);
   };
-  const commitFinish = () => {
-    if (!session) return;
+  // Exercises with at least one completed set are saved together when the session ends.
+  const commitFinish = async () => {
+    if (!session || !activeProgram || !activeRoutine || !onLogWorkout) return;
+    setFinishing(true);
     const typed = Math.round(Number(finishMinutes.replace(',', '.')));
     const minutes = Number.isFinite(typed) && typed >= 1 ? Math.min(typed, 300) : 1;
-    onFinishSession?.({ sessionId: session.sessionId, refId: activeRoutine?.id ?? '', label: session.label, durationMinutes: minutes, exercisesLogged: savedKeys.size });
+    const programName = programDisplayName(activeProgram, language);
+    const label = routineLabel(activeRoutine, activeProgram.routines, language);
+    let saved = 0;
+    for (let i = 0; i < activeRoutine.exercises.length; i++) {
+      const done = allSets[i].filter((r) => r.done).map(({ reps, weight }) => ({ reps, weight }));
+      if (done.length === 0) continue;
+      const weights = done.map((r) => r.weight).filter((w): w is number => w != null);
+      const detail = done.map((r) => `${r.reps ?? '–'}${r.weight != null ? ` × ${r.weight} kg` : ''}`).join(' · ');
+      const id = await onLogWorkout({
+        exercise: programExerciseDisplayName(activeRoutine.exercises[i], language).slice(0, 80),
+        sets: done.length,
+        weightKg: weights.length ? Math.max(...weights) : null,
+        durationMinutes: null,
+        notes: `${detail} — ${programName}, ${label}`.slice(0, 300),
+        source: 'program',
+        refId: activeRoutine.id,
+        refName: `${programName} · ${label}`,
+        sessionId: session.sessionId,
+        setDetails: done,
+      });
+      if (!id) {
+        setFinishing(false);
+        return flash(isEn ? 'Could not save. Sign in and try again.' : 'No se pudo guardar. Inicia sesión e inténtalo de nuevo.');
+      }
+      saved++;
+    }
+    onFinishSession?.({ sessionId: session.sessionId, refId: activeRoutine.id, label: session.label, durationMinutes: minutes, exercisesLogged: saved });
     flash(isEn ? `Session saved: ${minutes} min.` : `Sesión guardada: ${minutes} min.`);
+    setFinishing(false);
     endSession();
   };
   const exitWithoutCredit = () => {
     if (onLogWorkout) flash(isEn ? 'Session closed without saving: does not count toward your streak or minutes.' : 'Sesión cerrada sin registrar: no suma a tu racha ni a tus minutos.');
     endSession();
   };
-  // A session only counts when something was logged, and its length is confirmed (and capped) before saving.
+  // A session only counts when a set was completed, and its length is confirmed (and capped) before saving.
   const requestFinish = () => {
     if (!session || !activeRoutine) return;
     if (!onLogWorkout) return endSession();
-    const raw = Math.max(1, Math.round((Date.now() - session.startedAt) / 60000));
+    const raw = Math.max(1, Math.round(elapsed / 60));
     const cap = Math.ceil((activeRoutine.estimatedMinutes || 30) * 1.5);
     setFinishMinutes(String(Math.min(raw, cap)));
     setFinishNote(raw > cap ? (isEn ? `Timer marked ${raw} min. Capped to ${cap}: adjust if needed.` : `El cronómetro marcó ${raw} min. Lo ajustamos a ${cap}: corrígelo si hace falta.`) : null);
-    if (savedInRoutine === 0) return setConfirmFinish('empty');
-    setConfirmFinish(savedInRoutine * 2 < activeRoutine.exercises.length ? 'partial' : 'ready');
+    if (loggedExercises === 0) return setConfirmFinish('empty');
+    setConfirmFinish(loggedExercises * 2 < activeRoutine.exercises.length ? 'partial' : 'ready');
   };
-  const renderExerciseDetail = (ex: ExerciseItem, idx: number) => (
-                    <div
-                      key={ex.id || idx}
-                      className="bg-background rounded-2xl border border-border overflow-hidden shadow-xs hover:border-primary/40 transition-all flex flex-col md:flex-row"
-                    >
-                      {/* Video Player Box */}
-                      <div className="w-full md:w-56 h-48 md:h-auto bg-black relative shrink-0 flex items-center justify-center overflow-hidden">
-                        <ExerciseVideoPlayer
-                          exercise={ex}
-                          onExpand={ex.videoUrl ? () => setVideoModalExercise(ex) : undefined}
-                        />
-                      </div>
-
-                      {/* Exercise Details */}
-                      <div className="p-4 sm:p-5 flex flex-col justify-between flex-1 gap-3">
-                        <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <h4 className="text-base sm:text-lg font-bold text-foreground leading-snug">
-                                {programExerciseDisplayName(ex, language)}
-                              </h4>
-                            </div>
-
-                            {/* Sets x Reps Pill */}
-                            <div className="bg-primary/10 border border-primary/20 text-primary px-4 py-2 rounded-xl text-base font-bold text-center shrink-0 tabular-nums">
-                              {ex.sets} {isEn ? 'sets' : 'series'} × {ex.reps}
-                            </div>
-                          </div>
-
-                          {/* Notes & Form Tips */}
-                          <div className="mt-2.5 flex flex-col gap-1.5 text-sm">
-                            {ex.notes && (
-                              <p className="text-muted-foreground leading-relaxed">
-                                <strong>{isEn ? 'Execution:' : 'Ejecución:'}</strong> {ex.notes}
-                              </p>
-                            )}
-                            {ex.formTip && (
-                              <p className="text-leaf leading-relaxed bg-leaf/5 p-2 rounded-lg border border-leaf/15">
-                                <span aria-hidden className="material-symbols-outlined text-base align-text-bottom mr-1">lightbulb</span><strong>{isEn ? 'Form tip:' : 'Consejo de postura:'}</strong> {ex.formTip}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        <ExerciseLogPanel
-                          key={exerciseKey(ex, idx)}
-                          exercise={ex}
-                          sessionActive={!!session}
-                          saved={savedKeys.has(exerciseKey(ex, idx))}
-                          canLog={!!onLogWorkout}
-                          lastSets={getLastSets ? getLastSets(programExerciseDisplayName(ex, language).slice(0, 80)) : null}
-                          onSave={(rows) => handleSaveExercise(ex, idx, rows)}
-                          onUndo={() => handleUndoExercise(ex, idx)}
-                        />
-                      </div>
-                    </div>
-  );
   return (
     <div data-phase={phaseKey} className="w-full flex flex-col gap-4">
       {loggedMsg && (
@@ -816,7 +583,7 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
             aria-label={isEn ? 'Level' : 'Nivel'}
             value={selectedDifficulty}
             onChange={(e) => setSelectedDifficulty(e.target.value)}
-            className={`min-h-11 px-3 bg-card border border-border rounded-xl text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary ${currentProgramList.length > 8 ? 'w-[8.5rem] shrink-0' : 'w-full'}`}
+            className={`min-h-11 px-3 whitespace-nowrap bg-card border border-border rounded-xl text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer ${currentProgramList.length > 8 ? 'w-auto shrink-0' : 'w-full'}`}
           >
             {['all', 'principiante', 'intermedio', 'avanzado'].map((d) => {
               const label = d === 'all' ? (isEn ? 'All' : 'Todos') : formatDifficulty(d, isEn);
@@ -859,7 +626,7 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
                     }`}
                   >
                     <span aria-hidden className={`size-10 rounded-lg flex items-center justify-center shrink-0 ${diff.tile}`}>
-                      <span className="material-symbols-outlined text-xl">{programIcon(program.id)}</span>
+                      <span className="material-symbols-outlined !text-xl">{programIcon(program.id)}</span>
                     </span>
                     <span className="min-w-0 flex-1 flex flex-col gap-1">
                       <span className="font-bold text-sm text-foreground leading-snug line-clamp-2">{programDisplayName(program, language)}</span>
@@ -869,7 +636,7 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
                         <span className="whitespace-nowrap">{program.durationWeeks} {isEn ? 'wks' : 'sem'}</span>
                       </span>
                     </span>
-                    <span aria-hidden className="material-symbols-outlined text-xl text-muted-foreground lg:hidden">chevron_right</span>
+                    <span aria-hidden className="material-symbols-outlined !text-xl text-muted-foreground lg:hidden">chevron_right</span>
                   </button>
                   {isSelected && program.routines.length > 1 && (
                     <ul aria-label={isEn ? 'Program days' : 'Días del programa'} className="max-lg:hidden mt-1.5 mb-2 ml-7 pl-3 border-l border-border flex flex-col gap-1">
@@ -914,12 +681,12 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
                 disabled={!!session}
                 className="lg:hidden self-start -ml-2 mb-1 min-h-10 px-2 inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground cursor-pointer disabled:opacity-60"
               >
-                <span aria-hidden className="material-symbols-outlined text-xl">arrow_back</span>
+                <span aria-hidden className="material-symbols-outlined !text-xl">arrow_back</span>
                 {isEn ? 'All programs' : 'Todos los programas'}
               </button>
               <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
                 <span aria-hidden className={`size-9 xl:size-11 rounded-lg flex items-center justify-center shrink-0 ${difficultyStyle(activeProgram.difficulty).tile}`}>
-                  <span className="material-symbols-outlined text-xl">{programIcon(activeProgram.id)}</span>
+                  <span className="material-symbols-outlined !text-xl">{programIcon(activeProgram.id)}</span>
                 </span>
                 <h3 className="text-lg sm:text-xl font-bold text-foreground text-balance leading-tight">{programDisplayName(activeProgram, language)}</h3>
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${difficultyStyle(activeProgram.difficulty).chip}`}>{formatDifficulty(activeProgram.difficulty, isEn)}</span>
@@ -978,12 +745,12 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
                                 exercises: activeRoutine.exercises.map((e) => toSavedExercise(e, language)),
                               });
                             }}
-                            aria-label={isEn ? 'Save to my routines' : 'Guardar en mis rutinas'}
+                            aria-label={isEn ? 'Assign to a day' : 'Asignar a un día'}
                             aria-expanded={isGuest ? savePanelOpen : undefined}
-                            title={isEn ? 'Save' : 'Guardar'}
+                            title={isEn ? 'Assign to a day' : 'Asignar a un día'}
                             className="size-11 rounded-xl border border-border bg-card text-foreground flex items-center justify-center hover:border-primary/50 transition-colors cursor-pointer"
                           >
-                            <span aria-hidden className="material-symbols-outlined text-xl">bookmark_add</span>
+                            <span aria-hidden className="material-symbols-outlined !text-xl">event_upcoming</span>
                           </button>
                           {isGuest && savePanelOpen && (
                             <div role="dialog" aria-label={isEn ? 'Save routine' : 'Guardar rutina'} className="absolute right-0 top-full mt-2 z-30 w-64 max-md:bottom-full max-md:top-auto max-md:mb-2 max-md:mt-0 rounded-xl border border-border bg-card p-3.5 shadow-lg flex flex-col gap-3">
@@ -1001,7 +768,7 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
                         title={isEn ? 'Step-by-step guide' : 'Guía paso a paso'}
                         className="max-md:flex-1 max-md:min-w-0 min-h-11 px-4 sm:px-5 rounded-xl bg-primary text-primary-foreground text-sm font-bold flex items-center justify-center gap-2 shadow-md hover:bg-primary/90 hover:shadow-lg transition-all cursor-pointer"
                       >
-                        <span aria-hidden className="material-symbols-outlined text-xl">{session ? 'resume' : 'play_arrow'}</span>
+                        <span aria-hidden className="material-symbols-outlined !text-xl">{session ? 'resume' : 'play_arrow'}</span>
                         <span className="whitespace-nowrap truncate">{session ? (isEn ? 'Back to session' : 'Volver a la sesión') : (isEn ? 'Start routine' : 'Empezar rutina')}</span>
                       </button>
                     </div>
@@ -1024,149 +791,31 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
 
       {/* ── WORKOUT PLAYER: training happens on its own screen, away from the catalog ── */}
       {session && playerOpen && activeProgram && activeRoutine && (
-        <div role="dialog" aria-modal="true" aria-label={isEn ? `Session: ${session.label}` : `Sesión: ${session.label}`} className="fixed inset-0 z-50 bg-background overflow-y-auto">
-          <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-md border-b border-border">
-            <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setPlayerOpen(false)}
-                aria-label={isEn ? 'Back to catalog (session stays in progress)' : 'Volver al catálogo (la sesión sigue en curso)'}
-                className="size-11 rounded-full bg-secondary text-foreground flex items-center justify-center shrink-0 cursor-pointer"
-              >
-                <span aria-hidden className="material-symbols-outlined text-xl">arrow_back</span>
-              </button>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-muted-foreground truncate">{activeProgram.name}</p>
-                <h2 className="text-base font-bold text-foreground truncate">{routineLabel(activeRoutine, activeProgram.routines)}</h2>
-              </div>
-              <span aria-hidden className="text-xl font-bold text-phase tabular-nums">{fmtClock(elapsed)}</span>
-            </div>
-          </div>
-          <div className="max-w-3xl mx-auto px-4 py-5 flex flex-col gap-5 pb-16">
-                  {(
-                    <div className="rounded-xl border border-phase/30 bg-phase-soft p-4 flex flex-col gap-3">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-center gap-4">
-                          {/* The clock is decorative: a live region ticking every second would flood screen readers. */}
-                          <span aria-hidden className="text-2xl font-bold text-phase tabular-nums">{fmtClock(elapsed)}</span>
-                          <div className="text-sm">
-                            <p className="font-semibold text-foreground">{isEn ? `Exercise ${currentIdx + 1} of ${activeRoutine.exercises.length}` : `Ejercicio ${currentIdx + 1} de ${activeRoutine.exercises.length}`}</p>
-                            <p role="status" className="text-xs text-muted-foreground tabular-nums">
-                              {onLogWorkout
-                                ? (isEn ? `${savedInRoutine} of ${activeRoutine.exercises.length} exercises saved` : `${savedInRoutine} de ${activeRoutine.exercises.length} ejercicios guardados`)
-                                : (isEn ? 'Create an account to log sets.' : 'Crea una cuenta para registrar tus series.')}
-                            </p>
-                          </div>
-                        </div>
-                        {!confirmFinish && (
-                          <button
-                            type="button"
-                            onClick={requestFinish}
-                            className="min-h-11 px-5 rounded-xl bg-primary text-primary-foreground text-sm font-bold flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors cursor-pointer"
-                          >
-                            <span aria-hidden className="material-symbols-outlined text-lg">flag</span>
-                            {onLogWorkout ? (isEn ? 'Finish session' : 'Finalizar sesión') : (isEn ? 'Exit guide' : 'Salir de la guía')}
-                          </button>
-                        )}
-                      </div>
-                      {confirmFinish && (
-                        <div role="alert" className="flex flex-col gap-3 border-t border-phase/20 pt-3">
-                          <p className="text-sm text-foreground text-pretty">
-                            {confirmFinish === 'empty'
-                              ? (isEn ? 'You haven’t saved any exercises. If you exit now, this session won’t count toward your streak or minutes.' : 'No has guardado ningún ejercicio. Si sales ahora, la sesión no suma a tu racha ni a tus minutos.')
-                              : confirmFinish === 'partial'
-                                ? (isEn ? `You saved ${savedInRoutine} of ${activeRoutine.exercises.length} exercises. The session will be recorded with the ones you saved.` : `Guardaste ${savedInRoutine} de ${activeRoutine.exercises.length} ejercicios. Se registrará la sesión con los que guardaste.`)
-                                : (isEn ? 'Confirm how long the session lasted before saving.' : 'Confirma cuánto duró la sesión antes de guardarla.')}
-                          </p>
-                          {confirmFinish !== 'empty' && (
-                            <div className="flex flex-col gap-1.5">
-                              <label className="flex items-center gap-3 text-sm font-semibold text-foreground">
-                                {isEn ? 'Minutes' : 'Minutos'}
-                                <input
-                                  inputMode="numeric"
-                                  value={finishMinutes}
-                                  onChange={(e) => setFinishMinutes(e.target.value)}
-                                  className="w-24 min-h-11 rounded-xl border border-border bg-card px-3 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-primary"
-                                />
-                              </label>
-                              {finishNote && <p className="text-xs text-muted-foreground">{finishNote}</p>}
-                            </div>
-                          )}
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setConfirmFinish(null)}
-                              className="min-h-11 px-4 rounded-xl border border-border bg-card text-sm font-semibold hover:border-primary/50 cursor-pointer"
-                            >
-                              {isEn ? 'Keep training' : 'Seguir entrenando'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={confirmFinish === 'empty' ? exitWithoutCredit : commitFinish}
-                              className="min-h-11 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 cursor-pointer"
-                            >
-                              {confirmFinish === 'empty' ? (isEn ? 'Exit without saving' : 'Salir sin registrar') : (isEn ? 'Save session' : 'Guardar sesión')}
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-              {activeRoutine.exercises[currentIdx] && (
-                <div className="flex flex-col gap-4">
-                  <ol className="flex gap-2 overflow-x-auto pb-1" aria-label={isEn ? 'Routine progress' : 'Progreso de la rutina'}>
-                    {activeRoutine.exercises.map((ex, idx) => {
-                      const done = savedKeys.has(exerciseKey(ex, idx));
-                      const current = idx === currentIdx;
-                      return (
-                        <li key={ex.id || idx} className="shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setCurrentIdx(idx)}
-                            aria-current={current ? 'step' : undefined}
-                            aria-label={`${isEn ? 'Exercise' : 'Ejercicio'} ${idx + 1}: ${programExerciseDisplayName(ex, language)}${done ? (isEn ? ', saved' : ', guardado') : ''}`}
-                            className={`size-11 rounded-full text-sm font-bold flex items-center justify-center border transition-all cursor-pointer tabular-nums ${
-                              current
-                                ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                                : done
-                                  ? 'bg-leaf-soft text-leaf border-leaf/30'
-                                  : 'bg-secondary text-muted-foreground border-border hover:text-foreground'
-                            }`}
-                          >
-                            {done && !current ? <span aria-hidden className="material-symbols-outlined text-lg">check</span> : idx + 1}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                  {renderExerciseDetail(activeRoutine.exercises[currentIdx], currentIdx)}
-                  <div className="flex items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                      disabled={currentIdx === 0}
-                      className="min-h-11 px-4 rounded-xl border border-border bg-card text-sm font-semibold flex items-center gap-1.5 disabled:opacity-40 hover:border-primary/50 transition-colors cursor-pointer"
-                    >
-                      <span aria-hidden className="material-symbols-outlined text-lg">arrow_back</span>
-                      {isEn ? 'Previous' : 'Anterior'}
-                    </button>
-                    {currentIdx < activeRoutine.exercises.length - 1 ? (
-                      <button
-                        type="button"
-                        onClick={() => setCurrentIdx((i) => Math.min(activeRoutine.exercises.length - 1, i + 1))}
-                        className="min-h-11 px-4 rounded-xl border border-border bg-card text-sm font-semibold flex items-center gap-1.5 hover:border-primary/50 transition-colors cursor-pointer"
-                      >
-                        {isEn ? 'Next' : 'Siguiente'}
-                        <span aria-hidden className="material-symbols-outlined text-lg">arrow_forward</span>
-                      </button>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">{isEn ? 'Last exercise: finish the session.' : 'Último ejercicio: finaliza la sesión.'}</span>
-                    )}
-                  </div>
-                </div>
-              )}
-          </div>
-        </div>
+        <WorkoutPlayer
+          programName={programDisplayName(activeProgram, language)}
+          routineName={routineLabel(activeRoutine, activeProgram.routines, language)}
+          estimatedMinutes={activeRoutine.estimatedMinutes || 30}
+          exercises={activeRoutine.exercises}
+          sets={allSets}
+          currentIdx={Math.min(currentIdx, activeRoutine.exercises.length - 1)}
+          elapsed={elapsed}
+          paused={!!session.pausedAt}
+          canLog={!!onLogWorkout}
+          confirm={confirmFinish}
+          loggedCount={loggedExercises}
+          finishMinutes={finishMinutes}
+          finishNote={finishNote}
+          saving={finishing}
+          renderMedia={(ex) => <div className="absolute inset-0"><ExerciseVideoPlayer exercise={ex} onExpand={ex.videoUrl ? () => setVideoModalExercise(ex) : undefined} /></div>}
+          onSetsChange={setSets}
+          onSelect={setCurrentIdx}
+          onTogglePause={togglePause}
+          onClose={() => setPlayerOpen(false)}
+          onFinish={requestFinish}
+          onKeepTraining={() => setConfirmFinish(null)}
+          onConfirm={confirmFinish === 'empty' ? exitWithoutCredit : () => void commitFinish()}
+          onFinishMinutes={setFinishMinutes}
+        />
       )}
 
       {/* ── VIDEO MODAL ── */}
@@ -1195,7 +844,7 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
                 onClick={() => setVideoModalExercise(null)}
                 className="p-1.5 rounded-lg bg-secondary text-muted-foreground hover:text-foreground"
               >
-                <span className="material-symbols-outlined text-[20px]">close</span>
+                <span className="material-symbols-outlined !text-[20px]">close</span>
               </button>
             </div>
 
@@ -1224,7 +873,7 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
 
             {videoModalExercise.formTip && (
               <div className="p-4 bg-secondary/50 border-t border-border text-xs text-muted-foreground">
-                <span aria-hidden className="material-symbols-outlined text-base align-text-bottom mr-1">lightbulb</span><strong>{isEn ? 'Form tip:' : 'Consejo biomecánico:'}</strong> {videoModalExercise.formTip}
+                <span aria-hidden className="material-symbols-outlined !text-base align-text-bottom mr-1">lightbulb</span><strong>{isEn ? 'Form tip:' : 'Consejo biomecánico:'}</strong> {videoModalExercise.formTip}
               </div>
             )}
             {onAddToRoutine && (
@@ -1242,8 +891,8 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
                   }}
                   className="min-h-11 px-4 rounded-xl border border-border bg-card text-sm font-semibold flex items-center gap-2 hover:border-primary/50 cursor-pointer"
                 >
-                  <span aria-hidden className="material-symbols-outlined text-lg">playlist_add</span>
-                  {isEn ? 'Add to my routine' : 'Agregar a mi rutina'}
+                  <span aria-hidden className="material-symbols-outlined !text-lg">event_upcoming</span>
+                  {isEn ? 'Assign to a day' : 'Asignar a un día'}
                 </button>
               </div>
             )}

@@ -1,10 +1,12 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '@/lib/supabase';
 import { useAppStore } from '@/stores/appStore';
 import { readRoutineDraft, writeRoutineDraft } from './routineDraft';
 import { removeLegacyGlobalKeys } from '@/lib/privacy/userStorage';
-import type { Exercise } from '@/types/exercises';
+import type { Exercise, Routine } from '@/types/exercises';
+import { daysPatch, routineDays } from '@/lib/exercise/routineDays';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import {
   GOAL_PLANS,
@@ -72,7 +74,7 @@ const GOAL_COPY_EN: Record<TrainingGoal, { label: string; short: string; progres
 };
 
 const MACRO_ZONES = [
-  { id: 'all', labelEs: 'Todo', labelEn: 'All', icon: 'grid_view' },
+  { id: 'all', labelEs: 'Todos', labelEn: 'All', icon: 'grid_view' },
   { id: 'upper', labelEs: 'Tren superior', labelEn: 'Upper body', icon: 'fitness_center', parts: ['back', 'chest', 'shoulders', 'upper arms', 'lower arms', 'neck'] },
   { id: 'lower', labelEs: 'Tren inferior', labelEn: 'Lower body', icon: 'directions_walk', parts: ['upper legs', 'lower legs'] },
   { id: 'core', labelEs: 'Core y cardio', labelEn: 'Core & cardio', icon: 'self_improvement', parts: ['waist', 'cardio'] },
@@ -88,12 +90,79 @@ const toFields = (p: Prescription): Partial<Exercise> => ({
 
 const formatRest = (s: number, isEn = false) => (s < 60 ? `${s} s` : `${(s / 60).toLocaleString(isEn ? 'en-US' : 'es')} min`);
 
+/**
+ * 44×44 exercise thumbnail that enlarges into a fixed floating preview on hover/focus
+ * so scroll containers (`overflow-y-auto`) never clip it and row layout never shifts.
+ */
+const ExerciseHoverThumb: React.FC<{ gifUrl?: string; name: string }> = ({ gifUrl, name }) => {
+  const [failed, setFailed] = useState(false);
+  const [previewPos, setPreviewPos] = useState<{ top: number; left: number } | null>(null);
+
+  const showPreview = (el: HTMLElement) => {
+    if (!gifUrl || failed || typeof window === 'undefined') return;
+    const rect = el.getBoundingClientRect();
+    const boxW = 192;
+    const boxH = 220;
+    const gap = 10;
+    const preferRight = rect.right + gap + boxW <= window.innerWidth - 12;
+    const left = preferRight
+      ? rect.right + gap
+      : Math.max(12, rect.left - boxW - gap);
+    const top = Math.min(
+      Math.max(12, rect.top - 24),
+      window.innerHeight - boxH - 12,
+    );
+    setPreviewPos({ top, left });
+  };
+
+  return (
+    <div
+      tabIndex={gifUrl && !failed ? 0 : undefined}
+      onMouseEnter={(ev) => showPreview(ev.currentTarget)}
+      onMouseLeave={() => setPreviewPos(null)}
+      onFocus={(ev) => showPreview(ev.currentTarget)}
+      onBlur={() => setPreviewPos(null)}
+      className="size-11 rounded-xl border border-border bg-white overflow-hidden shrink-0 flex items-center justify-center cursor-zoom-in focus-visible:outline-2 focus-visible:outline-primary"
+    >
+      {gifUrl && !failed ? (
+        <img
+          src={gifUrl}
+          alt={name}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          className="size-full object-contain dark:brightness-90"
+        />
+      ) : (
+        <span aria-hidden className="material-symbols-outlined text-muted-foreground !text-xl">fitness_center</span>
+      )}
+      {previewPos && gifUrl && !failed && typeof document !== 'undefined' && createPortal(
+        <div
+          role="tooltip"
+          style={{ top: previewPos.top, left: previewPos.left }}
+          className="fixed z-[80] w-48 rounded-2xl border border-border-separator bg-card p-2 pointer-events-none"
+        >
+          <div className="aspect-square w-full rounded-xl bg-white overflow-hidden flex items-center justify-center">
+            <img src={gifUrl} alt="" referrerPolicy="no-referrer" className="size-full object-contain dark:brightness-90" />
+          </div>
+          <p className="mt-1.5 text-xs font-semibold text-foreground leading-snug line-clamp-2 text-center">{name}</p>
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+};
+
 interface Props {
   phaseKey: string;
   onSaved: () => void;
+  onOpenCalculator?: () => void;
+  /** A saved routine being edited; saving updates it instead of creating a new one. */
+  editing?: Routine | null;
+  onCancelEdit?: () => void;
 }
 
-const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phaseKey, onSaved, userId }) => {
+const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phaseKey, onSaved, onOpenCalculator, editing, onCancelEdit, userId }) => {
   const { language } = useLanguage();
   const isEn = language === 'en';
   const bodyPartLabel = (bp: string) => formatBodyPartLocalized(bp, language);
@@ -110,11 +179,13 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
 
   const [name, setName] = useState('');
   const [selected, setSelected] = useState<Exercise[]>([]);
-  const [weekday, setWeekday] = useState<number | null>(null);
+  const [weekdays, setWeekdays] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [goal, setGoal] = useState<TrainingGoal>('start');
   const [testSets, setTestSets] = useState<Record<string, TestSet>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [library, setLibrary] = useState(false);
 
   // Keep the draft across reloads. Restore after mount (SSR-safe) and only then start saving.
   const [draftLoaded, setDraftLoaded] = useState(false);
@@ -126,19 +197,38 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
         if (Array.isArray(d.selected)) setSelected(d.selected);
         if (typeof d.name === 'string') setName(d.name);
         if (typeof d.goal === 'string' && d.goal in GOAL_PLANS) setGoal(d.goal as TrainingGoal);
-        if (typeof d.weekday === 'number') setWeekday(d.weekday);
+        if (Array.isArray(d.weekdays)) setWeekdays(d.weekdays.filter((x): x is number => Number.isInteger(x) && x >= 0 && x <= 6));
+        else if (typeof d.weekday === 'number') setWeekdays([d.weekday]);
         if (d.testSets && typeof d.testSets === 'object') setTestSets(d.testSets as Record<string, TestSet>);
       }
     } catch { /* corrupt draft: start empty */ }
     setDraftLoaded(true);
   }, []);
 
+  // Load the routine to edit (after the draft effect, so it wins); leaving edit mode clears the form.
+  const editingId0 = editing?.id ?? null;
+  const wasEditing = React.useRef(false);
   useEffect(() => {
-    if (!draftLoaded) return;
+    if (editing) {
+      wasEditing.current = true;
+      setName(editing.name);
+      setSelected(editing.exercises);
+      setWeekdays(routineDays(editing));
+      setTestSets({});
+      setEditingId(null);
+      setMessage(null);
+    } else if (wasEditing.current) {
+      wasEditing.current = false;
+      setName(''); setSelected([]); setWeekdays([]); setTestSets({});
+    }
+  }, [editingId0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!draftLoaded || editing) return;
     try {
-      writeRoutineDraft(userId, selected.length === 0 && !name ? null : { selected, name, goal, testSets, weekday });
+      writeRoutineDraft(userId, selected.length === 0 && !name ? null : { selected, name, goal, testSets, weekdays });
     } catch { /* storage full or blocked */ }
-  }, [draftLoaded, selected, name, goal, testSets, weekday, userId]);
+  }, [draftLoaded, selected, name, goal, testSets, weekdays, userId]);
 
   const effectiveBodyPart = useMemo(() => {
     if (bodyPart) return bodyPart;
@@ -216,23 +306,26 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
       }
       if (user.id !== userId) return;
       const label = groups.map(bodyPartLabel).join(' + ');
-      const { error } = await supabase.from('routines').insert([{
-        user_id: user.id,
+      const row = {
         name: name.trim() || label,
         description: isEn ? `${selected.length} exercises: ${label}.` : `${selected.length} ejercicios: ${label}.`,
         exercises: selected,
-        phase: phaseKey || null,
-        weekday: weekday,
+        ...daysPatch(weekdays),
         muscle_groups: groups,
-      }]);
+      };
+      const { error } = editing
+        ? await supabase.from('routines').update(row).eq('id', editing.id).eq('user_id', user.id)
+        : await supabase.from('routines').insert([{ ...row, user_id: user.id, phase: phaseKey || null }]);
       if (error) throw error;
       setSelected([]);
       setName('');
-      setWeekday(null);
+      setWeekdays([]);
       setTestSets({});
-      const dayName = weekday != null ? (isEn ? WEEKDAYS_EN[weekday] : WEEKDAYS_ES[weekday]) : null;
+      const dayName = weekdays.length ? dayList(weekdays) : null;
       setMessage(
-        dayName
+        editing
+          ? (isEn ? 'Routine updated.' : 'Rutina actualizada.')
+          : dayName
           ? (isEn ? `Routine saved for ${dayName}! Ready in your weekly plan.` : `¡Rutina guardada para el ${dayName}! Ya está lista en tu plan semanal.`)
           : (isEn ? 'Routine saved! You can assign a day of the week in "My routines".' : '¡Rutina guardada! Puedes asignarle un día de la semana en "Mis rutinas".')
       );
@@ -244,256 +337,83 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
     }
   };
 
-  const macroChip = (active: boolean) =>
-    `flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-all cursor-pointer ${active
-      ? 'bg-primary text-white border-primary shadow-xs'
-      : 'bg-card text-foreground border-border hover:border-primary/50 hover:bg-secondary/50'
-    }`;
-
+  const dayList = (days: number[]) => days.map((d) => (isEn ? WEEKDAY_SHORT_EN : WEEKDAY_SHORT_ES)[d].toLowerCase()).join(', ');
   const phaseCopy = PHASE_WHY[phaseKey] ? pick(PHASE_WHY[phaseKey], language) : '';
+  const chip = (active: boolean) => `min-h-10 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer ${active ? 'bg-foreground text-background' : 'bg-secondary text-foreground hover:bg-segmented'}`;
+  const label = 'text-xs font-bold tracking-wider uppercase text-verde-ink';
+  const goalCopy = (isEn ? GOAL_COPY_EN : GOAL_COPY_ES)[goal];
+  const weekdayLetters = isEn ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  const showSuggested = !!phaseKey && !text && macroZone === 'all' && !bodyPart;
+  const suggested = useMemo(() => {
+    const ids = (phaseData as any)[phaseKey]?.exerciseIds as string[] | undefined;
+    return showSuggested && ids ? getExercisesByIds(ids.slice(0, 4)) : [];
+  }, [phaseKey, showSuggested]);
+  const move = (i: number, dir: -1 | 1) => setSelected((prev) => {
+    const j = i + dir;
+    if (j < 0 || j >= prev.length) return prev;
+    const next = [...prev];
+    [next[i], next[j]] = [next[j], next[i]];
+    return next;
+  });
+  const prescription = (e: Exercise) => [e.sets && e.reps ? `${e.sets} × ${e.reps}` : null, e.weight ? `${e.weight} kg` : null, e.restSeconds ? formatRest(e.restSeconds, isEn) : null].filter(Boolean).join(' · ');
+  const pickerRow = (ex: Exercise) => {
+    const added = selectedIds.has(ex.id);
+    const displayName = exerciseDisplayName(ex, language);
+    return (
+      <li key={ex.id} className="flex items-center gap-3">
+        <ExerciseHoverThumb gifUrl={ex.gifUrl} name={displayName} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold truncate">{displayName}</span>
+          <span className="block text-xs text-muted-foreground truncate">{bodyPartLabel(ex.bodyPart)} · {equipmentLabel(ex.equipment)}</span>
+        </span>
+        <button type="button" aria-pressed={added} aria-label={`${added ? (isEn ? 'Remove' : 'Quitar') : (isEn ? 'Add' : 'Añadir')} ${displayName}`} onClick={() => toggle(ex)} className={`size-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors ${added ? 'bg-verde-soft text-verde-ink' : 'bg-primary text-primary-foreground hover:bg-primary-hover'}`}>
+          <span aria-hidden className="material-symbols-outlined text-xl">{added ? 'check' : 'add'}</span>
+        </button>
+      </li>
+    );
+  };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      {/* Catalog browser */}
-      <div className="lg:col-span-2 flex flex-col gap-4">
-        {/* Macro-zones filter pills */}
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={isEn ? "Muscle zone" : "Zona muscular"}>
-          {MACRO_ZONES.map((zone) => {
-            const active = macroZone === zone.id && !bodyPart;
-            return (
-              <button
-                key={zone.id}
-                type="button"
-                className={macroChip(active)}
-                onClick={() => {
-                  setMacroZone(zone.id);
-                  setBodyPart('');
-                  resetPaging();
-                }}
-              >
-                <span aria-hidden className="material-symbols-outlined text-base">{zone.icon}</span>
-                <span>{isEn ? zone.labelEn : zone.labelEs}</span>
-              </button>
-            );
-          })}
-
-          {/* Drill-down specific muscle dropdown */}
-          <select
-            value={bodyPart}
-            onChange={(e) => {
-              setBodyPart(e.target.value);
-              resetPaging();
-            }}
-            aria-label={isEn ? "Specific muscle" : "Músculo específico"}
-            className="rounded-full border border-border bg-card px-3.5 py-1.5 text-xs text-foreground cursor-pointer hover:border-primary/50 ml-auto"
-          >
-            <option value="">{isEn ? 'More muscles…' : 'Músculo específico…'}</option>
-            {bodyParts.map((bp) => (
-              <option key={bp} value={bp}>{bodyPartLabel(bp)}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* Search and equipment controls */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <span aria-hidden className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-lg text-muted-foreground pointer-events-none">search</span>
-            <input
-              value={text}
-              onChange={(e) => { setText(e.target.value); resetPaging(); }}
-              placeholder={isEn ? "Search exercise by name…" : "Buscar ejercicio por nombre…"}
-              className="w-full rounded-xl border border-border bg-card pl-10 pr-4 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary"
-            />
-            {text && (
-              <button
-                type="button"
-                onClick={() => { setText(''); resetPaging(); }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 size-6 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                <span aria-hidden className="material-symbols-outlined text-base">close</span>
-              </button>
-            )}
-          </div>
-
-          <select
-            value={equipment}
-            onChange={(e) => { setEquipment(e.target.value); resetPaging(); }}
-            className="rounded-xl border border-border bg-card px-4 py-2 text-sm text-foreground cursor-pointer hover:border-primary/50"
-          >
-            <option value="">{isEn ? 'Any equipment' : 'Cualquier equipo'}</option>
-            {equipments.map((eq) => (
-              <option key={eq} value={eq}>{equipmentLabel(eq)}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* Quick starter template if routine is empty */}
-        {selected.length === 0 && phaseKey && (
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-primary/5 border border-primary/20">
-            <div className="flex items-center gap-2.5">
-              <span aria-hidden className="material-symbols-outlined text-primary text-2xl shrink-0">spa</span>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-foreground">
-                  {isEn ? `Suggested starter for your active phase` : `Plantilla sugerida para tu fase actual`}
-                </p>
-                <p className="text-xs text-muted-foreground truncate">
-                  {phaseCopy || (isEn ? '3 balanced exercises adapted to your cycle.' : '3 ejercicios equilibrados adaptados a tu ciclo.')}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={loadPhaseTemplate}
-              className="shrink-0 px-4 py-2 rounded-full bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-all cursor-pointer flex items-center gap-1.5 shadow-xs"
-            >
-              <span aria-hidden className="material-symbols-outlined text-base">auto_awesome</span>
-              {isEn ? 'Load template' : 'Cargar plantilla'}
-            </button>
-          </div>
+    <div className="flex flex-col">
+      <div className="flex flex-wrap items-center gap-3 pb-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">{editing ? (isEn ? 'Edit routine' : 'Editar rutina') : (isEn ? 'New routine' : 'Nueva rutina')}</h2>
+        <label className="relative block flex-1 min-w-48">
+          <span className="sr-only">{isEn ? 'Routine name' : 'Nombre de la rutina'}</span>
+          <span aria-hidden className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-lg text-muted-foreground pointer-events-none">edit</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={isEn ? 'Name, e.g. Morning tone' : 'Nombre, por ejemplo Mañana tonificante'} className="w-full min-h-11 rounded-full bg-secondary pl-11 pr-4 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary" />
+        </label>
+        {editing && (
+          <button type="button" onClick={onCancelEdit} className="min-h-10 px-4 rounded-full bg-secondary text-sm font-semibold hover:bg-segmented cursor-pointer">{isEn ? 'Cancel edit' : 'Cancelar edición'}</button>
         )}
-
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>{total} {isEn ? 'exercises found' : 'ejercicios encontrados'}</span>
-          {(macroZone !== 'all' || bodyPart || equipment !== 'body weight' || text) && (
-            <button
-              type="button"
-              onClick={() => {
-                setMacroZone('all');
-                setBodyPart('');
-                setEquipment('body weight');
-                setText('');
-                resetPaging();
-              }}
-              className="text-primary font-bold hover:underline cursor-pointer"
-            >
-              {isEn ? 'Reset filters' : 'Restablecer filtros'}
-            </button>
-          )}
-        </div>
-
-        {/* Exercise cards grid or empty state */}
-        {items.length === 0 ? (
-          <div className="flex flex-col items-center justify-center p-8 text-center rounded-2xl border border-dashed border-border bg-card">
-            <span aria-hidden className="material-symbols-outlined text-4xl text-primary/60 mb-2">spa</span>
-            <p className="font-semibold text-foreground text-sm">
-              {isEn ? 'No exercises found with current filters' : 'No encontramos ejercicios con estos filtros'}
-            </p>
-            <p className="text-xs text-muted-foreground mt-1 max-w-xs text-pretty">
-              {isEn ? 'Try changing the muscle zone, selecting another equipment or clearing the search.' : 'Prueba cambiando la zona muscular, el equipamiento o limpiando la búsqueda.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => { setMacroZone('all'); setBodyPart(''); setEquipment('body weight'); setText(''); resetPaging(); }}
-              className="mt-4 px-4 py-2 rounded-full bg-primary/10 text-primary text-xs font-bold hover:bg-primary/20 transition-colors cursor-pointer"
-            >
-              {isEn ? 'Reset filters' : 'Restablecer filtros'}
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {items.map((ex) => {
-              const added = selectedIds.has(ex.id);
-              return (
-                <button
-                  key={ex.id}
-                  type="button"
-                  onClick={() => toggle(ex)}
-                  className={`text-left rounded-2xl border overflow-hidden bg-card transition-all cursor-pointer ${added ? 'border-primary ring-2 ring-primary/30 shadow-sm' : 'border-border hover:shadow-md hover:border-primary/40'
-                    }`}
-                >
-                  <img src={ex.gifUrl} alt={exerciseDisplayName(ex, language)} loading="lazy" className="w-full aspect-square object-cover bg-muted" />
-                  <div className="p-3 flex flex-col gap-1">
-                    <span className="text-sm font-semibold text-foreground capitalize leading-tight line-clamp-1">{exerciseDisplayName(ex, language)}</span>
-                    <span className="text-xs text-muted-foreground truncate">
-                      {bodyPartLabel(ex.bodyPart)} · {equipmentLabel(ex.equipment)}
-                    </span>
-                    <span className={`inline-flex items-center gap-1 text-xs font-bold mt-1 ${added ? 'text-primary' : 'text-muted-foreground'}`}>
-                      <span aria-hidden className="material-symbols-outlined text-base">{added ? 'check_circle' : 'add_circle'}</span>
-                      {added ? (isEn ? 'Added' : 'Añadido') : (isEn ? 'Add' : 'Añadir')}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+        {phaseKey && !editing && (
+          <button type="button" onClick={loadPhaseTemplate} title={phaseCopy || undefined} className="min-h-10 px-4 rounded-full bg-secondary text-sm font-semibold hover:bg-segmented cursor-pointer">{isEn ? 'Use template' : 'Usar plantilla'}</button>
         )}
-
-        {items.length < total && (
-          <button
-            type="button"
-            onClick={() => setShown((n) => n + PAGE)}
-            className="self-center px-6 py-2.5 rounded-full border border-border text-sm font-semibold text-foreground hover:bg-secondary cursor-pointer transition-colors"
-          >
-            {isEn ? 'Load more exercises' : 'Cargar más ejercicios'}
+        {onOpenCalculator && (
+          <button type="button" onClick={onOpenCalculator} className="inline-flex items-center gap-2 min-h-10 px-4 rounded-full bg-secondary text-sm font-semibold hover:bg-segmented cursor-pointer">
+            <span aria-hidden className="material-symbols-outlined text-lg text-rosa">calculate</span>
+            {isEn ? '1RM Calculator' : 'Calculadora 1RM'}
           </button>
         )}
       </div>
 
-      {/* Routine being built (Sidebar) */}
-      <aside className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-5 self-start lg:sticky lg:top-4 shadow-sm">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="flex items-center gap-2 text-foreground font-bold text-xl text-balance">
-            <span aria-hidden className="material-symbols-outlined text-primary">fitness_center</span>
-            {isEn ? 'Your routine' : 'Tu rutina'}
-          </h3>
-          {selected.length > 0 && (
-            <span className="rounded-full bg-primary/10 text-primary text-xs font-bold px-3 py-1 tabular-nums">
-              {selected.length} {selected.length === 1 ? (isEn ? 'exercise' : 'ejercicio') : (isEn ? 'exercises' : 'ejercicios')}
-            </span>
-          )}
-        </div>
-
-        {/* Phase connection reminder */}
-        {phaseCopy && (
-          <div className="flex items-start gap-2 p-2.5 rounded-xl bg-phase-soft text-phase text-xs leading-snug">
-            <span aria-hidden className="material-symbols-outlined text-base shrink-0">spa</span>
-            <span>{phaseCopy}</span>
-          </div>
-        )}
-
-        {/* Scrollable routine body */}
-        <div className="flex flex-col gap-5 max-h-[50dvh] lg:max-h-[calc(100dvh-18rem)] overflow-y-auto overscroll-contain -mx-5 px-5">
-          <label className="relative block">
-            <span className="sr-only">{isEn ? 'Routine name' : 'Nombre de la rutina'}</span>
-            <span aria-hidden className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-xl text-muted-foreground pointer-events-none">edit</span>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={isEn ? "Name (e.g. Morning Tone)" : "Nombre (ej. Tono Mañanero)"}
-              className="w-full min-h-11 rounded-xl border border-border bg-background pl-11 pr-4 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary"
-            />
-          </label>
-
-          {/* Goal selection */}
+      <div className="grid lg:grid-cols-[2fr_3fr] border-t border-border-separator -mx-5 sm:-mx-6">
+        {/* Goal, days and summary */}
+        <div className="p-5 sm:p-6 flex flex-col gap-6 lg:border-r border-border-separator">
           <div className="flex flex-col gap-2.5">
             <div className="flex items-center gap-1">
-              <span id="rb-goal-label" className="text-sm font-semibold text-foreground">{isEn ? 'Goal' : 'Enfoque de entrenamiento'}</span>
+              <span id="rb-goal-label" className={label}>{isEn ? 'Goal' : 'Objetivo'}</span>
               <InfoTooltip label={isEn ? 'How suggestions are calculated' : 'Cómo se calculan las sugerencias'}>
                 {isEn ? (
                   <>
-                    <p>
-                      Based on your goal, we suggest sets, reps, rest, and weight for each exercise using personalized progressive overload formulas.
-                    </p>
-                    <p>
-                      Starting weight is a conservative estimate. To make it exact, tap <strong>&ldquo;Calibrate with my
-                        set&rdquo;</strong> and enter a weight you’ve lifted and how many reps you completed.
-                    </p>
-                    <p className="text-muted-foreground">
-                      We always leave 2–3 reps in reserve: each set should feel challenging while maintaining solid form.
-                    </p>
+                    <p>Based on your goal, we suggest sets, reps, rest, and weight for each exercise using progressive overload.</p>
+                    <p>Starting weight is a conservative estimate. To make it exact, edit an exercise and tap <strong>&ldquo;Calibrate with my set&rdquo;</strong>.</p>
+                    <p className="text-muted-foreground">We always leave 2–3 reps in reserve.</p>
                   </>
                 ) : (
                   <>
-                    <p>
-                      Según tu objetivo te sugerimos series, repeticiones, descanso y peso para cada ejercicio de forma personalizada.
-                    </p>
-                    <p>
-                      El peso inicial es una estimación prudente. Para que sea exacto, toca <strong>&ldquo;Ajustar con mi
-                        serie&rdquo;</strong> e indica un peso que ya hayas levantado y cuántas repeticiones hiciste.
-                    </p>
-                    <p className="text-muted-foreground">
-                      Siempre dejamos 2 o 3 repeticiones en reserva: deberías terminar cada serie con esfuerzo, pero con técnica impecable.
-                    </p>
+                    <p>Según tu objetivo sugerimos series, repeticiones, descanso y peso para cada ejercicio.</p>
+                    <p>El peso inicial es una estimación prudente. Para afinarlo, edita un ejercicio y toca <strong>&ldquo;Ajustar con mi serie&rdquo;</strong>.</p>
+                    <p className="text-muted-foreground">Siempre dejamos 2 o 3 repeticiones en reserva.</p>
                   </>
                 )}
               </InfoTooltip>
@@ -501,126 +421,150 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
             <div role="radiogroup" aria-labelledby="rb-goal-label" className="grid grid-cols-3 gap-2">
               {Object.values(GOAL_PLANS).map((plan) => {
                 const active = goal === plan.id;
-                const copyObj = isEn ? GOAL_COPY_EN[plan.id] : GOAL_COPY_ES[plan.id];
                 return (
-                  <button
-                    key={plan.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => changeGoal(plan.id)}
-                    className={`flex flex-col items-center gap-1 rounded-xl border px-1.5 py-3 min-h-11 text-center transition-colors cursor-pointer ${active ? 'border-primary bg-primary/5 text-primary' : 'border-border text-foreground hover:border-primary/50'
-                      }`}
-                  >
+                  <button key={plan.id} type="button" role="radio" aria-checked={active} onClick={() => changeGoal(plan.id)} className={`flex flex-col items-center gap-1 rounded-2xl border px-1.5 py-3 text-center transition-colors cursor-pointer ${active ? 'border-primary/40 bg-rosa-soft text-vino' : 'border-transparent bg-secondary text-foreground hover:border-border-separator'}`}>
                     <span aria-hidden className="material-symbols-outlined text-xl">{plan.icon}</span>
-                    <span className="text-xs font-bold leading-tight">{copyObj.label}</span>
+                    <span className="text-xs font-semibold leading-tight">{(isEn ? GOAL_COPY_EN : GOAL_COPY_ES)[plan.id].label}</span>
                     <span className="text-xs text-muted-foreground tabular-nums">{plan.sets} × {plan.reps}</span>
                   </button>
                 );
               })}
             </div>
-            <p className="text-xs text-muted-foreground leading-snug text-pretty">
-              {(isEn ? GOAL_COPY_EN[goal] : GOAL_COPY_ES[goal]).short}{' '}
-              <span className="text-foreground/80">{(isEn ? GOAL_COPY_EN[goal] : GOAL_COPY_ES[goal]).progression}</span>
-            </p>
+            <p className="text-xs text-muted-foreground leading-snug text-pretty">{goalCopy.short} {goalCopy.progression}</p>
           </div>
 
-          {/* Exercise list or empty state */}
-          {selected.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-4 py-6 text-center bg-background/50">
-              <span aria-hidden className="material-symbols-outlined text-3xl text-muted-foreground">touch_app</span>
-              <p className="text-sm text-muted-foreground text-pretty">
-                {isEn ? 'Tap exercises to add them, or load the starter template.' : 'Toca ejercicios del catálogo para añadirlos o carga la plantilla sugerida.'}
-              </p>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {groups.map((g) => (
-                <div key={g} className="flex flex-col gap-2">
-                  <span className="flex items-center gap-1.5 text-xs font-bold text-primary uppercase tracking-wider">
-                    <span aria-hidden className="material-symbols-outlined text-base">accessibility_new</span>
-                    {bodyPartLabel(g)}
-                  </span>
-                  {selected.filter((e) => e.bodyPart === g).map((e) => (
-                    <SelectedExercise
-                      key={e.id}
-                      exercise={e}
-                      suggestion={suggest(e)}
-                      testSet={testSets[e.id] ?? null}
-                      onPatch={(change) => patch(e.id, change)}
-                      onRemove={() => toggle(e)}
-                      onTestSet={(t) => applyTestSet(e, t)}
-                    />
-                  ))}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Weekday assignment */}
-          <div className="flex flex-col gap-2 pt-2 border-t border-border">
-            <span id="rb-weekday-label" className="text-xs font-semibold text-foreground">
-              {isEn ? 'Assign to a day (optional):' : 'Asignar a un día de la semana:'}
-            </span>
-            <div role="radiogroup" aria-labelledby="rb-weekday-label" className="flex flex-wrap gap-1.5">
-              {(isEn ? WEEKDAY_SHORT_EN : WEEKDAY_SHORT_ES).map((dShort, idx) => {
-                const active = weekday === idx;
-                const full = isEn ? WEEKDAYS_EN[idx] : WEEKDAYS_ES[idx];
+          <div className="flex flex-col gap-2.5">
+            <span id="rb-weekday-label" className={label}>{isEn ? 'Days (optional)' : 'Días (opcional)'}</span>
+            <div role="group" aria-labelledby="rb-weekday-label" className="flex flex-wrap gap-2">
+              {weekdayLetters.map((letter, idx) => {
+                const active = weekdays.includes(idx);
                 return (
-                  <button
-                    key={idx}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    aria-label={full}
-                    title={full}
-                    onClick={() => setWeekday(active ? null : idx)}
-                    className={`size-8 rounded-full text-xs font-bold transition-all cursor-pointer ${active
-                      ? 'bg-primary text-white shadow-xs'
-                      : 'bg-background border border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'
-                      }`}
-                  >
-                    {dShort}
+                  <button key={idx} type="button" aria-pressed={active} aria-label={isEn ? WEEKDAYS_EN[idx] : WEEKDAYS_ES[idx]} onClick={() => setWeekdays((d) => (active ? d.filter((x) => x !== idx) : [...d, idx].sort((a, b) => a - b)))} className={`size-10 rounded-full text-sm font-semibold transition-colors cursor-pointer ${active ? 'bg-foreground text-background' : 'bg-secondary text-muted-foreground hover:text-foreground'}`}>
+                    {letter}
                   </button>
                 );
               })}
-              {weekday != null && (
-                <button
-                  type="button"
-                  onClick={() => setWeekday(null)}
-                  className="px-2 py-1 text-xs text-muted-foreground hover:text-foreground underline cursor-pointer"
-                >
-                  {isEn ? 'Clear' : 'Sin día'}
-                </button>
-              )}
             </div>
-            {weekday != null && (
-              <p className="text-xs text-primary font-semibold">
-                {isEn ? `Scheduled for ${WEEKDAYS_EN[weekday]}` : `Programada para el ${WEEKDAYS_ES[weekday]}`}
+          </div>
+
+          <div className="mt-auto rounded-2xl bg-secondary p-4 flex flex-col gap-3">
+            <div>
+              <p className="text-sm font-semibold tabular-nums">
+                {selected.length} {selected.length === 1 ? (isEn ? 'exercise' : 'ejercicio') : (isEn ? 'exercises' : 'ejercicios')} · ~{selected.length * 5} min · {(isEn ? GOAL_COPY_EN : GOAL_COPY_ES)[goal].label}
               </p>
-            )}
+              <p className="text-xs text-muted-foreground">
+                {weekdays.length ? (isEn ? `Assigned to ${dayList(weekdays)}` : `Asignada a ${dayList(weekdays)}`) : (isEn ? 'No day assigned' : 'Sin día asignado')}
+              </p>
+            </div>
+            <button type="button" onClick={save} disabled={!canSave} className="min-h-11 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+              {saving ? (isEn ? 'Saving…' : 'Guardando…') : (editing ? (isEn ? 'Save changes' : 'Guardar cambios') : (isEn ? 'Save routine' : 'Guardar rutina'))}
+            </button>
+            {message && <p role="status" className="text-xs text-muted-foreground text-pretty">{message}</p>}
           </div>
         </div>
 
-        {/* Save button and status message */}
-        <div className="shrink-0 flex flex-col gap-3 border-t border-border pt-4">
-          <button
-            type="button"
-            onClick={save}
-            disabled={!canSave}
-            className="flex items-center justify-center gap-2 rounded-full bg-primary text-white font-bold min-h-11 py-2.5 shadow-md hover:bg-primary/90 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-all"
-          >
-            <span aria-hidden className="material-symbols-outlined text-xl">{saving ? 'progress_activity' : 'bookmark_add'}</span>
-            {saving ? (isEn ? 'Saving…' : 'Guardando...') : (isEn ? 'Save routine' : 'Guardar rutina')}
-          </button>
-          {message && (
-            <p role="status" className="flex items-start gap-2 text-xs text-muted-foreground text-pretty">
-              <span aria-hidden className="material-symbols-outlined text-base text-primary shrink-0">info</span>
-              {message}
+        {/* Exercises */}
+        <div className="p-5 sm:p-6 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className={label}>{isEn ? 'Exercises' : 'Ejercicios'} ({selected.length})</span>
+            <button type="button" aria-expanded={library} onClick={() => setLibrary((v) => !v)} className="inline-flex items-center gap-1 min-h-10 px-3 rounded-full text-sm font-semibold text-vino hover:bg-secondary cursor-pointer transition-colors">
+              <span aria-hidden className="material-symbols-outlined text-base">tune</span>
+              {library ? (isEn ? 'Hide filters' : 'Ocultar filtros') : (isEn ? 'More filters' : 'Más filtros')}
+            </button>
+          </div>
+
+          {selected.length === 0 ? (
+            <p className="rounded-2xl bg-secondary px-4 py-3 text-xs text-muted-foreground">
+              {isEn ? 'Pick exercises below or tap "Use template" to start.' : 'Elige ejercicios abajo o toca "Usar plantilla" para empezar.'}
             </p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {selected.map((e, i) => {
+                const displayName = exerciseDisplayName(e, language);
+                const isEditing = editingId === e.id;
+                return (
+                  <li key={e.id} className="rounded-2xl bg-secondary p-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex flex-col shrink-0">
+                        <button type="button" aria-label={isEn ? 'Move up' : 'Subir'} disabled={i === 0} onClick={() => move(i, -1)} className="disabled:opacity-30 cursor-pointer leading-none"><span aria-hidden className="material-symbols-outlined text-lg">keyboard_arrow_up</span></button>
+                        <button type="button" aria-label={isEn ? 'Move down' : 'Bajar'} disabled={i === selected.length - 1} onClick={() => move(i, 1)} className="disabled:opacity-30 cursor-pointer leading-none"><span aria-hidden className="material-symbols-outlined text-lg">keyboard_arrow_down</span></button>
+                      </span>
+                      <ExerciseHoverThumb gifUrl={e.gifUrl} name={displayName} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold truncate">{displayName}</span>
+                        <span className="block text-xs font-semibold text-vino tabular-nums">{prescription(e)}</span>
+                      </span>
+                      <button
+                        type="button"
+                        aria-expanded={isEditing}
+                        onClick={() => setEditingId(isEditing ? null : e.id)}
+                        className={`inline-flex items-center gap-1 min-h-10 px-3.5 rounded-full text-sm font-semibold cursor-pointer transition-colors ${isEditing ? 'bg-foreground text-background' : 'bg-card text-foreground hover:bg-segmented'}`}
+                      >
+                        <span aria-hidden className="material-symbols-outlined text-base">{isEditing ? 'check' : 'edit'}</span>
+                        {isEditing ? (isEn ? 'Done' : 'Listo') : (isEn ? 'Edit' : 'Editar')}
+                      </button>
+                      <button type="button" aria-label={`${isEn ? 'Remove' : 'Quitar'} ${displayName}`} onClick={() => toggle(e)} className="size-10 rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive cursor-pointer shrink-0">
+                        <span aria-hidden className="material-symbols-outlined text-lg">close</span>
+                      </button>
+                    </div>
+                    {isEditing && (
+                      <div className="mt-2.5">
+                        <SelectedExercise exercise={e} suggestion={suggest(e)} testSet={testSets[e.id] ?? null} onPatch={(change) => patch(e.id, change)} onTestSet={(t) => applyTestSet(e, t)} onDone={() => setEditingId(null)} />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
+
+          <div className="rounded-2xl border border-border-separator p-3 flex flex-col gap-3">
+            <div className="relative">
+              <span aria-hidden className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-lg text-muted-foreground pointer-events-none">search</span>
+              <input value={text} onChange={(e) => { setText(e.target.value); resetPaging(); }} placeholder={isEn ? 'Search exercise or muscle' : 'Buscar ejercicio o músculo'} className="w-full min-h-11 rounded-full bg-secondary pl-11 pr-4 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-primary" />
+            </div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={isEn ? 'Muscle zone' : 'Zona muscular'}>
+              {MACRO_ZONES.map((zone) => (
+                <button key={zone.id} type="button" aria-pressed={macroZone === zone.id && !bodyPart} className={chip(macroZone === zone.id && !bodyPart)} onClick={() => { setMacroZone(zone.id); setBodyPart(''); resetPaging(); }}>
+                  {isEn ? zone.labelEn : zone.labelEs}
+                </button>
+              ))}
+            </div>
+            {library && (
+              <div className="flex flex-wrap gap-2">
+                <select value={bodyPart} onChange={(e) => { setBodyPart(e.target.value); resetPaging(); }} aria-label={isEn ? 'Specific muscle' : 'Músculo específico'} className="min-h-10 rounded-full bg-secondary px-3 text-sm cursor-pointer">
+                  <option value="">{isEn ? 'Any muscle' : 'Cualquier músculo'}</option>
+                  {bodyParts.map((bp) => <option key={bp} value={bp}>{bodyPartLabel(bp)}</option>)}
+                </select>
+                <select value={equipment} onChange={(e) => { setEquipment(e.target.value); resetPaging(); }} aria-label={isEn ? 'Equipment' : 'Equipo'} className="min-h-10 rounded-full bg-secondary px-3 text-sm cursor-pointer">
+                  <option value="">{isEn ? 'Any equipment' : 'Cualquier equipo'}</option>
+                  {equipments.map((eq) => <option key={eq} value={eq}>{equipmentLabel(eq)}</option>)}
+                </select>
+              </div>
+            )}
+
+            <div className="max-h-96 overflow-y-auto overscroll-contain flex flex-col gap-3 pr-1">
+              {suggested.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <p className="text-xs font-semibold text-verde-ink">{isEn ? 'Suggested for your phase' : 'Sugeridos para tu fase'}</p>
+                  <ul className="flex flex-col gap-2">{suggested.map(pickerRow)}</ul>
+                </div>
+              )}
+              {items.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-4">{isEn ? 'No exercises found with current filters' : 'No encontramos ejercicios con estos filtros'}</p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {suggested.length > 0 && <p className="text-xs font-semibold text-muted-foreground">{isEn ? 'All exercises' : 'Todos los ejercicios'} · {total}</p>}
+                  <ul className="flex flex-col gap-2">{items.map(pickerRow)}</ul>
+                  {items.length < total && (
+                    <button type="button" onClick={() => setShown((n) => n + PAGE)} className="self-center min-h-10 px-5 rounded-full bg-secondary text-sm font-semibold cursor-pointer">{isEn ? 'Load more exercises' : 'Cargar más ejercicios'}</button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
-      </aside>
+      </div>
     </div>
   );
 };
@@ -630,30 +574,37 @@ interface SelectedExerciseProps {
   suggestion: Prescription;
   testSet: TestSet | null;
   onPatch: (change: Partial<Exercise>) => void;
-  onRemove: () => void;
   onTestSet: (testSet: TestSet | null) => void;
+  onDone?: () => void;
 }
 
-/** One exercise in the routine: editable sets/reps/weight plus the goal-based suggestion. */
+const REST_OPTIONS = [30, 60, 90, 120] as const;
+const REPS_PRESETS = ['8-10', '10-12', '12-15'] as const;
+
+/** One exercise in the routine: stepper-friendly sets/reps/weight/rest plus the goal-based suggestion. */
 const SelectedExercise: React.FC<SelectedExerciseProps> = ({
   exercise: e,
   suggestion,
   testSet,
   onPatch,
-  onRemove,
   onTestSet,
+  onDone,
 }) => {
   const { language } = useLanguage();
   const isEn = language === 'en';
-  const displayName = exerciseDisplayName(e, language);
   const [calibrating, setCalibrating] = useState(false);
   const [draftWeight, setDraftWeight] = useState(testSet ? String(testSet.weight) : '');
   const [draftReps, setDraftReps] = useState(testSet ? String(testSet.reps) : '');
   const unitNote = loadUnitNote(e);
   const loadable = suggestion.source !== 'none';
   const matchesSuggestion =
-    e.sets === suggestion.sets && e.reps === suggestion.reps && e.weight === suggestion.weight;
+    e.sets === suggestion.sets &&
+    e.reps === suggestion.reps &&
+    e.weight === suggestion.weight &&
+    e.restSeconds === suggestion.restSeconds;
   const draftValid = Number(draftWeight) > 0 && Number(draftReps) > 0;
+  const setsCount = e.sets ?? suggestion.sets ?? 2;
+  const weightStep = loadable ? 1 : 0.5;
 
   const submitTestSet = () => {
     if (!draftValid) return;
@@ -662,45 +613,133 @@ const SelectedExercise: React.FC<SelectedExerciseProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-3 text-sm text-foreground rounded-xl border border-border/70 p-3 bg-background">
-      <div className="flex items-center justify-between gap-2">
-        <span className="capitalize truncate font-semibold leading-tight" title={displayName}>{displayName}</span>
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label={`${isEn ? 'Remove' : 'Quitar'} ${displayName}`}
-          className="text-muted-foreground hover:text-destructive shrink-0 size-8 flex items-center justify-center rounded-full hover:bg-secondary cursor-pointer"
-        >
-          <span aria-hidden className="material-symbols-outlined text-base">close</span>
-        </button>
-      </div>
+    <div className="flex flex-col gap-3.5 text-sm text-foreground rounded-xl border border-border-separator bg-card p-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {/* Sets stepper */}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-medium text-muted-foreground">{isEn ? 'Sets' : 'Series'}</span>
+          <div className="flex items-center justify-between gap-1 rounded-xl bg-secondary p-1 min-h-10">
+            <button
+              type="button"
+              aria-label={isEn ? 'Fewer sets' : 'Menos series'}
+              onClick={() => onPatch({ sets: Math.max(1, setsCount - 1) })}
+              className="size-8 rounded-lg bg-card flex items-center justify-center cursor-pointer hover:bg-segmented"
+            >
+              <span aria-hidden className="material-symbols-outlined !text-lg">remove</span>
+            </button>
+            <span className="text-sm font-semibold tabular-nums">{setsCount}</span>
+            <button
+              type="button"
+              aria-label={isEn ? 'More sets' : 'Más series'}
+              onClick={() => onPatch({ sets: Math.min(10, setsCount + 1) })}
+              className="size-8 rounded-lg bg-card flex items-center justify-center cursor-pointer hover:bg-segmented"
+            >
+              <span aria-hidden className="material-symbols-outlined !text-lg">add</span>
+            </button>
+          </div>
+        </div>
 
-      <div className="grid grid-cols-3 gap-2">
-        {([
-          [isEn ? 'Sets' : 'Series', 'sets', e.sets ?? '', (v: string) => ({ sets: v === '' ? undefined : Math.max(1, Number(v)) })],
-          ['Reps', 'reps', e.reps ?? '', (v: string) => ({ reps: v })],
-          [isEn ? 'Weight (kg)' : 'Peso (kg)', 'weight', e.weight ?? '', (v: string) => ({ weight: v === '' ? undefined : Math.max(0, Number(v)) })],
-        ] as const).map(([label, key, value, toPatch]) => (
-          <label key={key} className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
-            {label}
+        {/* Reps input + quick presets */}
+        <div className="flex flex-col gap-1.5">
+          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+            Reps
             <input
-              value={value}
-              onChange={(ev) => onPatch(toPatch(ev.target.value))}
-              inputMode={key === 'reps' ? 'text' : 'decimal'}
-              type={key === 'reps' ? 'text' : 'number'}
-              min={0}
-              step={key === 'weight' ? 0.5 : 1}
-              placeholder={key === 'reps' ? (isEn ? '10 or 8-12' : '10 o 8-12') : key === 'weight' && !loadable ? (isEn ? 'No weight' : 'Sin peso') : '–'}
-              className="rounded-lg border border-border bg-card px-2 min-h-10 text-sm text-foreground tabular-nums w-full focus-visible:outline-2 focus-visible:outline-primary"
+              value={e.reps ?? ''}
+              onChange={(ev) => onPatch({ reps: ev.target.value })}
+              inputMode="text"
+              type="text"
+              placeholder={isEn ? '10 or 8-12' : '10 o 8-12'}
+              className="rounded-xl border border-border bg-secondary px-3 min-h-10 text-sm font-semibold text-foreground tabular-nums w-full focus-visible:outline-2 focus-visible:outline-primary"
             />
           </label>
-        ))}
+          <div className="flex gap-1">
+            {REPS_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => onPatch({ reps: preset })}
+                className={`flex-1 min-h-7 rounded-lg text-xs font-semibold tabular-nums cursor-pointer transition-colors ${e.reps === preset ? 'bg-rosa-soft text-vino' : 'bg-secondary text-muted-foreground hover:text-foreground'}`}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Weight stepper / input */}
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">{isEn ? 'Weight (kg)' : 'Peso (kg)'}</span>
+            {e.weight != null && e.weight > 0 && (
+              <button
+                type="button"
+                onClick={() => onPatch({ weight: undefined })}
+                className="text-xs text-muted-foreground hover:text-foreground underline cursor-pointer"
+              >
+                {isEn ? 'No weight' : 'Sin peso'}
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-1 rounded-xl bg-secondary p-1 min-h-10">
+            <button
+              type="button"
+              aria-label={isEn ? 'Decrease weight' : 'Bajar peso'}
+              onClick={() => {
+                const next = Math.max(0, (e.weight ?? 0) - weightStep);
+                onPatch({ weight: next === 0 ? undefined : next });
+              }}
+              className="size-8 rounded-lg bg-card flex items-center justify-center shrink-0 cursor-pointer hover:bg-segmented"
+            >
+              <span aria-hidden className="material-symbols-outlined !text-lg">remove</span>
+            </button>
+            <input
+              aria-label={isEn ? 'Weight in kg' : 'Peso en kg'}
+              value={e.weight ?? ''}
+              onChange={(ev) => onPatch({ weight: ev.target.value === '' ? undefined : Math.max(0, Number(ev.target.value)) })}
+              inputMode="decimal"
+              type="number"
+              min={0}
+              step={0.5}
+              placeholder={loadable ? '0' : (isEn ? 'Bodyweight' : 'Sin peso')}
+              className="w-full min-w-0 bg-transparent text-center text-sm font-semibold text-foreground tabular-nums focus:outline-none"
+            />
+            <button
+              type="button"
+              aria-label={isEn ? 'Increase weight' : 'Subir peso'}
+              onClick={() => onPatch({ weight: (e.weight ?? 0) + weightStep })}
+              className="size-8 rounded-lg bg-card flex items-center justify-center shrink-0 cursor-pointer hover:bg-segmented"
+            >
+              <span aria-hidden className="material-symbols-outlined !text-lg">add</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Rest selector */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-medium text-muted-foreground">{isEn ? 'Rest between sets' : 'Descanso entre series'}</span>
+        <div role="group" aria-label={isEn ? 'Rest between sets' : 'Descanso entre series'} className="flex flex-wrap gap-1.5">
+          {REST_OPTIONS.map((sec) => {
+            const active = (e.restSeconds ?? suggestion.restSeconds) === sec;
+            return (
+              <button
+                key={sec}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onPatch({ restSeconds: sec })}
+                className={`min-h-8 px-3 rounded-full text-xs font-semibold tabular-nums cursor-pointer transition-colors ${active ? 'bg-rosa-soft text-vino border border-primary/40' : 'bg-secondary text-muted-foreground hover:text-foreground border border-transparent'}`}
+              >
+                {formatRest(sec, isEn)}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Goal-based suggestion */}
-      <div className="flex flex-col gap-1 rounded-lg bg-secondary/50 px-3 py-2.5 text-xs text-muted-foreground leading-snug">
+      <div className="flex flex-col gap-1 rounded-xl bg-secondary px-3 py-2.5 text-xs text-muted-foreground leading-snug">
         <div className="flex items-start justify-between gap-2">
-          <span className="flex items-start gap-1">
+          <span className="flex items-start gap-1.5">
             <span aria-hidden className="material-symbols-outlined text-base text-primary shrink-0">lightbulb</span>
             <span>
               {isEn ? 'Suggested:' : 'Sugerido:'} <strong className="text-foreground tabular-nums">{suggestion.sets} × {suggestion.reps}</strong>
@@ -718,7 +757,7 @@ const SelectedExercise: React.FC<SelectedExerciseProps> = ({
             <button
               type="button"
               onClick={() => onPatch(toFields(suggestion))}
-              className="shrink-0 font-bold text-primary hover:underline cursor-pointer min-h-8 px-1"
+              className="shrink-0 font-bold text-primary hover:underline cursor-pointer min-h-8 px-1.5"
             >
               {isEn ? 'Apply' : 'Usar'}
             </button>
@@ -817,6 +856,13 @@ const SelectedExercise: React.FC<SelectedExerciseProps> = ({
           </div>
         )}
       </div>
+      {onDone && (
+        <div className="flex justify-end">
+          <button type="button" onClick={onDone} className="min-h-10 px-5 rounded-full bg-foreground text-background text-xs font-semibold cursor-pointer hover:opacity-90 transition-opacity">
+            {isEn ? 'Done editing' : 'Listo'}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

@@ -176,7 +176,7 @@ const IdeaList: React.FC<{ group: IdeaGroup; isEn: boolean }> = ({ group, isEn }
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-secondary/40 p-3 sm:bg-transparent sm:p-0 sm:rounded-none">
       <h4 className="flex items-center gap-2 text-base font-semibold text-foreground">
-        <Icon name={group.icon} size={18} weight="duotone" className="text-leaf shrink-0" />
+        <Icon name={group.icon} size={18} weight="regular" className="text-leaf shrink-0" />
         {group.title}
       </h4>
       <ul className="flex flex-col gap-2 sm:gap-1.5">
@@ -256,7 +256,7 @@ export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, p
                 tab === t.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <Icon name={t.icon} size={16} weight={tab === t.id ? 'bold' : 'duotone'} />
+              <Icon name={t.icon} size={16} weight={tab === t.id ? 'bold' : 'regular'} />
               {t.label}
             </button>
           ))}

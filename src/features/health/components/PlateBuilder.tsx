@@ -349,7 +349,7 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
 
             {plate.length === 0 ? (
               <div className="py-8 text-center flex flex-col items-center gap-2">
-                <Icon name="bowl_food" size={40} weight="duotone" className="text-muted-foreground/50" />
+                <Icon name="bowl_food" size={40} weight="regular" className="text-muted-foreground/50" />
                 <p className="text-base text-foreground">{isEn ? 'Your plate is empty' : 'Tu plato está vacío'}</p>
                 <p className="text-sm text-muted-foreground max-w-xs text-pretty">
                   {hideNumbers

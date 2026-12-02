@@ -65,7 +65,7 @@ const WhyStats: React.FC<{ items: { value: string; label: string }[] }> = ({ ite
 );
 const WhyNote: React.FC<{ icon: string; title: string; children: React.ReactNode }> = ({ icon, title, children }) => (
   <div className="flex gap-3 rounded-xl bg-card border border-border/60 p-3">
-    <Icon name={icon} size={18} weight="duotone" className="text-leaf shrink-0 mt-0.5" />
+    <Icon name={icon} size={18} weight="regular" className="text-leaf shrink-0 mt-0.5" />
     <div className="min-w-0 flex flex-col gap-0.5">
       <span className="text-sm font-semibold text-foreground">{title}</span>
       <span className="text-sm text-muted-foreground leading-relaxed text-pretty">{children}</span>
@@ -491,7 +491,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                   : 'text-muted-foreground hover:text-foreground hover:bg-card'
               }`}
             >
-              <Icon name={tab.icon} size={18} weight={shownTab === tab.id ? 'bold' : 'duotone'} />
+              <Icon name={tab.icon} size={18} weight={shownTab === tab.id ? 'bold' : 'regular'} />
               <span>{tab.label}</span>
               {isLocked(tab.id) && <Icon name="lock" size={14} className="opacity-70" />}
             </button>
@@ -544,7 +544,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                         infoTab === t.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
-                      <Icon name={t.icon} size={16} weight={infoTab === t.id ? 'bold' : 'duotone'} />
+                      <Icon name={t.icon} size={16} weight={infoTab === t.id ? 'bold' : 'regular'} />
                       {t.label}
                     </button>
                   ))}
@@ -624,7 +624,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                             { icon: 'flame', label: L('Tiroides', 'Thyroid') },
                           ].map((x) => (
                             <li key={x.label} className="rounded-xl bg-card border border-border/60 p-3 flex flex-col items-center gap-1 text-center">
-                              <Icon name={x.icon} size={20} weight="duotone" className="text-leaf" />
+                              <Icon name={x.icon} size={20} weight="regular" className="text-leaf" />
                               <span className="text-sm font-medium text-foreground">{x.label}</span>
                             </li>
                           ))}
@@ -658,7 +658,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                   <details key={item.title} open={idx === 0} className="group rounded-2xl bg-secondary/50 px-3 sm:px-4">
                     <summary className="flex items-center gap-3 min-h-16 py-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-xl focus-visible:outline-2 focus-visible:outline-primary">
                       <span className="size-10 shrink-0 rounded-full bg-card border border-border/60 inline-flex items-center justify-center">
-                        <Icon name={item.icon} size={20} weight="duotone" className="text-leaf" />
+                        <Icon name={item.icon} size={20} weight="regular" className="text-leaf" />
                       </span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-base font-semibold text-foreground text-balance">{item.title}</span>

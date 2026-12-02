@@ -11,7 +11,7 @@ import { toPhaseKey, pendingPhaseHabits, PHASE_HABITS, normalize } from '@/lib/c
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
 import { usesHormonalContraception } from '@/features/setup/onboarding';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
-import SelfCareEntries from './SelfCareEntries';
+import Link from 'next/link';
 
 const ALL_PHASE_HABITS = Object.values(PHASE_HABITS).flat();
 /** Icon for a habit added from a phase suggestion, matched by its name. */
@@ -209,23 +209,13 @@ const Habits: React.FC = () => {
           </button>
         </div>
 
-        <section className="rounded-2xl border border-border bg-surface p-5 space-y-4" aria-labelledby="self-care-title">
-          <h2 id="self-care-title" className="text-lg font-semibold">{isEs ? 'Cuidado personal' : 'Self-care'}</h2>
-          <p className="text-sm text-muted-foreground">{isEs ? 'Añade una rutina a tus hábitos y adáptala a tu piel.' : 'Add a routine to your habits and adapt it to your skin.'}</p>
-          {addError && <p role="alert" className="text-sm text-destructive">{isEs ? 'No se pudo añadir el hábito. Comprueba tu conexión e inténtalo de nuevo.' : 'Could not add the habit. Check your connection and try again.'}</p>}
-          {[
-            { name: isEs ? 'Rutina de piel de mañana' : 'Morning skincare', steps: isEs ? 'Limpieza suave · Tratamiento si corresponde · Hidratante y protector solar · Maquillaje opcional' : 'Gentle cleanse · Treatment if needed · Moisturizer and sunscreen · Optional makeup' },
-            { name: isEs ? 'Rutina de piel de noche' : 'Evening skincare', steps: isEs ? 'Retirar maquillaje y limpiar · Tratamiento si corresponde · Hidratante' : 'Remove makeup and cleanse · Treatment if needed · Moisturizer' },
-            { name: isEs ? 'Protector solar' : 'Sunscreen', steps: isEs ? 'Registra el uso de protector solar como hábito independiente.' : 'Track sunscreen as a separate habit.' },
-          ].map((routine) => {
-            const added = habits.some((habit) => habit.name === routine.name);
-            return <div key={routine.name} className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-              <div><h3 className="font-medium">{routine.name}</h3><p className="text-sm text-muted-foreground">{routine.steps}</p></div>
-              <button type="button" disabled={loading || added || adding !== null} onClick={async () => { setAdding(routine.name); setAddError(false); try { await addCustomHabit(routine.name, 1, tx.defaultUnits); } catch { setAddError(true); } finally { setAdding(null); } }} className="min-h-11 rounded-full border border-border px-4 text-sm font-semibold disabled:opacity-50">{added ? (isEs ? 'Añadida' : 'Added') : tx.phaseAdd}</button>
-            </div>;
-          })}
-          <SelfCareEntries isEs={isEs} />
-        </section>
+        <Link href="/skincare" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-5 hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-primary">
+          <span>
+            <span className="block text-lg font-semibold text-foreground">{isEs ? 'Cuidado de piel' : 'Skin care'}</span>
+            <span className="block text-sm text-muted-foreground">{isEs ? 'Tu rutina de mañana y noche, productos y fotos están en Piel.' : 'Your morning and evening routine, products and photos live in Skin care.'}</span>
+          </span>
+          <span className="inline-flex items-center gap-1 min-h-11 text-sm font-semibold text-vino">{isEs ? 'Ir a Piel' : 'Go to Skin care'}<span className="material-symbols-outlined text-[16px]">arrow_forward</span></span>
+        </Link>
 
         {/* Daily Progress Ring */}
         <div className="bg-card rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-6 flex items-center gap-4 sm:gap-6">
@@ -273,6 +263,7 @@ const Habits: React.FC = () => {
               </h3>
               <p className="text-muted-foreground text-sm">{tx.phaseSubtitle}</p>
             </div>
+            {addError && !showAddModal && <p role="alert" className="text-sm text-destructive">{isEs ? 'No se pudo añadir el hábito. Comprueba tu conexión e inténtalo de nuevo.' : 'Could not add the habit. Check your connection and try again.'}</p>}
             {phaseSuggestions.length === 0 ? (
               <p className="text-sm text-muted-foreground">{tx.phaseAllAdded}</p>
             ) : (

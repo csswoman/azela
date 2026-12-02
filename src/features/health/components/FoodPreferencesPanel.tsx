@@ -73,7 +73,7 @@ const FoodPhoto: React.FC<{ id: string; dish: boolean }> = ({ id, dish }) => {
   if (!photo || failed) {
     return (
       <span className="w-full h-full bg-leaf-soft text-leaf flex items-center justify-center">
-        <Icon name={dish ? 'restaurant' : 'plant'} size={20} weight="duotone" />
+        <Icon name={dish ? 'restaurant' : 'plant'} size={20} weight="regular" />
       </span>
     );
   }

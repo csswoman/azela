@@ -14,7 +14,7 @@ export const PHASE_WHY: Record<string, Bi> = {
 export const COPY = {
   session: { es: 'Sesión sugerida', en: 'Suggested session' },
   exercises: { es: 'ejercicios', en: 'exercises' },
-  addAll: { es: 'Añadir todo a mi rutina', en: 'Add all to my routine' },
+  addAll: { es: 'Asignar a un día', en: 'Assign to a day' },
   added: { es: 'Añadido', en: 'Added' },
   inRoutine: { es: 'en tu rutina', en: 'in your routine' },
   view: { es: 'Ver', en: 'View' },
