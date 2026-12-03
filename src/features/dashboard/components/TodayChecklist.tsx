@@ -2,13 +2,13 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { getLocalDailyLog } from '@/lib/offlineHelpers';
 import { useGuest } from '@/hooks/useGuest';
 import { useMedications, localDateString } from '@/hooks/useMedications';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
 import { dashboardText } from '../dashboardText';
-import { TODAY_CHANGED_EVENT } from '@/hooks/useTodayCheckin';
+import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { readDailyLogs } from '@/lib/sync/readRecords';
 
 const COPY = {
     es: {
@@ -75,24 +75,22 @@ export const TodayChecklist: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     const copy = COPY[lang];
     const { isGuest, promptSignup } = useGuest();
     const { todayDoses, isTaken, setTaken, loading: medsLoading } = useMedications();
+    const recordsRevision = useRecordsRevision();
     const [logged, setLogged] = useState(false);
 
     useEffect(() => {
+        let active = true;
         const check = async () => {
             const { data: { session } } = await supabase.auth.getSession();
             const user = session?.user;
             if (!user) return;
             const date = localDateString();
-            const local = await getLocalDailyLog(user.id, date);
-            if (local) { setLogged(true); return; }
-            const { data } = await supabase.from('daily_logs').select('id').eq('user_id', user.id).eq('date', date).maybeSingle();
-            setLogged(!!data);
+            const { data } = await readDailyLogs(user.id, date, date, false);
+            if (active) setLogged(data.length > 0);
         };
-        void check();
-        // The quick check-in on the dashboard also counts as today's log.
-        window.addEventListener(TODAY_CHANGED_EVENT, check);
-        return () => window.removeEventListener(TODAY_CHANGED_EVENT, check);
-    }, []);
+        void check().catch(() => {});
+        return () => { active = false; };
+    }, [recordsRevision]);
 
     // Only doses scheduled for today (weekday-specific medications are excluded on other days).
     const totalDoses = todayDoses.length;

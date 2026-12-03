@@ -1,4 +1,8 @@
 'use client';
+import { resolveSleepSeconds } from '@/lib/health/dailyMeasurements';
+import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
+import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { readDailyLogs } from '@/lib/sync/readRecords';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
@@ -6,7 +10,6 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { useGuest } from '@/hooks/useGuest';
 import { useHabits } from '@/hooks/useHabits';
 import { useTodayCheckin } from '@/hooks/useTodayCheckin';
-import { supabase } from '@/lib/supabase';
 import { localDateString } from '@/hooks/useMedications';
 import { addDays } from '@/lib/planner/week';
 import { buildEntry } from './HealthConnectWidget';
@@ -37,24 +40,29 @@ function useHealthToday(enabled: boolean) {
         if (!enabled) return;
         void load();
         window.addEventListener('health:refresh', load);
-        return () => window.removeEventListener('health:refresh', load);
+        window.addEventListener(RECORDS_REFRESH_EVENT, load);
+        return () => {
+            window.removeEventListener('health:refresh', load);
+            window.removeEventListener(RECORDS_REFRESH_EVENT, load);
+        };
     }, [enabled, load]);
     return data;
 }
 
 /** Energy (1-10) for the last 7 days, oldest first; null where nothing was logged. */
 function useWeekEnergy(userId: string | null, todayEnergy: number | null) {
+    const recordsRevision = useRecordsRevision();
     const [rows, setRows] = useState<Record<string, number>>({});
     useEffect(() => {
         if (!userId) return;
         const today = localDateString();
-        supabase.from('daily_logs').select('date, energy_level').eq('user_id', userId).gte('date', addDays(today, -6)).lte('date', today)
+        readDailyLogs(userId, addDays(today, -6), today, false)
             .then(({ data }) => {
                 const m: Record<string, number> = {};
                 (data ?? []).forEach((r: any) => { if (r.energy_level != null) m[r.date] = r.energy_level; });
                 setRows(m);
             });
-    }, [userId]);
+    }, [userId, recordsRevision]);
     const today = localDateString();
     return Array.from({ length: 7 }, (_, i) => {
         const d = addDays(today, i - 6);
@@ -161,7 +169,7 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; phase?: 
         ? (guestTodayEnergy != null ? [...GUEST_ENERGY.slice(0, 6), guestTodayEnergy] : GUEST_ENERGY)
         : realEnergy;
     const steps = isGuest ? 6480 : health?.steps ?? 0;
-    const sleep = isGuest ? 7 * 3600 + 20 * 60 : health?.sleep ?? 0;
+    const sleep = isGuest ? 7 * 3600 + 20 * 60 : (resolveSleepSeconds(checkin.log.sleepHours, health?.sleep) ?? 0);
     const fmtSleepGoal = `${SLEEP_GOAL_S / 3600} h`;
     const fmtSleep = (s: number) => `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`;
     const [undo, setUndo] = useState<{ type: string; habitId: string; prev: number; goal: number } | null>(null);
@@ -191,10 +199,16 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; phase?: 
         e.preventDefault();
         const body = editing && buildEntry(editing, draft);
         if (!body) return setErr(true);
-        const res = await fetch('/api/health/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
-        if (!res?.ok) return setErr(true);
+        if (editing === 'sleep') {
+            if (!checkin.userId) return setErr(true);
+            try { await checkin.save({ sleepHours: Number(body.hours) + Number(body.minutes) / 60 }); }
+            catch { return setErr(true); }
+        } else {
+            const res = await fetch('/api/health/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+            if (!res?.ok) return setErr(true);
+            window.dispatchEvent(new Event('health:refresh'));
+        }
         setEditing(null); setDraft(''); setErr(false);
-        window.dispatchEvent(new Event('health:refresh'));
     };
     const openEdit = (k: 'steps' | 'sleep') => { if (isGuest) return promptSignup(); setEditing(k); setDraft(''); setErr(false); };
     const manualTile = (k: 'steps' | 'sleep', icon: string, color: string, label: string, value: number, main: React.ReactNode, sub: string, empty: boolean) => {
@@ -242,7 +256,7 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; phase?: 
                             </p>
                         )}
                     </form>
-                    {!isGuest && !health && <Link href="/settings" className="self-start inline-flex items-center min-h-11 sm:min-h-10 text-xs font-semibold text-vino-light hover:underline">{c.connect}</Link>}
+                    {!isGuest && !health && <Link href="/settings#watch" className="self-start inline-flex items-center min-h-11 sm:min-h-10 text-xs font-semibold text-vino-light hover:underline">{c.connect}</Link>}
                     <div className="rounded-2xl bg-muted p-4 sm:p-5 flex flex-col flex-1">
                         <EnergyChart points={energy} c={c} lang={lang} phase={phase} canLog={!isGuest && !!checkin.userId} onPick={(n) => void checkin.save({ energyLevel: n * 2 })} />
                     </div>

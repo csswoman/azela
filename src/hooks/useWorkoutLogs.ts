@@ -1,9 +1,11 @@
 'use client';
+import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { saveWorkoutLogOffline, getUnsyncedWorkoutLogs } from '@/lib/offlineHelpers';
 import { db } from '@/lib/offlineDb';
-import { syncAll } from '@/hooks/useOfflineSync';
+import { syncAll, withRecordSync } from '@/hooks/useOfflineSync';
 import { logSource, type LogSource, type SetEntry } from '@/lib/exercise/trainingStats';
 
 export interface WorkoutLog {
@@ -61,6 +63,7 @@ const parseSets = (v: unknown): SetEntry[] | null => {
 };
 
 export function useWorkoutLogs() {
+  const recordsRevision = useRecordsRevision();
   const [logs, setLogs] = useState<WorkoutLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -130,7 +133,7 @@ export function useWorkoutLogs() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, recordsRevision]);
 
   /** Saves several logs (a whole session) and syncs once. Returns their ids, or null without a user. */
   const addLogs = async (inputs: WorkoutLogInput[]): Promise<string[] | null> => {
@@ -146,7 +149,7 @@ export function useWorkoutLogs() {
         ids.push(await saveWorkoutLogOffline({ userId: user.id, date: date ?? today, ...input }));
       }
       if (navigator.onLine) await syncAll();
-      await load();
+      window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));
       return ids;
     } finally {
       setSaving(false);
@@ -160,16 +163,22 @@ export function useWorkoutLogs() {
   const removeLogs = async (ids: string[]): Promise<boolean> => {
     if (ids.length === 0) return true;
     try {
-      const locals = await db.workoutLogs.filter((l) => ids.includes(l.remoteId)).toArray();
-      const unsynced = new Set(locals.filter((l) => !l.synced).map((l) => l.remoteId));
-      const remoteIds = ids.filter((id) => !unsynced.has(id));
-      if (remoteIds.length) {
-        const { error } = await supabase.from('workout_logs').delete().in('id', remoteIds);
-        if (error) return false;
-      }
-      await db.workoutLogs.filter((l) => ids.includes(l.remoteId)).delete();
-      await load();
-      return true;
+      const { data: { session } } = await supabase.auth.getSession();
+      const uid = session?.user.id;
+      if (!uid) return false;
+      return await withRecordSync(uid, async () => {
+        const matches = (log: { userId: string; remoteId: string }) => log.userId === uid && ids.includes(log.remoteId);
+        const locals = await db.workoutLogs.filter(matches).toArray();
+        const unsynced = new Set(locals.filter((l) => !l.synced && !l.coreSynced).map((l) => l.remoteId));
+        const remoteIds = ids.filter((id) => !unsynced.has(id));
+        if (remoteIds.length) {
+          const { error } = await supabase.from('workout_logs').delete().eq('user_id', uid).in('id', remoteIds);
+          if (error) return false;
+        }
+        await db.workoutLogs.filter(matches).delete();
+        window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));
+        return true;
+      });
     } catch {
       return false;
     }

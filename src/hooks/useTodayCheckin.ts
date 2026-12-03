@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { db } from '@/lib/offlineDb';
-import { getLocalDailyLog, saveDailyLogOffline, saveWorkoutLogOffline } from '@/lib/offlineHelpers';
+import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { readDailyLogs, readWorkoutDates } from '@/lib/sync/readRecords';
+import { saveDailyLogOffline, saveWorkoutLogOffline } from '@/lib/offlineHelpers';
 import { syncAll } from '@/hooks/useOfflineSync';
 import { localDateString } from '@/hooks/useMedications';
 import { addDays } from '@/lib/planner/week';
@@ -65,72 +66,53 @@ export interface TodayCheckinState {
 }
 
 export function useTodayCheckin(): TodayCheckinState {
+  const recordsRevision = useRecordsRevision();
   const [userId, setUserId] = useState<string | null>(null);
   const [log, setLog] = useState<StoredLog>(EMPTY);
   const [logged, setLogged] = useState(false);
+  const [healthSleep, setHealthSleep] = useState<number | null>(null);
   const [yesterday, setYesterday] = useState<StoredLog | null>(null);
   const [moveDates, setMoveDates] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const request = useRef(0);
   const load = useCallback(async () => {
+    const currentRequest = ++request.current;
     const { data: { session } } = await supabase.auth.getSession();
     const uid = session?.user?.id ?? null;
+    if (currentRequest !== request.current) return;
     setUserId(uid);
-    if (!uid) { setLoading(false); return; }
+    if (!uid) { setLog(EMPTY); setYesterday(null); setMoveDates([]); setLogged(false); setHealthSleep(null); setLoading(false); return; }
     const today = localDateString();
     const since = addDays(today, -13);
     try {
-      const [local, remote, prev, workouts, planned, localWorkouts] = await Promise.all([
-        getLocalDailyLog(uid, today),
-        supabase.from('daily_logs').select('*').eq('user_id', uid).eq('date', today).maybeSingle(),
-        supabase.from('daily_logs').select('*').eq('user_id', uid).eq('date', addDays(today, -1)).maybeSingle(),
-        supabase.from('workout_logs').select('date').eq('user_id', uid).gte('date', since),
+      const previousDay = addDays(today, -1);
+      const [daily, workouts, planned] = await Promise.all([
+        readDailyLogs(uid, previousDay, today),
+        readWorkoutDates(uid, since, today),
         supabase.from('workout_plan_entries').select('plan_date, kind, done').eq('user_id', uid).gte('plan_date', since).eq('done', true),
-        db.workoutLogs.filter((w) => w.userId === uid && w.date >= since).toArray(),
       ]);
-      if (local && (!local.synced || (local.dirtyFields?.length ?? 0) > 0)) {
-        const localLog: StoredLog = {
-          mood: local.mood, energyLevel: local.energyLevel, sleepHours: local.sleepHours, sleepQuality: local.sleepQuality,
-          symptoms: local.symptoms ?? [], notes: local.notes,
-          cravings: (local.cravings ?? (remote.data?.cravings ?? [])) as CravingKind[],
-          cravingIntensity: local.cravingIntensity ?? remote.data?.craving_intensity ?? null,
-          stress: local.stress ?? remote.data?.stress ?? null,
-          motivation: local.motivation ?? remote.data?.motivation ?? null,
-        };
-        if (remote.data && local.dirtyFields) {
-          const merged = fromRemote(remote.data);
-          for (const field of local.dirtyFields) {
-            if (field in localLog) Object.assign(merged, { [field]: localLog[field as keyof StoredLog] });
-          }
-          setLog(merged);
-        } else setLog(localLog);
-        setLogged(true);
-      } else if (remote.data) {
-        setLog(fromRemote(remote.data));
-        setLogged(true);
-      } else {
-        setLog(EMPTY);
-        setLogged(false);
-      }
-      setYesterday(prev.data ? fromRemote(prev.data) : null);
-      const dates = new Set<string>();
-      for (const w of workouts.data ?? []) dates.add(String(w.date).slice(0, 10));
+      if (currentRequest !== request.current) return;
+      const current = daily.manualData.find((row) => row.date === today);
+      const previous = daily.manualData.find((row) => row.date === previousDay);
+      setLog(current ? fromRemote(current) : EMPTY);
+      setLogged(!!current);
+      setHealthSleep(daily.data.find((row) => row.date === today)?.sleep_hours ?? null);
+      setYesterday(previous ? fromRemote(previous) : null);
+      const dates = new Set(workouts);
       for (const w of planned.data ?? []) if (w.kind !== 'rest') dates.add(String(w.plan_date).slice(0, 10));
-      for (const w of localWorkouts) dates.add(w.date);
       setMoveDates(Array.from(dates).sort());
     } catch (err) {
       console.error('Today check-in load error:', err);
     } finally {
-      setLoading(false);
+      if (currentRequest === request.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void load();
-    const onChange = () => { void load(); };
-    window.addEventListener(TODAY_CHANGED_EVENT, onChange);
-    return () => window.removeEventListener(TODAY_CHANGED_EVENT, onChange);
-  }, [load]);
+    return () => { ++request.current; };
+  }, [load, recordsRevision]);
 
   const save = useCallback(async (patch: Partial<StoredLog>) => {
     if (!userId) return;
@@ -141,10 +123,11 @@ export function useTodayCheckin(): TodayCheckinState {
       const withoutSugar = next.symptoms.filter((s) => s !== SUGAR_SYMPTOM);
       next.symptoms = hasSweet ? [...withoutSugar, SUGAR_SYMPTOM] : withoutSugar;
     }
-    setLog(next);
-    setLogged(true);
     const changedFields = Object.keys(patch) as (keyof StoredLog)[];
     await saveDailyLogOffline({ userId, date: localDateString(), ...next }, changedFields);
+    ++request.current;
+    setLog(next);
+    setLogged(true);
     if (navigator.onLine) await syncAll();
     window.dispatchEvent(new Event(TODAY_CHANGED_EVENT));
   }, [log, userId]);
@@ -163,11 +146,11 @@ export function useTodayCheckin(): TodayCheckinState {
     window.dispatchEvent(new Event(TODAY_CHANGED_EVENT));
   }, [log.energyLevel, userId]);
 
-  const checkin: TodayCheckin | null = logged
+  const checkin: TodayCheckin | null = logged || healthSleep != null
     ? {
         energy: log.energyLevel,
         motivation: log.motivation,
-        sleepHours: log.sleepHours,
+        sleepHours: log.sleepHours ?? healthSleep,
         cravings: log.cravings,
         cravingIntensity: log.cravingIntensity,
         symptoms: log.symptoms,

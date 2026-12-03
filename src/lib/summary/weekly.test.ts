@@ -8,6 +8,20 @@ const log = (date: string, energy: number | null, sleepHours: number | null, sym
 describe('buildWeeklySummary', () => {
   const end = '2026-04-26';
 
+  it('does not treat imported sleep without a diary entry as a cravings observation', () => {
+    const logs: SummaryLog[] = [
+      log('2026-04-20', null, 5, ['Sugar Cravings']),
+      log('2026-04-21', null, 5, ['Sugar Cravings']),
+      { ...log('2026-04-22', null, 8), healthSleepOnly: true },
+      { ...log('2026-04-23', null, 8), healthSleepOnly: true },
+    ];
+    const summary = buildWeeklySummary({ logs, endDate: end, language: 'es', phaseOf: () => 'Luteal' });
+    expect(summary.loggedDays).toBe(2);
+    expect(summary.avgSleep).toBe(6.5);
+    expect(summary.insights.join(' ')).not.toContain('100%');
+    expect(summary.insights.join(' ')).toContain('2 días con registro');
+  });
+
   it('reports a drop in the luteal phase that coincides with short sleep', () => {
     const logs = [
       log('2026-04-20', 8, 8), log('2026-04-21', 8, 7.5), log('2026-04-22', 7, 7),

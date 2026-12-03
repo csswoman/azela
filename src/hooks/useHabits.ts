@@ -1,8 +1,11 @@
 'use client';
+import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { readHabitLogs } from '@/lib/sync/readRecords';
+import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import { saveHabitLogOffline, getUnsyncedHabitLogs } from '@/lib/offlineHelpers';
+import { saveHabitLogOffline } from '@/lib/offlineHelpers';
 import { syncAll } from '@/hooks/useOfflineSync';
 import type { Habit, HabitLog } from '@/types';
 import { toISODate } from '@/lib/cycle/cycleEngine';
@@ -42,6 +45,7 @@ function dedupeBuiltIns(list: Habit[]): Habit[] {
 }
 
 export function useHabits() {
+  const recordsRevision = useRecordsRevision();
   const [habits, setHabits] = useState<Habit[]>([]);
   const [todayLogs, setTodayLogs] = useState<HabitLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,9 +61,7 @@ export function useHabits() {
     try {
       const [habitsRes, weekRes] = await Promise.all([
         supabase.from('habits').select('*').eq('user_id', user.id).eq('active', true).order('created_at'),
-        supabase.from('habit_logs').select('*').eq('user_id', user.id)
-          .gte('date', weekStart)
-          .order('date', { ascending: true }),
+        readHabitLogs(user.id, weekStart, today),
       ]);
       if (!habitsRes.error) {
         let userHabits = (habitsRes.data as Habit[]) ?? [];
@@ -68,18 +70,7 @@ export function useHabits() {
         }
         setHabits(dedupeBuiltIns(userHabits));
       }
-      const remoteWeek = weekRes.error ? [] : ((weekRes.data as HabitLog[]) ?? []);
-      // Overlay logs saved locally that have not reached Supabase yet.
-      const pending = await getUnsyncedHabitLogs(user.id, weekStart);
-      const merged = remoteWeek.filter(
-        (r) => !pending.some((p) => p.habitId === r.habit_id && p.date === r.date),
-      );
-      for (const p of pending) {
-        merged.push({
-          id: `local-${p.id}`, user_id: p.userId, habit_id: p.habitId,
-          date: p.date, value: p.value, completed: p.completed,
-        });
-      }
+      const merged = weekRes.data;
       setWeekLogs(merged);
       setTodayLogs(merged.filter((l) => l.date === today));
     } finally {
@@ -87,7 +78,7 @@ export function useHabits() {
     }
   }, [today]);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => { loadData(); }, [loadData, recordsRevision]);
 
   const logHabit = async (habitId: string, value: number, completed: boolean) => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -95,7 +86,7 @@ export function useHabits() {
     if (!user) return;
     await saveHabitLogOffline({ userId: user.id, habitId, date: today, value, completed });
     if (navigator.onLine) await syncAll();
-    await loadData();
+    window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));
   };
 
   const addCustomHabit = async (name: string, goal: number, unit: string) => {

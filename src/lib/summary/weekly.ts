@@ -7,6 +7,7 @@ export interface SummaryLog {
   symptoms: string[];
   /** Quick check-in cravings ('sweet' | 'salty' | 'carbs'). */
   cravings?: string[];
+  healthSleepOnly?: boolean;
 }
 
 export interface Adherence {
@@ -58,6 +59,7 @@ export function buildWeeklySummary(params: {
   const prevStart = addDays(endDate, -13);
   const prevEnd = addDays(endDate, -7);
   const thisWeek = logs.filter((l) => l.date >= weekStart && l.date <= endDate);
+  const recordedThisWeek = thisWeek.filter((l) => !l.healthSleepOnly);
   const prevWeek = logs.filter((l) => l.date >= prevStart && l.date <= prevEnd);
 
   const insights: string[] = [];
@@ -116,7 +118,7 @@ export function buildWeeklySummary(params: {
   const repeated = Array.from(counts.entries()).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3);
   if (repeated.length) {
     const list = repeated.map(([s, n]) => `${s} (${n} ${es ? 'días' : 'days'})`).join(', ');
-    insights.push(es ? `Síntomas en ${thisWeek.length} días con registro: ${list}.` : `Symptoms across ${thisWeek.length} logged days: ${list}.`);
+    insights.push(es ? `Síntomas en ${recordedThisWeek.length} días con registro: ${list}.` : `Symptoms across ${recordedThisWeek.length} logged days: ${list}.`);
   }
 
   // 5. Cravings: phase concentration and short sleep, over both weeks for enough days
@@ -135,7 +137,7 @@ export function buildWeeklySummary(params: {
       );
     }
   }
-  const withSleep = twoWeeks.filter((l) => l.sleepHours != null);
+  const withSleep = twoWeeks.filter((l) => l.sleepHours != null && !l.healthSleepOnly);
   const shortNights = withSleep.filter((l) => l.sleepHours! < SHORT_SLEEP_HOURS);
   const longNights = withSleep.filter((l) => l.sleepHours! >= SHORT_SLEEP_HOURS);
   const rate = (ls: SummaryLog[]) => Math.round((ls.filter(cravingDay).length / ls.length) * 100);
@@ -182,7 +184,7 @@ export function buildWeeklySummary(params: {
   }
 
   return {
-    loggedDays: thisWeek.length,
+    loggedDays: recordedThisWeek.length,
     avgEnergy: e1 != null ? r1(e1) : null,
     avgSleep: avg(nums(thisWeek.map((l) => l.sleepHours))) != null ? r1(avg(nums(thisWeek.map((l) => l.sleepHours)))!) : null,
     insights,

@@ -1,4 +1,6 @@
 'use client';
+import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { readDailyLogs, readWorkoutDates } from '@/lib/sync/readRecords';
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
@@ -11,6 +13,7 @@ import type { CycleConfig, Period } from '@/types';
 
 /** Summary of the last 7 days built from the user's own logs. null while loading or when signed out. */
 export function useWeeklySummary(language: 'en' | 'es') {
+  const recordsRevision = useRecordsRevision();
   const [summary, setSummary] = useState<WeeklySummary | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -30,13 +33,12 @@ export function useWeeklySummary(language: 'en' | 'es') {
           supabase.from('cycle_config').select('*').eq('user_id', userId).maybeSingle(),
           supabase.from('periods').select('*').eq('user_id', userId).order('start_date', { ascending: false }).limit(30),
           // '*' so the check-in columns come along once their migration is applied.
-          supabase.from('daily_logs').select('*').eq('user_id', userId).gte('date', from).lte('date', endDate),
+          readDailyLogs(userId, from, endDate),
           supabase.from('meal_plan_entries').select('done').eq('user_id', userId).gte('plan_date', weekStart).lte('plan_date', endDate),
           supabase.from('workout_plan_entries').select('done, kind').eq('user_id', userId).gte('plan_date', weekStart).lte('plan_date', endDate),
-          supabase.from('workout_logs').select('date').eq('user_id', userId).gte('date', from).lte('date', endDate),
+          readWorkoutDates(userId, from, endDate),
           supabase.from('workout_plan_entries').select('plan_date, kind').eq('user_id', userId).eq('done', true).gte('plan_date', from).lte('plan_date', endDate),
         ]);
-        if (logsRes.error) throw logsRes.error;
 
         const config: CycleConfig = (cfgRes.data as CycleConfig | null) ?? {
           id: '', user_id: userId, cycle_length: 28, last_period_start: null,
@@ -44,8 +46,9 @@ export function useWeeklySummary(language: 'en' | 'es') {
         };
         const periods = (periodsRes.data ?? []) as Period[];
         const phaseOf = (date: string) => {
-          const p = periods.find((x) => x.start_date.slice(0, 10) <= date);
-          return computeCycleInfo(config, p ? [p] : [], parseISODate(date)).phase;
+          const history = periods.filter((p) => p.start_date.slice(0, 10) <= date);
+          const historicalConfig = { ...config, last_period_start: config.last_period_start && config.last_period_start.slice(0, 10) <= date ? config.last_period_start : null };
+          return computeCycleInfo(historicalConfig, history, parseISODate(date)).phase;
         };
 
         // Plan tables may not exist yet (migration not applied): then adherence is simply omitted.
@@ -58,12 +61,11 @@ export function useWeeklySummary(language: 'en' | 'es') {
           workoutsDone: workouts.filter((w: any) => w.done).length,
         };
 
-        const moveDates = new Set<string>();
-        for (const w of (moveLogsRes.error ? [] : moveLogsRes.data ?? []) as any[]) moveDates.add(String(w.date).slice(0, 10));
+        const moveDates = new Set(moveLogsRes);
         for (const w of (movePlanRes.error ? [] : movePlanRes.data ?? []) as any[]) if (w.kind !== 'rest') moveDates.add(String(w.plan_date).slice(0, 10));
         const nowInfo = computeCycleInfo(config, periods, new Date());
         const answers = ((cfgRes.data as any)?.onboarding_answers ?? {}) as OnboardingAnswers;
-        const phaseReliable = !phaseIsUnreliable({ ...nowInfo, hormonal: usesHormonalContraception(answers) });
+        const phaseReliable = !!(periods.length || config.last_period_start) && !phaseIsUnreliable({ ...nowInfo, hormonal: usesHormonalContraception(answers) });
 
         const result = buildWeeklySummary({
           logs: (logsRes.data ?? []).map((l: any) => ({
@@ -72,6 +74,7 @@ export function useWeeklySummary(language: 'en' | 'es') {
             sleepHours: l.sleep_hours != null ? Number(l.sleep_hours) : null,
             symptoms: l.symptoms ?? [],
             cravings: l.cravings ?? [],
+            healthSleepOnly: l.health_sleep_only === true,
           })),
           moveDates: Array.from(moveDates),
           phaseReliable,
@@ -90,7 +93,7 @@ export function useWeeklySummary(language: 'en' | 'es') {
     return () => {
       cancelled = true;
     };
-  }, [language]);
+  }, [language, recordsRevision]);
 
   return { summary, loading };
 }

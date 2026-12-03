@@ -181,7 +181,7 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           </div>
           <button
             type="button"
-            onClick={() => (isGuest ? promptSignup() : router.push('/habits'))}
+            onClick={() => (isGuest ? promptSignup() : router.push('/skincare?add=habit'))}
             className="relative z-10 self-start -mx-1 px-3 min-h-10 rounded-lg text-blossom text-sm font-semibold hover:bg-card/60 transition-colors flex items-center gap-1 cursor-pointer"
           >
             {isGuest ? (language === 'es' ? 'Crear cuenta' : 'Create account') : copy.all}
@@ -236,7 +236,7 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         </div>
         <button
           type="button"
-          onClick={() => router.push('/habits')}
+          onClick={() => router.push('/skincare')}
           className="px-3 min-h-10 rounded-lg text-blossom text-sm font-semibold hover:bg-card/60 transition-colors flex items-center gap-1 cursor-pointer shrink-0"
         >
           {copy.all}

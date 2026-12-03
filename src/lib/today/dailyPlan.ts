@@ -207,12 +207,12 @@ export function buildDailyPlan(input: PlanInput): DailyPlan {
   return { mode, basis, phaseUnreliable: unreliable, minutes, move, why, meal, craving, focus };
 }
 
+import { addDays, parseLocalDate, toISODate } from '@/lib/cycle/cycleEngine';
+
 /** Movement days in the last 7 (ending `today`) and whether the "never two days at zero" rule holds. */
 export function flexibleStreak(moveDates: string[], today: string): { days: number; twoZeroDays: boolean; movedToday: boolean } {
   const set = new Set(moveDates);
-  const parse = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
-  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const back = (n: number) => { const d = parse(today); d.setDate(d.getDate() - n); return iso(d); };
+  const back = (n: number) => toISODate(addDays(parseLocalDate(today), -n));
   let days = 0;
   for (let i = 0; i < 7; i++) if (set.has(back(i))) days++;
   // Yesterday and the day before both empty: today is the day to break the gap.

@@ -1,4 +1,6 @@
 'use client';
+import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { readDailyLogs } from '@/lib/sync/readRecords';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchWorkoutVideos, getExercisesByIds } from '@/services/exercisesService';
@@ -6,7 +8,7 @@ import { Exercise, WorkoutVideo, Routine, VideoCategory, VideoIntensity } from '
 import phaseData from '@/data/phaseExercises.json';
 import { supabase } from '@/lib/supabase';
 import { useCycleInfo } from '@/hooks/useCycleInfo';
-import { localDay } from '@/stores/routineStore';
+import { toISODate } from '@/lib/cycle/cycleEngine';
 import { useWorkoutLogs } from '@/hooks/useWorkoutLogs';
 import { suggestEffort, summarizeWeek, weekStartOf, type Effort } from '@/lib/exercise/weeklyActivity';
 import LogWorkoutModal from './components/LogWorkoutModal';
@@ -221,7 +223,7 @@ const Routines: React.FC = () => {
   const phaseNames = isEs ? PHASE_NAMES_ES : PHASE_NAMES_EN;
   const viewKey = explorePhase ?? phaseKey;
 
-  const today = localDay();
+  const today = toISODate(new Date());
   const trainingDays = useMemo(() => dayTotals(workoutLogs.logs), [workoutLogs.logs]);
   const week = useMemo(() => summarizeWeek(workoutLogs.logs), [workoutLogs.logs]);
   const recentHistory = useMemo(() => groupHistory(workoutLogs.logs).flatMap((d) => d.items.map((item) => ({ date: d.date, item }))).slice(0, 3), [workoutLogs.logs]);
@@ -239,19 +241,18 @@ const Routines: React.FC = () => {
   const weekdayLetters = isEs ? ['L', 'M', 'X', 'J', 'V', 'S', 'D'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   // Today's energy from the daily log, used to adjust the phase suggestion.
+  const recordsRevision = useRecordsRevision();
   useEffect(() => {
+    let active = true;
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.user) return;
-      const { data } = await supabase
-        .from('daily_logs')
-        .select('energy_level')
-        .eq('user_id', session.user.id)
-        .eq('date', localDay())
-        .maybeSingle();
-      setEnergyToday(data?.energy_level ?? null);
-    })();
-  }, []);
+      const day = toISODate(new Date());
+      const { data } = await readDailyLogs(session.user.id, day, day, false);
+      if (active) setEnergyToday(data[0]?.energy_level ?? null);
+    })().catch(() => {});
+    return () => { active = false; };
+  }, [recordsRevision]);
 
   const filteredVideos = workoutVideos
     .filter((v) => videoCategory === 'all' || v.category === videoCategory)

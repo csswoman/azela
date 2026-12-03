@@ -1,4 +1,7 @@
 'use client';
+import { useTodayCheckin } from '@/hooks/useTodayCheckin';
+import { usePMOSMetrics } from '@/hooks/usePMOSMetrics';
+import { resolveSleepSeconds, weightSeries } from '@/lib/health/dailyMeasurements';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
@@ -108,6 +111,8 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
   const [tokenConfigured, setTokenConfigured] = useState<boolean | null>(null);
   const [syncing, setSyncing] = useState(false);
   /** Lets a user without a watch still log steps, sleep and activity by hand. */
+  const { userId, log, save: saveCheckin } = useTodayCheckin();
+  const { entries } = usePMOSMetrics();
   const [manual, setManual] = useState(false);
   /** Why the last load failed, so the widget can say so instead of showing empty metrics. */
   const [loadError, setLoadError] = useState<'offline' | 'failed' | null>(null);
@@ -164,6 +169,11 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
     const body = buildEntry(type, raw);
     if (!body) return copy.invalid;
     try {
+      if (type === 'sleep') {
+        if (!userId) return copy.failed;
+        await saveCheckin({ sleepHours: Number(body.hours) + Number(body.minutes) / 60 });
+        return null;
+      }
       const res = await fetch('/api/health/manual', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -173,12 +183,12 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
         const data = await res.json().catch(() => null);
         return data?.error ? `${copy.failed}: ${data.error}` : copy.failed;
       }
-      await fetchSummary({ silent: true });
+      window.dispatchEvent(new Event('health:refresh'));
       return null;
     } catch (err) {
       return err instanceof Error ? `${copy.failed}: ${err.message}` : copy.failed;
     }
-  }, [fetchSummary, language]);
+  }, [language, saveCheckin, userId]);
 
   const formatDistance = (meters: number) =>
     meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`;
@@ -188,7 +198,8 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
 
   // Guests see fixed sample numbers; saving needs an account.
   const stepsToday = isGuest ? 6480 : summary?.steps || 0;
-  const sleepSeconds = isGuest ? 7 * 3600 + 20 * 60 : summary?.sleep_duration_seconds || 0;
+  const sleepSeconds = isGuest ? 7 * 3600 + 20 * 60 : (resolveSleepSeconds(log.sleepHours, summary?.sleep_duration_seconds) ?? 0);
+  const weightToday = weightSeries(entries.filter((entry) => entry.date === todayLocal()), summary ? [summary] : []).at(-1);
   const activityMinutes = isGuest ? 30 : summary?.active_minutes || 0;
   const activityKcal = !isGuest && !hideNumbers && !activityMinutes ? Math.round(summary?.active_calories || 0) : 0;
 
@@ -266,7 +277,7 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
       {/* Inside a tab the title is redundant, so the sync controls share the bottom row with the connect hint. */}
       <div className={`flex gap-3 justify-between ${bare ? 'order-last items-center -my-1' : 'items-start'}`}>
         {bare && (footerStart ?? (tokenConfigured === false && !noWatch ? (
-          <Link href="/settings" title={t.bodyConnectHint} className="inline-flex items-center gap-1.5 text-sm font-semibold text-blossom hover:underline min-h-9 min-w-0">
+          <Link href="/settings#watch" title={t.bodyConnectHint} className="inline-flex items-center gap-1.5 text-sm font-semibold text-blossom hover:underline min-h-9 min-w-0">
             <Icon name="watch" size={16} className="shrink-0" />
             <span className="truncate">{es ? 'Conecta tu reloj' : 'Connect your watch'}</span>
             <Icon name="arrow_forward" size={14} className="shrink-0" />
@@ -335,7 +346,7 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
             <p className="text-xs text-foreground/75 text-pretty">{es ? 'Pasos, sueño y actividad se llenan solos y ajustan tu plan.' : 'Steps, sleep and activity fill in on their own and tune your plan.'}</p>
           </div>
           <div className="flex flex-col items-end gap-0.5 shrink-0">
-            <Link href="/settings" className="inline-flex items-center gap-1 rounded-full bg-primary px-3 min-h-9 text-sm font-semibold text-primary-foreground">{es ? 'Conectar' : 'Connect'}</Link>
+            <Link href="/settings#watch" className="inline-flex items-center gap-1 rounded-full bg-primary px-3 min-h-9 text-sm font-semibold text-primary-foreground">{es ? 'Conectar' : 'Connect'}</Link>
             <button type="button" onClick={() => setManual(true)} className="text-xs text-muted-foreground hover:text-foreground hover:underline min-h-6 cursor-pointer">{es ? 'Registrar a mano' : 'Log by hand'}</button>
           </div>
         </div>
@@ -359,7 +370,7 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
       ) : (
         <div className="rounded-2xl border border-border/70 bg-secondary/40 divide-y divide-border/50 overflow-hidden min-w-0">{metrics(false)}</div>
       )}
-      {summary && (heartRate || summary.distance_meters > 0 || (!hideNumbers && (summary.weight_kg ?? 0) > 0)) && (
+      {((summary && (heartRate || (summary?.distance_meters ?? 0) > 0)) || (!hideNumbers && weightToday)) && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
           {heartRate ? (
             <span className="inline-flex items-center gap-1.5">
@@ -367,16 +378,16 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
               <span>{t.fitbitHeartRate} <b className="text-foreground tabular-nums font-semibold">{heartRate} bpm</b></span>
             </span>
           ) : null}
-          {summary.distance_meters > 0 && (
+          {(summary?.distance_meters ?? 0) > 0 && (
             <span className="inline-flex items-center gap-1.5">
               <Icon name="route" size={16} className="text-leaf" />
-              <span>{t.distanceLabel} <b className="text-foreground tabular-nums font-semibold">{formatDistance(summary.distance_meters)}</b></span>
+              <span>{t.distanceLabel} <b className="text-foreground tabular-nums font-semibold">{formatDistance(summary?.distance_meters ?? 0)}</b></span>
             </span>
           )}
-          {!hideNumbers && (summary.weight_kg ?? 0) > 0 && (
+          {!hideNumbers && weightToday && (
             <span className="inline-flex items-center gap-1.5">
               <Icon name="monitor_weight" size={16} className="text-peach" />
-              <span>{t.weightLabel} <b className="text-foreground tabular-nums font-semibold">{summary.weight_kg!.toFixed(1)} kg</b></span>
+              <span>{t.weightLabel} <b className="text-foreground tabular-nums font-semibold">{weightToday?.value.toFixed(1)} kg</b></span>
             </span>
           )}
         </div>
@@ -384,7 +395,7 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
 
       {!bare && tokenConfigured === false && (
         <Link
-          href="/settings"
+          href="/settings#watch"
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-blossom hover:underline self-start min-h-10"
         >
           <Icon name="watch" size={16} />
