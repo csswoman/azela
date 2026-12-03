@@ -39,6 +39,10 @@ export default withSerwist({
       { protocol: 'https', hostname: 'img.spoonacular.com' },
     ],
   },
+  async redirects() {
+    // Habits moved into the combined habits & skin page.
+    return [{ source: '/habits', destination: '/skincare', permanent: true }];
+  },
   async headers() {
     return [
       // The service worker caches cross-origin images, so it is left out of the page CSP.

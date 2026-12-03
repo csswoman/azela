@@ -77,7 +77,7 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
     : [
         { href: '/dashboard', label: t.overview, icon: 'dashboard' },
         { href: '/log', label: t.dailyLog, icon: 'edit_calendar' },
-        { href: '/habits', label: t.habits, icon: 'check_circle' },
+        { href: '/skincare', label: t.habits, icon: 'check_circle' },
         { href: '/nutrition', label: language === 'es' ? 'Comidas' : 'Meals', icon: 'restaurant' },
       ];
 

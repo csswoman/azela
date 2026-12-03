@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
+import React, { useEffect, useState } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useHabits } from '@/hooks/useHabits';
 import { AccountScope } from '@/components/AccountScope';
@@ -17,6 +16,7 @@ import { useSkincare } from './useSkincare';
 import ProductsPanel from './ProductsPanel';
 import SkinPhotos from './SkinPhotos';
 import SkinNotesCard from './SkinNotesCard';
+import AddHabitDialog from './AddHabitDialog';
 
 type Lang = 'es' | 'en';
 type Habits = ReturnType<typeof useHabits>;
@@ -278,13 +278,48 @@ function SkincareContent({ lang, userId }: { lang: Lang; userId: string | null }
   const es = lang === 'es';
   const habits = useHabits();
   const skin = useSkincare(userId);
+  const [addingHabit, setAddingHabit] = useState(false);
+
+  // Links such as /skincare?add=habit open the dialog straight away.
+  useEffect(() => {
+    if (!userId) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('add') !== 'habit') return;
+    setAddingHabit(true);
+    url.searchParams.delete('add');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  }, [userId]);
+
+  const header = (
+    <header className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">{es ? 'Hábitos y piel' : 'Habits & skin'}</h1>
+        <p className="mt-1 text-sm sm:text-base text-muted-foreground">{es ? 'Pequeños pasos, sin rachas que castigan.' : 'Small steps, no streaks that punish.'}</p>
+      </div>
+      {userId && (
+        <button type="button" onClick={() => setAddingHabit(true)} className="cta-bloom inline-flex items-center gap-2 min-h-11 px-5 rounded-full text-sm font-bold">
+          <Icon name="add" size={18} weight="bold" />{es ? 'Añadir hábito' : 'Add habit'}
+        </button>
+      )}
+    </header>
+  );
 
   if (!userId) {
-    return <p className="text-sm text-muted-foreground">{es ? 'Inicia sesión para guardar tu rutina, productos y fotos de piel.' : 'Sign in to save your skin routine, products and photos.'}</p>;
+    return (
+      <>
+        {header}
+        <p className="text-sm text-muted-foreground">{es ? 'Inicia sesión para guardar tus hábitos, rutina, productos y fotos de piel.' : 'Sign in to save your habits, skin routine, products and photos.'}</p>
+      </>
+    );
   }
 
   return (
     <>
+      {header}
+      {addingHabit && (
+        <AddHabitDialog lang={lang} existingNames={habits.habits.map((h) => h.name)} onAdd={habits.addCustomHabit} onClose={() => setAddingHabit(false)} />
+      )}
+
       <TodayStrip lang={lang} habits={habits} />
 
       <div className="flex flex-wrap items-center justify-between gap-3 -mb-2">
@@ -326,19 +361,9 @@ function SkincareContent({ lang, userId }: { lang: Lang; userId: string | null }
 export default function Skincare() {
   const { language } = useLanguage();
   const lang: Lang = language === 'es' ? 'es' : 'en';
-  const es = lang === 'es';
   return (
     <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
       <div className="w-full max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 flex flex-col gap-5 sm:gap-7 pb-32">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">{es ? 'Hábitos y piel' : 'Habits & skin'}</h1>
-            <p className="mt-1 text-sm sm:text-base text-muted-foreground">{es ? 'Pequeños pasos, sin rachas que castigan.' : 'Small steps, no streaks that punish.'}</p>
-          </div>
-          <Link href="/habits" className="cta-bloom inline-flex items-center gap-2 min-h-11 px-5 rounded-full text-sm font-bold">
-            <Icon name="add" size={18} weight="bold" />{es ? 'Añadir hábito' : 'Add habit'}
-          </Link>
-        </header>
         <AccountScope>{(userId) => <SkincareContent lang={lang} userId={userId} />}</AccountScope>
       </div>
     </div>
