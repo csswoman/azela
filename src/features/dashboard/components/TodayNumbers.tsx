@@ -18,8 +18,8 @@ import { toPhaseKey } from '@/lib/cycle/phaseSuggestions';
 import { WeekActivity } from './HabitsProgress';
 
 const COPY = {
-    es: { title: 'Hoy en números', today: 'Hoy', week: 'Semana', steps: 'Pasos', sleep: 'Sueño', water: 'Agua', mind: 'Mindfulness', glasses: 'vasos', min: 'min', energy: 'Energía · últimos 7 días', low: 'Baja', mid: 'Media', high: 'Alta', energyAsk: '¿Cómo está tu energía hoy?', energyLevel: (n: number) => `Energía ${n} de 5`, sampleNote: 'Tu curva aparecerá después de 3 registros', progress: (n: number) => `${n} de 3 para ver tu tendencia`, undo: 'Deshacer', startHint: 'Toca + para empezar', phaseHint: { menstrual: 'En la fase menstrual la energía suele ser más baja. ¿Te pasa a ti?', follicular: 'En folicular la energía suele subir. ¿Te pasa a ti?', ovulation: 'En la ovulación la energía suele estar en su punto más alto. ¿Te pasa a ti?', luteal: 'En lútea la energía suele bajar poco a poco. ¿Te pasa a ti?' }, connect: 'Conectar', typeSteps: 'Pasos de hoy', typeSleep: 'Ej. 7:30', save: 'Guardar', cancel: 'Cancelar', invalidSteps: 'Escribe un número entero de pasos (ej. 6500).', invalidSleep: 'Usa horas y minutos (ej. 7:30).', edit: (n: string) => `${n}: escribir`, add: (n: string) => `${n}: sumar` },
-    en: { title: 'Today in numbers', today: 'Today', week: 'Week', steps: 'Steps', sleep: 'Sleep', water: 'Water', mind: 'Mindfulness', glasses: 'glasses', min: 'min', energy: 'Energy · last 7 days', low: 'Low', mid: 'Medium', high: 'High', energyAsk: 'How is your energy today?', energyLevel: (n: number) => `Energy ${n} of 5`, sampleNote: 'Your curve will appear after 3 logs', progress: (n: number) => `${n} of 3 to see your trend`, undo: 'Undo', startHint: 'Tap + to start', phaseHint: { menstrual: 'In the menstrual phase energy tends to be lower. Is that true for you?', follicular: 'In the follicular phase energy tends to rise. Is that true for you?', ovulation: 'Around ovulation energy tends to peak. Is that true for you?', luteal: 'In the luteal phase energy tends to dip gradually. Is that true for you?' }, connect: 'Connect', typeSteps: 'Steps today', typeSleep: 'e.g. 7:30', save: 'Save', cancel: 'Cancel', invalidSteps: 'Enter a whole number of steps (e.g. 6500).', invalidSleep: 'Use hours and minutes (e.g. 7:30).', edit: (n: string) => `${n}: enter`, add: (n: string) => `${n}: add` },
+    es: { title: 'Hoy en números', today: 'Hoy', week: 'Semana', steps: 'Pasos', sleep: 'Sueño', water: 'Agua', mind: 'Calma', glasses: 'vasos', min: 'min', energy: 'Energía · últimos 7 días', low: 'Baja', mid: 'Media', high: 'Alta', energyAsk: 'Energía hoy', energyLevel: (n: number) => `Energía ${n} de 5`, sampleNote: 'Tu curva aparecerá después de 3 registros', progress: (n: number) => `${n} de 3 para ver tu tendencia`, undo: 'Deshacer', startHint: 'Toca + para empezar', phaseHint: { menstrual: 'En la fase menstrual la energía suele ser más baja. ¿Te pasa a ti?', follicular: 'En folicular la energía suele subir. ¿Te pasa a ti?', ovulation: 'En la ovulación la energía suele estar en su punto más alto. ¿Te pasa a ti?', luteal: 'En lútea la energía suele bajar poco a poco. ¿Te pasa a ti?' }, connect: 'Conectar', typeSteps: 'Pasos de hoy', typeSleep: 'Ej. 7:30', save: 'Guardar', cancel: 'Cancelar', invalidSteps: 'Escribe un número entero de pasos (ej. 6500).', invalidSleep: 'Usa horas y minutos (ej. 7:30).', edit: (n: string) => `${n}: escribir`, add: (n: string) => `${n}: sumar`, loadError: 'No pudimos cargar tus datos de hoy.', retry: 'Reintentar' },
+    en: { title: 'Today in numbers', today: 'Today', week: 'Week', steps: 'Steps', sleep: 'Sleep', water: 'Water', mind: 'Calm', glasses: 'glasses', min: 'min', energy: 'Energy · last 7 days', low: 'Low', mid: 'Medium', high: 'High', energyAsk: 'Energy today', energyLevel: (n: number) => `Energy ${n} of 5`, sampleNote: 'Your curve will appear after 3 logs', progress: (n: number) => `${n} of 3 to see your trend`, undo: 'Undo', startHint: 'Tap + to start', phaseHint: { menstrual: 'In the menstrual phase energy tends to be lower. Is that true for you?', follicular: 'In the follicular phase energy tends to rise. Is that true for you?', ovulation: 'Around ovulation energy tends to peak. Is that true for you?', luteal: 'In the luteal phase energy tends to dip gradually. Is that true for you?' }, connect: 'Connect', typeSteps: 'Steps today', typeSleep: 'e.g. 7:30', save: 'Save', cancel: 'Cancel', invalidSteps: 'Enter a whole number of steps (e.g. 6500).', invalidSleep: 'Use hours and minutes (e.g. 7:30).', edit: (n: string) => `${n}: enter`, add: (n: string) => `${n}: add`, loadError: 'Could not load today’s data.', retry: 'Retry' },
 };
 const STEP: Record<string, number> = { water: 1, mindfulness: 5 };
 const STEPS_GOAL = 8000;
@@ -28,13 +28,16 @@ const SLEEP_GOAL_S = 8 * 3600;
 /** Today's steps and sleep from the same endpoint the health widget uses; refreshes on `health:refresh`. */
 function useHealthToday(enabled: boolean) {
     const [data, setData] = useState<{ steps: number; sleep: number } | null>(null);
+    const [error, setError] = useState(false);
     const load = useCallback(async () => {
         try {
+            setError(false);
             const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
             const res = await fetch(`/api/health/summary?tz=${encodeURIComponent(tz)}`, { cache: 'no-store' });
-            const d = res.ok ? await res.json().catch(() => null) : null;
+            if (!res.ok) { setError(true); return; }
+            const d = await res.json().catch(() => null);
             setData(d?.connected ? { steps: d.steps || 0, sleep: d.sleep_duration_seconds || 0 } : null);
-        } catch { setData(null); }
+        } catch { setData(null); setError(true); }
     }, []);
     useEffect(() => {
         if (!enabled) return;
@@ -46,28 +49,33 @@ function useHealthToday(enabled: boolean) {
             window.removeEventListener(RECORDS_REFRESH_EVENT, load);
         };
     }, [enabled, load]);
-    return data;
+    return { data, error, retry: load };
 }
 
 /** Energy (1-10) for the last 7 days, oldest first; null where nothing was logged. */
 function useWeekEnergy(userId: string | null, todayEnergy: number | null) {
     const recordsRevision = useRecordsRevision();
     const [rows, setRows] = useState<Record<string, number>>({});
-    useEffect(() => {
+    const [error, setError] = useState(false);
+    const load = useCallback(() => {
         if (!userId) return;
+        setError(false);
         const today = localDateString();
         readDailyLogs(userId, addDays(today, -6), today, false)
             .then(({ data }) => {
                 const m: Record<string, number> = {};
                 (data ?? []).forEach((r: any) => { if (r.energy_level != null) m[r.date] = r.energy_level; });
                 setRows(m);
-            });
-    }, [userId, recordsRevision]);
+            })
+            .catch(() => setError(true));
+    }, [userId]);
+    useEffect(() => { load(); }, [load, recordsRevision]);
     const today = localDateString();
-    return Array.from({ length: 7 }, (_, i) => {
+    const points = Array.from({ length: 7 }, (_, i) => {
         const d = addDays(today, i - 6);
         return d === today && todayEnergy != null ? todayEnergy : rows[d] ?? null;
     });
+    return { points, error, retry: load };
 }
 
 const GUEST_ENERGY = [5, 4, 5, 3, 6, 5, 8];
@@ -104,12 +112,18 @@ function weekdayInitials(lang: 'es' | 'en') {
 }
 
 /** Seven pill columns, one per day; the fill height is that day's energy (1-10). Empty days keep just the track. */
-const EnergyChart: React.FC<{ points: (number | null)[]; c: typeof COPY.es; lang: 'es' | 'en'; phase: string | null; canLog: boolean; onPick: (n: number) => void }> = ({ points, c, lang, phase, canLog, onPick }) => {
+const EnergyChart: React.FC<{ points: (number | null)[]; c: typeof COPY.es; lang: 'es' | 'en'; phase: string | null; canLog: boolean; onPick: (value: number) => void }> = ({ points, c, lang, phase, canLog, onPick }) => {
     const known = points.filter((p): p is number => p != null);
     const hasTrend = known.length >= 3;
     const avg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 0;
-    const todayLogged = points[6] != null;
+    const todayVal = points[6];
+    const activeTier = todayVal == null ? null : todayVal <= 3 ? 2 : todayVal <= 7 ? 6 : 10;
     const days = weekdayInitials(lang);
+    const levels = [
+        { label: c.low, value: 2 },
+        { label: c.mid, value: 6 },
+        { label: c.high, value: 10 },
+    ] as const;
     return (
         <div className="flex flex-col gap-3 flex-1">
             <div className="flex items-baseline justify-between gap-2">
@@ -136,15 +150,21 @@ const EnergyChart: React.FC<{ points: (number | null)[]; c: typeof COPY.es; lang
                     );
                 })}
             </ol>
-            {canLog && !todayLogged && (
+            {canLog && (
                 <div className="flex flex-col gap-1.5 pt-1">
-                    {!hasTrend && <p className="text-xs text-muted-foreground text-pretty">{c.phaseHint[toPhaseKey(phase)]}</p>}
-                    <div className="flex items-center justify-between gap-2">
+                    {!hasTrend && todayVal == null && <p className="text-xs text-muted-foreground text-pretty">{c.phaseHint[toPhaseKey(phase)]}</p>}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-sm font-medium text-foreground">{c.energyAsk}</p>
-                        <div className="flex items-center">
-                            {[1, 2, 3, 4, 5].map((n) => (
-                                <button key={n} type="button" onClick={() => onPick(n)} aria-label={c.energyLevel(n)} className="grid place-items-center size-11 sm:size-10 rounded-full text-border-empty hover:text-[var(--rosa)] cursor-pointer transition-colors">
-                                    <Icon name="bolt" size={22} weight="fill" />
+                        <div className="flex items-center gap-1.5" role="group" aria-label={c.energyAsk}>
+                            {levels.map((lvl) => (
+                                <button
+                                    key={lvl.value}
+                                    type="button"
+                                    aria-pressed={activeTier === lvl.value}
+                                    onClick={() => onPick(lvl.value)}
+                                    className={`min-h-10 px-3 rounded-full text-xs font-semibold cursor-pointer transition-colors ${activeTier === lvl.value ? 'bg-[#2A1A22] text-white dark:bg-[#F5EEF4] dark:text-[#2A1A22]' : 'bg-card text-foreground border border-border hover:bg-segmented'}`}
+                                >
+                                    {lvl.label}
                                 </button>
                             ))}
                         </div>
@@ -161,13 +181,15 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; phase?: 
     const c = COPY[lang];
     const { authReady, isGuest, promptSignup } = useGuest();
     const [tab, setTab] = useState<'today' | 'week'>('today');
-    const health = useHealthToday(authReady && !isGuest);
+    const healthState = useHealthToday(authReady && !isGuest);
+    const health = healthState.data;
     const checkin = useTodayCheckin();
     const { habits, getLogForHabit, logHabit } = useHabits();
-    const realEnergy = useWeekEnergy(checkin.userId, checkin.log.energyLevel);
+    const energyState = useWeekEnergy(checkin.userId, checkin.log.energyLevel);
     const energy = isGuest
         ? (guestTodayEnergy != null ? [...GUEST_ENERGY.slice(0, 6), guestTodayEnergy] : GUEST_ENERGY)
-        : realEnergy;
+        : energyState.points;
+    const dataError = !isGuest && (healthState.error || energyState.error);
     const steps = isGuest ? 6480 : health?.steps ?? 0;
     const sleep = isGuest ? 7 * 3600 + 20 * 60 : (resolveSleepSeconds(checkin.log.sleepHours, health?.sleep) ?? 0);
     const fmtSleepGoal = `${SLEEP_GOAL_S / 3600} h`;
@@ -237,7 +259,7 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; phase?: 
                 <div role="tablist" aria-label={c.title} className="inline-flex rounded-full bg-segmented p-1">
                     {(['today', 'week'] as const).map((id) => (
                         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-                            className={`px-4 min-h-11 sm:min-h-10 rounded-full text-sm font-semibold cursor-pointer transition-colors ${tab === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+                            className={`px-4 min-h-11 sm:min-h-10 rounded-full text-sm font-semibold cursor-pointer transition-colors ${tab === id ? 'bg-[#2A1A22] text-white dark:bg-[#F5EEF4] dark:text-[#2A1A22]' : 'text-muted-foreground hover:text-foreground'}`}>
                             {c[id]}
                         </button>
                     ))}
@@ -256,9 +278,17 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; phase?: 
                             </p>
                         )}
                     </form>
+                    {dataError && (
+                        <div role="alert" className="flex items-center justify-between gap-2 rounded-2xl bg-durazno-soft px-3.5 py-2 text-xs text-durazno-ink">
+                            <span>{c.loadError}</span>
+                            <button type="button" onClick={() => { void healthState.retry(); energyState.retry(); }} className="font-semibold underline cursor-pointer shrink-0">
+                                {c.retry}
+                            </button>
+                        </div>
+                    )}
                     {!isGuest && !health && <Link href="/settings#watch" className="self-start inline-flex items-center min-h-11 sm:min-h-10 text-xs font-semibold text-vino-light hover:underline">{c.connect}</Link>}
                     <div className="rounded-2xl bg-muted p-4 sm:p-5 flex flex-col flex-1">
-                        <EnergyChart points={energy} c={c} lang={lang} phase={phase} canLog={!isGuest && !!checkin.userId} onPick={(n) => void checkin.save({ energyLevel: n * 2 })} />
+                        <EnergyChart points={energy} c={c} lang={lang} phase={phase} canLog={!isGuest && !!checkin.userId} onPick={(value) => void checkin.save({ energyLevel: value })} />
                     </div>
                 </>
             ) : <WeekActivity />}

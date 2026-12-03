@@ -10,9 +10,14 @@ import { TodayNumbers } from './components/TodayNumbers';
 import { PhaseRecommendations } from './components/PhaseRecommendations';
 import { AppointmentBanner } from './components/AppointmentBanner';
 import { ProfileNudge } from './components/ProfileNudge';
+import { PmosTodayBar } from './components/PmosTodayBar';
 import { FertilityWindowCard, PregnancyHero } from '@/features/pregnancy/PregnancyCards';
 import { PhaseExplorer } from './components/PhaseExplorer';
 import { useGuest } from '@/hooks/useGuest';
+import { getPendingSyncCount } from '@/lib/offlineHelpers';
+import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
+import { TODAY_CHANGED_EVENT } from '@/hooks/useTodayCheckin';
+import { useAppStore } from '@/stores/appStore';
 import { dashboardText } from './dashboardText';
 
 
@@ -71,11 +76,14 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
     const gc = GUEST_CHECKIN_COPY[lang];
     const overview = useCycleOverview();
     const { isGuest, promptSignup } = useGuest();
+    const userId = useAppStore((s) => s.user?.id);
     const [previewPhase, setPreviewPhase] = useState<PhaseName | null>(null);
     const [guestCheckinOpen, setGuestCheckinOpen] = useState(false);
     const [draftMood, setDraftMood] = useState<string>(gc.moods[0]);
     const [draftEnergy, setDraftEnergy] = useState<number>(6);
     const [guestSaved, setGuestSaved] = useState<{ mood: string; energy: number; energyLabel: string } | null>(null);
+    const [online, setOnline] = useState(true);
+    const [pendingSync, setPendingSync] = useState(0);
     // Guests see the sample luteal phase; accounts without a period logged yet get the phase explorer instead.
     const phase = overview.info?.phase ?? (isGuest ? CyclePhase.LUTEAL : null);
     const activePhase = previewPhase ?? phase;
@@ -83,16 +91,48 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
     // Formatted after mount: server and client timezones differ, which caused hydration error #418.
     const [now, setNow] = useState<Date | null>(null);
     useEffect(() => setNow(new Date()), []);
+    useEffect(() => {
+        const refresh = () => {
+            setOnline(typeof navigator === 'undefined' ? true : navigator.onLine);
+            if (!userId) { setPendingSync(0); return; }
+            void getPendingSyncCount(userId).then(setPendingSync).catch(() => {});
+        };
+        refresh();
+        window.addEventListener('online', refresh);
+        window.addEventListener('offline', refresh);
+        window.addEventListener(RECORDS_REFRESH_EVENT, refresh);
+        window.addEventListener(TODAY_CHANGED_EVENT, refresh);
+        return () => {
+            window.removeEventListener('online', refresh);
+            window.removeEventListener('offline', refresh);
+            window.removeEventListener(RECORDS_REFRESH_EVENT, refresh);
+            window.removeEventListener(TODAY_CHANGED_EVENT, refresh);
+        };
+    }, [userId]);
+    const firstName = userName?.trim().split(/\s+/)[0];
     const today = now ? new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long' }).format(now) : '';
     const logLabel = lang === 'es' ? 'Registrar cómo te sientes hoy' : 'Log how you feel today';
+    const syncLabel = !online
+        ? (lang === 'es' ? 'Sin conexión · guardado en tu dispositivo' : 'Offline · saved on this device')
+        : pendingSync > 0
+            ? (lang === 'es' ? `${pendingSync} ${pendingSync === 1 ? 'cambio pendiente' : 'cambios pendientes'} de sincronizar` : `${pendingSync} pending to sync`)
+            : null;
 
     return (
         <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
             <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 pb-[calc(9rem+env(safe-area-inset-bottom))] sm:pb-36">
                 <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="flex flex-col gap-0.5">
-                        <h1 className="text-foreground text-2xl sm:text-3xl font-semibold leading-tight tracking-tight">{text.title}</h1>
-                        <p className="text-muted-foreground text-sm first-letter:uppercase">{[today, isGuest ? text.sample : ''].filter(Boolean).join(' · ')}</p>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                            <h1 className="text-foreground text-2xl sm:text-3xl font-semibold leading-tight tracking-tight">{text.title}</h1>
+                            {syncLabel && (
+                                <span role="status" className="inline-flex items-center gap-1.5 rounded-full bg-durazno-soft text-durazno-ink px-3 py-1 text-xs font-semibold">
+                                    <Icon name={online ? 'sync' : 'cloud_off'} size={14} />
+                                    {syncLabel}
+                                </span>
+                            )}
+                        </div>
+                        <p className="text-muted-foreground text-sm first-letter:uppercase">{[firstName ? text.greeting(firstName) : '', today, isGuest ? text.sample : ''].filter(Boolean).join(' · ')}</p>
                     </div>
                     <button
                         type="button"
@@ -160,6 +200,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                 )}
                 <AppointmentBanner />
                 <ProfileNudge overview={overview} lang={lang} />
+                {!overview.paused && <PmosTodayBar onOpenGuestCheckin={() => setGuestCheckinOpen(true)} />}
                 <div className="grid gap-6 lg:grid-cols-2">
                     <div className="flex flex-col gap-6 min-w-0 [&>*:first-child]:flex-1">
                         {overview.paused
