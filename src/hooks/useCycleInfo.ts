@@ -1,8 +1,8 @@
 'use client';
+import { useMemo } from 'react';
 
-import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
-import { estimateCycle, parseLocalDate, toISODate } from '@/lib/cycle/cycleEngine';
+import { useCycleHistory } from '@/hooks/useCycleHistory';
+import { estimateCycle, parseLocalDate, resolveLastPeriodStart, toISODate } from '@/lib/cycle/cycleEngine';
 import { predictionsPaused, type Pregnancy } from '@/lib/cycle/pregnancy';
 import { usePregnancies } from '@/hooks/usePregnancies';
 import { CyclePhase, type CycleInfo, type CycleConfig, type Period } from '@/types';
@@ -11,14 +11,8 @@ export function computeCycleInfo(config: CycleConfig, periods: Period[], now: Da
   const estimate = estimateCycle(periods, config.cycle_length, pregnancies);
   const cycleLength = estimate.cycleLength;
 
-  let lastPeriodStart: Date | null = null;
-  if (periods.length > 0) {
-    // periods may arrive in any order; the latest start is the reference
-    const latest = periods.map((p) => p.start_date.slice(0, 10)).sort().pop() as string;
-    lastPeriodStart = parseLocalDate(latest);
-  } else if (config.last_period_start) {
-    lastPeriodStart = parseLocalDate(config.last_period_start);
-  }
+  const lastStart = resolveLastPeriodStart(periods.map((period) => period.start_date), config.last_period_start);
+  const lastPeriodStart = lastStart ? parseLocalDate(lastStart) : null;
 
   if (!lastPeriodStart) {
     return { phase: CyclePhase.FOLLICULAR, cycleDay: 1, daysUntilNextPeriod: cycleLength, cycleLength };
@@ -66,40 +60,15 @@ export function computeCycleInfo(config: CycleConfig, periods: Period[], now: Da
 }
 
 export function useCycleInfo() {
-  const [cycleInfo, setCycleInfo] = useState<CycleInfo | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { config, periods, loading } = useCycleHistory();
   const { pregnancies, loading: pregLoading } = usePregnancies();
-  const [base, setBase] = useState<{ config: CycleConfig; periods: Period[] } | null>(null);
-
-  useEffect(() => {
-    async function load() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { setLoading(false); return; }
-
-      const [configRes, periodsRes] = await Promise.all([
-        supabase.from('cycle_config').select('*').eq('user_id', user.id).single(),
-        supabase.from('periods').select('*').eq('user_id', user.id).order('start_date', { ascending: false }).limit(12),
-      ]);
-
-      const config: CycleConfig = configRes.data ?? {
-        id: '', user_id: user.id, cycle_length: 28, last_period_start: null,
-        workout_prefs: [], dietary_prefs: [], archetype: null, created_at: '', updated_at: '',
-      };
-      const periods: Period[] = periodsRes.data ?? [];
-
-      setBase({ config, periods });
-      setLoading(false);
-    }
-    load();
-  }, []);
-
-  useEffect(() => {
-    if (base && !pregLoading) {
-      setCycleInfo(base.periods.length || base.config.last_period_start
-        ? computeCycleInfo(base.config, base.periods, new Date(), pregnancies)
-        : null);
-    }
-  }, [base, pregnancies, pregLoading]);
-
+  const cycleInfo = useMemo(() => {
+    if (pregLoading || (!periods.length && !config?.last_period_start)) return null;
+    const fallback: CycleConfig = {
+      id: '', user_id: '', cycle_length: 28, last_period_start: null,
+      workout_prefs: [], dietary_prefs: [], archetype: null, created_at: '', updated_at: '',
+    };
+    return computeCycleInfo(config ?? fallback, periods, new Date(), pregnancies);
+  }, [config, periods, pregLoading, pregnancies]);
   return { cycleInfo, loading: loading || pregLoading };
 }

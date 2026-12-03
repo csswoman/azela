@@ -1,4 +1,6 @@
 'use client';
+import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { readDailyLogs } from '@/lib/sync/readRecords';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
@@ -9,7 +11,9 @@ import { VitalsInputs, SLEEP_QUALITY_LABELS, STRESS_LABELS, type SleepQuality } 
 import { SymptomGrid } from './components/SymptomGrid';
 import BodySignsPanel, { type BodySignsHandle } from './components/BodySignsPanel';
 import { supabase } from '@/lib/supabase';
-import { useCycleInfo } from '@/hooks/useCycleInfo';
+import { useCycleInfo, computeCycleInfo } from '@/hooks/useCycleInfo';
+import { useCycleHistory } from '@/hooks/useCycleHistory';
+import { usePregnancies } from '@/hooks/usePregnancies';
 import { useMedications, localDateString } from '@/hooks/useMedications';
 import { saveDailyLogOffline, getLocalDailyLog } from '@/lib/offlineHelpers';
 import { syncDailyLogQueue } from '@/hooks/useOfflineSync';
@@ -55,6 +59,7 @@ const CONFIDENCE_LABEL: Record<'es' | 'en', Record<'low' | 'medium' | 'high', st
 type DailyField = 'mood' | 'energyLevel' | 'sleepHours' | 'sleepQuality' | 'stress';
 
 const DailyLog: React.FC = () => {
+  const recordsRevision = useRecordsRevision();
   const { language } = useLanguage();
   const lang: 'es' | 'en' = language === 'es' ? 'es' : 'en';
   const es = lang === 'es';
@@ -66,12 +71,15 @@ const DailyLog: React.FC = () => {
   const [recordedEnergy, setRecordedEnergy] = useState(false);
   const [sleepHours, setSleepHours] = useState<number>(7.5);
   const [recordedSleep, setRecordedSleep] = useState(false);
+  const [importedSleep, setImportedSleep] = useState<number | null>(null);
   const [sleepQuality, setSleepQuality] = useState<SleepQuality | null>(null);
   const [stress, setStress] = useState<number | null>(null);
   const [activeSymptoms, setActiveSymptoms] = useState<string[]>([]);
   const [dailyNotes, setDailyNotes] = useState<string | null>(null);
   const [changedFields, setChangedFields] = useState<DailyField[]>([]);
   const [dirtyDaily, setDirtyDaily] = useState(false);
+  const dailyDraft = useRef(false);
+  dailyDraft.current = dirtyDaily;
 
   const [configuredSymptoms, setConfiguredSymptoms] = useConfiguredSymptoms();
   const {
@@ -82,6 +90,8 @@ const DailyLog: React.FC = () => {
   } = usePMOSSymptoms();
   const [symptomScores, setSymptomScores] = useState<SymptomScores>({});
   const [dirtySymptoms, setDirtySymptoms] = useState(false);
+  const symptomDraft = useRef(false);
+  symptomDraft.current = dirtySymptoms;
 
   const [bodyDirty, setBodyDirty] = useState(false);
   const [signedBodyDates, setSignedBodyDates] = useState<Set<string>>(() => new Set());
@@ -95,6 +105,8 @@ const DailyLog: React.FC = () => {
 
   const [weekLoggedDates, setWeekLoggedDates] = useState<Set<string>>(() => new Set());
   const { cycleInfo, loading: cycleLoading } = useCycleInfo();
+  const { config, periods } = useCycleHistory();
+  const { pregnancies } = usePregnancies();
   const onboarding = useOnboardingAnswers();
   const hormonal = usesHormonalContraception(onboarding);
 
@@ -185,7 +197,7 @@ const DailyLog: React.FC = () => {
 
   useEffect(() => {
     void refreshWeekIndicators();
-  }, [refreshWeekIndicators]);
+  }, [refreshWeekIndicators, recordsRevision]);
 
   // Load daily_logs for selectedDate
   useEffect(() => {
@@ -193,88 +205,32 @@ const DailyLog: React.FC = () => {
     let unsubscribe: (() => void) | undefined;
 
     async function loadDay() {
-      setDirtyDaily(false);
-      setChangedFields([]);
-      setSaveError(false);
+      if (!dailyDraft.current) setSaveError(false);
 
       const { data: { session } } = await supabase.auth.getSession();
       const user = session?.user;
       if (!user || !active) return;
 
       const subscription = liveQuery(() => getLocalDailyLog(user.id, selectedDate)).subscribe({
-        next: (row) => setPendingSync(Boolean(row && !row.synced)),
+        next: (row) => setPendingSync(Boolean(row && (!row.synced || row.dirtyFields?.length))),
         error: () => setSaveError(true),
       });
       unsubscribe = () => subscription.unsubscribe();
 
-      const local = await getLocalDailyLog(user.id, selectedDate);
-      if (local && !local.synced) {
-        const { data: remote } = await supabase
-          .from('daily_logs')
-          .select('*')
-          .eq('user_id', user.id)
-          .eq('date', selectedDate)
-          .maybeSingle();
-        if (!active) return;
-        const useLocal = (field: string) => !remote || !local.dirtyFields || local.dirtyFields.includes(field);
-        const mood = useLocal('mood') ? local.mood : remote.mood;
-        const energy = useLocal('energyLevel') ? local.energyLevel : remote.energy_level;
-        const sleep = useLocal('sleepHours') ? local.sleepHours : remote.sleep_hours;
-        setSelectedMood((mood as Mood) || null);
-        setEnergyLevel(energy ?? 5);
-        setRecordedEnergy(energy != null);
-        setSleepHours(sleep ?? 7.5);
-        setRecordedSleep(sleep != null);
-        setSleepQuality(((useLocal('sleepQuality') ? local.sleepQuality : remote.sleep_quality) as SleepQuality | null) ?? null);
-        setStress((useLocal('stress') ? local.stress : remote.stress) ?? null);
-        setActiveSymptoms((useLocal('symptoms') ? local.symptoms : remote.symptoms) ?? []);
-        setDailyNotes((useLocal('notes') ? local.notes : remote.notes) ?? null);
-        setSaved(true);
-        return;
-      }
-
-      const { data, error } = await supabase
-        .from('daily_logs')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('date', selectedDate)
-        .maybeSingle();
-      if (!active) return;
-
-      if (error && local) {
-        setSelectedMood((local.mood as Mood) || null);
-        setEnergyLevel(local.energyLevel ?? 5);
-        setRecordedEnergy(local.energyLevel != null);
-        setSleepHours(local.sleepHours ?? 7.5);
-        setRecordedSleep(local.sleepHours != null);
-        setSleepQuality((local.sleepQuality as SleepQuality | null) ?? null);
-        setStress(local.stress ?? null);
-        setActiveSymptoms(local.symptoms ?? []);
-        setDailyNotes(local.notes ?? null);
-        setSaved(true);
-      } else if (data) {
-        setSelectedMood((data.mood as Mood) || null);
-        setEnergyLevel(data.energy_level ?? 5);
-        setRecordedEnergy(data.energy_level != null);
-        setSleepHours(data.sleep_hours ?? 7.5);
-        setRecordedSleep(data.sleep_hours != null);
-        setSleepQuality((data.sleep_quality as SleepQuality | null) ?? null);
-        setStress(data.stress ?? null);
-        setActiveSymptoms(data.symptoms ?? []);
-        setDailyNotes(data.notes ?? null);
-        setSaved(true);
-      } else {
-        setSelectedMood(null);
-        setEnergyLevel(5);
-        setRecordedEnergy(false);
-        setSleepHours(7.5);
-        setRecordedSleep(false);
-        setSleepQuality(null);
-        setStress(null);
-        setActiveSymptoms([]);
-        setDailyNotes(null);
-        setSaved(false);
-      }
+      const { data, manualData } = await readDailyLogs(user.id, selectedDate, selectedDate);
+      if (!active || dailyDraft.current || savingRef.current) return;
+      const row = manualData[0];
+      setSelectedMood((row?.mood as Mood) ?? null);
+      setEnergyLevel(row?.energy_level ?? 5);
+      setRecordedEnergy(row?.energy_level != null);
+      setSleepHours(row?.sleep_hours ?? data[0]?.sleep_hours ?? 7.5);
+      setRecordedSleep(row?.sleep_hours != null);
+      setImportedSleep(row?.sleep_hours == null ? data[0]?.sleep_hours ?? null : null);
+      setSleepQuality((row?.sleep_quality as SleepQuality) ?? null);
+      setStress(row?.stress ?? null);
+      setActiveSymptoms(row?.symptoms ?? []);
+      setDailyNotes(row?.notes ?? null);
+      setSaved(!!row);
     }
 
     void loadDay().catch(() => {
@@ -284,11 +240,11 @@ const DailyLog: React.FC = () => {
       active = false;
       unsubscribe?.();
     };
-  }, [selectedDate]);
+  }, [selectedDate, recordsRevision]);
 
   // Load PMOS symptoms & skin for selectedDate
   useEffect(() => {
-    if (pmosLoading) return;
+    if (pmosLoading || symptomDraft.current || savingRef.current) return;
     const entry = pmosEntryFor(selectedDate);
     setSymptomScores(scoresFromEntry(entry ?? {}));
     setDirtySymptoms(false);
@@ -401,16 +357,18 @@ const DailyLog: React.FC = () => {
   };
 
   // Cycle subtitle for selectedDate
-  const diffFromToday = Math.round(
-    (parseLocalDate(todayIso).getTime() - parseLocalDate(selectedDate).getTime()) / 86_400_000,
-  );
-  const selectedCycleDay = cycleInfo ? cycleInfo.cycleDay - diffFromToday : null;
+  const historicalPeriods = periods.filter((period) => period.start_date.slice(0, 10) <= selectedDate);
+  const historicalStart = config?.last_period_start && config.last_period_start.slice(0, 10) <= selectedDate ? config.last_period_start : null;
+  const selectedCycle = (historicalPeriods.length || historicalStart) && cycleInfo
+    ? computeCycleInfo({ id: '', user_id: '', cycle_length: 28, workout_prefs: [], dietary_prefs: [], archetype: null, created_at: '', updated_at: '', ...config, last_period_start: historicalStart }, historicalPeriods, parseLocalDate(selectedDate), pregnancies)
+    : null;
+  const selectedCycleDay = selectedCycle?.cycleDay ?? null;
   const subtitle = (() => {
     if (cycleLoading) return es ? 'Cargando…' : 'Loading…';
-    if (cycleInfo && !cycleInfo.paused && selectedCycleDay != null && selectedCycleDay >= 1) {
-      const phaseKey = cycleInfo.phase ?? 'Follicular';
+    if (selectedCycle && !selectedCycle.paused && selectedCycleDay != null && selectedCycleDay >= 1) {
+      const phaseKey = selectedCycle.phase;
       const phaseWord = PHASE_LABEL[lang][phaseKey] ?? phaseKey.toLowerCase();
-      const confWord = cycleInfo.confidence ? CONFIDENCE_LABEL[lang][cycleInfo.confidence] : null;
+      const confWord = selectedCycle.confidence ? CONFIDENCE_LABEL[lang][selectedCycle.confidence] : null;
       return es
         ? `Día ${selectedCycleDay} del ciclo · fase posible: ${phaseWord}${confWord ? `, confianza ${confWord}` : ''}`
         : `Cycle day ${selectedCycleDay} · possible phase: ${phaseWord}${confWord ? `, ${confWord} confidence` : ''}`;
@@ -439,7 +397,7 @@ const DailyLog: React.FC = () => {
 
   const hasMood = selectedMood != null;
   const hasEnergy = recordedEnergy;
-  const hasSleep = recordedSleep || sleepQuality != null;
+  const hasSleep = recordedSleep || importedSleep != null || sleepQuality != null;
   const hasStress = stress != null;
   const hasSymptoms = ratedSymptomsCount > 0;
   const hasMeds = medDoses.length > 0 && medTakenCount > 0;
@@ -451,10 +409,14 @@ const DailyLog: React.FC = () => {
 
   const sleepDisplay = (() => {
     if (!hasSleep) return es ? 'Sin registrar' : 'Not recorded';
-    const hrs = `${es ? String(sleepHours).replace('.', ',') : sleepHours} h`;
+    const hrs = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(sleepHours) + ' h';
     const qual = sleepQuality ? SLEEP_QUALITY_LABELS[lang][sleepQuality] : null;
     if (recordedSleep && qual) return `${hrs} · ${qual}`;
     if (recordedSleep) return hrs;
+    if (importedSleep != null) {
+      const hours = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(importedSleep);
+      return hours + (es ? ' h · Registro de salud' : ' h · Health record') + (qual ? ' · ' + qual : '');
+    }
     return qual ?? (es ? 'Sin registrar' : 'Not recorded');
   })();
 

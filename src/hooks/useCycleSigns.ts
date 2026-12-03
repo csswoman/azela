@@ -3,6 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { saveCycleSignOffline } from '@/lib/offlineHelpers';
 import { emptySign, isEmptySign, type CycleSign } from '@/lib/cycle/fertilitySigns';
+import { db } from '@/lib/offlineDb';
+import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { syncAll } from '@/hooks/useOfflineSync';
+import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 
 function fromRow(r: any): CycleSign {
   return {
@@ -22,14 +26,12 @@ function fromRow(r: any): CycleSign {
   };
 }
 
-function isNetworkError(err: { message?: string } | null, offline: boolean): boolean {
-  return offline || /fetch|network|failed to load/i.test(err?.message ?? '');
-}
 /**
  * Spotting, basal temperature, cervical mucus and sexual activity per day, from `fromDate` on.
  * Saves that fail because there is no connection are queued in the offline store and synced on reconnect.
  */
 export function useCycleSigns(fromDate: string) {
+  const recordsRevision = useRecordsRevision();
   const [signs, setSigns] = useState<CycleSign[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -45,9 +47,20 @@ export function useCycleSigns(fromDate: string) {
         .eq('user_id', user.id)
         .gte('date', fromDate)
         .order('date', { ascending: true });
-      if (err) throw err;
-      setSigns((data ?? []).map(fromRow));
-      setError(null);
+      const local = await db.cycleSigns.filter((row) => row.userId === user.id && row.date >= fromDate && (!row.synced || !!err)).toArray();
+      const merged = new Map((data ?? []).map((row) => [String(row.date).slice(0, 10), fromRow(row)]));
+      for (const row of local) {
+        if (row.deleted) merged.delete(row.date);
+        else merged.set(row.date, {
+          date: row.date, spotting: row.spotting, bbtCelsius: row.bbtCelsius,
+          bbtDisturbed: row.bbtDisturbed, cervicalMucus: row.cervicalMucus as CycleSign['cervicalMucus'],
+          sexCount: row.sexCount, sexProtection: row.sexProtection as CycleSign['sexProtection'], notes: row.notes,
+          lhTest: row.lhTest as CycleSign['lhTest'], pregnancyTest: (row.pregnancyTest ?? null) as CycleSign['pregnancyTest'],
+          flow: row.flow as CycleSign['flow'], clots: row.clots ?? false, pain: row.pain ?? null,
+        });
+      }
+      setSigns([...merged.values()].sort((a, b) => a.date.localeCompare(b.date)));
+      setError(err?.message ?? null);
     } catch (err: any) {
       console.error('Error loading cycle signs:', err);
       // Most likely the migration has not been applied yet.
@@ -57,7 +70,7 @@ export function useCycleSigns(fromDate: string) {
     }
   }, [fromDate]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, recordsRevision]);
 
   const signFor = useCallback(
     (date: string) => signs.find((s) => s.date === date) ?? emptySign(date),
@@ -75,62 +88,28 @@ export function useCycleSigns(fromDate: string) {
       const rest = prev.filter((s) => s.date !== sign.date);
       return isEmptySign(sign) ? rest : [...rest, sign].sort((a, b) => a.date.localeCompare(b.date));
     });
-    const row = {
-      user_id: user.id,
-      date: sign.date,
-      spotting: sign.spotting,
-      bbt_celsius: sign.bbtCelsius,
-      bbt_disturbed: sign.bbtDisturbed,
-      cervical_mucus: sign.cervicalMucus,
-      sex_count: sign.sexCount,
-      sex_protection: sign.sexCount > 0 ? sign.sexProtection : null,
-      notes: sign.notes,
-      flow: sign.flow ?? null,
-      clots: !!sign.clots,
-      pain: sign.pain ?? null,
-      updated_at: new Date().toISOString(),
-    };
-    let res = isEmptySign(sign)
-      ? await supabase.from('cycle_signs').delete().eq('user_id', user.id).eq('date', sign.date)
-      : await supabase.from('cycle_signs').upsert({ ...row, lh_test: sign.lhTest ?? null, pregnancy_test: sign.pregnancyTest ?? null }, { onConflict: 'user_id,date' });
-    // lh_test and the flow columns come from later migrations; save the rest if they are not applied yet.
-    if (res.error && /lh_test|pregnancy_test|flow|clots|pain/.test(res.error.message ?? '') && !isEmptySign(sign)) {
-      const { flow: _f, clots: _c, pain: _p, ...older } = row;
-      res = await supabase.from('cycle_signs').upsert(older, { onConflict: 'user_id,date' });
-    }
-    if (res.error && isNetworkError(res.error, typeof navigator !== 'undefined' && !navigator.onLine)) {
-      try {
-        await saveCycleSignOffline({
-          userId: user.id,
-          date: sign.date,
-          spotting: sign.spotting,
-          bbtCelsius: sign.bbtCelsius,
-          bbtDisturbed: sign.bbtDisturbed,
-          cervicalMucus: sign.cervicalMucus,
-          sexCount: sign.sexCount,
-          sexProtection: sign.sexProtection,
-          notes: sign.notes,
-          lhTest: sign.lhTest ?? null,
-          pregnancyTest: sign.pregnancyTest ?? null,
-          flow: sign.flow ?? null,
-          clots: !!sign.clots,
-          pain: sign.pain ?? null,
-          deleted: isEmptySign(sign),
-        });
-        setError(null);
-        return true;
-      } catch (e) {
-        console.error('Error queuing cycle sign offline:', e);
+    try {
+      await saveCycleSignOffline({
+        userId: user.id, date: sign.date, spotting: sign.spotting,
+        bbtCelsius: sign.bbtCelsius, bbtDisturbed: sign.bbtDisturbed,
+        cervicalMucus: sign.cervicalMucus, sexCount: sign.sexCount,
+        sexProtection: sign.sexProtection, notes: sign.notes,
+        lhTest: sign.lhTest ?? null, pregnancyTest: sign.pregnancyTest ?? null,
+        flow: sign.flow ?? null, clots: !!sign.clots, pain: sign.pain ?? null,
+        deleted: isEmptySign(sign),
+      });
+      window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));
+      if (navigator.onLine) {
+        await syncAll();
+        window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));
       }
-    }
-    if (res.error) {
-      console.error('Error saving cycle sign:', res.error);
+      setError(null);
+      return true;
+    } catch (err) {
       setSigns(previous);
-      setError(res.error.message);
+      setError(err instanceof Error ? err.message : 'Error');
       return false;
     }
-    setError(null);
-    return true;
   }, [signs]);
 
   return { signs, loading, error, signFor, saveSign, reload: load };

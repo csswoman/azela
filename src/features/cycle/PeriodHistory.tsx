@@ -1,19 +1,19 @@
+import { CYCLE_CHANGED_EVENT, RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/i18n/LanguageContext';
-import { usesHormonalContraception } from '@/features/setup/onboarding';
+import { usesHormonalContraception, expectsLongGaps } from '@/features/setup/onboarding';
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
-import { cycleProfile, expectsLongGaps } from '@/features/setup/onboarding';
 import { CycleAnalysisCard } from './CycleAnalysisCard';
 import PremenstrualPatternCard from './PremenstrualPatternCard';
-import PeriodForecastCard from '@/features/health/pmos/PeriodForecastCard';
-import { GardenCorner, TitleSprig } from '@/components/ui/Botanical';
+import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { PeriodDayCalendar, type CalendarMode } from '@/components/PeriodDayCalendar';
 import {
     addDays, daysBetween, estimateCycle, groupDaysIntoPeriods, parseLocalDate, projectCycles, toISODate,
 } from '@/lib/cycle/cycleEngine';
+import { NORMAL_CYCLE_MAX, NORMAL_CYCLE_MIN } from '@/lib/cycle/cycleAnalysis';
 import { detectTemperatureShift, readingsInCycle } from '@/lib/cycle/fertilitySigns';
 import { useCycleSigns } from '@/hooks/useCycleSigns';
 import { usePregnancies } from '@/hooks/usePregnancies';
@@ -21,7 +21,8 @@ import { predictionsPaused } from '@/lib/cycle/pregnancy';
 import { FlowQuickEditor } from './components/FlowQuickEditor';
 import { periodBleedingDays } from '@/lib/cycle/bleeding';
 
-const PAGE_SIZE = 6;
+/** Rows shown in "Tus ciclos" before "see all". */
+const ROWS_COLLAPSED = 7;
 const SIGNS_FROM = toISODate(addDays(new Date(), -400));
 
 interface Period {
@@ -30,9 +31,15 @@ interface Period {
     end_date: string | null;
 }
 
+const outOfRange = (days: number) => days < NORMAL_CYCLE_MIN || days > NORMAL_CYCLE_MAX;
+
+/** Inclusive bleeding days of a period (a single-day period is saved without an end date). */
+const periodLength = (p: Period) => (p.end_date ? daysBetween(parseLocalDate(p.start_date), parseLocalDate(p.end_date)) + 1 : 1);
+
 const PeriodHistory: React.FC = () => {
     const { language, t } = useLanguage();
     const locale = language === 'es' ? 'es' : 'en';
+    const es = locale === 'es';
     const [rawPeriods, setPeriods] = useState<Period[]>([]);
     const [pendingDelete, setPendingDelete] = useState<Period | null>(null);
     const pendingRef = useRef<{ period: Period; timer: ReturnType<typeof setTimeout> } | null>(null);
@@ -50,8 +57,9 @@ const PeriodHistory: React.FC = () => {
     const [calendarMode, setCalendarMode] = useState<CalendarMode>('period');
     const { signs, signFor, saveSign, error: signsError } = useCycleSigns(SIGNS_FROM);
     const [flowDay, setFlowDay] = useState<string | null>(null);
-    const [yearChoice, setYearChoice] = useState<number | null>(null);
-    const [page, setPage] = useState(0);
+    const [yearFilter, setYearFilter] = useState<number | 'all'>('all');
+    const [showAll, setShowAll] = useState(false);
+    const [openId, setOpenId] = useState<string | null>(null);
     const flowByDay = useMemo(() => {
         const out: Record<string, NonNullable<(typeof signs)[number]['flow']>> = {};
         for (const s of signs) if (s.flow) out[s.date] = s.flow;
@@ -67,7 +75,10 @@ const PeriodHistory: React.FC = () => {
     };
 
     useEffect(() => {
-        fetchPeriods();
+        void fetchPeriods();
+        const refresh = () => { void fetchPeriods(); };
+        window.addEventListener(RECORDS_REFRESH_EVENT, refresh);
+        return () => window.removeEventListener(RECORDS_REFRESH_EVENT, refresh);
     }, []);
 
     useEffect(() => {
@@ -78,7 +89,8 @@ const PeriodHistory: React.FC = () => {
     }, [periods.length]);
 
     const fetchPeriods = async () => {
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { session } } = await supabase.auth.getSession();
+        const user = session?.user;
         if (!user) return;
         const [periodsRes, configRes] = await Promise.all([
             supabase.from('periods').select('*').eq('user_id', user.id).order('start_date', { ascending: false }),
@@ -89,11 +101,11 @@ const PeriodHistory: React.FC = () => {
         } else if (periodsRes.data) {
             setPeriods(periodsRes.data);
         }
-        setConfigLength(configRes.data?.cycle_length ?? null);
+        if (!configRes.error) setConfigLength(configRes.data?.cycle_length ?? null);
     };
 
     const { pregnancies } = usePregnancies();
-    const estimate = useMemo(() => estimateCycle(periods, configLength, pregnancies), [periods, configLength, pregnancies]);
+    const estimate = useMemo(() => estimateCycle(periods.slice(0, 12), configLength, pregnancies), [periods, configLength, pregnancies]);
     const regularity = estimate.lengths.length < 2 ? 'notEnoughData' : estimate.irregular ? 'irregular' : 'regular';
 
     const latestStart = useMemo(
@@ -101,8 +113,6 @@ const PeriodHistory: React.FC = () => {
         [periods],
     );
     const periodStarts = useMemo(() => periods.map((p) => p.start_date), [periods]);
-    // Irregular cycles without PMOS get the forecast range here (PMOS users have it in their toolkit).
-    const showForecast = cycleProfile(answers) === 'irregular' && !!latestStart && !predictionsPaused(latestStart, pregnancies, toISODate(new Date()));
     const projections = useMemo(
         () => (latestStart && !predictionsPaused(latestStart, pregnancies, toISODate(new Date())) ? projectCycles(latestStart, estimate, 3) : []),
         [latestStart, estimate, pregnancies],
@@ -167,7 +177,7 @@ const PeriodHistory: React.FC = () => {
         [pastWindows, projections],
     );
 
-    const fmt = (d: Date) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(d);
+    const fmt = (d: Date) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(d).replace('.', '');
     const fmtFull = (iso: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(parseLocalDate(iso));
 
     const handleSaveDays = async () => {
@@ -185,14 +195,9 @@ const PeriodHistory: React.FC = () => {
                     end_date: r.end === r.start ? null : r.end,
                 }));
             if (rows.length) {
-                const { error } = await supabase.from('periods').insert(rows);
+                const { error } = await supabase.rpc('save_period_history', { p_user_id: user.id, p_periods: rows });
                 if (error) throw error;
-                // Keep the config in sync so the dashboard works before history is long enough.
-                const latest = rows.map((r) => r.start_date).concat(latestStart ? [latestStart] : []).sort().pop() as string;
-                await supabase.from('cycle_config').upsert(
-                    { user_id: user.id, last_period_start: latest, updated_at: new Date().toISOString() },
-                    { onConflict: 'user_id' },
-                );
+                window.dispatchEvent(new Event(CYCLE_CHANGED_EVENT));
             }
             setSelectedDays([]);
             await fetchPeriods();
@@ -203,10 +208,13 @@ const PeriodHistory: React.FC = () => {
         }
     };
 
-    const commitDelete = async (id: string) => {
-        const { error } = await supabase.from('periods').delete().eq('id', id);
+    const commitDelete = async (period: Period, refresh = true) => {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
+        const { error } = await supabase.rpc('save_period_history', { p_user_id: session.user.id, p_delete: period.id });
         if (error) setErrorMsg(error.message);
-        await fetchPeriods();
+        else window.dispatchEvent(new Event(CYCLE_CHANGED_EVENT));
+        if (refresh) await fetchPeriods();
     };
     const flushPending = () => {
         const p = pendingRef.current;
@@ -214,17 +222,18 @@ const PeriodHistory: React.FC = () => {
         clearTimeout(p.timer);
         pendingRef.current = null;
         setPendingDelete(null);
-        void commitDelete(p.period.id);
+        void commitDelete(p.period);
     };
     const deletePeriod = (id: string) => {
         setConfirmId(null);
+        setOpenId(null);
         flushPending();
         const period = rawPeriods.find((p) => p.id === id);
         if (!period) return;
         const timer = setTimeout(() => {
             pendingRef.current = null;
             setPendingDelete(null);
-            void commitDelete(id);
+            void commitDelete(period);
         }, 6000);
         pendingRef.current = { period, timer };
         setPendingDelete(period);
@@ -238,251 +247,274 @@ const PeriodHistory: React.FC = () => {
     // Leaving the page commits a pending delete instead of dropping it.
     useEffect(() => () => {
         const p = pendingRef.current;
-        if (p) { clearTimeout(p.timer); void supabase.from('periods').delete().eq('id', p.period.id); }
+        if (p) { clearTimeout(p.timer); void commitDelete(p.period, false); }
     }, []);
 
     const next = projections[0];
     const periodsFound = groupDaysIntoPeriods(selectedDays).length;
 
-    const periodsByYear = useMemo(() => {
-        const map = new Map<number, Period[]>();
-        for (const p of periods) {
-            const year = parseLocalDate(p.start_date).getFullYear();
-            const list = map.get(year) ?? [];
-            list.push(p);
-            map.set(year, list);
-        }
-        return Array.from(map.entries())
-            .sort(([a], [b]) => b - a)
-            .map(([year, list]) => ({ year, periods: list }));
-    }, [periods]);
+    const today = useMemo(() => {
+        const n = new Date();
+        return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    }, []);
 
-    // Pagination: one year at a time (newest by default), PAGE_SIZE periods per page.
-    const activeYear = periodsByYear.find((y) => y.year === yearChoice) ?? periodsByYear[0];
-    const activePeriods = activeYear?.periods ?? [];
-    const pageCount = Math.max(1, Math.ceil(activePeriods.length / PAGE_SIZE));
-    const currentPage = Math.min(page, pageCount - 1);
-    const pagePeriods = activePeriods.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
-    const visibleYears = activeYear ? [{ year: activeYear.year, periods: pagePeriods }] : [];
-    const scrollToList = () => {
-        const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        listRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    const years = useMemo(
+        () => Array.from(new Set(periods.map((p) => parseLocalDate(p.start_date).getFullYear()))).sort((a, b) => b - a),
+        [periods],
+    );
+    const firstYear = years.length ? years[years.length - 1] : null;
+
+    // "Tus ciclos": the chosen year (or all), newest first.
+    const activeFilter = yearFilter !== 'all' && years.includes(yearFilter) ? yearFilter : 'all';
+    const filtered = useMemo(
+        () => periods
+            .filter((p) => activeFilter === 'all' || parseLocalDate(p.start_date).getFullYear() === activeFilter)
+            .sort((a, b) => b.start_date.localeCompare(a.start_date)),
+        [periods, activeFilter],
+    );
+    const visibleRows = showAll ? filtered : filtered.slice(0, ROWS_COLLAPSED);
+    const currentDay = latestStart ? daysBetween(parseLocalDate(latestStart), today) + 1 : null;
+
+    const stats = useMemo(() => {
+        const spans = filtered.map((p) => cycleSpans.get(p.start_date.slice(0, 10))?.days).filter((d): d is number => d != null);
+        const lens = filtered.map(periodLength);
+        const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((s, v) => s + v, 0) / xs.length) : null);
+        return {
+            mean: avg(spans),
+            min: spans.length ? Math.min(...spans) : null,
+            max: spans.length ? Math.max(...spans) : null,
+            period: avg(lens),
+        };
+    }, [filtered, cycleSpans]);
+
+    // Bars share one scale so lengths compare at a glance; it always leaves room for the 35-day mark.
+    const scale = useMemo(() => {
+        const lens = visibleRows.map((p) => {
+            const start = p.start_date.slice(0, 10);
+            return cycleSpans.get(start)?.days ?? (start === latestStart ? currentDay ?? 0 : 0);
+        });
+        return Math.max(NORMAL_CYCLE_MAX + 5, ...lens);
+    }, [visibleRows, cycleSpans, latestStart, currentDay]);
+
+    const pickYear = (y: number | 'all') => { setYearFilter(y); setShowAll(false); setOpenId(null); };
+    const toggleShowAll = () => {
+        if (showAll) {
+            const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            listRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+        }
+        setShowAll(!showAll);
     };
-    const goPage = (n: number) => { setPage(n); scrollToList(); };
-    const pickYear = (year: number) => { setYearChoice(year); setPage(0); scrollToList(); };
-    const countdownDays = useMemo(() => {
+
+    // Countdowns for the estimate tiles.
+    const nextPill = useMemo(() => {
         if (!next) return null;
-        const today = new Date();
-        const todayNorm = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-        return daysBetween(todayNorm, next.periodStart);
-    }, [next]);
+        const early = daysBetween(today, next.periodEarliest);
+        const late = daysBetween(today, next.periodLatest);
+        const exact = early === late;
+        if (late < 0) return es ? `${-late} ${-late === 1 ? 'día' : 'días'} de retraso` : `${-late} ${-late === 1 ? 'day' : 'days'} late`;
+        if (early <= 0) return exact ? (es ? 'hoy' : 'today') : (es ? 'podría empezar ya' : 'could start any day');
+        if (exact) return es ? `en ${early} días` : `in ${early} days`;
+        return es ? `en ${early} a ${late} días` : `in ${early} to ${late} days`;
+    }, [next, today, es]);
+    const fertilePill = useMemo(() => {
+        if (!next) return null;
+        const toStart = daysBetween(today, next.fertileStart);
+        const toEnd = daysBetween(today, next.fertileEnd);
+        if (toStart <= 0 && toEnd >= 0) return es ? 'hoy estás dentro' : 'you are in it today';
+        if (toStart > 0) return es ? `en ${toStart} ${toStart === 1 ? 'día' : 'días'}` : `in ${toStart} ${toStart === 1 ? 'day' : 'days'}`;
+        return es ? 'mayor probabilidad' : 'highest chance';
+    }, [next, today, es]);
+
+    const confidenceText = estimate.confidence === 'high' ? (es ? 'alta' : 'high') : estimate.confidence === 'medium' ? (es ? 'media' : 'medium') : (es ? 'baja' : 'low');
+    const flowText = es
+        ? { light: 'ligero', medium: 'medio', heavy: 'abundante', very_heavy: 'muy abundante' }
+        : { light: 'light', medium: 'medium', heavy: 'heavy', very_heavy: 'very heavy' };
+
+    const statTiles = [
+        { label: es ? 'Promedio' : 'Average', value: stats.mean, tone: 'neutral' as const },
+        { label: es ? 'Más corto' : 'Shortest', value: stats.min, tone: stats.min != null && outOfRange(stats.min) ? 'warn' as const : 'neutral' as const },
+        { label: es ? 'Más largo' : 'Longest', value: stats.max, tone: stats.max != null && outOfRange(stats.max) ? 'warn' as const : 'neutral' as const },
+        { label: es ? 'Regla media' : 'Avg. period', value: stats.period, tone: 'period' as const },
+    ];
+    const toneCls = { neutral: 'bg-secondary text-foreground', warn: 'bg-durazno-soft text-durazno-ink', period: 'bg-rosa-soft text-vino' };
+
+    const stripes = { backgroundImage: 'repeating-linear-gradient(90deg, var(--rosa-soft) 0 7px, transparent 7px 10px)' };
 
     return (
         <div className="flex-1 overflow-y-auto h-full scrollbar-hide">
-            <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 flex flex-col gap-5 sm:gap-8 pb-32">
-                {/* Header with inline regularity indicator */}
-                <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 sm:pb-2 sm:border-b border-border/50">
-                    <div className="flex flex-col gap-1.5">
-                        <h1 className="text-foreground text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight"><TitleSprig />{t.cycleHistoryTitle}</h1>
-                        <p className="text-muted-foreground text-sm max-w-xl">
-                            {locale === 'es' ? 'Analiza la duración de tus ciclos y predice tus próximas fases.' : t.markDaysDescription}
+            <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 flex flex-col gap-5 sm:gap-6 pb-32">
+                <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+                    <div className="flex flex-col gap-1">
+                        <h1 className="text-foreground text-[28px] sm:text-[34px] leading-tight font-semibold tracking-[-0.025em]">
+                            {es ? 'Historial de periodos' : 'Period history'}
+                        </h1>
+                        <p className="text-muted-foreground text-[15px]">
+                            {periods.length > 0 && firstYear
+                                ? (es
+                                    ? `${periods.length} ${periods.length === 1 ? 'periodo registrado' : 'periodos registrados'} desde ${firstYear}`
+                                    : `${periods.length} ${periods.length === 1 ? 'period' : 'periods'} logged since ${firstYear}`)
+                                : (es ? 'Marca tus días de regla para ver tus ciclos y estimaciones.' : 'Mark your period days to see your cycles and estimates.')}
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-2.5 self-start sm:self-auto px-3.5 py-2 sm:py-1.5 rounded-full bg-card border border-border/70 text-sm sm:text-xs font-medium shrink-0">
-                        <span className={`size-2.5 rounded-full shrink-0 ${
-                            regularity === 'regular' ? 'bg-leaf' :
-                            regularity === 'irregular' ? 'bg-sun' :
-                            'bg-primary'
-                        }`} />
-                        <span className="text-foreground font-semibold">
+                    <div className="inline-flex items-center gap-2 self-start sm:self-auto min-h-11 px-4 rounded-full bg-card text-[15px] shrink-0">
+                        <Icon
+                            name={regularity === 'regular' ? 'check_circle' : regularity === 'irregular' ? 'swap_horiz' : 'hourglass_empty'}
+                            size={18}
+                            className={regularity === 'regular' ? 'text-verde' : regularity === 'irregular' ? 'text-durazno' : 'text-text-tertiary'}
+                        />
+                        <span className="font-semibold text-foreground">
                             {regularity === 'regular'
-                                ? t.regular
+                                ? (es ? 'Ciclos regulares' : 'Regular cycles')
                                 : regularity === 'irregular'
-                                ? t.irregular
-                                : (locale === 'es' ? 'Requiere 2+ períodos' : t.notEnoughData)}
+                                ? (es ? 'Ciclos variables' : 'Variable cycles')
+                                : (es ? 'Requiere 2+ periodos' : t.notEnoughData)}
                         </span>
                         {estimate.lengths.length > 0 && (
-                            <>
-                                <span className="text-border">|</span>
-                                <span className="text-muted-foreground">
-                                    {t.averageCycleLabel}: <strong className="text-foreground">{estimate.cycleLength} {t.daysUnit}</strong>
-                                </span>
-                            </>
+                            <span className="text-muted-foreground">
+                                · {es ? 'promedio' : 'average'} {estimate.cycleLength} {t.daysUnit}
+                            </span>
                         )}
                     </div>
                 </header>
 
-                {/* Forecast Hero: clean typographic metrics with rhythm instead of generic cards */}
+                {/* Estimates */}
                 {next && (
-                    <section className="max-lg:order-last relative overflow-hidden rounded-2xl sm:rounded-3xl garden-wash border border-border/80 p-4 sm:p-5 shadow-sm">
-                        <GardenCorner variant="blossom" className="hidden sm:block size-24 opacity-60" />
-
-                        <div className="relative z-10 flex flex-col gap-2.5 sm:gap-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex items-center gap-1">
-                                    <h2 className="text-foreground font-bold text-base md:text-lg tracking-tight">{t.forecastTitle}</h2>
-                                    <InfoTooltip label={locale === 'es' ? 'Cómo se calculan' : 'How these are calculated'}>
-                                        <p>{locale === 'es'
-                                            ? `Se calculan con la duración media de tus ciclos registrados (${estimate.cycleLength} días) y cuánto varían entre sí.`
-                                            : `Based on the average length of your logged cycles (${estimate.cycleLength} days) and how much they vary.`}</p>
-                                        <p className="text-xs text-muted-foreground">{t.forecastDisclaimer}</p>
-                                    </InfoTooltip>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                    {estimate.irregular && (
-                                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-sun-ink bg-sun/15 border border-sun/30 rounded-full px-2.5 py-0.5">
-                                            <span className="material-symbols-outlined text-[14px]">warning</span>
-                                            {locale === 'es' ? 'Ciclos variables' : 'Variable cycles'}
-                                        </span>
-                                    )}
-                                    <span className="text-xs font-semibold text-primary bg-primary/10 border border-primary/20 rounded-full px-2.5 py-0.5">
-                                        {t.confidenceLabel}: {estimate.confidence === 'high' ? t.confidenceHigh : estimate.confidence === 'medium' ? t.confidenceMedium : t.confidenceLow}
-                                    </span>
-                                    <InfoTooltip label={locale === 'es' ? 'Qué significa la confianza' : 'What confidence means'}>
-                                        <p>{locale === 'es'
-                                            ? 'La confianza sube cuantos más ciclos registras y más parecidos son entre sí. Con ciclos variables, el rango de fechas se amplía.'
-                                            : 'Confidence grows the more cycles you log and the more similar they are. With variable cycles the date range widens.'}</p>
-                                        {estimate.irregular && <p className="text-sun-ink">{t.forecastIrregularNote}</p>}
-                                    </InfoTooltip>
-                                </div>
+                    <section className="max-lg:order-last bg-card rounded-card p-5 sm:p-7 flex flex-col gap-5">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-1">
+                                <h2 className="text-foreground font-semibold text-xl tracking-tight">{es ? 'Tus estimaciones' : 'Your estimates'}</h2>
+                                <InfoTooltip label={es ? 'Cómo se calculan' : 'How these are calculated'}>
+                                    <p>{es
+                                        ? `Se calculan con la duración media de tus ciclos registrados (${estimate.cycleLength} días) y cuánto varían entre sí.`
+                                        : `Based on the average length of your logged cycles (${estimate.cycleLength} days) and how much they vary.`}</p>
+                                    <p>{es
+                                        ? 'La confianza sube cuantos más ciclos registras y más parecidos son entre sí. Con ciclos variables, el rango de fechas se amplía.'
+                                        : 'Confidence grows the more cycles you log and the more similar they are. With variable cycles the date range widens.'}</p>
+                                    {estimate.irregular && <p>{t.forecastIrregularNote}</p>}
+                                    <p className="text-xs text-muted-foreground">{t.forecastDisclaimer}</p>
+                                </InfoTooltip>
                             </div>
-
-                            <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
-                                <div className="col-span-2 sm:col-span-1 rounded-xl sm:rounded-2xl bg-primary/10 border border-primary/20 px-3.5 py-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 sm:flex-col sm:items-stretch">
-                                    <dt className="flex w-full items-center gap-1 text-xs font-medium text-muted-foreground">
-                                        <span className="size-2 rounded-full bg-primary" />
-                                        {t.nextPeriodLabel}
-                                        <InfoTooltip label={locale === 'es' ? 'Sobre la próxima menstruación' : 'About the next period'} className="-my-1 size-5">
-                                            <p>{locale === 'es'
-                                                ? 'Rango de días en que es más probable que empiece tu próxima regla. Cuanto más variables son tus ciclos, más amplio es.'
-                                                : 'The days your next period is most likely to start. The more your cycles vary, the wider it gets.'}</p>
-                                        </InfoTooltip>
-                                    </dt>
-                                    <dd className="text-2xl sm:text-xl md:text-2xl font-semibold text-foreground tracking-tight leading-tight">
-                                        {next.periodEarliest.getTime() === next.periodLatest.getTime()
-                                            ? fmt(next.periodStart)
-                                            : `${fmt(next.periodEarliest)} – ${fmt(next.periodLatest)}`}
-                                    </dd>
-                                    {countdownDays !== null && (
-                                        <dd className="text-xs font-semibold text-primary">
-                                            {countdownDays > 0 ? (locale === 'es' ? `en ${countdownDays} días` : `in ${countdownDays} days`) : countdownDays === 0 ? (locale === 'es' ? 'hoy' : 'today') : (locale === 'es' ? `${-countdownDays} días de retraso` : `${-countdownDays} days late`)}
-                                        </dd>
-                                    )}
-                                </div>
-                                <div className="rounded-xl sm:rounded-2xl bg-card/70 border border-border/60 px-3 sm:px-3.5 py-2.5 flex flex-col gap-0.5">
-                                    <dt className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                                        <span className="size-2 rounded-full bg-sun" />
-                                        {t.ovulationLabel}
-                                        <InfoTooltip label={locale === 'es' ? 'Sobre la ovulación' : 'About ovulation'} className="-my-1 size-5">
-                                            <p>{locale === 'es'
-                                                ? 'Día pico estimado: suele ocurrir unos 14 días antes de la siguiente regla. Si registras temperatura basal, podemos confirmarla.'
-                                                : 'Estimated peak day: usually about 14 days before the next period. Logging basal temperature lets us confirm it.'}</p>
-                                        </InfoTooltip>
-                                    </dt>
-                                    <dd className="text-base sm:text-xl md:text-2xl font-semibold text-foreground tracking-tight leading-tight">~{fmt(next.ovulation)}</dd>
-                                    <dd className="hidden sm:block text-xs font-medium text-sun-ink">{locale === 'es' ? 'Día pico estimado' : 'Estimated peak day'}</dd>
-                                </div>
-                                <div className="rounded-xl sm:rounded-2xl bg-card/70 border border-border/60 px-3 sm:px-3.5 py-2.5 flex flex-col gap-0.5">
-                                    <dt className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                                        <span className="size-2 rounded-full bg-sun/40" />
-                                        {t.fertileWindowLabel}
-                                        <InfoTooltip label={locale === 'es' ? 'Sobre la ventana fértil' : 'About the fertile window'} className="-my-1 size-5">
-                                            <p>{locale === 'es'
-                                                ? 'Los ~5 días antes de la ovulación y el propio día. Es cuando hay más probabilidad de embarazo.'
-                                                : 'The ~5 days before ovulation plus the day itself, when pregnancy is most likely.'}</p>
-                                            {answers.goal === 'fertility' && <p className="text-xs">{t.forecastFertilityTip}</p>}
-                                        </InfoTooltip>
-                                    </dt>
-                                    <dd className="text-base sm:text-xl md:text-2xl font-semibold text-foreground tracking-tight leading-tight">{fmt(next.fertileStart)} – {fmt(next.fertileEnd)}</dd>
-                                    <dd className="hidden sm:block text-xs font-medium text-muted-foreground">{locale === 'es' ? 'Mayor probabilidad' : 'Highest chance'}</dd>
-                                </div>
-                            </dl>
-
-                            {usesHormonalContraception(answers) && (
-                                <p className="text-xs text-sun-ink flex items-start gap-1.5">
-                                    <span className="material-symbols-outlined text-[16px]">info</span>
-                                    {t.forecastHormonalNote}
-                                </p>
-                            )}
+                            <span className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold ${estimate.confidence === 'high' && !estimate.irregular ? 'bg-verde-soft text-verde-ink' : 'bg-durazno-soft text-durazno-ink'}`}>
+                                <Icon name="show_chart" size={16} />
+                                {es ? 'Confianza' : 'Confidence'} {confidenceText}
+                                {estimate.irregular && <> · {es ? 'ciclos variables' : 'variable cycles'}</>}
+                            </span>
                         </div>
+
+                        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+                            <div className="rounded-3xl bg-rosa-soft p-5 sm:p-6 flex flex-col gap-2">
+                                <dt className="flex items-center gap-2 text-[15px] font-semibold text-vino">
+                                    <Icon name="water_drop" size={20} />
+                                    {es ? 'Próxima regla' : 'Next period'}
+                                    <InfoTooltip label={es ? 'Sobre la próxima regla' : 'About the next period'} className="-my-1 size-6">
+                                        <p>{es
+                                            ? 'Rango de días en que es más probable que empiece tu próxima regla. Cuanto más variables son tus ciclos, más amplio es.'
+                                            : 'The days your next period is most likely to start. The more your cycles vary, the wider it gets.'}</p>
+                                    </InfoTooltip>
+                                </dt>
+                                <dd className="text-foreground text-[34px] lg:text-[44px] leading-tight font-semibold tracking-[-0.03em]">
+                                    {next.periodEarliest.getTime() === next.periodLatest.getTime()
+                                        ? fmt(next.periodStart)
+                                        : `${fmt(next.periodEarliest)} – ${fmt(next.periodLatest)}`}
+                                </dd>
+                                {nextPill && <dd className="self-start rounded-full bg-card px-3.5 py-1.5 text-sm font-semibold text-vino">{nextPill}</dd>}
+                            </div>
+                            <div className="rounded-3xl bg-durazno-soft p-5 sm:p-6 flex flex-col gap-2">
+                                <dt className="flex items-center gap-2 text-[15px] font-semibold text-durazno-ink">
+                                    <Icon name="egg" size={20} />
+                                    {t.ovulationLabel}
+                                    <InfoTooltip label={es ? 'Sobre la ovulación' : 'About ovulation'} className="-my-1 size-6">
+                                        <p>{es
+                                            ? 'Día pico estimado: suele ocurrir unos 14 días antes de la siguiente regla. Si registras temperatura basal, podemos confirmarla.'
+                                            : 'Estimated peak day: usually about 14 days before the next period. Logging basal temperature lets us confirm it.'}</p>
+                                        {estimate.irregular && <p>{es
+                                            ? 'Con ciclos largos o variables, algunos ciclos pueden no tener ovulación.'
+                                            : 'With long or variable cycles, some cycles may have no ovulation.'}</p>}
+                                    </InfoTooltip>
+                                </dt>
+                                <dd className="text-foreground text-[34px] lg:text-[44px] leading-tight font-semibold tracking-[-0.03em]">~{fmt(next.ovulation)}</dd>
+                                <dd className="self-start rounded-full bg-card px-3.5 py-1.5 text-sm font-semibold text-durazno-ink">
+                                    {estimate.irregular ? (es ? 'puede no ocurrir' : 'may not happen') : (es ? 'día pico estimado' : 'estimated peak day')}
+                                </dd>
+                            </div>
+                            <div className="rounded-3xl bg-verde-soft p-5 sm:p-6 flex flex-col gap-2">
+                                <dt className="flex items-center gap-2 text-[15px] font-semibold text-verde-ink">
+                                    <Icon name="eco" size={20} />
+                                    {t.fertileWindowLabel}
+                                    <InfoTooltip label={es ? 'Sobre la ventana fértil' : 'About the fertile window'} className="-my-1 size-6">
+                                        <p>{es
+                                            ? 'Los ~5 días antes de la ovulación y el propio día. Es cuando hay más probabilidad de embarazo.'
+                                            : 'The ~5 days before ovulation plus the day itself, when pregnancy is most likely.'}</p>
+                                        {answers.goal === 'fertility' && <p className="text-xs">{t.forecastFertilityTip}</p>}
+                                    </InfoTooltip>
+                                </dt>
+                                <dd className="text-foreground text-[34px] lg:text-[44px] leading-tight font-semibold tracking-[-0.03em]">{fmt(next.fertileStart)} – {fmt(next.fertileEnd)}</dd>
+                                {fertilePill && <dd className="self-start rounded-full bg-card px-3.5 py-1.5 text-sm font-semibold text-verde-ink">{fertilePill}</dd>}
+                            </div>
+                        </dl>
+
+                        {usesHormonalContraception(answers) && (
+                            <p className="text-sm text-durazno-ink flex items-start gap-1.5">
+                                <Icon name="info" size={16} className="mt-0.5" />
+                                {t.forecastHormonalNote}
+                            </p>
+                        )}
                     </section>
                 )}
 
                 {errorMsg && (
-    <div role="alert" className="flex items-start justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-foreground">
-        <span>{errorMsg}</span>
-        <button type="button" onClick={() => setErrorMsg(null)} className="shrink-0 min-h-10 px-2 font-semibold text-foreground">{locale === 'es' ? 'Cerrar' : 'Dismiss'}</button>
-    </div>
-)}
-{/* Mobile View Switcher (Hidden on Desktop) */}
-                <div role="tablist" className="flex lg:hidden bg-secondary/60 p-1 rounded-2xl border border-border/60">
-                    <button
-                        type="button"
-                        role="tab" aria-selected={mobileTab === 'log'} onClick={() => setMobileTab('log')}
-                        className={`flex-1 min-h-11 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all ${
-                            mobileTab === 'log'
-                                ? 'bg-card text-foreground shadow-sm'
-                                : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                    >
-                        <span className="material-symbols-outlined text-[18px]">calendar_add_on</span>
-                        {t.addPeriod}
-                        {selectedDays.length > 0 && (
-                            <span className="size-2 rounded-full bg-primary" />
-                        )}
-                    </button>
-                    <button
-                        type="button"
-                        role="tab" aria-selected={mobileTab === 'history'} onClick={() => setMobileTab('history')}
-                        className={`flex-1 min-h-11 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all ${
-                            mobileTab === 'history'
-                                ? 'bg-card text-foreground shadow-sm'
-                                : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                    >
-                        <span className="material-symbols-outlined text-[18px]">history</span>
-                        {locale === 'es' ? 'Períodos' : 'Periods'}
-                    </button>
+                    <div role="alert" className="flex items-start justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-foreground">
+                        <span>{errorMsg}</span>
+                        <button type="button" onClick={() => setErrorMsg(null)} className="shrink-0 min-h-10 px-2 font-semibold text-foreground">{es ? 'Cerrar' : 'Dismiss'}</button>
+                    </div>
+                )}
+
+                {/* Mobile view switcher */}
+                <div role="tablist" className="grid grid-cols-2 lg:hidden bg-segmented p-1 rounded-full">
+                    {([
+                        { id: 'log', icon: 'calendar_today', label: es ? 'Registrar' : 'Log' },
+                        { id: 'history', icon: 'history', label: es ? 'Mis ciclos' : 'My cycles' },
+                    ] as const).map((tab) => (
+                        <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={mobileTab === tab.id}
+                            onClick={() => setMobileTab(tab.id)}
+                            className={`min-h-11 rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors ${mobileTab === tab.id ? 'bg-card text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                        >
+                            <Icon name={tab.icon} size={18} />
+                            {tab.label}
+                            {tab.id === 'log' && selectedDays.length > 0 && <span className="size-2 rounded-full bg-rosa" />}
+                        </button>
+                    ))}
                 </div>
 
-                {/* Main Two-Column Responsive Layout: Logging Input on Left, Analysis & History on Right */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                    {/* Column 1: Interactive Period Logger (Desktop Left, Mobile when mobileTab === 'log') */}
-                    <aside className={`lg:col-span-5 xl:col-span-5 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto scrollbar-hide ${mobileTab === 'log' ? 'block' : 'hidden lg:block'}`}>
-                        <div className="bg-card border border-border/80 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col gap-4">
-                            <div className="flex flex-col gap-1">
-                                <div className="flex items-center gap-2">
-                                    <span className="size-8 rounded-xl bg-primary/10 text-primary inline-flex items-center justify-center">
-                                        <span className="material-symbols-outlined text-[18px]">calendar_add_on</span>
-                                    </span>
-                                    <h3 className="text-foreground font-bold text-lg">{t.addPeriod}</h3>
-                                    <InfoTooltip label={locale === 'es' ? 'Cómo marcar días' : 'How to mark days'} className="ml-auto">
-                                        <p>{locale === 'es'
-                                            ? 'Toca el primer día de sangrado y luego el último: se rellena el rango (hasta 10 días). Toca un día marcado para quitarlo.'
-                                            : 'Tap the first bleeding day, then the last: the range fills in (up to 10 days). Tap a marked day to remove it.'}</p>
-                                        <p>{locale === 'es'
-                                            ? 'Toca un día de regla ya guardado para anotar la intensidad del sangrado y el dolor.'
-                                            : 'Tap a saved period day to log bleeding intensity and pain.'}</p>
-                                        <p className="text-xs text-muted-foreground">{locale === 'es'
-                                            ? 'Los días futuros solo muestran predicciones y no se pueden marcar.'
-                                            : 'Future days only show predictions and cannot be marked.'}</p>
-                                    </InfoTooltip>
-                                </div>
-                                <p className="text-muted-foreground text-xs leading-relaxed">
-                                    {calendarMode === 'period'
-                                        ? (locale === 'es' ? 'Toca el primer y último día de sangrado para marcar el rango.' : t.calendarHint)
-                                        : calendarMode === 'spotting'
-                                        ? (locale === 'es' ? 'Toca un día para marcar o quitar manchado (sangrado leve fuera de la regla). Se guarda al momento y no cuenta como regla.' : 'Tap a day to add or remove spotting (light bleeding outside your period). It saves right away and does not count as a period.')
-                                        : (locale === 'es' ? 'Toca un día para marcar o quitar una relación sexual. Se guarda al momento y solo tú puedes verlo. Para añadir detalles (protección, número de veces) usa el registro diario.' : 'Tap a day to add or remove sexual activity. It saves right away and only you can see it. Add details (protection, times) in the daily log.')}
-                                </p>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+                    {/* Logger */}
+                    <aside className={`lg:col-span-5 ${mobileTab === 'log' ? 'block' : 'hidden lg:block'}`}>
+                        <div className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-4">
+                            <div className="flex items-center gap-1">
+                                <h2 className="text-foreground font-semibold text-xl tracking-tight">{es ? 'Registrar' : 'Log'}</h2>
+                                <InfoTooltip label={es ? 'Cómo marcar días' : 'How to mark days'}>
+                                    <p>{es
+                                        ? 'Toca el primer día de sangrado y luego el último: se rellena el rango (hasta 10 días). Toca un día marcado para quitarlo.'
+                                        : 'Tap the first bleeding day, then the last: the range fills in (up to 10 days). Tap a marked day to remove it.'}</p>
+                                    <p>{es
+                                        ? 'Toca un día de regla ya guardado para anotar la intensidad del sangrado y el dolor.'
+                                        : 'Tap a saved period day to log bleeding intensity and pain.'}</p>
+                                    <p className="text-xs text-muted-foreground">{es
+                                        ? 'Los días futuros solo muestran predicciones y no se pueden marcar.'
+                                        : 'Future days only show predictions and cannot be marked.'}</p>
+                                </InfoTooltip>
                             </div>
 
-                            <div role="radiogroup" aria-label={locale === 'es' ? 'Qué marcar' : 'What to mark'} className="grid grid-cols-3 p-1 rounded-xl bg-secondary/60 gap-1">
+                            <div role="radiogroup" aria-label={es ? 'Qué marcar' : 'What to mark'} className="grid grid-cols-3 gap-1 p-1 rounded-full bg-segmented">
                                 {([
-                                    { id: 'period', icon: 'water_drop', tint: 'text-primary', es: 'Regla', en: 'Period' },
-                                    { id: 'spotting', icon: 'grain', tint: 'text-petal', es: 'Manchado', en: 'Spotting' },
-                                    { id: 'sex', icon: 'favorite', tint: 'text-blossom', es: 'Relación', en: 'Sex' },
+                                    { id: 'period', icon: 'water_drop', es: 'Regla', en: 'Period' },
+                                    { id: 'spotting', icon: 'grain', es: 'Manchado', en: 'Spotting' },
+                                    { id: 'sex', icon: 'favorite', es: 'Intimidad', en: 'Sex' },
                                 ] as const).map((m) => (
                                     <button
                                         key={m.id}
@@ -490,271 +522,285 @@ const PeriodHistory: React.FC = () => {
                                         role="radio"
                                         aria-checked={calendarMode === m.id}
                                         onClick={() => setCalendarMode(m.id)}
-                                        className={`flex items-center justify-center gap-1 sm:gap-1.5 h-11 sm:h-9 rounded-lg text-xs sm:text-xs font-bold transition-all ${calendarMode === m.id ? 'bg-card text-foreground shadow-sm ring-1 ring-border/70' : 'text-muted-foreground hover:text-foreground'}`}
+                                        className={`flex items-center justify-center gap-1.5 sm:gap-2 min-h-11 rounded-full text-sm sm:text-[15px] transition-colors ${calendarMode === m.id ? 'bg-card text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'}`}
                                     >
-                                        <span
-                                            className={`material-symbols-outlined text-[16px] ${calendarMode === m.id ? m.tint : ''}`}
-                                            style={calendarMode === m.id ? { fontVariationSettings: "'FILL' 1" } : undefined}
-                                        >{m.icon}</span>
-                                        {locale === 'es' ? m.es : m.en}
+                                        <Icon name={m.icon} size={18} />
+                                        {es ? m.es : m.en}
                                     </button>
                                 ))}
                             </div>
+
+                            <p className="text-muted-foreground text-[15px] leading-relaxed">
+                                {calendarMode === 'period'
+                                    ? (es ? 'Toca el primer día de la regla y luego el último para marcar el rango.' : t.calendarHint)
+                                    : calendarMode === 'spotting'
+                                    ? (es ? 'Toca un día para marcar o quitar manchado (sangrado leve fuera de la regla). Se guarda al momento y no cuenta como regla.' : 'Tap a day to add or remove spotting (light bleeding outside your period). It saves right away and does not count as a period.')
+                                    : (es ? 'Toca un día para marcar o quitar una relación sexual. Se guarda al momento y solo tú puedes verlo. Para añadir detalles (protección, número de veces) usa el registro diario.' : 'Tap a day to add or remove sexual activity. It saves right away and only you can see it. Add details (protection, times) in the daily log.')}
+                            </p>
                             {signsError && calendarMode !== 'period' && (
-                                <p className="text-xs font-semibold text-destructive" role="alert">
-                                    {locale === 'es' ? 'No se pudo guardar. Falta aplicar la migración de la tabla cycle_signs.' : 'Could not save. The cycle_signs migration has not been applied.'}
+                                <p className="text-sm font-semibold text-destructive" role="alert">
+                                    {es ? 'No se pudo guardar. Falta aplicar la migración de la tabla cycle_signs.' : 'Could not save. The cycle_signs migration has not been applied.'}
                                 </p>
                             )}
 
-                            <div className="flex justify-center rounded-2xl bg-background/60 border border-border/50 px-2 py-3 sm:px-3">
-                                <PeriodDayCalendar
-                                    selected={selectedDays}
-                                    onChange={setSelectedDays}
-                                    saved={savedDays}
-                                    fertileDays={fertileDays}
-                                    ovulationDays={ovulationDays}
-                                    mode={calendarMode}
-                                    onMarkerToggle={toggleMarker}
-                                    onSavedDayClick={setFlowDay}
-                                    flowByDay={flowByDay}
-                                    spottingDays={spottingDays}
-                                    sexDays={sexDays}
-                                    confirmedOvulationDays={Array.from(confirmedOvulations.values())}
-                                />
-                            </div>
+                            <PeriodDayCalendar
+                                className="max-w-none"
+                                selected={selectedDays}
+                                onChange={setSelectedDays}
+                                saved={savedDays}
+                                fertileDays={fertileDays}
+                                ovulationDays={ovulationDays}
+                                mode={calendarMode}
+                                onMarkerToggle={toggleMarker}
+                                onSavedDayClick={setFlowDay}
+                                flowByDay={flowByDay}
+                                spottingDays={spottingDays}
+                                sexDays={sexDays}
+                                confirmedOvulationDays={Array.from(confirmedOvulations.values())}
+                            />
 
-                            {calendarMode === 'period' && (
-                                flowDay ? (
-                                    <FlowQuickEditor lang={locale} sign={signFor(flowDay)} onSave={saveSign} onClose={() => setFlowDay(null)} />
-                                ) : null
+                            {calendarMode === 'period' && flowDay && (
+                                <FlowQuickEditor lang={locale} sign={signFor(flowDay)} onSave={saveSign} onClose={() => setFlowDay(null)} />
                             )}
-                            <div className={`pt-3 border-t border-border/60 flex-col gap-3 ${calendarMode === 'period' ? 'flex' : 'hidden'}`}>
-                                <div className="flex items-center justify-between text-xs">
-                                    <span className="font-medium text-muted-foreground">
-                                        {selectedDays.length === 0
-                                            ? t.noDaysSelected
-                                            : `${selectedDays.length} ${t.daysUnit} · ${periodsFound} ${periodsFound === 1 ? t.periodSingular : t.periodPlural}`}
-                                    </span>
-                                    {selectedDays.length > 0 && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setSelectedDays([])}
-                                            className="text-muted-foreground hover:text-foreground font-semibold transition-colors py-2.5 -my-2.5 sm:py-0 sm:my-0"
-                                        >
-                                            {t.clearSelection}
-                                        </button>
-                                    )}
+                            {calendarMode === 'period' && (
+                                <div className="flex items-center justify-between gap-3 rounded-2xl bg-secondary py-2 pl-5 pr-2">
+                                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-[15px]">
+                                        <span className="text-foreground">
+                                            {selectedDays.length === 0
+                                                ? (es ? 'Aún no elegiste días.' : t.noDaysSelected)
+                                                : `${selectedDays.length} ${t.daysUnit} · ${periodsFound} ${periodsFound === 1 ? t.periodSingular : t.periodPlural}`}
+                                        </span>
+                                        {selectedDays.length > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedDays([])}
+                                                className="min-h-10 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                                            >
+                                                {t.clearSelection}
+                                            </button>
+                                        )}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={handleSaveDays}
+                                        disabled={saving || selectedDays.length === 0}
+                                        className="shrink-0 min-h-12 px-6 rounded-full bg-primary text-primary-foreground text-[15px] font-semibold hover:bg-primary-hover transition-colors disabled:bg-border-separator disabled:text-text-tertiary disabled:cursor-not-allowed inline-flex items-center gap-2"
+                                    >
+                                        {saving && <Icon name="progress_activity" size={18} className="animate-spin" />}
+                                        {saving ? (es ? 'Guardando…' : 'Saving…') : (es ? 'Guardar' : 'Save')}
+                                    </button>
                                 </div>
-
-                                <button
-                                    type="button"
-                                    onClick={handleSaveDays}
-                                    disabled={saving || selectedDays.length === 0}
-                                    className="w-full bg-primary text-primary-foreground font-bold h-11 rounded-xl hover:bg-primary/90 active:scale-[0.99] transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-sm"
-                                >
-                                    <span className="material-symbols-outlined text-[20px]">
-                                        {saving ? 'progress_activity' : 'check'}
-                                    </span>
-                                    {saving ? (locale === 'es' ? 'Guardando...' : 'Saving...') : t.saveMarkedDays}
-                                </button>
-                            </div>
+                            )}
                         </div>
                     </aside>
 
-                    {/* Column 2: Analysis & Connected Timeline (Desktop Right, Mobile when mobileTab === 'history') */}
-                    <div className={`lg:col-span-7 xl:col-span-7 flex flex-col gap-5 sm:gap-8 ${mobileTab === 'history' ? 'block' : 'hidden lg:block'}`}>
-                        {/* Logged periods: first in the column, it is what the page is for */}
-                        <section ref={listRef} className="flex flex-col gap-4 scroll-mt-4">
-                            <div className="flex items-center justify-between px-1">
-                                <h3 className="text-foreground font-bold text-lg sm:text-xl">
-                                    {locale === 'es' ? 'Períodos registrados' : 'Logged periods'}
-                                </h3>
-                                <span className="text-xs font-semibold text-muted-foreground bg-secondary/80 px-2.5 py-1 rounded-full">
-                                    {periods.length} {periods.length === 1 ? t.periodSingular : t.periodPlural}
-                                </span>
+                    {/* Cycles */}
+                    <section ref={listRef} className={`lg:col-span-7 scroll-mt-4 bg-card rounded-card p-5 sm:p-7 flex-col gap-5 ${mobileTab === 'history' ? 'flex' : 'hidden lg:flex'}`}>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-1">
+                                <h2 className="text-foreground font-semibold text-xl tracking-tight">{es ? 'Tus ciclos' : 'Your cycles'}</h2>
+                                <InfoTooltip label={es ? 'Cómo leer tus ciclos' : 'How to read your cycles'}>
+                                    <p>{es
+                                        ? 'Cada fila es un ciclo: desde el primer día de una regla hasta el primer día de la siguiente. La parte intensa de la barra son los días de regla.'
+                                        : 'Each row is a cycle: from the first day of one period to the first day of the next. The solid part of the bar is the period itself.'}</p>
+                                    <p>{es
+                                        ? `La línea punteada marca ${NORMAL_CYCLE_MAX} días, el límite habitual de un ciclo. Toca una fila para ver el detalle o eliminarla.`
+                                        : `The dotted line marks ${NORMAL_CYCLE_MAX} days, the usual upper limit of a cycle. Tap a row to see details or delete it.`}</p>
+                                </InfoTooltip>
                             </div>
-                            {periods.length === 0 ? (
-                                <div className="p-8 text-center bg-card border border-border/80 rounded-3xl flex flex-col items-center gap-3 shadow-sm">
-                                    <div className="flex flex-col gap-1 max-w-sm">
-                                        <h4 className="font-bold text-foreground text-base">
-                                            {locale === 'es' ? 'Comienza registrando tu último período' : t.noPeriodsYet}
-                                        </h4>
-                                        <p className="text-muted-foreground text-xs leading-relaxed">
-                                            {locale === 'es'
-                                                ? 'Marca los días de sangrado en el calendario. Al registrar 2 o más períodos calcularemos automáticamente tu regularidad, duración media y fases.'
-                                                : t.calendarHint}
-                                        </p>
-                                        <button type="button" onClick={() => setMobileTab('log')} className="lg:hidden mt-3 min-h-10 self-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground">
-                                            {locale === 'es' ? 'Marcar en el calendario' : 'Mark on the calendar'}
-                                        </button>
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="space-y-6">
-                                    {periodsByYear.length > 1 && (
-                                        <div role="tablist" aria-label={locale === 'es' ? 'Año' : 'Year'} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-hide">
-                                            {periodsByYear.map(({ year, periods: yp }) => {
-                                                const on = year === activeYear.year;
-                                                return (
-                                                    <button
-                                                        key={year}
-                                                        type="button"
-                                                        role="tab"
-                                                        aria-selected={on}
-                                                        onClick={() => pickYear(year)}
-                                                        className={`shrink-0 min-h-10 inline-flex items-center gap-2 rounded-full border px-4 text-sm font-semibold tabular-nums transition-colors ${on ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-foreground border-border/70 hover:border-primary/40'}`}
-                                                    >
-                                                        {year}
-                                                        <span className={`text-xs font-medium ${on ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}>{yp.length}</span>
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                    {visibleYears.map(({ year, periods: yearPeriods }) => (
-                                        <div key={year} className="flex flex-col gap-4">
-                                            <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-border/60">
-                                                {yearPeriods.map((period) => {
-                                                    const start = fmtFull(period.start_date);
-                                                    const end = period.end_date ? fmtFull(period.end_date) : null;
-                                                    const span = cycleSpans.get(period.start_date.slice(0, 10));
-                                                    const isLatest = period.start_date.slice(0, 10) === latestStart;
-                                                    const todayLocal = new Date();
-                                                    const currentDay = isLatest
-                                                        ? daysBetween(parseLocalDate(period.start_date), new Date(todayLocal.getFullYear(), todayLocal.getMonth(), todayLocal.getDate())) + 1
-                                                        : null;
-                                                    const duration = period.end_date
-                                                        ? Math.round((parseLocalDate(period.end_date).getTime() - parseLocalDate(period.start_date).getTime()) / (1000 * 60 * 60 * 24)) + 1
-                                                        : null;
-                                                    const days = periodBleedingDays(signs, period);
-                                                    const flowText = locale === 'es'
-                                                        ? { light: 'ligero', medium: 'medio', heavy: 'abundante', very_heavy: 'muy abundante' }
-                                                        : { light: 'light', medium: 'medium', heavy: 'heavy', very_heavy: 'very heavy' };
-                                                    return (
-                                                        <div key={period.id} className="relative group">
-                                                            <div className={`absolute -left-6 top-4 size-3 rounded-full ring-4 ring-background transition-colors ${
-                                                                isLatest ? 'bg-primary ring-primary/20' : 'bg-muted-foreground/40 group-hover:bg-primary/70'
-                                                            }`} />
-                                                            <div className="bg-card border border-border/70 hover:border-primary/40 rounded-2xl p-4 sm:p-5 transition-all shadow-sm">
-                                                                <div className="flex flex-wrap items-start justify-between gap-3">
-                                                                    <div className="flex min-w-0 basis-40 grow flex-col gap-1">
-                                                                        <div className="flex flex-wrap items-center gap-2">
-                                                                            <p className="text-foreground font-bold text-base sm:text-lg">
-                                                                                {end ? `${start} – ${end}` : start}
-                                                                            </p>
-                                                                            {isLatest && (
-                                                                                <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-                                                                                    {locale === 'es' ? 'Más reciente' : 'Latest'}
-                                                                                </span>
-                                                                            )}
-                                                                        </div>
-                                                                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                                                                            {duration && (
-                                                                                <span className="font-medium text-foreground bg-secondary/80 px-2 py-0.5 rounded-md">
-                                                                                    {duration} {t.daysUnit} {locale === 'es' ? 'de sangrado' : 'bleeding'}
-                                                                                </span>
-                                                                            )}
-                                                                            {span && (
-                                                                                <span className="text-muted-foreground">
-                                                                                    · {t.cycleOfDays} <strong className="text-foreground">{span.days} {t.daysUnit}</strong>
-                                                                                </span>
-                                                                            )}
-                                                                        </div>
-                                                                        {days.length > 0 && (
-                                                                            <details className="mt-2">
-                                                                                <summary className="cursor-pointer text-xs font-medium text-primary min-h-6 inline-flex items-center">
-                                                                                    {locale === 'es' ? `Detalle por día (${days.length})` : `Day details (${days.length})`}
-                                                                                </summary>
-                                                                                <ul className="flex flex-wrap gap-1.5 mt-2">
-                                                                                    {days.map((d) => (
-                                                                                        <li key={d.date} className={`text-xs font-medium px-2 py-1 rounded-md border ${d.flow === 'very_heavy' || d.flow === 'heavy' ? 'border-primary/40 bg-primary/10 text-foreground' : 'border-border bg-secondary/50 text-muted-foreground'}`}>
-                                                                                            {Number(d.date.slice(8))}
-                                                                                            {d.flow ? ` · ${flowText[d.flow]}` : ''}
-                                                                                            {d.clots ? (locale === 'es' ? ' · coágulos' : ' · clots') : ''}
-                                                                                            {d.pain != null ? (locale === 'es' ? ` · dolor ${d.pain}/10` : ` · pain ${d.pain}/10`) : ''}
-                                                                                        </li>
-                                                                                    ))}
-                                                                                </ul>
-                                                                            </details>
-                                                                        )}
-                                                                        {currentDay && (
-                                                                            <p className="text-xs font-semibold text-primary mt-1 flex items-center gap-1.5">
-                                                                                <span className="size-1.5 rounded-full bg-primary" />
-                                                                                {t.currentCycleDay} {currentDay}
-                                                                            </p>
-                                                                        )}
-                                                                    </div>
-                                                                    {confirmId === period.id ? (
-                                                                        <div role="group" aria-label={t.deletePeriod} className="flex shrink-0 flex-col items-end gap-1.5">
-                                                                            <span className="text-xs font-medium text-foreground">{locale === 'es' ? '¿Eliminar este período?' : 'Delete this period?'}</span>
-                                                                            <div className="flex gap-1.5">
-                                                                                <button type="button" onClick={() => setConfirmId(null)} autoFocus
-                                                                                    className="min-h-10 rounded-full border border-border/70 px-3 text-xs font-semibold text-foreground hover:bg-secondary">
-                                                                                    {locale === 'es' ? 'Cancelar' : 'Cancel'}
-                                                                                </button>
-                                                                                <button type="button" onClick={() => deletePeriod(period.id)}
-                                                                                    className="min-h-10 rounded-full bg-destructive px-3 text-xs font-semibold text-white hover:bg-destructive/90">
-                                                                                    {locale === 'es' ? 'Eliminar' : 'Delete'}
-                                                                                </button>
-                                                                            </div>
-                                                                        </div>
-                                                                    ) : (
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => setConfirmId(period.id)}
-                                                                            className="size-10 inline-flex items-center justify-center text-muted-foreground hover:text-destructive rounded-lg hover:bg-destructive/10 transition-colors shrink-0"
-                                                                            aria-label={t.deletePeriod}
-                                                                            title={t.deletePeriod}
-                                                                        >
-                                                                            <span className="material-symbols-outlined text-[18px]">delete</span>
-                                                                        </button>
-                                                                    )}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
-                                    ))}
-                                    {pageCount > 1 && (
-                                        <nav aria-label={locale === 'es' ? 'Paginación de períodos' : 'Period pages'} className="flex items-center justify-between gap-3">
-                                            <button type="button" onClick={() => goPage(currentPage - 1)} disabled={currentPage === 0}
-                                                className="min-h-10 inline-flex items-center gap-1 rounded-full border border-border/70 bg-card pl-3 pr-4 text-sm font-medium text-foreground transition-colors hover:border-primary/40 disabled:opacity-40 disabled:pointer-events-none">
-                                                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
-                                                {locale === 'es' ? 'Anterior' : 'Previous'}
+                            {years.length > 1 && (
+                                <div role="tablist" aria-label={es ? 'Año' : 'Year'} className="flex max-w-full gap-0.5 overflow-x-auto rounded-full bg-segmented p-1 scrollbar-hide">
+                                    {(['all', ...years] as const).map((y) => {
+                                        const on = activeFilter === y;
+                                        return (
+                                            <button
+                                                key={y}
+                                                type="button"
+                                                role="tab"
+                                                aria-selected={on}
+                                                onClick={() => pickYear(y)}
+                                                className={`shrink-0 min-h-10 rounded-full px-4 text-sm tabular-nums transition-colors ${on ? 'bg-foreground text-background font-semibold' : 'text-muted-foreground hover:text-foreground'}`}
+                                            >
+                                                {y === 'all' ? (es ? 'Todo' : 'All') : y}
                                             </button>
-                                            <span className="text-xs font-medium text-muted-foreground tabular-nums" aria-live="polite">
-                                                {currentPage * PAGE_SIZE + 1}–{currentPage * PAGE_SIZE + pagePeriods.length} {locale === 'es' ? 'de' : 'of'} {activePeriods.length}
-                                            </span>
-                                            <button type="button" onClick={() => goPage(currentPage + 1)} disabled={currentPage >= pageCount - 1}
-                                                className="min-h-10 inline-flex items-center gap-1 rounded-full border border-border/70 bg-card pl-4 pr-3 text-sm font-medium text-foreground transition-colors hover:border-primary/40 disabled:opacity-40 disabled:pointer-events-none">
-                                                {locale === 'es' ? 'Siguiente' : 'Next'}
-                                                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
-                                            </button>
-                                        </nav>
-                                    )}
+                                        );
+                                    })}
                                 </div>
                             )}
-                        </section>
+                        </div>
 
-                        {periods.length > 0 && (
-                            <CycleAnalysisCard periods={periods} signs={signs} pregnancies={pregnancies} expectedNext={projections[0]?.periodStart} expectsLongGaps={expectsLongGaps(answers)} />
+                        {periods.length === 0 ? (
+                            <div className="rounded-3xl bg-secondary p-6 sm:p-8 text-center flex flex-col items-center gap-2">
+                                <h3 className="font-semibold text-foreground text-base">
+                                    {es ? 'Empieza registrando tu última regla' : t.noPeriodsYet}
+                                </h3>
+                                <p className="text-muted-foreground text-sm leading-relaxed max-w-sm">
+                                    {es
+                                        ? 'Marca los días de sangrado en el calendario. Con 2 o más reglas calcularemos tu regularidad, duración media y fases.'
+                                        : t.calendarHint}
+                                </p>
+                                <button type="button" onClick={() => setMobileTab('log')} className="lg:hidden mt-2 min-h-11 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground">
+                                    {es ? 'Marcar en el calendario' : 'Mark on the calendar'}
+                                </button>
+                            </div>
+                        ) : (
+                            <>
+                                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                                    {statTiles.map((s) => (
+                                        <div key={s.label} className={`rounded-2xl px-4 py-3 ${toneCls[s.tone]}`}>
+                                            <dt className="text-sm text-muted-foreground">{s.label}</dt>
+                                            <dd className="mt-0.5 text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
+                                                {s.value ?? '–'}
+                                                {s.value != null && <span className="ml-0.5 text-sm font-normal tracking-normal text-muted-foreground">{t.daysUnit}</span>}
+                                            </dd>
+                                        </div>
+                                    ))}
+                                </dl>
+
+                                <ul className="flex flex-col">
+                                    {visibleRows.map((period) => {
+                                        const start = period.start_date.slice(0, 10);
+                                        const startDate = parseLocalDate(start);
+                                        const span = cycleSpans.get(start);
+                                        const isLatest = start === latestStart;
+                                        const len = span?.days ?? (isLatest ? currentDay ?? 0 : 0);
+                                        const bleed = periodLength(period);
+                                        const open = openId === period.id;
+                                        const label = startDate.getFullYear() === today.getFullYear()
+                                            ? fmt(startDate)
+                                            : `${fmt(startDate)} ${String(startDate.getFullYear()).slice(2)}`;
+                                        const days = open ? periodBleedingDays(signs, period) : [];
+                                        return (
+                                            <li key={period.id}>
+                                                <button
+                                                    type="button"
+                                                    aria-expanded={open}
+                                                    onClick={() => { setOpenId(open ? null : period.id); setConfirmId(null); }}
+                                                    className="grid w-full grid-cols-[4.75rem_1fr_3.75rem] sm:grid-cols-[6rem_1fr_4.5rem] items-center gap-3 rounded-2xl px-2 py-3 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                >
+                                                    <span className="min-w-0">
+                                                        <span className="block text-[15px] font-semibold text-foreground">{label}</span>
+                                                        <span className="block text-sm text-muted-foreground">{bleed} d {es ? 'regla' : 'period'}</span>
+                                                    </span>
+                                                    <span className="relative h-5" aria-hidden>
+                                                        <span
+                                                            className="absolute -inset-y-2 border-l border-dashed border-foreground/30"
+                                                            style={{ left: `${(NORMAL_CYCLE_MAX / scale) * 100}%` }}
+                                                        />
+                                                        {len > 0 && (
+                                                            <span
+                                                                className="absolute inset-y-0 left-0 flex origin-left overflow-hidden rounded-full animate-seg-fill"
+                                                                style={{ width: `${Math.min(100, (len / scale) * 100)}%` }}
+                                                            >
+                                                                <span className="h-full shrink-0 bg-rosa" style={{ width: `${Math.min(100, (bleed / len) * 100)}%` }} />
+                                                                <span className={`h-full flex-1 ${span ? 'bg-rosa-soft' : ''}`} style={span ? undefined : stripes} />
+                                                            </span>
+                                                        )}
+                                                    </span>
+                                                    <span className={`text-right text-[15px] font-semibold tabular-nums ${span ? (outOfRange(span.days) ? 'text-durazno-ink' : 'text-foreground') : 'text-vino'}`}>
+                                                        {span ? `${span.days} d` : isLatest && currentDay ? `${es ? 'día' : 'day'} ${currentDay}` : '–'}
+                                                    </span>
+                                                </button>
+
+                                                {open && (
+                                                    <div className="mx-2 mb-3 rounded-2xl bg-secondary p-4 flex flex-wrap items-start justify-between gap-3 animate-fade-in">
+                                                        <div className="flex min-w-0 basis-56 grow flex-col gap-1.5">
+                                                            <p className="font-semibold text-foreground">
+                                                                {period.end_date ? `${fmtFull(period.start_date)} – ${fmtFull(period.end_date)}` : fmtFull(period.start_date)}
+                                                            </p>
+                                                            <p className="text-sm text-muted-foreground">
+                                                                {bleed} {t.daysUnit} {es ? 'de sangrado' : 'bleeding'}
+                                                                {span && <> · {t.cycleOfDays} <strong className="font-semibold text-foreground">{span.days} {t.daysUnit}</strong></>}
+                                                                {!span && isLatest && currentDay && <> · <strong className="font-semibold text-vino">{t.currentCycleDay} {currentDay}</strong></>}
+                                                            </p>
+                                                            {days.length > 0 && (
+                                                                <ul className="mt-1 flex flex-wrap gap-1.5">
+                                                                    {days.map((d) => (
+                                                                        <li key={d.date} className={`rounded-full px-2.5 py-1 text-xs font-medium ${d.flow === 'very_heavy' || d.flow === 'heavy' ? 'bg-rosa-soft text-vino' : 'bg-card text-muted-foreground'}`}>
+                                                                            {Number(d.date.slice(8))}
+                                                                            {d.flow ? ` · ${flowText[d.flow]}` : ''}
+                                                                            {d.clots ? (es ? ' · coágulos' : ' · clots') : ''}
+                                                                            {d.pain != null ? (es ? ` · dolor ${d.pain}/10` : ` · pain ${d.pain}/10`) : ''}
+                                                                        </li>
+                                                                    ))}
+                                                                </ul>
+                                                            )}
+                                                        </div>
+                                                        {confirmId === period.id ? (
+                                                            <div role="group" aria-label={t.deletePeriod} className="flex shrink-0 flex-col items-end gap-1.5">
+                                                                <span className="text-sm font-medium text-foreground">{es ? '¿Eliminar este periodo?' : 'Delete this period?'}</span>
+                                                                <div className="flex gap-1.5">
+                                                                    <button type="button" onClick={() => setConfirmId(null)} autoFocus
+                                                                        className="min-h-10 rounded-full bg-card px-4 text-sm font-semibold text-foreground hover:bg-border-separator">
+                                                                        {es ? 'Cancelar' : 'Cancel'}
+                                                                    </button>
+                                                                    <button type="button" onClick={() => deletePeriod(period.id)}
+                                                                        className="min-h-10 rounded-full bg-destructive px-4 text-sm font-semibold text-white hover:bg-destructive/90">
+                                                                        {es ? 'Eliminar' : 'Delete'}
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        ) : (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setConfirmId(period.id)}
+                                                                className="min-h-10 shrink-0 inline-flex items-center gap-1.5 rounded-full bg-card px-4 text-sm font-semibold text-muted-foreground hover:text-destructive transition-colors"
+                                                            >
+                                                                <Icon name="delete" size={16} />
+                                                                {t.deletePeriod}
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+
+                                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-separator pt-4">
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground" aria-hidden>
+                                        <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-rosa" />{es ? 'Regla' : 'Period'}</span>
+                                        <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-rosa-soft" />{es ? 'Ciclo' : 'Cycle'}</span>
+                                        <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-foreground/30" />{NORMAL_CYCLE_MAX} {t.daysUnit}</span>
+                                    </div>
+                                    {filtered.length > ROWS_COLLAPSED && (
+                                        <button
+                                            type="button"
+                                            onClick={toggleShowAll}
+                                            className="min-h-11 rounded-full bg-secondary px-5 text-[15px] font-semibold text-foreground hover:bg-border-separator transition-colors"
+                                        >
+                                            {showAll
+                                                ? (es ? 'Ver menos' : 'Show less')
+                                                : (es ? `Ver los ${filtered.length} periodos` : `See all ${filtered.length} periods`)}
+                                        </button>
+                                    )}
+                                </div>
+                            </>
                         )}
-                        {showForecast && <PeriodForecastCard lang={locale} pmos={false} />}
-                        {periods.length >= 2 && <PremenstrualPatternCard periodStarts={periodStarts} lang={locale} />}
-                    </div>
+                    </section>
                 </div>
+
+                {periods.length > 0 && (
+                    <div className={mobileTab === 'history' ? 'block' : 'hidden lg:block'}>
+                        <CycleAnalysisCard
+                            periods={periods}
+                            signs={signs}
+                            pregnancies={pregnancies}
+                            expectsLongGaps={expectsLongGaps(answers)}
+                            aside={periods.length >= 2 ? <PremenstrualPatternCard periodStarts={periodStarts} lang={locale} /> : undefined}
+                        />
+                    </div>
+                )}
             </div>
-        {pendingDelete && typeof document !== 'undefined' && createPortal(
-            <div role="status" className="fixed bottom-24 md:bottom-6 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-4 rounded-full border border-border bg-card py-1 pl-5 pr-1 text-sm shadow-lg">
-                <span className="text-foreground">{locale === 'es' ? 'Período eliminado' : 'Period deleted'}</span>
-                <button type="button" onClick={undoDelete} className="min-h-10 rounded-full px-4 font-semibold text-primary hover:bg-primary/10">
-                    {locale === 'es' ? 'Deshacer' : 'Undo'}
-                </button>
-            </div>,
-            document.body,
-        )}
+            {pendingDelete && typeof document !== 'undefined' && createPortal(
+                <div role="status" className="fixed bottom-24 md:bottom-6 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-4 rounded-full border border-border bg-card py-1 pl-5 pr-1 text-sm shadow-lg">
+                    <span className="text-foreground">{es ? 'Periodo eliminado' : 'Period deleted'}</span>
+                    <button type="button" onClick={undoDelete} className="min-h-10 rounded-full px-4 font-semibold text-vino hover:bg-rosa-soft">
+                        {es ? 'Deshacer' : 'Undo'}
+                    </button>
+                </div>,
+                document.body,
+            )}
         </div>
     );
 };

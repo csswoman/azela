@@ -1,7 +1,5 @@
 import type { CycleSign } from './fertilitySigns';
-const DAY_MS = 86_400_000;
-const parse = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+import { addDays, daysBetween, parseLocalDate, toISODate } from './cycleEngine';
 export interface InductionRow {
   date: string;
   cycleDay: number;
@@ -24,12 +22,11 @@ export function inductionCycleRows(
   signs: CycleSign[],
   takenDates: string[],
 ): InductionRow[] {
-  const start = parse(cycleStart);
-  const end = parse(today);
-  const last = Math.round((end.getTime() - start.getTime()) / DAY_MS);
+  const start = parseLocalDate(cycleStart);
+  const last = daysBetween(start, parseLocalDate(today));
   const rows: InductionRow[] = [];
   for (let i = 0; i <= Math.min(last, 60); i++) {
-    const date = iso(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+    const date = toISODate(addDays(start, i));
     const sign = signs.find((s) => s.date === date);
     const row: InductionRow = {
       date, cycleDay: i + 1,

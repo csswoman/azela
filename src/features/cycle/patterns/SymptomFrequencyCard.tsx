@@ -1,0 +1,76 @@
+import React from 'react';
+import { Icon } from '@/components/ui/Icon';
+import type { SymptomStat } from '@/lib/cycle/patterns';
+import { PHASE_STYLE } from './phaseStyle';
+import { symptomName } from './format';
+import type { Lang, PatternsText } from './patternsText';
+
+interface SymptomFrequencyCardProps {
+  tx: PatternsText;
+  lang: Lang;
+  symptoms: SymptomStat[];
+}
+
+/** Index = level: 0 no intensity (older entries), 1 mild, 2 moderate, 3 strong. */
+const SEVERITY_CLASS = ['bg-border-empty', 'bg-rosa-light', 'bg-rosa', 'bg-vino'] as const;
+const LEVELS = [1, 2, 3, 0] as const;
+const MAX_ROWS = 5;
+
+/** Most frequent symptoms: days split by severity, plus the phase where each shows up most. */
+export const SymptomFrequencyCard: React.FC<SymptomFrequencyCardProps> = ({ tx, lang, symptoms }) => {
+  const rows = symptoms.slice(0, MAX_ROWS);
+  const top = rows[0]?.days ?? 1;
+  const hasUnrated = rows.some((r) => r.bySeverity[0] > 0);
+  const legend = LEVELS.filter((l) => l !== 0 || hasUnrated);
+  return (
+    <section className="bg-card rounded-[28px] p-5 sm:p-7 flex flex-col gap-5" aria-labelledby="patterns-symptoms-title">
+      <div>
+        <h2 id="patterns-symptoms-title" className="text-foreground text-xl font-semibold tracking-tight">{tx.symptomTitle}</h2>
+        <p className="text-muted-foreground text-sm">{tx.symptomSub}</p>
+      </div>
+      {rows.length > 0 ? (
+        <>
+          <ul className="flex flex-col gap-4">
+            {rows.map((s) => {
+              const parts = LEVELS.map((sev) => ({ sev, n: s.bySeverity[sev] }));
+              const summary = parts.filter((p) => p.n > 0).map((p) => `${tx.severity[p.sev]}: ${tx.days(p.n)}`).join(', ');
+              const name = symptomName(s.key, lang);
+              return (
+                <li key={s.key} className="grid grid-cols-[minmax(0,7.5rem)_1fr] sm:grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-x-4 gap-y-2">
+                  <p className="text-base font-semibold text-foreground truncate" title={name}>{name}</p>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <div className="h-2.5 rounded-full bg-segmented flex overflow-hidden" role="img" aria-label={summary}>
+                      {parts.map((p) => p.n > 0 && (
+                        <span key={p.sev} className={`${SEVERITY_CLASS[p.sev]} h-full`} style={{ width: `${(p.n / top) * 100}%` }} />
+                      ))}
+                    </div>
+                    <span className="text-sm text-muted-foreground tabular-nums">{tx.days(s.days)}</span>
+                  </div>
+                  {s.topPhase ? (
+                    <span
+                      data-phase={s.topPhase}
+                      className="col-start-2 sm:col-start-auto justify-self-start sm:justify-self-end inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-phase-soft text-sm font-semibold whitespace-nowrap"
+                      style={{ color: 'var(--phase)' }}
+                    >
+                      <Icon name={PHASE_STYLE[s.topPhase].icon} size={15} />
+                      {tx.mostIn(tx.phasesLower[s.topPhase])}
+                    </span>
+                  ) : <span className="hidden sm:block" />}
+                </li>
+              );
+            })}
+          </ul>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-4 border-t border-border-separator text-sm text-muted-foreground" aria-hidden="true">
+            {legend.map((level) => (
+              <li key={level} className="inline-flex items-center gap-2">
+                <span className={`w-4 h-2.5 rounded-full ${SEVERITY_CLASS[level]}`} />{tx.severity[level]}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="text-muted-foreground text-sm">{tx.noSymptoms}</p>
+      )}
+    </section>
+  );
+};

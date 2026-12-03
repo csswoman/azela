@@ -1,9 +1,9 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { useMemo } from 'react';
+import { useCycleHistory } from '@/hooks/useCycleHistory';
 import { computeCycleInfo } from '@/hooks/useCycleInfo';
 import {
-  estimateCycle, projectCycles, parseLocalDate, daysBetween, addDays, toISODate,
+  estimateCycle, projectCycles, resolveLastPeriodStart, parseLocalDate, daysBetween, addDays, toISODate,
   type CycleEstimate, type CycleProjection,
 } from '@/lib/cycle/cycleEngine';
 import { cycleHealthFlags, type CycleFlag } from '@/lib/cycle/cycleAnalysis';
@@ -11,7 +11,7 @@ import { predictionsPaused, type Pregnancy } from '@/lib/cycle/pregnancy';
 import { usePregnancies } from '@/hooks/usePregnancies';
 import { expectsLongGaps, type OnboardingAnswers } from '@/features/setup/onboarding';
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
-import type { CycleConfig, CycleInfo, Period } from '@/types';
+import type { CycleConfig, CycleInfo } from '@/types';
 
 export interface CycleOverview {
   info: CycleInfo | null;
@@ -41,30 +41,14 @@ export interface CycleOverview {
 
 /** Single source for the dashboard: cycle phase, countdowns and the user's questionnaire answers. */
 export function useCycleOverview(): CycleOverview {
-  const [config, setConfig] = useState<CycleConfig | null>(null);
-  const [periods, setPeriods] = useState<Period[]>([]);
+  const { config, periods, loading } = useCycleHistory();
   const answers = useOnboardingAnswers();
   const { pregnancies, active: pregnancy, loading: pregLoading, end: endPregnancy } = usePregnancies();
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      const user = session?.user;
-      if (!user) { setLoading(false); return; }
-      const [configRes, periodsRes] = await Promise.all([
-        supabase.from('cycle_config').select('*').eq('user_id', user.id).maybeSingle(),
-        supabase.from('periods').select('*').eq('user_id', user.id).order('start_date', { ascending: false }).limit(12),
-      ]);
-      setConfig(configRes.data as CycleConfig | null);
-      setPeriods((periodsRes.data as Period[]) ?? []);
-      setLoading(false);
-    })();
-  }, []);
 
   return useMemo(() => {
-    const hasHistory = periods.length > 0 || !!config?.last_period_start;
-    if (!hasHistory) {
+    const lastStart = resolveLastPeriodStart(periods.map((period) => period.start_date), config?.last_period_start);
+    const hasHistory = lastStart !== null;
+    if (!lastStart) {
       return { info: null, estimate: null, next: null, daysToPeriod: null, daysLate: 0, flags: [], daysToOvulation: null, hasHistory, pregnancy, paused: !!pregnancy, lastPeriodStart: null, endPregnancy, answers, loading: loading || pregLoading };
     }
     const cfg: CycleConfig = config ?? {
@@ -73,9 +57,6 @@ export function useCycleOverview(): CycleOverview {
     };
     const info = computeCycleInfo(cfg, periods, new Date(), pregnancies);
     const estimate = estimateCycle(periods, cfg.cycle_length, pregnancies);
-    const lastStart = periods.length
-      ? periods.map((p) => p.start_date.slice(0, 10)).sort().pop() as string
-      : (cfg.last_period_start as string);
     const next = projectCycles(lastStart, estimate, 1)[0] ?? null;
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());

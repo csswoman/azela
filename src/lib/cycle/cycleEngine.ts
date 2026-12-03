@@ -99,12 +99,17 @@ export function groupDaysIntoPeriods(days: string[]): PeriodRun[] {
 
 /** Days between consecutive period starts, ignoring implausible gaps (missing months, typos). */
 export function cycleLengthsFromStarts(starts: string[], pregnancies: Pregnancy[] = []): number[] {
-  const lengths: number[] = [];
+  return cyclesFromStarts(starts, pregnancies).map((c) => c.length);
+}
+
+/** Same cycles as cycleLengthsFromStarts, keeping the start date of each one. */
+export function cyclesFromStarts(starts: string[], pregnancies: Pregnancy[] = []): { start: string; length: number }[] {
+  const cycles: { start: string; length: number }[] = [];
   for (const [a, b] of cyclePairs(starts, pregnancies)) {
     const len = daysBetween(parseLocalDate(a), parseLocalDate(b));
-    if (len >= MIN_PLAUSIBLE && len <= MAX_PLAUSIBLE) lengths.push(len);
+    if (len >= MIN_PLAUSIBLE && len <= MAX_PLAUSIBLE) cycles.push({ start: a.slice(0, 10), length: len });
   }
-  return lengths;
+  return cycles;
 }
 
 export interface PeriodInput {
@@ -189,4 +194,9 @@ export function projectCycles(lastPeriodStart: string, estimate: CycleEstimate, 
     });
   }
   return out;
+}
+
+/** History is authoritative. The configured date supports legacy profiles without rows. */
+export function resolveLastPeriodStart(starts: readonly string[], configured?: string | null): string | null {
+  return starts.map((start) => start.slice(0, 10)).sort().at(-1) ?? configured?.slice(0, 10) ?? null;
 }

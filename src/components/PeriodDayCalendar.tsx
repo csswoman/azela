@@ -1,6 +1,7 @@
 'use client';
 import React, { useMemo, useState } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { Icon } from '@/components/ui/Icon';
 import { addDays, daysBetween, parseLocalDate, toISODate } from '@/lib/cycle/cycleEngine';
 
 interface PeriodDayCalendarProps {
@@ -28,6 +29,8 @@ interface PeriodDayCalendarProps {
   sexDays?: string[];
   /** Ovulation confirmed by a basal temperature shift (stronger than the calendar estimate). */
   confirmedOvulationDays?: string[];
+  /** Width constraint for the calendar (defaults to a compact 360px). */
+  className?: string;
 }
 
 export type CalendarMode = 'period' | 'spotting' | 'sex';
@@ -41,6 +44,7 @@ const MAX_RANGE_DAYS = 10;
 export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
   selected, onChange, saved = [], fertileDays = [], ovulationDays = [], initialMonth,
   mode = 'period', onMarkerToggle, onSavedDayClick, flowByDay = {}, spottingDays = [], sexDays = [], confirmedOvulationDays = [],
+  className = 'max-w-[360px]',
 }) => {
   const { language, t } = useLanguage();
   const locale = language === 'es' ? 'es' : 'en';
@@ -67,13 +71,15 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
   const rawMonthLabel = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(month);
   // Capitalize only the first letter ("Noviembre de 2026", not "Noviembre De 2026").
   const monthLabel = rawMonthLabel.charAt(0).toUpperCase() + rawMonthLabel.slice(1);
+  // Spanish calendars start the week on Monday; English ones on Sunday.
+  const weekStart = es ? 1 : 0;
   const weekdays = useMemo(() => {
     // 2023-01-01 is a Sunday
     const fmt = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
-    return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(2023, 0, 1 + i)));
-  }, [locale]);
+    return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(2023, 0, 1 + weekStart + i)));
+  }, [locale, weekStart]);
 
-  const leading = month.getDay();
+  const leading = (month.getDay() - weekStart + 7) % 7;
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const cells: (string | null)[] = [
     ...Array.from({ length: leading }, () => null),
@@ -115,26 +121,26 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
     setAnchor(iso);
   };
 
-  const navBtn = 'size-9 inline-flex items-center justify-center rounded-full border border-border/70 bg-card text-foreground hover:bg-secondary transition-colors disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  const navBtn = 'size-10 inline-flex items-center justify-center rounded-full bg-secondary text-foreground hover:bg-border-separator transition-colors disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
   return (
-    <div className="w-full max-w-[360px]">
-      <div className="flex items-center justify-between gap-2 mb-2">
+    <div className={`w-full ${className}`}>
+      <div className="flex items-center justify-between gap-2 mb-3">
         <button
           type="button"
           onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
           className={navBtn}
           aria-label={t.previousMonth}
         >
-          <span className="material-symbols-outlined text-[20px]">chevron_left</span>
+          <Icon name="chevron_left" size={18} />
         </button>
         <div className="flex flex-col items-center leading-tight">
-          <p className="text-sm font-bold text-foreground" aria-live="polite">{monthLabel}</p>
+          <p className="text-base font-semibold tracking-tight text-foreground" aria-live="polite">{monthLabel}</p>
           {!isCurrentMonth && (
             <button
               type="button"
               onClick={() => setMonth(new Date(today.getFullYear(), today.getMonth(), 1))}
-              className="text-[11px] font-semibold text-primary hover:underline"
+              className="text-xs font-semibold text-vino hover:underline"
             >
               {es ? 'Volver a hoy' : 'Back to today'}
             </button>
@@ -147,16 +153,16 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
           className={navBtn}
           aria-label={t.nextMonth}
         >
-          <span className="material-symbols-outlined text-[20px]">chevron_right</span>
+          <Icon name="chevron_right" size={18} />
         </button>
       </div>
 
-      <div className="grid grid-cols-7 text-foreground">
+      <div className="grid grid-cols-7 gap-y-1 text-foreground">
         {weekdays.map((d, i) => (
-          <div key={i} className="text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 pb-1.5">{d}</div>
+          <div key={i} className="text-center text-xs font-medium text-text-tertiary pb-2">{d}</div>
         ))}
         {cells.map((iso, i) => {
-          if (!iso) return <div key={`b${i}`} className="h-10" />;
+          if (!iso) return <div key={`b${i}`} className="h-12" />;
           const col = i % 7;
           const future = parseLocalDate(iso) > today;
           const isToday = iso === todayIso;
@@ -174,25 +180,28 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
           const fertileish = !bleeding && (isFertile || isOvulation);
           const prev = col > 0 ? cells[i - 1] : null;
           const next = col < 6 ? cells[i + 1] : null;
-          const joinPrev = bleeding ? isBleeding(prev) : fertileish && isFertileish(prev);
-          const joinNext = bleeding ? isBleeding(next) : fertileish && isFertileish(next);
-          const bandCls = bleeding ? (isSelected ? 'bg-primary/20' : 'bg-primary/15') : 'bg-sun/10';
+          // Selected days join only each other so new days read as one solid run.
+          const joinPrev = isSelected ? selectedSet.has(prev ?? '') : isSaved ? savedSet.has(prev ?? '') : fertileish && isFertileish(prev);
+          const joinNext = isSelected ? selectedSet.has(next ?? '') : isSaved ? savedSet.has(next ?? '') : fertileish && isFertileish(next);
+
+          // The band is the day's background; its ends round off where the run stops.
+          let band = '';
+          if (isSelected) band = 'bg-rosa';
+          else if (isSaved) band = 'bg-rosa-soft';
+          else if (fertileish) band = 'bg-verde-soft';
+          const bandShape = band ? `${joinPrev ? '' : 'rounded-l-full'} ${joinNext ? '' : 'rounded-r-full'}` : '';
 
           let cls = 'text-foreground hover:bg-secondary';
-          if (isSaved) cls = `bg-primary/30 text-foreground font-semibold ${mode === 'period' ? 'hover:bg-primary/40' : ''}`;
-          else if (isSelected) cls = 'bg-primary text-primary-foreground font-bold shadow-md shadow-primary/30';
-          else if (isConfirmed) cls = 'bg-sun/35 text-sun-ink font-bold ring-2 ring-sun';
-          else if (isOvulation) cls = 'bg-sun/35 text-sun-ink font-bold';
-          else if (isFertile) cls = 'bg-sun/15 text-sun-ink';
+          if (isSelected) cls = 'text-white font-semibold';
+          else if (isSaved) cls = `text-vino font-semibold ${mode === 'period' ? 'hover:bg-rosa/15' : ''}`;
+          else if (isConfirmed) cls = 'text-verde-ink font-bold ring-2 ring-verde';
+          else if (isOvulation) cls = 'text-verde-ink font-bold';
+          else if (isFertile) cls = 'text-verde-ink font-medium';
           if (future) cls += ' cursor-not-allowed';
-          const todayCls = isToday && !bleeding ? 'ring-[1.5px] ring-primary/70 font-bold text-primary' : '';
+          const todayCls = isToday && !isSelected ? 'ring-2 ring-vino font-bold text-vino' : '';
 
           return (
-            <div key={iso} className="relative h-10 flex items-center justify-center">
-              {joinPrev && <span aria-hidden className={`absolute inset-y-1 left-0 right-1/2 ${bandCls}`} />}
-              {joinNext && <span aria-hidden className={`absolute inset-y-1 left-1/2 right-0 ${bandCls}`} />}
-              {/* Opaque underlay so the band doesn't tint half of the translucent circle. */}
-              {(joinPrev || joinNext) && <span aria-hidden className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 size-9 rounded-full bg-card" />}
+            <div key={iso} className={`relative h-12 flex items-center justify-center ${band} ${bandShape}`}>
               <button
                 type="button"
                 disabled={future}
@@ -206,27 +215,27 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
                   hasSex ? (es ? 'relación sexual' : 'sexual activity') : '',
                   isConfirmed ? (es ? 'ovulación confirmada' : 'confirmed ovulation') : isOvulation ? (es ? 'ovulación estimada' : 'estimated ovulation') : isFertile ? (es ? 'ventana fértil' : 'fertile window') : '',
                 ].filter(Boolean).join(', ')}
-                className={`relative z-10 size-9 flex items-center justify-center rounded-full text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${cls} ${todayCls} ${future && !fertileish ? 'text-muted-foreground/45' : ''} ${anchor === iso ? 'ring-2 ring-primary ring-offset-2 ring-offset-card' : ''}`}
+                className={`relative z-10 size-11 flex items-center justify-center rounded-full text-[15px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${cls} ${todayCls} ${future && !fertileish && !isToday ? 'text-text-tertiary/70' : ''} ${anchor === iso ? 'ring-2 ring-vino ring-offset-2 ring-offset-card' : ''}`}
               >
                 {Number(iso.slice(8))}
-                {flow && <span className={`absolute bottom-0.5 left-1/2 -translate-x-1/2 rounded-full bg-bud ${flow === 'very_heavy' ? 'w-4 h-1' : flow === 'heavy' ? 'w-3 h-1' : flow === 'medium' ? 'size-1' : 'size-1 opacity-60'}`} />}
-                {hasSpotting && <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 size-1.5 rounded-full bg-petal" />}
-                {hasSex && <span aria-hidden className="material-symbols-outlined absolute top-[2px] left-1/2 -translate-x-1/2 leading-none text-blossom" style={{ fontSize: 9, fontVariationSettings: "'FILL' 1" }}>favorite</span>}
+                {flow && <span className={`absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full ${isSelected ? 'bg-white' : 'bg-vino'} ${flow === 'very_heavy' ? 'w-4 h-1' : flow === 'heavy' ? 'w-3 h-1' : flow === 'medium' ? 'size-1' : 'size-1 opacity-60'}`} />}
+                {hasSpotting && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 size-1.5 rounded-full bg-rosa" />}
+                {hasSex && <Icon name="favorite" weight="fill" size={9} className="absolute top-1 left-1/2 -translate-x-1/2 text-vino" />}
               </button>
             </div>
           );
         })}
       </div>
 
-      <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 mt-3 pt-3 border-t border-border/50 text-[11px] text-muted-foreground">
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-primary" />{t.legendNewDays}</span>
-        {saved.length > 0 && <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-primary/30" />{t.legendSavedDays}</span>}
-        {fertileDays.length > 0 && <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-sun/35" />{t.legendFertile}</span>}
-        {confirmedOvulationDays.length > 0 && <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full ring-2 ring-sun" />{es ? 'Ovulación confirmada' : 'Confirmed ovulation'}</span>}
-        {Object.keys(flowByDay).length > 0 && <span className="flex items-center gap-1.5"><span className="h-1 w-3 rounded-full bg-bud" />{es ? 'Intensidad' : 'Intensity'}</span>}
-        {spottingDays.length > 0 && <span className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-petal" />{es ? 'Manchado' : 'Spotting'}</span>}
-        {sexDays.length > 0 && <span className="flex items-center gap-1.5"><span aria-hidden className="material-symbols-outlined leading-none text-blossom" style={{ fontSize: 11, fontVariationSettings: "'FILL' 1" }}>favorite</span>{es ? 'Relación' : 'Sex'}</span>}
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full ring-[1.5px] ring-primary/70" />{es ? 'Hoy' : 'Today'}</span>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4 text-xs text-muted-foreground">
+        {saved.length > 0 && <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-rosa-soft" />{es ? 'Regla guardada' : 'Saved period'}</span>}
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-rosa" />{es ? 'Nueva' : 'New'}</span>
+        {fertileDays.length > 0 && <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-verde-soft" />{t.legendFertile}</span>}
+        {confirmedOvulationDays.length > 0 && <span className="flex items-center gap-1.5"><span className="size-3 rounded-full ring-2 ring-verde" />{es ? 'Ovulación confirmada' : 'Confirmed ovulation'}</span>}
+        {Object.keys(flowByDay).length > 0 && <span className="flex items-center gap-1.5"><span className="h-1 w-3 rounded-full bg-vino" />{es ? 'Intensidad' : 'Intensity'}</span>}
+        {spottingDays.length > 0 && <span className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-rosa" />{es ? 'Manchado' : 'Spotting'}</span>}
+        {sexDays.length > 0 && <span className="flex items-center gap-1.5"><Icon name="favorite" weight="fill" size={11} className="text-vino" />{es ? 'Intimidad' : 'Sex'}</span>}
+        <span className="flex items-center gap-1.5"><span className="size-3 rounded-full ring-2 ring-vino" />{es ? 'Hoy' : 'Today'}</span>
       </div>
     </div>
   );
