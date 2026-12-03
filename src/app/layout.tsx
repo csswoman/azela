@@ -50,6 +50,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // first paint; the Astryx <Theme> keeps them in sync on the client.
     <html lang="es" data-astryx-theme="neutral" data-theme="dark" className={instrumentSans.variable} suppressHydrationWarning>
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('theme')==='light'?'light':'dark';var d=document.documentElement;d.dataset.theme=t;d.classList.toggle('dark',t==='dark');}catch(e){}})();`,
+          }}
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

@@ -32,6 +32,7 @@ const securityHeaders = [
 ];
 
 export default withSerwist({
+  serverExternalPackages: ['jspdf', 'fflate'],
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: '*.supabase.co' },
