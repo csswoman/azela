@@ -33,6 +33,12 @@ const securityHeaders = [
 
 export default withSerwist({
   serverExternalPackages: ['jspdf', 'fflate'],
+  turbopack: {
+    resolveAlias: {
+      // Prevent Turbopack from bundling fflate/lib/node.cjs (which uses dynamic Worker eval).
+      fflate: 'fflate/browser',
+    },
+  },
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: '*.supabase.co' },
