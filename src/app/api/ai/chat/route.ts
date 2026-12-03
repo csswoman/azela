@@ -8,8 +8,6 @@ import { formatUserContext, loadUserContext, validCycleDay, validDate, validPhas
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
-  const auth = await requireAiUser();
-  if (auth.response) return auth.response;
   if (!process.env.GEMINI_API_KEY) return missingKey('GEMINI_API_KEY');
 
   const body = await request.json().catch(() => null);
@@ -36,6 +34,9 @@ export async function POST(request: Request) {
   if (!selection.ok) {
     return NextResponse.json({ error: 'invalid contextCategories' }, { status: 400 });
   }
+
+  const auth = await requireAiUser();
+  if (auth.response) return auth.response;
   try {
     // Personal context is optional: if loading it fails the chat still answers.
     let userContext = '';

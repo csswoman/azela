@@ -13,8 +13,6 @@ export const maxDuration = 60;
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 export async function POST(request: Request) {
-  const auth = await requireAiUser();
-  if (auth.response) return auth.response;
   if (!process.env.GEMINI_API_KEY) return missingKey('GEMINI_API_KEY');
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return missingKey('SUPABASE_SERVICE_ROLE_KEY');
 
@@ -24,6 +22,12 @@ export async function POST(request: Request) {
     .map((i: unknown) => clean(i, 50))
     .filter(Boolean)
     .slice(0, 20);
+  if (ingredients.length === 0) {
+    return NextResponse.json({ error: 'ingredients are required' }, { status: 400 });
+  }
+
+  const auth = await requireAiUser();
+  if (auth.response) return auth.response;
   const dietary: string[] = (Array.isArray(body?.dietary) ? body.dietary : [])
     .map((i: unknown) => clean(i, 40))
     .filter(Boolean)
@@ -41,9 +45,6 @@ export async function POST(request: Request) {
 
   const focus = FOOD_FOCUS[toPhaseKey(phase)];
   const phaseFocus = phase ? `${focus.nutrients.map((n) => n.en).join(', ')}. ${focus.why.en}` : undefined;
-  if (ingredients.length === 0) {
-    return NextResponse.json({ error: 'ingredients are required' }, { status: 400 });
-  }
 
   try {
     const db = createAdminClient();
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
     if (recipes.length === 0) {
       return NextResponse.json({ error: 'The AI did not return valid recipes. Try again.' }, { status: 502 });
     }
-    const result = await saveCatalogRecipes(db, recipes, 'gemini');
+    const result = await saveCatalogRecipes(db, recipes, 'gemini', { [language]: existingTitles });
     return NextResponse.json(result);
   } catch (error: any) {
     console.error('Recipe generation error:', error);

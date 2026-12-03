@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from './route';
 
 const { guard, generate } = vi.hoisted(() => ({ guard: vi.fn(), generate: vi.fn() }));
-vi.mock('@/lib/api/requireUser', () => ({ requireAiUser: guard }));
+vi.mock('@/lib/api/requireUser', () => ({
+  requireAiUser: guard,
+  missingKey: () => Response.json({ error: 'Service not configured' }, { status: 500 }),
+  serverError: (_c: string, _e: unknown, msg: string, status = 500) => Response.json({ error: msg }, { status }),
+}));
 vi.mock('@/lib/ai/gemini.server', () => ({ generateJson: generate }));
 
 const post = (body: unknown) => POST(new Request('http://test/api/food/text-analyze', {
@@ -37,6 +41,12 @@ describe('text meal analysis', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ result: { foods: [{ name: 'Huevo' }], ingredients: ['Huevo'], calories: null } });
     expect(generate).toHaveBeenCalledWith(expect.stringContaining('Meal description (JSON string): "1 huevo"'));
+  });
+
+  it('returns 500 before consuming AI quota when GEMINI_API_KEY is missing', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    expect((await post({ description: '1 huevo' })).status).toBe(500);
+    expect(guard).not.toHaveBeenCalled();
   });
 
   it('rejects replies with no identified food', async () => {

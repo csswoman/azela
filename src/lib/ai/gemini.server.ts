@@ -14,8 +14,6 @@ const MODELS = (process.env.GEMINI_MODELS || '')
   .filter(Boolean);
 const FALLBACK_MODELS = MODELS.length > 0 ? MODELS : DEFAULT_MODELS;
 
-let currentModelIndex = 0;
-
 function getClient() {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error('GEMINI_API_KEY is not configured');
@@ -25,13 +23,9 @@ function getClient() {
 /** Runs `fn` against each model in order until one succeeds (quota / rate-limit fallback). */
 async function withFallback<T>(fn: (modelName: string) => Promise<T>): Promise<T> {
   let lastError: unknown;
-  for (let i = 0; i < FALLBACK_MODELS.length; i++) {
-    const idx = (currentModelIndex + i) % FALLBACK_MODELS.length;
-    const modelName = FALLBACK_MODELS[idx];
+  for (const modelName of FALLBACK_MODELS) {
     try {
-      const result = await fn(modelName);
-      currentModelIndex = idx;
-      return result;
+      return await fn(modelName);
     } catch (error: any) {
       console.warn(`⚠️ Gemini model ${modelName} failed:`, error?.message || error);
       lastError = error;

@@ -159,18 +159,31 @@ describe('clinical context', () => {
     expect(tables).toEqual(['cycle_config']);
     expect(selects.cycle_config).toEqual(['display_prefs']);
   });
+  it('includes imported sleep and expanded symptoms only with the symptoms category', async () => {
+    const { supabase } = spySupabase({
+      daily_logs: [{ date: '2026-11-16', sleep_hours: null, symptoms: [] }],
+      health_data: [{ date: '2026-11-16', sleep_duration_seconds: 27000 }],
+      pcos_symptoms: [{ date: '2026-11-16', symptom_scores: { headache: 2 } }],
+    });
+    const context = await loadUserContext(supabase, 'u1', { today: '2026-11-16' }, ['symptoms']);
+    expect(context.logs[0].sleepHours).toBe(7.5);
+    expect(context.pcos?.symptoms).toEqual({ headache: 2 });
+  });
   it.each(CONTEXT_CATEGORIES.map((c) => [c]))('reads only its own tables for %s', async (cat) => {
     const { tables, selects, supabase } = spySupabase();
     await loadUserContext(supabase, 'u1', { today: '2026-11-16' }, [cat as ContextCategory]);
     const allowed: Record<string, string[]> = {
-      cycle: ['periods', 'cycle_signs'], symptoms: ['daily_logs', 'pcos_symptoms'], wellbeing: ['daily_logs', 'wellbeing_checks', 'hirsutism_scores'],
-      medications: ['medications', 'medication_logs'], labs: ['lab_results'], metrics: ['pmos_metrics'], pregnancy: ['pregnancies'],
-      nutrition: ['cycle_config', 'pantry_items', 'meal_plan_entries', 'workout_plan_entries'], profile: ['cycle_config'],
+      cycle: ['cycle_config', 'periods', 'cycle_signs'], symptoms: ['daily_logs', 'pcos_symptoms', 'health_data'], wellbeing: ['daily_logs', 'wellbeing_checks', 'hirsutism_scores'],
+      medications: ['medications', 'medication_logs'], labs: ['lab_results'], metrics: ['pmos_metrics', 'health_data'], pregnancy: ['pregnancies'],
+      nutrition: ['cycle_config', 'user_food_preferences', 'pantry_items', 'meal_plan_entries', 'workout_plan_entries'], profile: ['cycle_config'],
     };
-    expect(tables.filter((t) => !allowed[cat as string].includes(t))).toEqual(cat === 'nutrition' || cat === 'profile' ? [] : ['cycle_config']); // display_prefs only
+    expect(tables.filter((t) => !allowed[cat as string].includes(t))).toEqual(cat === 'nutrition' || cat === 'profile' || cat === 'cycle' ? [] : ['cycle_config']); // display_prefs only
     if (cat === 'symptoms') expect(selects.daily_logs[0]).not.toContain('mood');
+    if (cat === 'symptoms') expect(selects.health_data).toEqual(['date,sleep_duration_seconds']);
+    if (cat === 'metrics') expect(selects.health_data).toEqual(['date,weight_kg']);
     if (cat === 'wellbeing') expect(selects.daily_logs[0]).toBe('date, mood');
-    if (cat !== 'nutrition' && cat !== 'profile') expect(selects.cycle_config).toEqual(['display_prefs']);
+    if (cat === 'cycle') expect(selects.cycle_config).toEqual(['display_prefs, last_period_start']);
+    else if (cat !== 'nutrition' && cat !== 'profile') expect(selects.cycle_config).toEqual(['display_prefs']);
   });
   it('keeps pregnancy, contraception, medication, wellbeing and sex markers out unless selected', async () => {
     const rowsByTable: Record<string, unknown> = {

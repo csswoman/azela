@@ -9,7 +9,11 @@ import {
   type LabMarker,
 } from '@/lib/pmos/metrics';
 import type { ContextCategory } from '@/lib/ai/contextSelection';
+import { scoreWellbeing, type WellbeingAnswers } from '@/lib/pmos/wellbeing';
 import { adherence, medicationStart, toLocalISO, type DoseLog, type SchedulableMedication } from '@/lib/medications/schedule';
+import { resolveSleepSeconds, weightSeries } from '@/lib/health/dailyMeasurements';
+import { scoresFromEntry } from '@/lib/pmos/symptomCatalog';
+import { entriesToNames, parseFoodPreferences } from '@/lib/nutrition/foodPreferences';
 
 // Server-only: reads the signed-in user's own rows (RLS applies) to give the chat assistant context.
 
@@ -17,6 +21,7 @@ export interface UserContextData {
   phase?: string;
   cycleDay?: number;
   dietary: string[];
+  avoidFoods?: string[];
   logs: { date: string; mood?: string | null; energy?: number | null; sleepHours?: number | null; symptoms: string[]; cravings?: string[]; motivation?: number | null }[];
   pcos: { date: string; symptoms: Record<string, number> } | null;
   medications: { name: string; dose?: string | null; times: string[] }[];
@@ -51,7 +56,7 @@ export interface MeasuresContext {
 }
 export interface Trend { from: number; to: number; fromDate: string; toDate: string }
 export interface WellbeingContext {
-  check: { date: string; phq2: number; gad2: number; apneaSigns: number } | null;
+  check: { date: string; phq2: number | null; gad2: number | null; apneaSigns: number } | null;
   ferriman: { date: string; total: number; previous: number | null } | null;
 }
 export interface TreatmentContext { name: string; startDate: string | null; adherence30: number | null }
@@ -103,6 +108,7 @@ export function formatUserContext(d: UserContextData, language: 'en' | 'es', sel
       : `Current cycle phase: ${d.phase}${d.cycleDay ? ` (day ${d.cycleDay})` : ''}.`);
   }
   if (d.dietary.length) lines.push((es ? 'Preferencias alimentarias: ' : 'Dietary preferences: ') + d.dietary.join(', ') + '.');
+  if (d.avoidFoods?.length) lines.push((es ? 'Alimentos que evita: ' : 'Foods to avoid: ') + entriesToNames(d.avoidFoods, language).join(', ') + '.');
 
   if (d.logs.length) {
     lines.push(es ? 'Registros de los últimos días:' : 'Recent daily logs:');
@@ -217,7 +223,7 @@ function clinicalLines(d: UserContextData, es: boolean): string[] {
   const w = d.wellbeing;
   if (w) {
     const bits: string[] = [];
-    if (w.check) bits.push(`PHQ-2 ${w.check.phq2}/6, GAD-2 ${w.check.gad2}/6, ${L(`señales de apnea ${w.check.apneaSigns}/3`, `apnea signs ${w.check.apneaSigns}/3`)} (${w.check.date})`);
+    if (w.check) bits.push(`PHQ-2 ${w.check.phq2 ?? '—'}/6, GAD-2 ${w.check.gad2 ?? '—'}/6, ${L(`señales de apnea ${w.check.apneaSigns}/3`, `apnea signs ${w.check.apneaSigns}/3`)} (${w.check.date})`);
     if (w.ferriman) bits.push(`Ferriman-Gallwey ${w.ferriman.total}${w.ferriman.previous != null ? L(` (antes ${w.ferriman.previous})`, ` (before ${w.ferriman.previous})`) : ''} (${w.ferriman.date})`);
     pushLine(out, L('Bienestar', 'Wellbeing'), bits);
   }
@@ -257,7 +263,7 @@ export interface ClinicalRaw {
     date: string; glucose_mg_dl: number | null; glucose_context: string | null; insulin_uiu_ml: number | null;
     weight_kg: number | null; waist_cm: number | null; systolic: number | null; diastolic: number | null;
   }[];
-  wellbeing: { date: string; phq_interest: number; phq_mood: number; gad_nervous: number; gad_worry: number; snoring: boolean; daytime_tiredness: boolean; observed_apnea: boolean } | null;
+  wellbeing: (WellbeingAnswers & { date: string }) | null;
   ferriman: { date: string; total: number }[];
   medications: (SchedulableMedication & { name: string })[];
   medLogs: DoseLog[];
@@ -332,12 +338,10 @@ export function buildClinicalContext(raw: ClinicalRaw): Pick<UserContextData, 'c
   const hasMeasures = measures.fastingGlucoseAvg30 || measures.bloodPressure || measures.weight90 || measures.waist90;
   const fg = [...raw.ferriman].sort((a, b) => b.date.localeCompare(a.date));
   const w = raw.wellbeing;
+  const ws = w ? scoreWellbeing(w) : null;
   const wellbeing: WellbeingContext | null = w || fg.length
     ? {
-        check: w ? {
-          date: w.date, phq2: w.phq_interest + w.phq_mood, gad2: w.gad_nervous + w.gad_worry,
-          apneaSigns: [w.snoring, w.daytime_tiredness, w.observed_apnea].filter(Boolean).length,
-        } : null,
+        check: w && ws ? { date: w.date, phq2: ws.phq2, gad2: ws.gad2, apneaSigns: ws.sleepSigns } : null,
         ferriman: fg.length ? { date: fg[0].date, total: fg[0].total, previous: fg[1]?.total ?? null } : null,
       }
     : null;
@@ -391,11 +395,17 @@ export async function loadUserContext(
     ...(has('symptoms') ? ['energy_level', 'sleep_hours', 'symptoms', 'cravings', 'motivation'] : []),
     ...(has('wellbeing') ? ['mood'] : []),
   ].join(', ');
-  const [cfg, logs, pcos, meds, pantry, meals, workout, periods, bleedingRows, labRows, metricRows, wellbeingRows, fgRows, onboardingRow, medRows, medLogRows, pregnancyRows, displayRow] = await Promise.all([
-    when('nutrition', () => own('cycle_config', 'dietary_prefs').maybeSingle()),
+  const cfgCols = [
+    'display_prefs',
+    ...(has('nutrition') ? ['dietary_prefs'] : []),
+    ...(has('profile') ? ['onboarding_answers'] : []),
+    ...(has('cycle') ? ['last_period_start'] : []),
+  ].join(', ');
+  const [cfgRow, logs, pcos, medRows, pantry, meals, workout, periods, bleedingRows, labRows, metricRows, wellbeingRows, fgRows, medLogRows, pregnancyRows, healthSleep, healthWeight, foodPrefs] = await Promise.all([
+    soft(own('cycle_config', cfgCols).maybeSingle()),
     logCols ? soft(own('daily_logs', `date, ${logCols}`).order('date', { ascending: false }).limit(5)) : Promise.resolve(null),
-    when('symptoms', () => own('pcos_symptoms', 'date, acne, fatigue, hirsutism, hair_loss, mood_swings, bloating').order('date', { ascending: false }).limit(1)),
-    when('medications', () => own('medications', 'name, dose, times').eq('active', true).limit(20)),
+    when('symptoms', () => own('pcos_symptoms', 'date, acne, fatigue, hirsutism, hair_loss, mood_swings, bloating, symptom_scores').order('date', { ascending: false }).limit(1)),
+    when('medications', () => own('medications', 'id, name, dose, times, days_of_week, start_date, created_at, pack_active_days, pack_break_days, pack_start_date').eq('active', true).limit(20)),
     when('nutrition', () => own('pantry_items', 'name').order('name').limit(60)),
     today ? when('nutrition', () => own('meal_plan_entries', 'slot, title, done').eq('plan_date', today)) : Promise.resolve(null),
     today ? when('nutrition', () => own('workout_plan_entries', 'title, kind, done').eq('plan_date', today).maybeSingle()) : Promise.resolve(null),
@@ -406,19 +416,21 @@ export async function loadUserContext(
     when('metrics', () => own('pmos_metrics', 'date, glucose_mg_dl, glucose_context, insulin_uiu_ml, weight_kg, waist_cm, systolic, diastolic').gte('date', since(90)).order('date', { ascending: false }).limit(300)),
     when('wellbeing', () => own('wellbeing_checks', 'date, phq_interest, phq_mood, gad_nervous, gad_worry, snoring, daytime_tiredness, observed_apnea').order('date', { ascending: false }).limit(1)),
     when('wellbeing', () => own('hirsutism_scores', 'date, total').order('date', { ascending: false }).limit(2)),
-    when('profile', () => own('cycle_config', 'onboarding_answers').maybeSingle()),
-    when('medications', () => own('medications', 'id, name, times, days_of_week, start_date, created_at, pack_active_days, pack_break_days, pack_start_date').eq('active', true).limit(20)),
     when('medications', () => own('medication_logs', 'medication_id, date, scheduled_time, taken, taken_at').gte('date', since(30)).limit(1500)),
     when('pregnancy', () => own('pregnancies', 'start_date, end_date').limit(10)),
-    soft(own('cycle_config', 'display_prefs').maybeSingle()),
+    when('symptoms', () => own('health_data', 'date,sleep_duration_seconds').gte('date', since(30)).order('date', { ascending: false }).limit(30)),
+    when('metrics', () => own('health_data', 'date,weight_kg').gte('date', since(90)).not('weight_kg', 'is', null).order('date', { ascending: false }).limit(100)),
+    when('nutrition', () => own('user_food_preferences', 'likes,avoid,sun,activity').maybeSingle()),
   ]);
 
   const pcosRow: any = (pcos as any[] | null)?.[0];
   const first = <T,>(rows: unknown): T | null => ((rows as T[] | null) ?? [])[0] ?? null;
   const wb = first<any>(wellbeingRows);
+  const cfg = cfgRow as any;
   const clinical = buildClinicalContext({
     today: clinicalToday,
-    periods: ((periods as any[] | null) ?? []).map((p) => ({ start_date: String(p.start_date), end_date: p.end_date ? String(p.end_date) : null })),
+    periods: ((periods as any[] | null)?.length ? periods as any[] : has('cycle') && cfg?.last_period_start ? [{ start_date: cfg.last_period_start }] : [])
+      .map((p) => ({ start_date: String(p.start_date), end_date: p.end_date ? String(p.end_date) : null })),
     bleedingSigns: ((bleedingRows as any[] | null) ?? []).map((s) => ({ date: String(s.date).slice(0, 10), flow: s.flow, clots: !!s.clots, pain: s.pain != null ? Number(s.pain) : null })),
     labs: ((labRows as any[] | null) ?? []).map((l) => ({
       marker: l.marker, value: Number(l.value), date: String(l.date).slice(0, 10),
@@ -429,13 +441,27 @@ export async function loadUserContext(
     ferriman: ((fgRows as any[] | null) ?? []).map((r) => ({ date: String(r.date).slice(0, 10), total: Number(r.total) })),
     medications: ((medRows as any[] | null) ?? []).map((m) => ({ ...m, times: m.times ?? [] })),
     medLogs: ((medLogRows as any[] | null) ?? []).map((l) => ({ ...l, date: String(l.date).slice(0, 10) })),
-    onboarding: ((onboardingRow as any)?.onboarding_answers ?? null) as OnboardingAnswers | null,
+    onboarding: (has('profile') ? (cfg?.onboarding_answers ?? null) : null) as OnboardingAnswers | null,
     pregnancies: ((pregnancyRows as any[] | null) ?? []).map((p) => ({ start_date: String(p.start_date).slice(0, 10), end_date: p.end_date ? String(p.end_date).slice(0, 10) : null })),
   });
-  const hideNumbers = (displayRow as any)?.display_prefs?.hideNumbers === true;
+  const hideNumbers = cfg?.display_prefs?.hideNumbers === true;
+  if (has('metrics')) {
+    const weights = weightSeries((metricRows as any[] | null) ?? [], (healthWeight as any[] | null) ?? []);
+    const weight90 = trend(weights.map((w) => ({ date: w.date, v: w.value })));
+    if (clinical.measures) clinical.measures.weight90 = weight90;
+    else if (weight90) clinical.measures = { weight90, fastingGlucoseAvg30: null, bloodPressure: null, waist90: null };
+  }
+  const sleepByDate = new Map(((healthSleep as any[] | null) ?? []).map((row) => [String(row.date).slice(0, 10), row.sleep_duration_seconds]));
   // Derived values can mix sources (HOMA-IR uses metrics, pregnancy needs periods): keep only the selected categories.
   const pregnancy = has('pregnancy') ? clinical.pregnancy : null;
   const rows = (v: unknown) => (v as any[] | null) ?? [];
+  const logByDate = new Map(rows(logs).map((row) => [String(row.date).slice(0, 10), row]));
+  if (has('symptoms')) {
+    for (const row of rows(healthSleep)) {
+      const date = String(row.date).slice(0, 10);
+      if (!logByDate.has(date) && Number(row.sleep_duration_seconds) > 0) logByDate.set(date, { date });
+    }
+  }
   return {
     cycle: has('cycle') ? clinical.cycle : null,
     labs: has('labs') ? clinical.labs : [],
@@ -448,12 +474,13 @@ export async function loadUserContext(
     phase: has('cycle') ? hints.phase : undefined,
     cycleDay: has('cycle') ? hints.cycleDay : undefined,
     today,
-    dietary: ((cfg as any)?.dietary_prefs ?? []) as string[],
-    logs: rows(logs).map((l) => ({
+    dietary: (has('nutrition') ? (cfg?.dietary_prefs ?? []) : []) as string[],
+    avoidFoods: parseFoodPreferences(foodPrefs).avoid,
+    logs: [...logByDate.values()].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5).map((l) => ({
       date: String(l.date).slice(0, 10),
       mood: has('wellbeing') ? l.mood : undefined,
       energy: has('symptoms') ? l.energy_level : undefined,
-      sleepHours: has('symptoms') && l.sleep_hours != null ? Number(l.sleep_hours) : null,
+      sleepHours: has('symptoms') ? (() => { const seconds = resolveSleepSeconds(l.sleep_hours, sleepByDate.get(String(l.date).slice(0, 10))); return seconds == null ? null : seconds / 3600; })() : null,
       symptoms: (has('symptoms') ? l.symptoms ?? [] : []) as string[],
       cravings: (has('symptoms') ? l.cravings ?? [] : []) as string[],
       motivation: has('symptoms') ? (l.motivation ?? null) as number | null : null,
@@ -461,13 +488,10 @@ export async function loadUserContext(
     pcos: pcosRow
       ? {
           date: String(pcosRow.date).slice(0, 10),
-          symptoms: {
-            acne: pcosRow.acne, fatigue: pcosRow.fatigue, hirsutism: pcosRow.hirsutism,
-            hair_loss: pcosRow.hair_loss, mood_swings: pcosRow.mood_swings, bloating: pcosRow.bloating,
-          },
+          symptoms: scoresFromEntry(pcosRow),
         }
       : null,
-    medications: rows(meds).map((m) => ({ name: m.name, dose: m.dose, times: (m.times ?? []) as string[] })),
+    medications: rows(medRows).map((m) => ({ name: m.name, dose: m.dose, times: (m.times ?? []) as string[] })),
     pantry: rows(pantry).map((p) => p.name as string),
     plannedMeals: rows(meals).map((m) => ({ slot: m.slot, title: m.title, done: !!m.done })),
     plannedWorkout: workout ? { title: (workout as any).title, kind: (workout as any).kind, done: !!(workout as any).done } : null,

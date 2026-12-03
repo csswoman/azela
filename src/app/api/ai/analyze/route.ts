@@ -11,8 +11,6 @@ const MAX_DATA_URL_LENGTH = 20_000_000;
 const ALLOWED_MEDIA = /^data:(image|video)\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i;
 
 export async function POST(request: Request) {
-  const auth = await requireAiUser();
-  if (auth.response) return auth.response;
   if (!process.env.GEMINI_API_KEY) return missingKey('GEMINI_API_KEY');
 
   const body = await request.json().catch(() => null);
@@ -31,6 +29,9 @@ export async function POST(request: Request) {
   if (!ALLOWED_MEDIA.test(media)) {
     return NextResponse.json({ error: 'media must be a base64 image or video data URL' }, { status: 400 });
   }
+
+  const auth = await requireAiUser();
+  if (auth.response) return auth.response;
 
   try {
     const text = body?.format === 'json' ? await generateJson(prompt, media) : await analyzeMedia(media, prompt);

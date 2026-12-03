@@ -20,8 +20,6 @@ const cleanList = (v: unknown, max: number, limit: number) =>
  * The full recipes the AI writes for the meals are added to the shared catalog (deduplicated) so they can be reused without the AI.
  */
 export async function POST(request: Request) {
-  const auth = await requireAiUser();
-  if (auth.response) return auth.response;
   if (!process.env.GEMINI_API_KEY) return missingKey('GEMINI_API_KEY');
 
   const body = await request.json().catch(() => null);
@@ -32,6 +30,9 @@ export async function POST(request: Request) {
   if (!includeMeals && !includeWorkouts) {
     return NextResponse.json({ error: 'Nothing to generate' }, { status: 400 });
   }
+
+  const auth = await requireAiUser();
+  if (auth.response) return auth.response;
 
   const onlySlots = (Array.isArray(body?.onlySlots) ? body.onlySlots : [])
     .filter((o: any) => Number.isInteger(o?.day) && o.day >= 0 && o.day <= 6 && MEAL_SLOTS.includes(o?.slot))

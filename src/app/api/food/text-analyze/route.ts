@@ -3,6 +3,8 @@ import { generateJson } from '@/lib/ai/gemini.server';
 import { buildMealAnalysisPrompt, parseMealAnalysis } from '@/lib/nutrition/mealAnalysis';
 
 export async function POST(request: Request) {
+  if (!process.env.GEMINI_API_KEY) return missingKey('GEMINI_API_KEY');
+
   const body = await request.json().catch(() => null);
   const description = typeof body?.description === 'string' ? body.description.trim() : '';
   if (description.length === 0 || description.length > 600) {
@@ -11,7 +13,6 @@ export async function POST(request: Request) {
 
   const auth = await requireAiUser();
   if (auth.response) return auth.response;
-  if (!process.env.GEMINI_API_KEY) return missingKey('GEMINI_API_KEY');
 
   const language = body?.language === 'en' ? 'en' : 'es';
   const hideNumbers = body?.hideNumbers === true;

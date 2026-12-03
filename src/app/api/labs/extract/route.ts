@@ -19,8 +19,6 @@ Return a JSON array. Each item: {"label": string, "value": string, "unit": strin
 Do not include reference ranges, patient data or interpretation. Return [] if the file is not a lab report.`;
 
 export async function POST(request: Request) {
-  const auth = await requireAiUser();
-  if (auth.response) return auth.response;
   if (!process.env.GEMINI_API_KEY) return missingKey('GEMINI_API_KEY');
 
   const body = await request.json().catch(() => null);
@@ -31,6 +29,9 @@ export async function POST(request: Request) {
   if (!ALLOWED_MIME.test(media)) {
     return NextResponse.json({ error: 'Only images or PDF files are accepted' }, { status: 400 });
   }
+
+  const auth = await requireAiUser();
+  if (auth.response) return auth.response;
   // The client sends its local date; the server clock may be in another time zone.
   const today = typeof body?.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today)
     ? body.today
