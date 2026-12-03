@@ -111,3 +111,31 @@ export function latestWeight(entries: PMOSMetricEntry[]): ProgressPoint | null {
   const s = measureSeries(entries, 'weight_kg');
   return s.length ? s[s.length - 1] : null;
 }
+
+export const BODY_KEYS: MeasureKey[] = MEASURES.map((m) => m.key);
+
+export type BodyValues = Partial<Record<MeasureKey, number | null>>;
+
+/** True when the reading holds at least one body measure (not only glucose or blood pressure). */
+export const hasBodyMeasure = (e: PMOSMetricEntry) => BODY_KEYS.some((k) => e[k] != null);
+
+/**
+ * The body reading of a day, so a second save that day updates it instead of
+ * adding a duplicate. Several on one day (older data): the last one, which is
+ * the one the charts show.
+ */
+export function bodyEntryOn(entries: PMOSMetricEntry[], date: string): PMOSMetricEntry | null {
+  const sameDay = entries.filter((e) => e.date === date && hasBodyMeasure(e));
+  return sameDay.length ? sameDay[sameDay.length - 1] : null;
+}
+
+/** Only send differences from the reading originally shown in the edit form. */
+export function bodyEditPatch(original: PMOSMetricEntry, values: BodyValues): BodyValues {
+  const patch: BodyValues = {};
+  for (const key of BODY_KEYS) {
+    const previous = original[key] == null ? null : Number(original[key]);
+    const next = values[key] ?? null;
+    if (next !== previous) patch[key] = next;
+  }
+  return patch;
+}

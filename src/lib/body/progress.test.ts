@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { PMOSMetricEntry } from '@/lib/pmos/metrics';
-import { measureSeries, progressSummary, weightRate, latestWeight } from './progress';
+import { measureSeries, progressSummary, weightRate, latestWeight, bodyEntryOn, bodyEditPatch } from './progress';
 
 const row = (date: string, values: Partial<PMOSMetricEntry>): PMOSMetricEntry => ({
   id: date + JSON.stringify(values),
@@ -79,5 +79,27 @@ describe('weightRate', () => {
 describe('latestWeight', () => {
   it('returns the last logged weight', () => {
     expect(latestWeight(entries)).toEqual({ date: '2026-10-29', value: 97.6 });
+  });
+});
+
+describe('bodyEntryOn', () => {
+  it('finds the last body reading of a day, ignoring glucose-only rows', () => {
+    expect(bodyEntryOn(entries, '2026-10-29')?.weight_kg).toBe(97.6);
+    expect(bodyEntryOn(entries, '2026-10-01')?.weight_kg).toBe(100);
+    expect(bodyEntryOn([row('2026-11-01', { glucose_mg_dl: 90 })], '2026-11-01')).toBeNull();
+    expect(bodyEntryOn(entries, '2026-12-01')).toBeNull();
+  });
+});
+
+describe('bodyEditPatch', () => {
+  it('leaves untouched values out even when another screen changed them after the form opened', () => {
+    const original = row('2026-10-01', { weight_kg: 70, waist_cm: 80 });
+    const patch = bodyEditPatch(original, { weight_kg: 70, waist_cm: 81 });
+    expect(patch).toEqual({ waist_cm: 81 });
+    expect({ ...original, weight_kg: 72, ...patch }).toMatchObject({ weight_kg: 72, waist_cm: 81 });
+  });
+  it('can clear a previously recorded measure explicitly', () => {
+    const original = row('2026-10-01', { weight_kg: 70, waist_cm: 80 });
+    expect(bodyEditPatch(original, { weight_kg: 70, waist_cm: null })).toEqual({ waist_cm: null });
   });
 });

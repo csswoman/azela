@@ -46,7 +46,7 @@ export interface FocusHabit {
   label: Localized;
   /** Why it matters with PMOS, one sentence. */
   why: Localized;
-  /** A daily habit to add to /habits. */
+  /** A daily habit to add from /skincare. */
   daily: { name: Localized; goal: number; unit: Localized };
 }
 

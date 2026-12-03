@@ -183,7 +183,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
       label: t.navHealth,
       items: [
         ...(showPmos ? [{ href: '/pmos', label: t.pmosToolkit, icon: 'spa' }] : []),
-        { href: '/habits', label: t.habits, icon: 'check_circle' },
+        { href: '/progress', label: t.myProgress, icon: 'show_chart' },
         { href: '/skincare', label: t.skincare, icon: 'skincare' },
         { href: '/articles', label: t.articles, icon: 'menu_book' },
         { href: '/export', label: t.exportReport, icon: 'download' },
