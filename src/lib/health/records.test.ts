@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { aggregateDay, localDate, normalizePayload, type HealthRecord } from './records';
+import { aggregateDay, localDate, normalizePayload, recomputeDays, type HealthRecord } from './records';
 
 const TZ = 'America/Bogota'; // UTC-5, no DST
 
@@ -96,5 +96,48 @@ describe('aggregateDay', () => {
     expect(day.sleep_duration_seconds).toBe(27000);
     expect(day.sleep_stages).toEqual([1]);
     expect(day.resting_heart_rate).toBe(58);
+  });
+});
+
+describe('recomputeDays', () => {
+  it('paginates health_records beyond 1000 rows so late metrics are not dropped', async () => {
+    const hrRows: HealthRecord[] = Array.from({ length: 1000 }, (_, i) => ({
+      metric: 'heart_rate',
+      source: 'health_connect',
+      start_time: `2026-06-03T00:${String(i).padStart(4, '0')}`,
+      end_time: `2026-06-03T00:${String(i).padStart(4, '0')}`,
+      value: 70,
+      local_date: '2026-06-03',
+    }));
+    const sleepRow: HealthRecord = {
+      metric: 'sleep',
+      source: 'health_connect',
+      start_time: '2026-06-03T01:00:00Z',
+      end_time: '2026-06-03T09:00:00Z',
+      value: 28800,
+      local_date: '2026-06-03',
+    };
+    const all = [...hrRows, sleepRow];
+    let upserted: any[] = [];
+    const client: any = {
+      from: (table: string) => {
+        if (table === 'health_records') {
+          const chain: any = {
+            select: () => chain,
+            eq: () => chain,
+            in: () => chain,
+            order: () => chain,
+            range: (from: number, to: number) => Promise.resolve({ data: all.slice(from, to + 1), error: null }),
+          };
+          return chain;
+        }
+        return {
+          upsert: (rows: any[]) => { upserted = rows; return Promise.resolve({ error: null }); },
+        };
+      },
+    };
+    const res = await recomputeDays(client, 'u1', ['2026-06-03']);
+    expect(res.error).toBeNull();
+    expect(upserted[0].sleep_duration_seconds).toBe(28800);
   });
 });

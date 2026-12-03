@@ -72,12 +72,14 @@ export async function saveHabitLogOffline(data: {
       await db.habitLogs.update(existing.id, {
         ...data,
         synced: false,
+        revision: crypto.randomUUID(),
         updatedAt: new Date().toISOString(),
       });
     } else {
       await db.habitLogs.add({
         ...data,
         synced: false,
+        revision: crypto.randomUUID(),
         updatedAt: new Date().toISOString(),
       });
     }
@@ -169,18 +171,19 @@ export async function saveCycleSignOffline(data: {
       .where('[userId+date]')
       .equals([data.userId, data.date])
       .first();
-    const record = { ...data, synced: false, updatedAt: new Date().toISOString() };
+    const record = { ...data, synced: false, updatedAt: new Date().toISOString(), revision: crypto.randomUUID() };
     if (existing?.id != null) await db.cycleSigns.update(existing.id, record);
     else await db.cycleSigns.add(record);
   });
 }
-export async function getPendingSyncCount(): Promise<number> {
+export async function getPendingSyncCount(userId?: string): Promise<number> {
+  const match = (r: { userId?: string }) => !userId || r.userId === userId;
   const [dailyCount, habitCount, pmosCount, workoutCount, signCount] = await Promise.all([
-    db.dailyLogs.filter((r) => !r.synced).count(),
-    db.habitLogs.filter((r) => !r.synced).count(),
-    db.pcosEntries.filter((r) => !r.synced).count(),
-    db.workoutLogs.filter((r) => !r.synced).count(),
-    db.cycleSigns.filter((r) => !r.synced).count(),
+    db.dailyLogs.filter((r) => match(r) && (!r.synced || !!r.dirtyFields?.length)).count(),
+    db.habitLogs.filter((r) => match(r) && !r.synced).count(),
+    db.pcosEntries.filter((r) => match(r) && !r.synced).count(),
+    db.workoutLogs.filter((r) => match(r) && !r.synced).count(),
+    db.cycleSigns.filter((r) => match(r) && !r.synced).count(),
   ]);
   return dailyCount + habitCount + pmosCount + workoutCount + signCount;
 }

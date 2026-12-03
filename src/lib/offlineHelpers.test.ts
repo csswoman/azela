@@ -30,7 +30,7 @@ describe('offline storage', () => {
   it('updates the same day instead of duplicating, and re-marks it unsynced', async () => {
     await saveDailyLogOffline(daily());
     const row = await getLocalDailyLog('u', '2025-01-01');
-    await db.dailyLogs.update(row!.id!, { synced: true });
+    await db.dailyLogs.update(row!.id!, { synced: true, dirtyFields: [] });
     expect(await getPendingSyncCount()).toBe(0);
 
     await saveDailyLogOffline(daily({ mood: 'Great' }));
@@ -71,6 +71,15 @@ describe('offline storage', () => {
     const rows = await getUnsyncedHabitLogs('u', '2025-01-01');
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ value: 8, completed: true });
+  });
+
+  it('filters pending sync count by userId when provided', async () => {
+    await saveDailyLogOffline(daily({ userId: 'a' }));
+    await saveDailyLogOffline(daily({ userId: 'b' }));
+    expect(await getPendingSyncCount('a')).toBe(1);
+    expect(await getPendingSyncCount('b')).toBe(1);
+    expect(await getPendingSyncCount('c')).toBe(0);
+    expect(await getPendingSyncCount()).toBe(2);
   });
 
   it('filters unsynced records by user and date', async () => {

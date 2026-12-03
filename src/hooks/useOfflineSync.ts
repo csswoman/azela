@@ -1,8 +1,12 @@
 'use client';
 
 import { useEffect, useCallback, useRef } from 'react';
+import { useRecordEventBridge } from '@/hooks/useRecordsRevision';
 import { db } from '@/lib/offlineDb';
+import { getPendingSyncCount } from '@/lib/offlineHelpers';
 import { supabase } from '@/lib/supabase';
+import { dailyLogPatch } from '@/lib/sync/readRecords';
+import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 
 const stressRpcRetryAt = new Map<string, number>();
 
@@ -20,9 +24,7 @@ async function syncDailyLogs(uid: string) {
       log.dirtyFields.every((field) => field === 'stress')) {
       continue;
     }
-    const columns: Record<string, string> = { mood: 'mood', energyLevel: 'energy_level', sleepHours: 'sleep_hours', sleepQuality: 'sleep_quality', symptoms: 'symptoms', notes: 'notes', cravings: 'cravings', cravingIntensity: 'craving_intensity', motivation: 'motivation', stress: 'stress' };
-    const fields = log.dirtyFields ?? Object.keys(columns);
-    const patch = Object.fromEntries(fields.filter((field) => columns[field] && log[field as keyof typeof log] !== undefined).map((field) => [columns[field], log[field as keyof typeof log]]));
+    const patch = dailyLogPatch(log);
     let { error } = await supabase.rpc('sync_owned_daily_log', {
       p_user_id: uid, p_date: log.date, p_patch: patch,
     });
@@ -50,7 +52,7 @@ async function syncDailyLogs(uid: string) {
         const current = await db.dailyLogs.get(log.id!);
         if (current && (log.revision ? current.revision === log.revision : current.updatedAt === log.updatedAt)) {
           await db.dailyLogs.update(log.id!, {
-            synced: true,
+            synced: !(usedLegacyRpc && stressStillPending),
             dirtyFields: usedLegacyRpc && stressStillPending ? ['stress'] : [],
           });
         }
@@ -73,7 +75,12 @@ async function syncHabitLogs(uid: string) {
       { onConflict: 'user_id,habit_id,date' },
     );
     if (!error && log.id != null) {
-      await db.habitLogs.update(log.id, { synced: true });
+      await db.transaction('rw', db.habitLogs, async () => {
+        const current = await db.habitLogs.get(log.id!);
+        if (current && (log.revision ? current.revision === log.revision : !current.revision && current.updatedAt === log.updatedAt)) {
+          await db.habitLogs.update(log.id!, { synced: true });
+        }
+      });
     }
   }
 }
@@ -135,7 +142,20 @@ async function syncWorkoutLogs(uid: string) {
     let { error } = await supabase.from('workout_logs').upsert({ ...base, ...journal }, { onConflict: 'id' });
     // Database without the journal migration yet: save the core row so the log is never lost.
     if (error && (error.code === 'PGRST204' || error.code === '42703')) {
+      if (log.coreSynced) continue;
       ({ error } = await supabase.from('workout_logs').upsert(base, { onConflict: 'id' }));
+      if (!error && Object.values(journal).some((value) => value != null)) {
+        if (log.id != null) await db.workoutLogs.update(log.id, { coreSynced: true });
+        continue;
+      }
+    }
+    if (!error && log.id != null && (log.source === 'video' || log.source === 'session' || log.source === 'program')) {
+      const match = supabase.from('workout_plan_entries').update({ done: true })
+        .eq('user_id', uid).eq('plan_date', log.date).eq('done', false);
+      const planResult = log.source === 'video' && log.refId
+        ? await match.eq('kind', 'video').eq('video_id', log.refId)
+        : log.refName ? await match.eq('kind', 'gym').eq('title', log.refName) : { error: null };
+      if (planResult.error) continue;
     }
     if (!error && log.id != null) {
       await db.workoutLogs.update(log.id, { synced: true });
@@ -169,7 +189,12 @@ async function syncCycleSigns(uid: string) {
       res = await supabase.from('cycle_signs').upsert(older, { onConflict: 'user_id,date' });
     }
     if (!res.error && sign.id != null) {
-      await db.cycleSigns.update(sign.id, { synced: true });
+      await db.transaction('rw', db.cycleSigns, async () => {
+        const current = await db.cycleSigns.get(sign.id!);
+        if (current && current.updatedAt === sign.updatedAt && current.revision === sign.revision) {
+          await db.cycleSigns.update(sign.id!, { synced: true });
+        }
+      });
     }
   }
 }
@@ -192,44 +217,67 @@ export async function syncDailyLogQueue() {
   await dailySync;
 }
 
+let recordSync: Promise<unknown> = Promise.resolve();
+
+/** Serialize uploads and deletions so a pending upload cannot recreate a deleted workout. */
+export function withRecordSync<T>(uid: string, action: () => Promise<T>): Promise<T> {
+  const run = recordSync.then(() => navigator.locks
+    ? navigator.locks.request('cyclesync:records:' + uid, action)
+    : action());
+  recordSync = run.catch(() => {});
+  return run;
+}
+
 export async function syncAll() {
   try {
     // Only the signed-in user's rows: RLS rejects other users' rows and they would retry forever.
     const { data: { session } } = await supabase.auth.getSession();
     const uid = session?.user.id;
     if (!uid) return;
-    await Promise.all([syncDailyLogQueue(), syncHabitLogs(uid), syncPMOSEntries(uid), syncWorkoutLogs(uid), syncCycleSigns(uid)]);
+    await withRecordSync(uid, async () => {
+      const { data: { session: active } } = await supabase.auth.getSession();
+      if (active?.user.id !== uid) return;
+      await Promise.allSettled([syncDailyLogQueue(), syncHabitLogs(uid), syncPMOSEntries(uid), syncWorkoutLogs(uid), syncCycleSigns(uid)]);
+    });
   } catch {
     // Will retry on next online event
   }
 }
 
 export function useOfflineSync() {
+  useRecordEventBridge();
   const syncingRef = useRef(false);
 
-  const handleSync = useCallback(async () => {
+  const handleSync = useCallback(async (refresh: boolean) => {
     if (syncingRef.current) return;
     syncingRef.current = true;
     try {
+      if (!refresh) {
+        const { data: { session } } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+        const uid = session?.user?.id;
+        if (!uid || !(await getPendingSyncCount(uid).catch(() => 0))) return;
+      }
       await syncAll();
+      window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));
     } finally {
       syncingRef.current = false;
     }
   }, []);
 
   useEffect(() => {
-    window.addEventListener('online', handleSync);
+    const reconnect = () => { void handleSync(true); };
+    window.addEventListener('online', reconnect);
     const retry = window.setInterval(() => {
-      if (navigator.onLine && document.visibilityState === 'visible') void handleSync();
+      if (navigator.onLine && document.visibilityState === 'visible') void handleSync(false);
     }, 30_000);
 
     if (navigator.onLine) {
-      handleSync();
+      reconnect();
     }
 
     return () => {
       window.clearInterval(retry);
-      window.removeEventListener('online', handleSync);
+      window.removeEventListener('online', reconnect);
     };
   }, [handleSync]);
 }

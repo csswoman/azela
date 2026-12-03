@@ -24,6 +24,7 @@ export interface OfflineDailyLog {
 }
 
 export interface OfflineHabitLog {
+  revision?: string;
   id?: number;
   remoteId?: string;
   userId: string;
@@ -56,6 +57,7 @@ export interface OfflinePMOSEntry {
 }
 
 export interface OfflineWorkoutLog {
+  coreSynced?: boolean;
   id?: number;
   /** Client-generated UUID, also the primary key of the remote row. */
   remoteId: string;
@@ -81,6 +83,7 @@ export type WorkoutSource = 'free' | 'routine' | 'program' | 'video' | 'quick' |
 export interface SetDetail { reps: number | null; weight: number | null }
 export interface OfflineCycleSign {
   id?: number;
+  revision?: string;
   userId: string;
   date: string;
   spotting: boolean;

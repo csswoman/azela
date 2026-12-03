@@ -265,15 +265,24 @@ export async function recomputeDays(
   const unique = Array.from(new Set(dates));
   if (!unique.length) return { error: null };
 
-  const { data, error } = await client
-    .from('health_records')
-    .select('metric, source, start_time, end_time, value, local_date, details')
-    .eq('user_id', userId)
-    .in('local_date', unique);
-  if (error) return { error: error.message };
+  const allRows: HealthRecord[] = [];
+  const PAGE = 1000;
+  for (let offset = 0; ; offset += PAGE) {
+    const { data, error } = await client
+      .from('health_records')
+      .select('metric, source, start_time, end_time, value, local_date, details')
+      .eq('user_id', userId)
+      .in('local_date', unique)
+      .order('id', { ascending: true })
+      .range(offset, offset + PAGE - 1);
+    if (error) return { error: error.message };
+    const batch = (data ?? []) as HealthRecord[];
+    allRows.push(...batch);
+    if (batch.length < PAGE) break;
+  }
 
   const byDate = new Map<string, HealthRecord[]>();
-  for (const r of (data ?? []) as HealthRecord[]) {
+  for (const r of allRows) {
     const list = byDate.get(r.local_date) ?? [];
     list.push(r);
     byDate.set(r.local_date, list);

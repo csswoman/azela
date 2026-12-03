@@ -87,6 +87,8 @@ export interface CycleInfo {
 export type SleepQuality = 'Restless' | 'Light' | 'Solid' | 'Deep';
 
 export interface DailyLog {
+  /** True when the row exists solely to carry imported sleep. */
+  health_sleep_only?: boolean;
   id: string;
   user_id: string;
   date: string;
@@ -94,6 +96,7 @@ export interface DailyLog {
   energy_level: number | null;
   sleep_hours: number | null;
   sleep_quality: string | null;
+  stress?: number | null;
   symptoms: string[];
   notes: string | null;
   /** Quick check-in: 'sweet' | 'salty' | 'carbs'. */
