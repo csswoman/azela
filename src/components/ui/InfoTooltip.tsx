@@ -27,6 +27,7 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, class
     const tipRef = useRef<HTMLDivElement>(null);
     const closeTimer = useRef<number | undefined>(undefined);
     const touch = useRef(false);
+    const hovered = useRef(false);
     const id = useId();
 
     const place = useCallback(() => {
@@ -72,6 +73,7 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, class
         setOpen(true);
     };
     const hide = () => {
+        hovered.current = false;
         window.clearTimeout(closeTimer.current);
         closeTimer.current = window.setTimeout(() => setOpen(false), 120);
     };
@@ -84,10 +86,13 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, class
                 aria-label={label}
                 aria-expanded={open}
                 aria-describedby={open ? id : undefined}
-                onClick={() => setOpen((v) => !v)}
+                onClick={() => {
+                    if (hovered.current) { hovered.current = false; return; }
+                    setOpen((v) => !v);
+                }}
                 // Touch taps also fire mouseenter/focus, which would open and then the click would close it.
                 onPointerDown={(e) => { touch.current = e.pointerType !== 'mouse'; }}
-                onMouseEnter={() => { if (!touch.current) show(); }}
+                onMouseEnter={() => { if (!touch.current) { hovered.current = true; show(); } }}
                 onMouseLeave={hide}
                 onFocus={(e) => e.currentTarget.matches(':focus-visible') && show()}
                 onBlur={hide}
