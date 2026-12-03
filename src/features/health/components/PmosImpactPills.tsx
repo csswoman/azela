@@ -20,13 +20,46 @@ const copy = {
   },
 } as const;
 
-export function PmosImpactPills({ isEs, ...input }: PmosImpactInput & { isEs: boolean }) {
+const tone = (state: string) =>
+  state === 'balanced' || state === 'sources' || state === 'cruciferous' || state === 'minerals'
+    ? 'text-leaf'
+    : state === 'attention' || state === 'review' ? 'text-sun-ink' : state === 'moderate' ? 'text-foreground' : 'text-muted-foreground';
+
+/**
+ * PMOS reading of a plate on three axes. `cards` shows each status with its explanation in view
+ * (meal analysis detail); the default keeps the compact form with the explanation in a tooltip.
+ */
+export function PmosImpactPills({ isEs, variant = 'compact', ...input }: PmosImpactInput & { isEs: boolean; variant?: 'compact' | 'cards' }) {
   const impact = evaluatePmosImpact(input);
   const areas = [
-    { icon: 'bloodtype', title: isEs ? 'Glucosa e insulina' : 'Glucose and insulin', copy: copy.glucose[impact.glucose] },
-    { icon: 'spa', title: isEs ? 'Inflamación' : 'Inflammation', copy: copy.inflammation[impact.inflammation] },
-    { icon: 'vital_signs', title: isEs ? 'Hormonas' : 'Hormones', copy: copy.hormones[impact.hormones] },
+    { icon: 'bloodtype', title: isEs ? 'Glucosa e insulina' : 'Glucose and insulin', state: impact.glucose, copy: copy.glucose[impact.glucose] },
+    { icon: 'spa', title: isEs ? 'Inflamación' : 'Inflammation', state: impact.inflammation, copy: copy.inflammation[impact.inflammation] },
+    { icon: 'vital_signs', title: isEs ? 'Hormonas' : 'Hormones', state: impact.hormones, copy: copy.hormones[impact.hormones] },
   ];
+  const note = isEs ? 'Lectura educativa según los ingredientes disponibles. Las respuestas individuales pueden variar.' : 'Educational assessment based on available ingredients. Individual responses may vary.';
+
+  if (variant === 'cards') {
+    return (
+      <section className="flex flex-col gap-3">
+        <h4 className="flex items-center gap-1.5 text-base font-semibold text-foreground">
+          {isEs ? 'Perfil nutricional PMOS' : 'PMOS nutrition profile'}
+          <InfoTooltip label={isEs ? 'Qué es el perfil PMOS' : 'What the PMOS profile is'}><p>{note}</p></InfoTooltip>
+        </h4>
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {areas.map(({ icon, title, state, copy: [es, en, whyEs, whyEn] }) => (
+            <li key={icon} className="rounded-2xl bg-secondary p-4 flex flex-col gap-1.5">
+              <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <span aria-hidden="true" className="material-symbols-outlined text-lg">{icon}</span>
+                {title}
+              </span>
+              <span className={`text-base font-medium text-balance ${tone(state)}`}>{isEs ? es : en}</span>
+              <p className="text-sm text-muted-foreground text-pretty">{isEs ? whyEs : whyEn}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
 
   return (
     <section className="flex flex-col gap-2">
@@ -43,7 +76,7 @@ export function PmosImpactPills({ isEs, ...input }: PmosImpactInput & { isEs: bo
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">{isEs ? 'Lectura educativa según los ingredientes disponibles. Las respuestas individuales pueden variar.' : 'Educational assessment based on available ingredients. Individual responses may vary.'}</p>
+      <p className="text-xs text-muted-foreground">{note}</p>
     </section>
   );
 }

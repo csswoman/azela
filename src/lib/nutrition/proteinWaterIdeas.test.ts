@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { calculateNutritionTargets, buildProteinMealPlan } from './targets';
-import { proteinEquivalents, waterSchedule } from './proteinWaterIdeas';
+import { proteinEquivalents, waterSchedule, mealSlotExample } from './proteinWaterIdeas';
+import { mealSlotName } from './targets';
 
 describe('proteinEquivalents', () => {
   it('lists lean foods with the grams for one meal, smallest first', () => {
@@ -32,5 +33,19 @@ describe('waterSchedule', () => {
   it('handles an early first meal across midnight', () => {
     const plan = buildProteinMealPlan(calculateNutritionTargets(60), 3, '00:10');
     expect(waterSchedule(plan, 8)[0].time).toBe('23:40');
+  });
+});
+
+describe('mealSlotExample', () => {
+  it('gives one concrete food per meal from the catalog', () => {
+    expect(mealSlotExample('Comida', 44, 'es')).toEqual({ foodId: 'pechuga-pollo', text: '140 g de pechuga de pollo' });
+    expect(mealSlotExample('Cena', 44, 'en')).toEqual({ foodId: 'salmon-cocinado', text: '175 g salmon' });
+    expect(mealSlotExample('Desayuno', 44, 'es')?.text).toMatch(/^\d+ huevos con \d+ g de yogur griego$/);
+    expect(mealSlotExample('Comida', 0, 'es')).toBeNull();
+  });
+
+  it('shows "Comida" as "Almuerzo" in Spanish', () => {
+    expect(mealSlotName('Comida', 'es')).toBe('Almuerzo');
+    expect(mealSlotName('Merienda', 'en')).toBe('Snack');
   });
 });

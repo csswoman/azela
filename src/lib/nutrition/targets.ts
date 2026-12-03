@@ -196,6 +196,14 @@ const MEAL_LABELS: Record<MealsPerDay, string[]> = {
   4: ['Desayuno', 'Comida', 'Merienda', 'Cena'],
 };
 
+const MEAL_NAMES_EN: Record<string, string> = { Desayuno: 'Breakfast', Comida: 'Lunch', Merienda: 'Snack', Cena: 'Dinner' };
+
+/** Name shown for a meal slot: "Comida" reads as "Almuerzo" in Spanish, English gets its own word. */
+export function mealSlotName(label: string, lang: 'es' | 'en'): string {
+  if (lang === 'en') return MEAL_NAMES_EN[label] ?? label;
+  return label === 'Comida' ? 'Almuerzo' : label;
+}
+
 /** 4 meals every 4 h, or 3 meals every 5 h, fit a usual waking day. */
 const SPACING_HOURS: Record<MealsPerDay, number> = { 3: 5, 4: 4 };
 

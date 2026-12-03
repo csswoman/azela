@@ -23,6 +23,48 @@ export function proteinEquivalents(perMealGrams: number): ProteinEquivalent[] {
     .sort((a, b) => a.grams - b.grams);
 }
 
+export interface MealSlotExample {
+  /** Catalog food whose photo illustrates the example. */
+  foodId: string;
+  text: string;
+}
+
+const round5 = (n: number) => Math.max(5, Math.round(n / 5) * 5);
+
+/**
+ * One concrete way to reach a meal's protein: eggs with yogurt for breakfast, yogurt as a
+ * snack, chicken for lunch, salmon for dinner. Amounts come from the food catalog.
+ */
+export function mealSlotExample(label: string, grams: number, lang: 'es' | 'en'): MealSlotExample | null {
+  if (!(grams > 0)) return null;
+  const protein = (id: string) => FOOD_DATABASE.find((f) => f.id === id)?.protein ?? 0;
+  const es = lang === 'es';
+  if (label === 'Desayuno') {
+    const perEgg = protein('huevo-cocido') * 0.5; // one egg is about 50 g
+    const yogurt = protein('yogur-griego');
+    if (!perEgg || !yogurt) return null;
+    const eggs = Math.max(1, Math.round((grams / 2) / perEgg));
+    const rest = grams - eggs * perEgg;
+    const yogurtGrams = rest > 3 ? Math.round(((rest / yogurt) * 100) / 50) * 50 : 0;
+    const eggText = es ? `${eggs} ${eggs === 1 ? 'huevo' : 'huevos'}` : `${eggs} ${eggs === 1 ? 'egg' : 'eggs'}`;
+    return {
+      foodId: 'huevo-cocido',
+      text: yogurtGrams > 0
+        ? (es ? `${eggText} con ${yogurtGrams} g de yogur griego` : `${eggText} with ${yogurtGrams} g Greek yogurt`)
+        : eggText,
+    };
+  }
+  const single: Record<string, { id: string; es: string; en: string }> = {
+    Comida: { id: 'pechuga-pollo', es: 'de pechuga de pollo', en: 'chicken breast' },
+    Merienda: { id: 'yogur-griego', es: 'de yogur griego', en: 'Greek yogurt' },
+    Cena: { id: 'salmon-cocinado', es: 'de salmón', en: 'salmon' },
+  };
+  const pick = single[label];
+  const per100 = pick ? protein(pick.id) : 0;
+  if (!pick || !per100) return null;
+  return { foodId: pick.id, text: `${round5((grams / per100) * 100)} g ${es ? pick.es : pick.en}` };
+}
+
 export interface WaterMoment {
   time: string;
   label: string;

@@ -1,5 +1,6 @@
 import type { Language } from '@/i18n/translations';
 import { glycemicScore } from './glycemicImpact';
+import type { NewRecipe } from '@/types/recipes';
 
 /** A min-max estimate, in kcal or grams. */
 export interface Range {
@@ -29,6 +30,8 @@ export interface MealScoreReason extends MealPoint {
 }
 
 export interface MealAnalysis {
+  /** Short dish name, e.g. "Arepas reina pepiada". Older saved analyses lack it. */
+  name?: string;
   summary: string;
   foods: MealFood[];
   ingredients?: string[];
@@ -45,6 +48,7 @@ export interface MealAnalysis {
 }
 
 const SCHEMA = `{
+  "name": string,                          // short dish name, 2-5 words
   "summary": string,                       // 1-2 sentence overall verdict
   "foods": [{ "name": string, "portion": string, "kcal": { "min": number, "max": number } }],
   "ingredients": [string],
@@ -148,6 +152,7 @@ export function parseMealAnalysis(text: string, hideNumbers = false): MealAnalys
   const status = data.protein?.status;
 
   const result: MealAnalysis = {
+    ...(str(data.name) && { name: str(data.name).slice(0, 80) }),
     summary: str(data.summary),
     foods,
     ingredients: list(data.ingredients, (ingredient) => str(ingredient).slice(0, 100) || null).slice(0, 30),
@@ -179,3 +184,35 @@ export function parseMealAnalysis(text: string, hideNumbers = false): MealAnalys
 
 /** "250" or "250-320". */
 export const formatRange = (r: Range): string => (r.min === r.max ? `${r.min}` : `${r.min}-${r.max}`);
+
+/** "Carne de res salteada con verduras (cebolla, tomate)" -> "Carne de res salteada". */
+export const shortFoodName = (name: string): string =>
+  name.replace(/\s*\(.*?\)/g, '').split(/\s+(?:con|with|and|y|en|in)\s+/i)[0].trim();
+
+/** Dish name for headings: the model's name, else the first food. */
+export const mealTitle = (result: MealAnalysis): string =>
+  result.name || (result.foods[0] ? shortFoodName(result.foods[0].name) : '');
+
+const midpoint = (r: Range | null | undefined) => (r ? Math.round((r.min + r.max) / 2) : undefined);
+
+/** A saved recipe built from an analysis: foods as ingredients, midpoint nutrition, no numbers when hidden. */
+export function mealAnalysisToRecipe(result: MealAnalysis, lang: 'es' | 'en', hideNumbers = false): NewRecipe {
+  const isEs = lang === 'es';
+  return {
+    title: mealTitle(result) || (isEs ? 'Mi plato analizado' : 'My analyzed meal'),
+    description: hideNumbers ? undefined : result.summary || undefined,
+    language: lang,
+    servings: 1,
+    ingredients: result.foods.map((f) => (f.portion ? `${f.name} (${f.portion})` : f.name)),
+    steps: [],
+    nutrition: hideNumbers || !result.macros ? null : {
+      calories: midpoint(result.calories),
+      protein: midpoint(result.macros.protein),
+      carbohydrates: midpoint(result.macros.carbs),
+      fat: midpoint(result.macros.fat),
+      fiber: midpoint(result.fiber),
+      sugars: midpoint(result.sugars),
+    },
+    tags: [isEs ? 'Analizado' : 'Analyzed'],
+  };
+}

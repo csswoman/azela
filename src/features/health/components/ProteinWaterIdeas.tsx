@@ -24,6 +24,8 @@ interface ProteinWaterIdeasProps {
   /** Recipes from the catalog; the ones with the most protein are shown with their photo. */
   recipes?: LibraryRecipe[];
   onOpenRecipe?: (recipe: LibraryRecipe) => void;
+  /** Opens the full recipe catalog sorted by protein. */
+  onSeeAllRecipes?: () => void;
 }
 
 type Tab = 'protein' | 'water';
@@ -205,7 +207,7 @@ const IdeaList: React.FC<{ group: IdeaGroup; isEn: boolean }> = ({ group, isEn }
 };
 
 /** Friendly ideas to reach the protein and water targets without getting bored. */
-export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, plan, hideNumbers = false, recipes = [], onOpenRecipe }) => {
+export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, plan, hideNumbers = false, recipes = [], onOpenRecipe, onSeeAllRecipes }) => {
   const { language } = useLanguage();
   const isEn = language === 'en';
   const [tab, setTab] = useState<Tab>('protein');
@@ -217,7 +219,7 @@ export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, p
     () => recipes
       .filter((r) => r.imageUrl && (r.nutrition?.protein ?? 0) > 0)
       .sort((a, b) => (b.nutrition?.protein ?? 0) - (a.nutrition?.protein ?? 0))
-      .slice(0, 6),
+      .slice(0, 3),
     [recipes]
   );
 
@@ -226,24 +228,19 @@ export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, p
   const waterTricks = isEn ? WATER_TRICKS_EN : WATER_TRICKS;
 
   return (
-    <section aria-labelledby="ideas-title" className="w-full bg-card rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-6 shadow-sm flex flex-col gap-4 sm:gap-5">
+    <section aria-labelledby="ideas-title" className="w-full bg-card rounded-3xl p-5 sm:p-7 flex flex-col gap-5">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div className="max-w-prose">
-          <h3 id="ideas-title" className="text-foreground text-lg sm:text-xl font-semibold text-balance">
-            {isEn ? 'Ideas to hit your targets without getting bored' : 'Ideas para llegar sin aburrirte'}
+          <h3 id="ideas-title" className="text-foreground text-xl font-semibold tracking-tight text-balance">
+            {isEn ? 'Ideas to hit your targets without getting bored' : 'Ideas para cumplir tus metas sin aburrirte'}
           </h3>
-          <p className="text-muted-foreground text-sm text-pretty">
-            {isEn ? 'Variety and small habits beat willpower.' : 'Variedad y hábitos pequeños rinden más que la fuerza de voluntad.'}
-            <span className="max-sm:hidden">
-              {isEn
-                ? ' Hitting your protein and water targets is easier that way.'
-                : ' Así es más fácil llegar a tu proteína y a tu agua.'}
-            </span>
+          <p className="text-muted-foreground text-sm text-pretty mt-0.5">
+            {isEn ? 'Variety and small habits work better than willpower' : 'La variedad y los hábitos pequeños funcionan mejor que la fuerza de voluntad'}
           </p>
         </div>
-        <div role="tablist" aria-label={isEn ? 'Idea types' : 'Tipo de ideas'} className="flex gap-1 bg-secondary/80 p-1 rounded-full border border-border w-full sm:w-auto sm:self-start shrink-0">
+        <div role="tablist" aria-label={isEn ? 'Idea types' : 'Tipo de ideas'} className="flex gap-1 bg-secondary p-1 rounded-full w-full sm:w-auto sm:self-start shrink-0">
           {([
-            { id: 'protein', label: isEn ? 'Protein' : 'Proteína', icon: 'bowl_food' },
+            { id: 'protein', label: isEn ? 'Protein' : 'Proteína', icon: 'sparkle' },
             { id: 'water', label: isEn ? 'Water' : 'Agua', icon: 'drop' },
           ] as { id: Tab; label: string; icon: string }[]).map((t) => (
             <button
@@ -252,8 +249,8 @@ export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, p
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`flex-1 sm:flex-none justify-center min-h-11 sm:min-h-10 px-4 rounded-full text-sm font-medium inline-flex items-center gap-1.5 transition-colors ${
-                tab === t.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+              className={`flex-1 sm:flex-none justify-center min-h-11 px-5 rounded-full text-sm font-medium inline-flex items-center gap-1.5 transition-colors ${
+                tab === t.id ? 'bg-foreground text-background font-semibold' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               <Icon name={t.icon} size={16} weight={tab === t.id ? 'bold' : 'regular'} />
@@ -268,16 +265,16 @@ export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, p
           {!hideNumbers && equivalents.length > 0 && (
             <div className="flex flex-col gap-3">
               <h4 className="text-base font-semibold text-foreground text-balance">
-                {isEn ? `A meal with ${plan.perMealGrams} g of protein can look like…` : `Una comida de ${plan.perMealGrams} g de proteína puede ser…`}
+                {isEn ? `A meal with ~${plan.perMealGrams} g of protein can be…` : `Una comida con ~${plan.perMealGrams} g de proteína puede ser…`}
               </h4>
-              <ul className={`${RAIL} sm:grid-cols-3 lg:grid-cols-6 sm:gap-3`}>
+              <ul className={`${RAIL} sm:grid-cols-2 lg:grid-cols-3 sm:gap-3`}>
                 {equivalents.map((e, i) => (
-                  <li key={e.food.id} className={`snap-start shrink-0 w-36 sm:w-auto rounded-2xl bg-secondary/60 p-2.5 flex flex-col gap-2 ${!showAllEquivalents && i >= 6 ? 'sm:hidden' : ''}`}>
-                    <FoodThumb food={e.food} className="w-full aspect-[4/3]" />
-                    <span className="flex-1 min-w-0 text-sm text-foreground font-medium text-balance line-clamp-2">
+                  <li key={e.food.id} className={`snap-start shrink-0 w-44 sm:w-auto rounded-3xl bg-secondary p-2 pb-4 flex flex-col gap-2 ${!showAllEquivalents && i >= 6 ? 'sm:hidden' : ''}`}>
+                    <FoodThumb food={e.food} className="w-full aspect-[2/1] rounded-2xl" />
+                    <span className="flex-1 min-w-0 px-2 text-sm text-foreground text-balance line-clamp-2">
                       {getFoodName(e.food, isEn ? 'en' : 'es')}
                     </span>
-                    <span className="text-base text-primary font-semibold tabular-nums shrink-0">{e.grams} g</span>
+                    <span className="px-2 text-2xl text-vino font-semibold tracking-tight tabular-nums shrink-0">{e.grams} g</span>
                   </li>
                 ))}
               </ul>
@@ -301,26 +298,35 @@ export const ProteinWaterIdeas: React.FC<ProteinWaterIdeasProps> = ({ targets, p
 
           {proteinRecipes.length > 0 && onOpenRecipe && (
             <div className="flex flex-col gap-3">
-              <h4 className="text-base font-semibold text-foreground text-balance">
-                {isEn ? 'Highest-protein catalog recipes' : 'Recetas de tu catálogo con más proteína'}
-              </h4>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h4 className="text-base font-semibold text-foreground text-balance">
+                  {isEn ? 'Catalog recipes with the most protein' : 'Recetas del catálogo con más proteína'}
+                </h4>
+                {onSeeAllRecipes && (
+                  <button type="button" onClick={onSeeAllRecipes} className="min-h-10 text-sm font-semibold text-vino hover:underline underline-offset-4">
+                    {isEn ? 'See all recipes →' : 'Ver todas las recetas →'}
+                  </button>
+                )}
+              </div>
               <ul className={`${RAIL} sm:grid-cols-2 lg:grid-cols-3`}>
                 {proteinRecipes.map((r) => (
                   <li key={r.id} className="snap-start shrink-0 w-64 sm:w-auto">
                     <button
                       type="button"
                       onClick={() => onOpenRecipe(r)}
-                      className="w-full h-full text-left flex sm:flex-col sm:items-stretch items-center gap-3 sm:gap-0 rounded-2xl border border-border bg-background hover:border-primary/50 transition-colors p-2 pr-3 sm:p-0 sm:overflow-hidden group"
+                      className="w-full h-full text-left flex flex-col rounded-3xl bg-secondary overflow-hidden hover:ring-2 hover:ring-primary/40 transition-shadow group"
                     >
-                      <div className="size-16 sm:size-auto sm:w-full sm:aspect-[16/9] shrink-0 rounded-xl sm:rounded-none overflow-hidden garden-wash wash-leaf">
-                        <img src={r.imageUrl as string} alt="" loading="lazy" className="w-full h-full object-cover" />
+                      <div className="w-full aspect-[4/3] shrink-0 overflow-hidden garden-wash wash-leaf">
+                        <img src={r.imageUrl as string} alt="" loading="lazy" className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
                       </div>
-                      <div className="min-w-0 flex-1 sm:px-3 sm:py-3">
-                        <p className="text-sm font-semibold text-foreground leading-snug line-clamp-2 text-balance break-words group-hover:text-primary transition-colors">{recipeTitle(r, isEn ? 'en' : 'es')}</p>
+                      <div className="min-w-0 flex-1 px-4 py-3 flex flex-col gap-1">
+                        <p className="text-base font-semibold text-foreground leading-snug line-clamp-2 text-balance break-words">{recipeTitle(r, isEn ? 'en' : 'es')}</p>
                         <p className="text-sm text-muted-foreground tabular-nums">
-                          {[!hideNumbers && r.nutrition?.protein != null ? `${Math.round(r.nutrition.protein)} g ${isEn ? 'protein' : 'proteína'}` : null, r.readyInMinutes ? `${r.readyInMinutes} min` : null]
-                            .filter(Boolean)
-                            .join(' · ')}
+                          {!hideNumbers && r.nutrition?.protein != null && (
+                            <span className="font-semibold text-vino">{Math.round(r.nutrition.protein)} g {isEn ? 'protein' : 'de proteína'}</span>
+                          )}
+                          {!hideNumbers && r.nutrition?.protein != null && r.readyInMinutes ? ' · ' : ''}
+                          {r.readyInMinutes ? `${r.readyInMinutes} min` : ''}
                         </p>
                       </div>
                     </button>

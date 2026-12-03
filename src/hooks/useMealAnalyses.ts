@@ -69,8 +69,8 @@ export function useMealAnalyses() {
   return { items, available, loading, save, remove };
 }
 
-/** Downscales a photo (data URL) to a small JPEG data URL for the history list. */
-export function makeThumbnail(dataUrl: string, maxSide = 360, quality = 0.7): Promise<string | null> {
+/** Downscales a photo (data URL) to a JPEG data URL for the history list and the detail photo. */
+export function makeThumbnail(dataUrl: string, maxSide = 720, quality = 0.72): Promise<string | null> {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {

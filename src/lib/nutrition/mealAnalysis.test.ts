@@ -20,6 +20,11 @@ describe('parseMealAnalysis', () => {
     expect(r.macros?.protein).toEqual({ min: 48, max: 61 });
     expect(r.score).toEqual({ value: 3, reasons: [{ title: 'Alto IG', detail: 'Arroz blanco y papas', positive: false }] });
     expect(r.protein?.status).toBe('ok');
+    expect(r.name).toBeUndefined();
+  });
+
+  it('keeps the dish name when present', () => {
+    expect(parseMealAnalysis(JSON.stringify({ ...sample, name: '  Bistec con arroz ' }))?.name).toBe('Bistec con arroz');
   });
 
   it('accepts code fences and surrounding text', () => {

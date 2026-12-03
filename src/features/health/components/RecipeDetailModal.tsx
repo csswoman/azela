@@ -24,6 +24,8 @@ interface RecipeDetailModalProps {
   /** Only passed for recipes the user created. */
   onDelete?: (recipe: LibraryRecipe) => Promise<void>;
   suggestions: string[];
+  /** Extra buttons shown under the title (e.g. "Change dish" when opened from the planner). */
+  actions?: React.ReactNode;
 }
 
 const Icon: React.FC<{ name: string; className?: string; filled?: boolean }> = ({ name, className = '', filled }) => (
@@ -43,6 +45,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
   onSetTags,
   onDelete,
   suggestions,
+  actions,
 }) => {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const showPmos = usePmosToolsVisible();
@@ -139,6 +142,8 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
               </button>
             </div>
           </header>
+
+          {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
 
           {displayDesc && <p className="text-base text-muted-foreground leading-relaxed max-w-prose text-pretty">{displayDesc}</p>}
 

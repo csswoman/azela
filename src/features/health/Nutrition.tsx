@@ -5,13 +5,13 @@ import { DailyNutritionTip } from './components/DailyNutritionTip';
 import { listPantry } from '@/services/plannerService';
 
 import { useAppStore } from '@/stores/appStore';
-import { readNutritionLocal, writeNutritionLocal } from './nutritionLocal';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { countryLabel } from '@/lib/nutrition/countryNames';
-import { useRecipes, EMPTY_RECIPE_FILTERS, type RecipeSortOption } from '@/hooks/useRecipes';
+import { useRouter } from 'next/navigation';
+import { useRecipes, EMPTY_RECIPE_FILTERS } from '@/hooks/useRecipes';
 import { useNutritionAI } from '@/hooks/useNutritionAI';
 import { useMealAnalyses, makeThumbnail } from '@/hooks/useMealAnalyses';
-import { SavedMealAnalyses } from './components/SavedMealAnalyses';
+import { SavedMealAnalyses, savedResult, formatAnalysisWhen } from './components/SavedMealAnalyses';
+import { mealAnalysisToRecipe, type MealAnalysis } from '@/lib/nutrition/mealAnalysis';
 import { useFoodPreferences } from '@/hooks/useFoodPreferences';
 import { entriesToNames, avoidedIn } from '@/lib/nutrition/foodPreferences';
 import { toPhaseKey, rankRecipesForPhase, FOOD_FOCUS, normalize } from '@/lib/cycle/phaseSuggestions';
@@ -22,56 +22,34 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { generateRecipes, suggestedTags, type GenerateResult } from '@/services/recipesService';
 import { RecipeCard } from './components/RecipeCard';
+import { RecipesTab } from './components/RecipesTab';
 import { RecipeDetailModal } from './components/RecipeDetailModal';
 import { RecipeForm } from './components/RecipeForm';
-import { PlateBuilder } from './components/PlateBuilder';
+import { PlateBuilder, type PlateSummary } from './components/PlateBuilder';
 import { MealAnalysisResult } from './components/MealAnalysisResult';
 import { BarcodeScannerModal } from './components/BarcodeScannerModal';
-import { MacroWaterCalculator } from './components/MacroWaterCalculator';
+import { TodayTargetsCard, type DayIntake } from './components/TodayTargetsCard';
+import { WeightCard } from './components/WeightCard';
+import { TargetsWhyCard } from './components/TargetsWhyCard';
+import { useHabits } from '@/hooks/useHabits';
 import { FoodPreferencesPanel } from './components/FoodPreferencesPanel';
-import { SyncNotice } from '@/components/ui/SyncNotice';
 import { FoodSyncNotice } from './components/FoodSyncNotice';
 import { Icon } from '@/components/ui/Icon';
-import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { calculateNutritionTargets, buildProteinMealPlan, type MealsPerDay } from '@/lib/nutrition/targets';
 import { ProteinMealPlanCard } from './components/ProteinMealPlanCard';
 import { ProteinWaterIdeas } from './components/ProteinWaterIdeas';
-import { BodyProgress } from './components/BodyProgress';
-import { usePMOSMetrics } from '@/hooks/usePMOSMetrics';
-import { useBodyProfile } from '@/hooks/useBodyProfile';
-import { latestWeight } from '@/lib/body/progress';
+import { useBodyData } from '@/hooks/useBodyData';
 import { todayLocal } from '@/features/health/pmos/shared';
-import { GardenCorner } from '@/components/ui/Botanical';
 import { useGuest } from '@/hooks/useGuest';
 import { useOnboardingAnswers, usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
 import { usesHormonalContraception } from '@/features/setup/onboarding';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 
-const TAGS_COLLAPSED = 8;
-type ActiveTab = 'plate' | 'calculator' | 'progress' | 'tastes' | 'recipes' | 'analyze';
+type ActiveTab = 'plate' | 'calculator' | 'tastes' | 'recipes' | 'analyze';
 
 // Guests can browse recipes and try the calculators; tabs that save data or call the AI are locked.
 const GUEST_TABS: ActiveTab[] = ['recipes', 'plate'];
 
-const WhyStats: React.FC<{ items: { value: string; label: string }[] }> = ({ items }) => (
-  <ul className="grid grid-cols-2 gap-2">
-    {items.map((it) => (
-      <li key={it.value} className="rounded-xl bg-card border border-border/60 p-3 flex flex-col gap-0.5">
-        <span className="text-lg font-semibold text-primary tabular-nums leading-tight">{it.value}</span>
-        <span className="text-sm text-muted-foreground text-pretty">{it.label}</span>
-      </li>
-    ))}
-  </ul>
-);
-const WhyNote: React.FC<{ icon: string; title: string; children: React.ReactNode }> = ({ icon, title, children }) => (
-  <div className="flex gap-3 rounded-xl bg-card border border-border/60 p-3">
-    <Icon name={icon} size={18} weight="regular" className="text-leaf shrink-0 mt-0.5" />
-    <div className="min-w-0 flex flex-col gap-0.5">
-      <span className="text-sm font-semibold text-foreground">{title}</span>
-      <span className="text-sm text-muted-foreground leading-relaxed text-pretty">{children}</span>
-    </div>
-  </div>
-);
 function NutritionTodayTip({ lang }: { lang: 'es' | 'en' }) {
   const checkin = useTodayCheckin();
   return <DailyNutritionTip checkin={checkin} lang={lang} />;
@@ -88,6 +66,10 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const savedAnalyses = useMealAnalyses();
   const [analysisSaved, setAnalysisSaved] = useState<boolean | null>(null);
   const [analysisMode, setAnalysisMode] = useState<'photo' | 'barcode' | 'text'>('photo');
+  // Which analysis the detail panel shows: 'live' (just analyzed, not saved), a saved id, or null for the newest.
+  const [selectedAnalysis, setSelectedAnalysis] = useState<string | null>(null);
+  const [liveImage, setLiveImage] = useState<string | null>(null);
+  const analysisDetailRef = useRef<HTMLDivElement>(null);
   const [mealDescription, setMealDescription] = useState('');
   const [isBarcodeOpen, setIsBarcodeOpen] = useState(false);
   const { cycleInfo } = useCycleInfo();
@@ -104,118 +86,64 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     error: null,
     result: null,
   });
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<ActiveTab>('plate');
-  const [infoTab, setInfoTab] = useState<'split' | 'ideas' | 'why'>('split');
   // Deep link such as /nutrition?tab=tastes
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('tab');
     // ?tab=generate is the old AI tab: it now opens the generator modal over the recipes.
     if (requested === 'generate' || requested === 'pantry') { setActiveTab('recipes'); setShowGenerator(true); }
-    else if (requested && ['plate', 'calculator', 'progress', 'tastes', 'recipes', 'analyze'].includes(requested)) setActiveTab(requested as ActiveTab);
-  }, []);
+    // Progress moved to its own page.
+    else if (requested === 'progress') router.replace('/progress');
+    else if (requested && ['plate', 'calculator', 'tastes', 'recipes', 'analyze'].includes(requested)) setActiveTab(requested as ActiveTab);
+  }, [router]);
   // Guests land on the recipe catalog, the part of this page they can fully use.
   useEffect(() => {
     if (isGuest && !new URLSearchParams(window.location.search).get('tab')) setActiveTab('recipes');
   }, [isGuest]);
 
-  // Weight state for macro & water calculation
-  const [userWeightKg, setUserWeightKg] = useState<number>(65);
-
-  useEffect(() => {
-    const saved = readNutritionLocal(userId).weightKg;
-    if (saved) setUserWeightKg(saved);
-  }, [userId]);
-
-  const handleWeightChange = (newWeight: number) => {
-    setUserWeightKg(newWeight);
-    // Guests can try the calculator, but nothing is stored for them.
-    if (!isGuest) writeNutritionLocal(userId, 'weightKg', newWeight);
-  };
-
   // How the day's protein is split: meals per day and time of the first one.
   const [mealsPerDay, setMealsPerDay] = useState<MealsPerDay>(4);
   const [firstMealTime, setFirstMealTime] = useState('08:00');
-  useEffect(() => {
-    const local = readNutritionLocal(userId);
-    if (local.mealsPerDay) setMealsPerDay(local.mealsPerDay);
-    if (local.firstMealTime) setFirstMealTime(local.firstMealTime);
-    if (local.heightCm) setUserHeightCm(local.heightCm);
-  }, [userId]);
   // Optional height: makes protein, water and energy realistic for larger bodies.
   const [userHeightCm, setUserHeightCm] = useState<number | undefined>(undefined);
   const handleHeightChange = (cm: number | undefined) => {
     setUserHeightCm(cm);
-    if (isGuest) return;
-    if (cm && cm >= 120 && cm <= 220) writeNutritionLocal(userId, 'heightCm', cm);
-    else if (!cm) writeNutritionLocal(userId, 'heightCm', null);
   };
-  // Weight and height also live in the profile: the latest logged weight and the
-  // saved height prefill the calculator, so every device starts from real data.
-  const metrics = usePMOSMetrics();
-  const body = useBodyProfile();
-  const saveBody = body.save;
-  const lastLogged = useMemo(() => latestWeight(metrics.entries), [metrics.entries]);
-  const prefilled = useRef({ weight: false, height: false });
-  useEffect(() => {
-    if (isGuest || prefilled.current.weight || metrics.loading) return;
-    prefilled.current.weight = true;
-    if (lastLogged) setUserWeightKg(lastLogged.value);
-  }, [isGuest, metrics.loading, lastLogged]);
+  // Weight comes from the same place as My progress and the PMOS kit: the latest
+  // weight logged. Moving the stepper only tries a value for the targets; saving it
+  // logs it, and then every screen shows the new weight.
+  const bodyData = useBodyData();
+  const body = { profile: bodyData.profile, loading: bodyData.profileLoading, signedIn: bodyData.signedIn };
+  const saveBody = bodyData.saveProfile;
+  const lastLogged = bodyData.currentWeight;
+  const [draftKg, setDraftKg] = useState<number | null>(null);
+  const userWeightKg = draftKg ?? lastLogged?.value ?? body.profile.startWeightKg ?? 65;
+  const handleWeightChange = (kg: number) => setDraftKg(kg);
+  const prefilled = useRef({ height: false });
   useEffect(() => {
     if (isGuest || prefilled.current.height || body.loading) return;
     prefilled.current.height = true;
-    if (body.profile.heightCm) setUserHeightCm(body.profile.heightCm);
+    setUserHeightCm(body.profile.heightCm ?? undefined);
   }, [isGuest, body.loading, body.profile.heightCm]);
   // Height is saved to the profile shortly after the user stops typing.
   useEffect(() => {
     if (isGuest || !body.signedIn || body.loading || !prefilled.current.height) return;
-    if (!userHeightCm || userHeightCm < 120 || userHeightCm > 220 || userHeightCm === body.profile.heightCm) return;
-    const id = setTimeout(() => { saveBody({ heightCm: userHeightCm }); }, 900);
+    if (userHeightCm != null && (userHeightCm < 120 || userHeightCm > 220)) return;
+    if ((userHeightCm ?? null) === body.profile.heightCm) return;
+    const id = setTimeout(() => { saveBody({ heightCm: userHeightCm ?? null }); }, 900);
     return () => clearTimeout(id);
   }, [userHeightCm, isGuest, body.signedIn, body.loading, body.profile.heightCm, saveBody]);
 
   const [weightSaved, setWeightSaved] = useState(false);
   const handleLogWeight = async () => {
-    const ok = await metrics.add({ date: todayLocal(), weight_kg: userWeightKg });
-    if (!ok) return;
-    if (!body.profile.startWeightKg && !lastLogged) await body.save({ startWeightKg: userWeightKg, startDate: todayLocal() });
+    // One reading per day: saving again today corrects today's weight instead of adding another.
+    const res = await bodyData.saveMeasures(todayLocal(), { weight_kg: userWeightKg });
+    if (!res.ok) return;
+    setDraftKg(null);
     setWeightSaved(true);
     setTimeout(() => setWeightSaved(false), 4000);
   };
-  const weightBar = !isGuest && body.signedIn && (
-    <div className="w-full -mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-sm text-muted-foreground">
-      <span className="text-pretty">
-        {lastLogged
-          ? (isEs
-              ? `Último peso guardado: ${lastLogged.value} kg, el ${lastLogged.date.split('-').reverse().join('/')}.`
-              : `Last saved weight: ${lastLogged.value} kg, on ${lastLogged.date.split('-').reverse().join('/')}.`)
-          : (isEs
-              ? 'Aún no has guardado tu peso. El primero que guardes será tu punto de inicio.'
-              : 'You have not saved your weight yet. The first one you log will be your starting point.')}
-      </span>
-      {weightSaved ? (
-        <span role="status" className="inline-flex items-center gap-1.5 font-medium text-leaf">
-          <Icon name="check" size={16} weight="bold" /> {isEs ? 'Guardado en tu progreso' : 'Saved to your progress'}
-        </span>
-      ) : (!lastLogged || lastLogged.value !== userWeightKg || lastLogged.date !== todayLocal()) && userWeightKg >= 30 && (
-        <button
-          type="button"
-          onClick={handleLogWeight}
-          disabled={metrics.saving}
-          className="inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full bg-secondary hover:bg-accent text-foreground font-medium transition-colors disabled:opacity-60"
-        >
-          <Icon name="floppy_disk" size={16} weight="bold" />
-          {metrics.saving ? (isEs ? 'Guardando…' : 'Saving…') : (isEs ? `Guardar ${userWeightKg} kg de hoy` : `Save today's ${userWeightKg} kg`)}
-        </button>
-      )}
-      <button type="button" onClick={() => setActiveTab('progress')} className="min-h-10 font-medium text-foreground underline underline-offset-4 hover:text-primary">
-        {isEs ? 'Ver mi progreso' : 'View my progress'}
-      </button>
-      {metrics.error && <span className="w-full text-destructive">{metrics.error}</span>}
-    </div>
-  );
-
-
   // Meal settings also live in the account so every device splits the protein the same way.
   const prefilledMeals = useRef(false);
   useEffect(() => {
@@ -226,13 +154,11 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   }, [isGuest, body.loading, body.profile.mealsPerDay, body.profile.firstMealTime]);
   const handleMealsPerDayChange = (n: MealsPerDay) => {
     setMealsPerDay(n);
-    if (!isGuest) writeNutritionLocal(userId, 'mealsPerDay', n);
     if (!isGuest && body.signedIn) void saveBody({ mealsPerDay: n });
   };
   const firstMealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleFirstMealTimeChange = (time: string) => {
     setFirstMealTime(time);
-    if (!isGuest) writeNutritionLocal(userId, 'firstMealTime', time);
     if (isGuest || !body.signedIn || !/^\d{2}:\d{2}$/.test(time)) return;
     if (firstMealTimer.current) clearTimeout(firstMealTimer.current);
     firstMealTimer.current = setTimeout(() => { void saveBody({ firstMealTime: time }); }, 800);
@@ -290,8 +216,6 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     () => phaseReliable ? rankRecipesForPhase(library.recipes.filter((r) => avoidedIn(r, avoid).length === 0), phaseKey, isEs ? 'es' : 'en', 6) : [],
     [library.recipes, avoid, phaseKey, isEs, phaseReliable]
   );
-  const filtersActive = library.filters.favoritesOnly || library.filters.mineOnly || library.filters.skipAvoided
-    || library.filters.withLiked || library.filters.tags.length > 0 || !!library.filters.text || !!library.filters.category;
   const suggestions = suggestedTags(language);
   const nutritionTargets = useMemo(
     () => calculateNutritionTargets(userWeightKg, userHeightCm),
@@ -301,27 +225,87 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     () => buildProteinMealPlan(nutritionTargets, mealsPerDay, firstMealTime),
     [nutritionTargets, mealsPerDay, firstMealTime]
   );
-  const ideasCard = <ProteinWaterIdeas targets={nutritionTargets} plan={mealPlan} hideNumbers={hideNumbers} recipes={library.recipes} onOpenRecipe={(r) => setOpenRecipeId(r.id)} />;
+  // What today already holds: meals analyzed and saved today plus the plate being built.
+  const [plateSummary, setPlateSummary] = useState<PlateSummary>({ protein: 0, fat: 0, calories: 0 });
+  const dayIntake = useMemo<DayIntake>(() => {
+    const today = todayLocal();
+    const mid = (r: { min: number; max: number } | null | undefined) => (r ? (r.min + r.max) / 2 : 0);
+    const logged = savedAnalyses.items
+      .filter((a) => {
+        const d = new Date(a.created_at);
+        const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return local === today && a.result;
+      })
+      .reduce((acc, a) => ({
+        protein: acc.protein + mid(a.result?.macros?.protein),
+        fat: acc.fat + mid(a.result?.macros?.fat),
+        calories: acc.calories + mid(a.result?.calories),
+      }), { protein: 0, fat: 0, calories: 0 });
+    return {
+      protein: logged.protein + plateSummary.protein,
+      fat: logged.fat + plateSummary.fat,
+      calories: logged.calories + plateSummary.calories,
+    };
+  }, [savedAnalyses.items, plateSummary]);
+
+  // Water glasses come from the built-in water habit, so Today and Habits stay in sync.
+  const habits = useHabits();
+  const waterHabit = habits.habits.find((h) => h.type === 'water');
+  const loggedGlasses = waterHabit ? habits.getLogForHabit(waterHabit.id)?.value ?? 0 : 0;
+  const [pendingGlasses, setPendingGlasses] = useState<number | null>(null);
+  useEffect(() => setPendingGlasses(null), [loggedGlasses]);
+  const waterGlasses = pendingGlasses ?? loggedGlasses;
+  const setWater = (next: number) => {
+    if (!waterHabit) return;
+    const value = Math.max(0, next);
+    setPendingGlasses(value);
+    void habits.logHabit(waterHabit.id, value, value >= waterHabit.goal);
+  };
+
+  const showTastes = () => {
+    setActiveTab('tastes');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const ideasCard = (
+    <ProteinWaterIdeas
+      targets={nutritionTargets}
+      plan={mealPlan}
+      hideNumbers={hideNumbers}
+      recipes={library.recipes}
+      onOpenRecipe={(r) => setOpenRecipeId(r.id)}
+      onSeeAllRecipes={() => {
+        library.setFilters({ ...EMPTY_RECIPE_FILTERS, sortBy: 'protein' });
+        setActiveTab('recipes');
+      }}
+    />
+  );
   const mealPlanCard = (
     <ProteinMealPlanCard
       plan={mealPlan}
+      dailyGrams={nutritionTargets.proteinGrams}
       firstMealTime={firstMealTime}
       onMealsPerDayChange={handleMealsPerDayChange}
       onFirstMealTimeChange={handleFirstMealTimeChange}
       hideNumbers={hideNumbers}
     />
   );
-  const [showAllTags, setShowAllTags] = useState(false);
-  const RECIPES_PER_PAGE = 12;
-  const [recipePage, setRecipePage] = useState(1);
-  useEffect(() => setRecipePage(1), [library.filters]);
-  const recipePages = Math.max(1, Math.ceil(library.filtered.length / RECIPES_PER_PAGE));
-  const currentRecipePage = Math.min(recipePage, recipePages);
-  const pagedRecipes = library.filtered.slice((currentRecipePage - 1) * RECIPES_PER_PAGE, currentRecipePage * RECIPES_PER_PAGE);
-  // Show the most used tags; selected ones always stay visible.
-  const visibleTags = showAllTags
-    ? library.tagOptions
-    : library.tagOptions.filter((t, i) => i < TAGS_COLLAPSED || library.filters.tags.includes(t.key));
+  // What was eaten today, from the plates analyzed and saved today (midpoint of each range).
+  const todayIntake = useMemo(() => {
+    if (isGuest || !savedAnalyses.available) return null;
+    const day = todayLocal();
+    let protein = 0;
+    let kcal = 0;
+    for (const a of savedAnalyses.items) {
+      const d = new Date(a.created_at);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (key !== day || !a.result) continue;
+      const p = a.result.macros?.protein;
+      if (p) protein += (p.min + p.max) / 2;
+      const c = a.result.calories;
+      if (c) kcal += (c.min + c.max) / 2;
+    }
+    return { protein, kcal };
+  }, [isGuest, savedAnalyses.available, savedAnalyses.items]);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -336,28 +320,46 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   };
 
   // Every analysis is saved with a small thumbnail so it shows up in the history below.
-  const handleAnalyze = async () => {
-    if (!previewImage) return;
+  // Shows the new analysis in the detail panel and saves it; once saved it is the newest in the list.
+  const runAnalysis = async (
+    analyze: () => Promise<{ result: MealAnalysis | null; raw: string } | null>,
+    image: string | null,
+    thumbnail: Promise<string | null> = Promise.resolve(null),
+  ) => {
     setAnalysisSaved(null);
-    const [outcome, thumbnail] = await Promise.all([analyzePlate(previewImage, language), makeThumbnail(previewImage)]);
+    setLiveImage(image);
+    setSelectedAnalysis('live');
+    showAnalysisDetail();
+    const [outcome, thumb] = await Promise.all([analyze(), thumbnail]);
     if (!outcome || isGuest || !savedAnalyses.available) return;
-    setAnalysisSaved(await savedAnalyses.save({ thumbnail, ...outcome }));
+    const saved = await savedAnalyses.save({ thumbnail: thumb, ...outcome });
+    setAnalysisSaved(saved);
+    if (saved) setSelectedAnalysis(null);
   };
 
-  const handleTextAnalyze = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleAnalyze = () => {
+    if (!previewImage) return;
+    void runAnalysis(() => analyzePlate(previewImage, language), previewImage, makeThumbnail(previewImage));
+  };
+
+  const handleTextAnalyze = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!mealDescription.trim() || analysis.loading) return;
-    setAnalysisSaved(null);
-    const outcome = await analyzeText(mealDescription.trim(), language);
-    if (!outcome || isGuest || !savedAnalyses.available) return;
-    setAnalysisSaved(await savedAnalyses.save({ thumbnail: null, ...outcome }));
+    void runAnalysis(() => analyzeText(mealDescription.trim(), language), null);
   };
 
-  const handleBarcodeDetected = async (code: string) => {
-    setAnalysisSaved(null);
-    const outcome = await analyzeBarcode(code, language);
-    if (!outcome || isGuest || !savedAnalyses.available) return;
-    setAnalysisSaved(await savedAnalyses.save({ thumbnail: null, ...outcome }));
+  const handleBarcodeDetected = (code: string) => {
+    void runAnalysis(() => analyzeBarcode(code, language), null);
+  };
+
+  // On one column the detail sits below the form, so bring it into view.
+  const showAnalysisDetail = () => {
+    if (typeof window === 'undefined' || window.matchMedia('(min-width: 1024px)').matches) return;
+    requestAnimationFrame(() => analysisDetailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+  const selectSavedAnalysis = (id: string) => {
+    setSelectedAnalysis(id);
+    showAnalysisDetail();
   };
 
   const addIngredient = (value = ingredientInput) => {
@@ -412,15 +414,12 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     }
   };
 
-  const allTabs: { id: ActiveTab; label: string; icon: string }[] = [
-    { id: 'plate', label: isEs ? 'Metas y plato' : 'Targets & plate', icon: 'bowl_food' },
-    { id: 'progress', label: isEs ? 'Mi progreso' : 'My progress', icon: 'insights' },
-    { id: 'tastes', label: isEs ? 'Mis gustos' : 'My Tastes', icon: 'favorite' },
-    { id: 'recipes', label: isEs ? 'Recetas' : 'Recipes', icon: 'restaurant' },
+  const visibleTabs: { id: ActiveTab; label: string; icon: string }[] = [
+    { id: 'plate', label: isEs ? 'Hoy' : 'Today', icon: 'calendar_today' },
+    { id: 'recipes', label: isEs ? 'Recetas' : 'Recipes', icon: 'menu_book' },
+    { id: 'tastes', label: isEs ? 'Mis gustos' : 'My tastes', icon: 'favorite' },
     { id: 'analyze', label: isEs ? 'Analizar plato' : 'Analyze plate', icon: 'photo_camera' },
   ];
-  // The weight-based targets tab is all numbers: it is not shown in no-numbers mode.
-  const visibleTabs = hideNumbers ? allTabs.filter((tab) => tab.id !== 'progress') : allTabs;
   // Guests see what they can open first; the locked tabs stay visible so they know they exist.
   const tabs = isGuest
     ? [...visibleTabs].sort((a, b) => Number(!GUEST_TABS.includes(a.id)) - Number(!GUEST_TABS.includes(b.id))
@@ -429,47 +428,41 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const isLocked = (tab: ActiveTab) => isGuest && !GUEST_TABS.includes(tab);
   const shownTab: ActiveTab = isLocked(activeTab)
     ? 'recipes'
-    : hideNumbers && (activeTab === 'calculator' || activeTab === 'progress') ? 'plate' : activeTab;
+    : hideNumbers && activeTab === 'calculator' ? 'plate' : activeTab;
 
-  const L = (es: string, en: string) => (isEs ? es : en);
   const heroText = hideNumbers
-    ? 'Diseña tus platos, explora recetas antiinflamatorias y cuida tu energía y tu glucosa.'
-    : 'Calcula tu proteína y tu agua, diseña tus platos en gramos y explora recetas antiinflamatorias para cuidar tu músculo, tu energía y tu glucosa.';
+    ? (isEs ? 'Platos, recetas y hábitos para cuidar tu energía y tu glucosa' : 'Plates, recipes and habits to care for your energy and blood sugar')
+    : (isEs ? 'Proteína, agua y platos para cuidar tu músculo, tu energía y tu glucosa' : 'Protein, water and plates to care for your muscle, energy and blood sugar');
   return (
     <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
       <div className="flex flex-col items-center w-full max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 gap-4 sm:gap-8 pb-32">
 
-        {/* Hero */}
-        <section className="w-full rounded-2xl sm:rounded-3xl overflow-hidden relative garden-wash wash-sun border border-border shadow-sm">
-          <GardenCorner variant="sun" className="size-28 md:size-52 opacity-75" />
-          <div data-phase={phaseKey} className="flex flex-col gap-3 items-start justify-center px-4 py-4 sm:px-6 sm:py-6 md:px-10 md:py-8 relative z-20">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-w-3xl">
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-semibold leading-tight tracking-tight text-foreground text-balance">
-              {isEs ? 'Nutrición para tu ciclo' : 'Nutrition for your cycle'}
+        {/* Header */}
+        <header className="w-full flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-3xl sm:text-4xl font-semibold leading-tight tracking-tight text-foreground text-balance">
+              {isEs ? 'Alimentación' : 'Nutrition'}
             </h1>
-              <p className="inline-flex items-center gap-2 px-3.5 min-h-8 rounded-full bg-phase-soft text-phase text-sm font-medium">
-              <Icon name="drop" size={16} weight="bold" />
+            <p data-phase={phaseKey} className="inline-flex items-center gap-1.5 px-3.5 min-h-9 rounded-full bg-phase-soft text-phase text-sm font-semibold">
+              <Icon name="eco" size={16} weight="regular" />
               {cycleInfo?.paused
                 ? (isEs ? 'Modo embarazo' : 'Pregnancy mode')
                 : !phaseReliable ? (isEs ? 'Fase sin determinar' : 'Phase undetermined') : isEs
                   ? `Fase ${phaseDisplay.toLowerCase()}${cycleInfo ? `, día ${cycleInfo.cycleDay}` : ''}`
                   : `${phase} phase${cycleInfo ? `, day ${cycleInfo.cycleDay}` : ''}`}
             </p>
-              <span className="sm:hidden"><InfoTooltip label={isEs ? 'Qué puedes hacer aquí' : 'What you can do here'}>{heroText}</InfoTooltip></span>
-            </div>
-            <p className="hidden sm:block text-muted-foreground text-base leading-relaxed max-w-prose text-pretty">{heroText}</p>
-            {isGuest && (
-              <p className="inline-flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5"><Icon name="visibility" size={16} />{t.guestPreviewTitle}.</span>
-                <button type="button" onClick={promptSignup} className="min-h-8 font-bold text-primary hover:underline underline-offset-4">{t.createAccount}</button>
-              </p>
-            )}
           </div>
-        </section>
-
+          <p className="text-muted-foreground text-base text-pretty">{heroText}</p>
+          {isGuest && (
+            <p className="inline-flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5"><Icon name="visibility" size={16} />{t.guestPreviewTitle}.</span>
+              <button type="button" onClick={promptSignup} className="min-h-8 font-bold text-primary hover:underline underline-offset-4">{t.createAccount}</button>
+            </p>
+          )}
+        </header>
 
         {/* Tab Switcher */}
-        <div role="tablist" aria-label={isEs ? 'Secciones de nutrición' : 'Nutrition sections'} className="w-full flex gap-1 bg-card p-1.5 rounded-2xl border border-border shadow-sm overflow-x-auto scrollbar-hide sm:flex-wrap sm:overflow-visible">
+        <div role="tablist" aria-label={isEs ? 'Secciones de nutrición' : 'Nutrition sections'} className="w-full flex gap-1 bg-card p-1.5 rounded-full overflow-x-auto scrollbar-hide sm:overflow-visible">
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -485,34 +478,53 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                 else setActiveTab(tab.id);
               }}
               aria-disabled={isLocked(tab.id) || undefined}
-              className={`flex-none sm:flex-auto min-h-11 flex items-center justify-center gap-2 px-3.5 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap ${
+              className={`flex-none sm:flex-1 min-h-12 sm:min-h-14 flex items-center justify-center gap-2 px-5 rounded-full text-base transition-colors whitespace-nowrap ${
                 shownTab === tab.id
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-card'
+                  ? 'bg-foreground text-background font-semibold'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
               }`}
             >
-              <Icon name={tab.icon} size={18} weight={shownTab === tab.id ? 'bold' : 'regular'} />
+              <Icon name={tab.icon} size={20} weight={shownTab === tab.id ? 'bold' : 'regular'} />
               <span>{tab.label}</span>
               {isLocked(tab.id) && <Icon name="lock" size={14} className="opacity-70" />}
             </button>
           ))}
         </div>
 
-        {/* === TAB 1: TARGETS, PLATE BUILDER & FOODS === */}
+        {/* === TODAY: TARGETS, WEIGHT, WHY & PLATE === */}
         {shownTab === 'plate' && (
           <section role="tabpanel" id="nutrition-panel-plate" aria-labelledby="nutrition-tab-plate" tabIndex={0} className="w-full flex flex-col gap-4 sm:gap-6">
-            {/* With numbers hidden there are no targets, so only the meal split is shown. */}
             {!isGuest && <NutritionTodayTip lang={language} />}
-            {hideNumbers ? mealPlanCard : (
+            {!hideNumbers && (
               <>
-                <MacroWaterCalculator
-                  weightKg={userWeightKg}
-                  onWeightChange={handleWeightChange}
-                  heightCm={userHeightCm}
-                  onHeightChange={handleHeightChange}
-                  compact={false}
-                />
-                {weightBar}
+                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] gap-4 sm:gap-6 items-stretch">
+                  <TodayTargetsCard
+                    targets={nutritionTargets}
+                    calorieGoal={body.profile.calorieGoal}
+                    intake={dayIntake}
+                    waterGlasses={waterHabit ? waterGlasses : null}
+                    onAddWater={() => setWater(waterGlasses + 1)}
+                    onRemoveWater={() => setWater(waterGlasses - 1)}
+                    language={language}
+                  />
+                  <WeightCard
+                    weightKg={userWeightKg}
+                    onWeightChange={handleWeightChange}
+                    heightCm={userHeightCm}
+                    onHeightChange={handleHeightChange}
+                    referenceKg={nutritionTargets.usesAdjustedWeight ? nutritionTargets.proteinReferenceKg : null}
+                    lastLogged={lastLogged ?? null}
+                    canSave={!isGuest && body.signedIn}
+                    saving={bodyData.saving}
+                    saved={weightSaved}
+                    error={bodyData.error}
+                    today={todayLocal()}
+                    onSave={handleLogWeight}
+                    onOpenProgress={isGuest ? undefined : () => router.push('/progress')}
+                    language={language}
+                  />
+                </div>
+                <TargetsWhyCard targets={nutritionTargets} plan={mealPlan} weightKg={userWeightKg} showPmos={showPmos} language={language} />
               </>
             )}
             <PlateBuilder
@@ -520,190 +532,24 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               heightCm={userHeightCm}
               mealPlan={mealPlan}
               language={language}
-              suggestedRecipes={phasePicks.map((m) => m.recipe)}
-              onOpenRecipe={(r) => setOpenRecipeId(r.id)}
+              onOpenTastes={showTastes}
+              onTotalsChange={setPlateSummary}
               onSaveAsRecipe={isGuest ? undefined : async (recipe) => {
                 await library.addCustom(recipe);
               }}
-            />
-            {hideNumbers ? ideasCard : (
-              <div className="flex flex-col gap-4 sm:gap-6">
-                <div role="tablist" aria-label={isEs ? 'Más sobre tus metas' : 'More about your targets'} className="flex gap-1 bg-secondary/80 p-1 rounded-full border border-border w-full sm:w-fit overflow-x-auto scrollbar-hide">
-                  {([
-                    { id: 'split', label: isEs ? 'Reparto diario' : 'Daily split', icon: 'schedule' },
-                    { id: 'ideas', label: isEs ? 'Ideas' : 'Ideas', icon: 'lightbulb' },
-                    { id: 'why', label: isEs ? 'Por qué estas metas' : 'Why these targets', icon: 'info' },
-                  ] as { id: typeof infoTab; label: string; icon: string }[]).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={infoTab === t.id}
-                      onClick={() => setInfoTab(t.id)}
-                      className={`flex-1 sm:flex-none justify-center whitespace-nowrap min-h-11 sm:min-h-10 px-4 rounded-full text-sm font-medium inline-flex items-center gap-1.5 transition-colors ${
-                        infoTab === t.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      <Icon name={t.icon} size={16} weight={infoTab === t.id ? 'bold' : 'regular'} />
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-                {infoTab === 'split' && mealPlanCard}
-                {infoTab === 'ideas' && ideasCard}
-                {infoTab === 'why' && (
-
-            <section aria-labelledby="targets-why" className="bg-card rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-6 shadow-sm flex flex-col gap-3">
-              <h3 id="targets-why" className="text-foreground text-lg sm:text-xl font-semibold text-balance">
-                {isEs ? 'Por qué estas metas' : 'Why these targets'}
-              </h3>
-              <div className="flex flex-col gap-2">
-                {[
-                  {
-                    icon: 'barbell',
-                    title: isEs ? 'Proteína: 1.6 a 2.2 g por kg' : 'Protein: 1.6 to 2.2 g per kg',
-                    answer: nutritionTargets.usesAdjustedWeight
-                      ? (isEs
-                          ? `Para ${userWeightKg} kg y ${nutritionTargets.heightCm} cm son ${nutritionTargets.proteinRange[0]} a ${nutritionTargets.proteinRange[1]} g al día, calculados sobre ${nutritionTargets.proteinReferenceKg} kg.`
-                          : `For ${userWeightKg} kg and ${nutritionTargets.heightCm} cm, that is ${nutritionTargets.proteinRange[0]} to ${nutritionTargets.proteinRange[1]} g per day, calculated on ${nutritionTargets.proteinReferenceKg} kg.`)
-                      : (isEs
-                          ? `Para ${userWeightKg} kg son ${nutritionTargets.proteinRange[0]} a ${nutritionTargets.proteinRange[1]} g al día.`
-                          : `For ${userWeightKg} kg, that is ${nutritionTargets.proteinRange[0]} to ${nutritionTargets.proteinRange[1]} g per day.`),
-                    body: (
-                      <div className="flex flex-col gap-3">
-                        <p>{L('El músculo es el principal lugar donde tu cuerpo usa la glucosa, así que cuidarlo ayuda ', 'Muscle is where your body uses most of its glucose, so protecting it helps ')}{showPmos ? L('con la resistencia a la insulina del PMOS.', 'with PMOS insulin resistance.') : L('a mantener estable tu glucosa.', 'keep blood sugar steady.')}</p>
-                        <WhyStats items={[
-                          { value: '1.8 – 2.2 g/kg', label: L('Repara el músculo.', 'Repairs muscle.') },
-                          { value: '20 – 30%', label: L('de las calorías de la proteína se queman al digerirla.', 'of protein calories are burned during digestion.') },
-                        ]} />
-                        <WhyNote icon="warning" title={L('Si comes menos de lo que gastas', 'If you eat less than you burn')}>
-                          {L('Sin suficiente proteína, el cuerpo tiende a usar aminoácidos del músculo.', 'Without enough protein, your body tends to draw amino acids from muscle.')}
-                        </WhyNote>
-                        <WhyNote icon="info" title={L('Con más peso', 'At higher body weight')}>
-                          {L('Multiplicar por cada kilo da metas difíciles y que tu cuerpo no necesita, porque el tejido graso usa muy poca proteína. Con tu estatura calculamos sobre el peso de un IMC de 25, sin bajar de unos 0.9 a 1 g por kilo de tu peso actual, que protege el músculo al bajar de peso.', 'Multiplying by every kilo gives targets that are hard to reach and unnecessary, since fat tissue needs very little protein. With your height we calculate on the weight at a BMI of 25, never below about 0.9 to 1 g per kg of current weight, which protects muscle while losing weight.')}
-                        </WhyNote>
-                      </div>
-                    ),
-                  },
-                  {
-                    icon: 'drop',
-                    title: isEs ? 'Agua: 35 a 40 ml por kg' : 'Water: 35 to 40 ml per kg',
-                    answer: nutritionTargets.usesAdjustedWeight
-                      ? (isEs
-                          ? `Para ti son unos ${nutritionTargets.waterLiters} litros al día, calculados sobre ${nutritionTargets.adjustedWeightKg} kg.`
-                          : `For you, that is about ${nutritionTargets.waterLiters} liters per day, calculated on ${nutritionTargets.adjustedWeightKg} kg.`)
-                      : (isEs
-                          ? `Para ${userWeightKg} kg son unos ${nutritionTargets.waterLiters} litros al día.`
-                          : `For ${userWeightKg} kg, that is about ${nutritionTargets.waterLiters} liters per day.`),
-                    body: (
-                      <div className="flex flex-col gap-3">
-                        <WhyStats items={[
-                          { value: L('Más de 75%', 'Over 75%'), label: L('del músculo magro es agua.', 'of lean muscle is water.') },
-                          { value: L('Hasta −15%', 'Up to −15%'), label: L('de fuerza con solo 2% de deshidratación, y se frena la quema de grasa.', 'strength with just 2% dehydration, and fat burning slows.') },
-                        ]} />
-                        <WhyNote icon="info" title={L('Peso ajustado', 'Adjusted weight')}>
-                          {L('Un cuerpo más grande necesita más agua, pero el tejido graso tiene menos que el músculo. Con tu estatura usamos el peso de referencia más 40% de la diferencia.', 'A larger body needs more water, but fat tissue holds less than muscle. With your height we use the reference weight plus 40% of the difference.')}
-                        </WhyNote>
-                        <WhyNote icon="restaurant" title={L('Una quinta parte viene en la comida', 'One fifth comes with food')}>
-                          {L('Sopas, frutas y verduras también cuentan.', 'Soups, fruit and vegetables count too.')}
-                        </WhyNote>
-                      </div>
-                    ),
-                  },
-                  {
-                    icon: 'flame',
-                    title: isEs ? 'Comer suficiente' : 'Eating enough',
-                    answer: isEs ? 'La energía de referencia es una estimación, no un objetivo.' : 'Reference energy is an estimate, not a strict rule.',
-                    body: (
-                      <div className="flex flex-col gap-3">
-                        <p>{L('Comer muy por debajo de lo que gastas puede alterar:', 'Eating well below what you burn can disrupt:')}</p>
-                        <ul className="grid grid-cols-3 gap-2">
-                          {[
-                            { icon: 'favorite', label: L('Ovulación', 'Ovulation') },
-                            { icon: 'bedtime', label: L('Sueño', 'Sleep') },
-                            { icon: 'flame', label: L('Tiroides', 'Thyroid') },
-                          ].map((x) => (
-                            <li key={x.label} className="rounded-xl bg-card border border-border/60 p-3 flex flex-col items-center gap-1 text-center">
-                              <Icon name={x.icon} size={20} weight="regular" className="text-leaf" />
-                              <span className="text-sm font-medium text-foreground">{x.label}</span>
-                            </li>
-                          ))}
-                        </ul>
-                        <p>{L('Reparte la proteína en tus comidas y deja que el hambre y la energía guíen las porciones.', 'Spread your protein across meals and let hunger and energy guide your portions.')}</p>
-                      </div>
-                    ),
-                  },
-                  {
-                    icon: 'bowl_food',
-                    title: isEs ? 'Cómo repartirla en cada plato' : 'How to distribute it per meal',
-                    answer: isEs
-                      ? `Para ${userWeightKg} kg, unos ${mealPlan.perMealRange[0]} a ${mealPlan.perMealRange[1]} g en cada una de ${mealPlan.mealsPerDay} comidas, cada ${mealPlan.spacingHours} horas.`
-                      : `For ${userWeightKg} kg, about ${mealPlan.perMealRange[0]} to ${mealPlan.perMealRange[1]} g across each of ${mealPlan.mealsPerDay} meals, every ${mealPlan.spacingHours} hours.`,
-                    body: (
-                      <div className="flex flex-col gap-3">
-                        <WhyStats items={[
-                          { value: '0.4 – 0.55 g/kg', label: L('por comida activan por completo la síntesis de músculo.', 'per meal fully trigger muscle protein synthesis.') },
-                          { value: L('3 o 4 comidas', '3 or 4 meals'), label: L('rinden más que juntarla en una.', 'work better than eating it all at once.') },
-                        ]} />
-                        <WhyNote icon="check_circle" title={L('Lo que sobra no se desperdicia', 'Nothing is wasted')}>
-                          {L('Se usa como energía o en otros tejidos.', 'It is used for energy or other tissues.')}
-                        </WhyNote>
-                        <WhyNote icon="restaurant" title={L('Qué elegir', 'What to choose')}>
-                          {L('Fuentes completas como pechuga, salmón, huevos, ternera magra o tofu, con carbohidratos complejos y fibra que te sacie.', 'Complete sources like chicken breast, salmon, eggs, lean beef or tofu, with complex carbs and satiating fiber.')}
-                        </WhyNote>
-                      </div>
-                    ),
-                  },
-                ].map((item, idx) => (
-                  <details key={item.title} open={idx === 0} className="group rounded-2xl bg-secondary/50 px-3 sm:px-4">
-                    <summary className="flex items-center gap-3 min-h-16 py-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-xl focus-visible:outline-2 focus-visible:outline-primary">
-                      <span className="size-10 shrink-0 rounded-full bg-card border border-border/60 inline-flex items-center justify-center">
-                        <Icon name={item.icon} size={20} weight="regular" className="text-leaf" />
-                      </span>
-                      <span className="flex-1 min-w-0">
-                        <span className="block text-base font-semibold text-foreground text-balance">{item.title}</span>
-                        <span className="block text-sm text-muted-foreground text-pretty">{item.answer}</span>
-                      </span>
-                      <Icon name="chevron_right" size={18} weight="bold" className="text-muted-foreground shrink-0 transition-transform group-open:rotate-90" />
-                    </summary>
-                    <div className="border-t border-border/60 pt-3 pb-4 text-sm text-muted-foreground leading-relaxed text-pretty">{item.body}</div>
-                  </details>
-                ))}
-              </div>
-              <p className="text-sm text-muted-foreground pt-2 text-pretty">
-                {isEs
-                  ? 'Basado en las guías de la Sociedad Internacional de Nutrición Deportiva (ISSN) y de McMaster University.'
-                  : 'Based on guidelines from the International Society of Sports Nutrition (ISSN) and McMaster University.'}
-              </p>
-            </section>
-                )}
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* === BODY PROGRESS TAB === */}
-        {shownTab === 'progress' && (
-          <section role="tabpanel" id="nutrition-panel-progress" aria-labelledby="nutrition-tab-progress" tabIndex={0} className="w-full">
-            <SyncNotice name="body_profile" language={language} />
-            <BodyProgress
-              entries={metrics.entries}
-              loading={metrics.loading}
-              saving={metrics.saving}
-              error={metrics.error}
-              add={metrics.add}
-              remove={metrics.remove}
-              profile={body.profile}
-              saveProfile={body.save}
-              profileAvailable={body.available}
             />
           </section>
         )}
 
         {/* === MY TASTES TAB === */}
         {shownTab === 'tastes' && (
-          <div role="tabpanel" id="nutrition-panel-tastes" aria-labelledby="nutrition-tab-tastes" className="w-full">
+          <div role="tabpanel" id="nutrition-panel-tastes" aria-labelledby="nutrition-tab-tastes" className="w-full flex flex-col gap-4 sm:gap-6">
           <FoodSyncNotice language={language} unsynced={foodPrefs.unsynced} conflict={foodPrefs.conflict} onResolve={foodPrefs.resolveConflict} />
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,30rem)] gap-4 sm:gap-6 items-start">
+          <div className="flex flex-col gap-4 sm:gap-6 min-w-0">
+            {mealPlanCard}
+            {ideasCard}
+          </div>
           <FoodPreferencesPanel
             prefs={foodPrefs.prefs}
             language={language}
@@ -722,442 +568,263 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
             onGenerate={() => { setActiveTab('recipes'); setShowGenerator(true); }}
           />
           </div>
+          </div>
         )}
 
         {/* === RECIPES TAB === */}
         {shownTab === 'recipes' && (
-          <section role="tabpanel" id="nutrition-panel-recipes" aria-labelledby="nutrition-tab-recipes" tabIndex={0} className="w-full flex flex-col gap-4 sm:gap-6">
-            <div className="bg-card rounded-2xl sm:rounded-3xl p-3 sm:p-5 border border-border shadow-sm flex flex-col gap-2.5 sm:gap-3.5">
-              {/* Row 1: Search bar and action buttons */}
-              <div className="flex gap-2 items-center">
-                <div className="relative flex-1 min-w-0">
-                  <span className="material-symbols-outlined absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-lg sm:text-xl">search</span>
-                  <input
-                    value={library.filters.text}
-                    onChange={(e) => library.setFilters({ ...library.filters, text: e.target.value })}
-                    className="w-full pl-8 sm:pl-10 pr-7 sm:pr-8 min-h-9 sm:min-h-10 bg-background border border-border rounded-xl text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary shadow-inner"
-                    aria-label={isEs ? 'Buscar recetas o ingredientes' : 'Search recipes or ingredients'}
-                    placeholder={isEs ? 'Buscar recetas o ingredientes...' : 'Search recipes or ingredients...'}
-                  />
-                  {library.filters.text && (
-                    <button
-                      type="button"
-                      onClick={() => library.setFilters({ ...library.filters, text: '' })}
-                      aria-label={isEs ? 'Borrar búsqueda' : 'Clear search'}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5"
-                    >
-                      <Icon name="close" size={14} />
-                    </button>
-                  )}
-                </div>
-
-                {/* Sort dropdown on desktop / tablet (hidden on mobile row 1, moved to clean row below) */}
-                <div className="relative shrink-0 hidden sm:block w-48">
-                  <select
-                    value={library.filters.sortBy}
-                    onChange={(e) => library.setFilters({ ...library.filters, sortBy: e.target.value as RecipeSortOption })}
-                    aria-label={isEs ? 'Ordenar recetas' : 'Sort recipes'}
-                    className="w-full appearance-none pl-3 pr-7 min-h-10 bg-background border border-border rounded-xl text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer truncate"
-                  >
-                    <option value="recommended">{isEs ? 'Para ti (Favoritos y gustos)' : 'Recommended (Favorites & tastes)'}</option>
-                    <option value="protein">{isEs ? '+ Proteína' : 'Most protein'}</option>
-                    <option value="time">{isEs ? '+ Rápidas' : 'Quickest'}</option>
-                    <option value="calories">{isEs ? '- Calorías' : 'Lowest kcal'}</option>
-                    <option value="alphabetical">{isEs ? 'A - Z' : 'A - Z'}</option>
-                  </select>
-                  <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-[18px]">expand_more</span>
-                </div>
-
-                <button
-                  onClick={() => (isGuest ? promptSignup() : setShowGenerator(true))}
-                  className="relative shrink-0 bg-secondary hover:bg-accent text-foreground font-semibold text-xs sm:text-sm px-2.5 sm:px-3.5 min-h-9 sm:min-h-10 rounded-xl border border-border transition-colors flex items-center justify-center gap-1.5"
-                  title={isEs ? 'Crear receta personalizada con IA' : 'Generate with AI'}
-                >
-                  <span className="material-symbols-outlined text-primary text-[17px]" aria-hidden="true">auto_awesome</span>
-                  <span className="max-sm:hidden">{isEs ? 'Generar con IA' : 'Generate with AI'}</span>
-                  {isGuest && <span className="material-symbols-outlined text-[13px] opacity-70" aria-hidden="true">lock</span>}
-                </button>
-
-                {!isGuest && (
-                  <button
-                    onClick={() => setShowRecipeForm(true)}
-                    className="shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-2.5 sm:px-3.5 min-h-9 sm:min-h-10 rounded-xl transition-all flex items-center justify-center gap-1"
-                    title={isEs ? 'Nueva receta' : 'New recipe'}
-                  >
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-                    <span className="max-sm:hidden text-xs sm:text-sm">{isEs ? 'Nueva' : 'New'}</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Row 1b (Mobile only): Clean Sort dropdown with full breathing room */}
-              <div className="relative sm:hidden w-full">
-                <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-base">sort</span>
-                <select
-                  value={library.filters.sortBy}
-                  onChange={(e) => library.setFilters({ ...library.filters, sortBy: e.target.value as RecipeSortOption })}
-                  aria-label={isEs ? 'Ordenar recetas' : 'Sort recipes'}
-                  className="w-full appearance-none pl-8 pr-7 min-h-9 bg-background border border-border rounded-xl text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer truncate"
-                >
-                  <option value="recommended">{isEs ? 'Para ti (Favoritos y gustos)' : 'Recommended (Favorites & tastes)'}</option>
-                  <option value="protein">{isEs ? '+ Proteína' : 'Most protein'}</option>
-                  <option value="time">{isEs ? '+ Rápidas' : 'Quickest'}</option>
-                  <option value="calories">{isEs ? '- Calorías' : 'Lowest kcal'}</option>
-                  <option value="alphabetical">{isEs ? 'A - Z' : 'A - Z'}</option>
-                </select>
-                <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-base">expand_more</span>
-              </div>
-
-              {library.countryOptions.length > 0 && (
-                <select
-                  value={library.filters.country ?? ''}
-                  onChange={(e) => library.setFilters({ ...library.filters, country: e.target.value || undefined })}
-                  aria-label={isEs ? 'Filtrar por país' : 'Filter by country'}
-                  className="w-full sm:w-auto min-h-9 px-3 bg-background border border-border rounded-xl text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
-                >
-                  <option value="">{isEs ? 'Todos los países' : 'All countries'}</option>
-                  {library.countryOptions.map((c) => (
-                    <option key={c} value={c}>{countryLabel(c, isEs ? 'es' : 'en')}</option>
-                  ))}
-                </select>
-              )}
-              {/* Row 2: Moment of day (Meal Category) segmented pills */}
-              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide -mx-1 px-1 py-0.5">
-                {[
-                  { id: '', label: isEs ? 'Todas' : 'All', icon: 'restaurant_menu' },
-                  { id: 'desayuno', label: isEs ? 'Desayunos' : 'Breakfast', icon: 'bakery_dining' },
-                  { id: 'almuerzo', label: isEs ? 'Almuerzos' : 'Lunch', icon: 'skillet' },
-                  { id: 'cena', label: isEs ? 'Cenas' : 'Dinner', icon: 'dinner_dining' },
-                  { id: 'snack', label: isEs ? 'Snacks' : 'Snacks', icon: 'local_cafe' },
-                  { id: 'postre', label: isEs ? 'Postres' : 'Desserts', icon: 'icecream' },
-                ].map((cat) => {
-                  const active = (library.filters.category || '') === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => library.setFilters({ ...library.filters, category: cat.id || undefined })}
-                      aria-pressed={active}
-                      className={`inline-flex items-center gap-1 px-2.5 min-h-7 sm:min-h-8 shrink-0 whitespace-nowrap rounded-lg text-xs font-semibold transition-all ${
-                        active
-                          ? 'bg-primary text-primary-foreground shadow-xs'
-                          : 'bg-secondary/60 text-muted-foreground hover:bg-secondary hover:text-foreground'
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-[14px]">{cat.icon}</span>
-                      {cat.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Row 3: Personal tags and taste quick toggles */}
-              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pt-1.5 border-t border-border/40 text-xs -mx-1 px-1">
-                {!isGuest && (
-                  <>
-                    <button
-                      onClick={() => library.setFilters({ ...library.filters, favoritesOnly: !library.filters.favoritesOnly })}
-                      aria-pressed={library.filters.favoritesOnly}
-                      className={`inline-flex items-center gap-1 px-2 py-1 min-h-7 shrink-0 whitespace-nowrap rounded-lg font-medium transition-colors ${
-                        library.filters.favoritesOnly ? 'bg-primary text-primary-foreground font-semibold' : 'bg-secondary/50 text-muted-foreground hover:bg-accent'
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-[14px]" style={{ fontVariationSettings: `'FILL' ${library.filters.favoritesOnly ? 1 : 0}` }}>favorite</span>
-                      {isEs ? 'Favoritos' : 'Favorites'}
-                    </button>
-                    <button
-                      onClick={() => library.setFilters({ ...library.filters, mineOnly: !library.filters.mineOnly })}
-                      aria-pressed={library.filters.mineOnly}
-                      className={`inline-flex items-center gap-1 px-2 py-1 min-h-7 shrink-0 whitespace-nowrap rounded-lg font-medium transition-colors ${
-                        library.filters.mineOnly ? 'bg-primary text-primary-foreground font-semibold' : 'bg-secondary/50 text-muted-foreground hover:bg-accent'
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-[14px]">person</span>
-                      {isEs ? 'Mis recetas' : 'My recipes'}
-                    </button>
-                    {avoid.length > 0 && (
-                      <button
-                        onClick={() => library.setFilters({ ...library.filters, skipAvoided: !library.filters.skipAvoided })}
-                        aria-pressed={library.filters.skipAvoided}
-                        className={`inline-flex items-center gap-1 px-2 py-1 min-h-7 shrink-0 whitespace-nowrap rounded-lg font-medium transition-colors ${
-                          library.filters.skipAvoided ? 'bg-primary text-primary-foreground font-semibold' : 'bg-secondary/50 text-muted-foreground hover:bg-accent'
-                        }`}
-                      >
-                        <Icon name="close" size={12} weight="bold" />
-                        {isEs ? 'Sin lo que evito' : 'Without what I avoid'}
-                      </button>
-                    )}
-                    {likes.length > 0 && (
-                      <button
-                        onClick={() => library.setFilters({ ...library.filters, withLiked: !library.filters.withLiked })}
-                        aria-pressed={library.filters.withLiked}
-                        className={`inline-flex items-center gap-1 px-2 py-1 min-h-7 shrink-0 whitespace-nowrap rounded-lg font-medium transition-colors ${
-                          library.filters.withLiked ? 'bg-primary text-primary-foreground font-semibold' : 'bg-secondary/50 text-muted-foreground hover:bg-accent'
-                        }`}
-                      >
-                        <Icon name="favorite" size={12} />
-                        {isEs ? 'Con mis alimentos' : 'With foods I like'}
-                      </button>
-                    )}
-                  </>
-                )}
-
-                {/* Subtag pills */}
-                {visibleTags.map((tag) => {
-                  const active = library.filters.tags.includes(tag.key);
-                  return (
-                    <button
-                      key={tag.key}
-                      onClick={() =>
-                        library.setFilters({
-                          ...library.filters,
-                          tags: active ? library.filters.tags.filter((t) => t !== tag.key) : [...library.filters.tags, tag.key],
-                        })
-                      }
-                      aria-pressed={active}
-                      className={`inline-flex items-center px-2 py-1 min-h-7 shrink-0 whitespace-nowrap rounded-lg font-medium transition-colors ${
-                        active ? 'bg-primary text-primary-foreground font-semibold' : 'bg-secondary/40 text-muted-foreground hover:bg-accent'
-                      }`}
-                    >
-                      {tag.label}
-                    </button>
-                  );
-                })}
-
-                {library.tagOptions.length > TAGS_COLLAPSED && (
-                  <button
-                    onClick={() => setShowAllTags((v) => !v)}
-                    aria-expanded={showAllTags}
-                    className="inline-flex items-center px-2 min-h-7 shrink-0 whitespace-nowrap text-xs text-muted-foreground hover:text-foreground font-medium underline underline-offset-4"
-                  >
-                    {showAllTags
-                      ? (isEs ? 'Menos' : 'Fewer')
-                      : (isEs ? `+${library.tagOptions.length - TAGS_COLLAPSED}` : `+${library.tagOptions.length - TAGS_COLLAPSED}`)}
-                  </button>
-                )}
-
-                {filtersActive && (
-                  <button
-                    onClick={() => library.setFilters(EMPTY_RECIPE_FILTERS)}
-                    className="inline-flex items-center gap-1 px-2 min-h-7 shrink-0 whitespace-nowrap text-xs text-destructive hover:underline font-semibold ml-auto"
-                  >
-                    <Icon name="close" size={11} weight="bold" />
-                    {isEs ? 'Restablecer' : 'Reset'}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {!filtersActive && !cycleInfo?.paused && phasePicks.length > 0 && (
-              <div data-phase={phaseKey} className="bg-phase-soft rounded-2xl sm:rounded-3xl p-3 sm:p-5 flex flex-col gap-3 sm:gap-4">
-                <div className="flex flex-col gap-1">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <h3 className="text-foreground text-base sm:text-lg font-semibold flex items-center gap-2">
-                      <span className="material-symbols-outlined text-phase">auto_awesome</span>
-                      {isGuest
-                        ? (isEs ? `Recetas para la fase ${phaseDisplay}` : `Recipes for the ${phase} phase`)
-                        : (isEs ? `Para tu fase ${phaseDisplay}` : `For your ${phase} phase`)}
-                    </h3>
-                    <div ref={phaseTagsRef} className="flex gap-1.5 max-sm:w-full max-sm:overflow-x-auto scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,black_80%,transparent)] sm:flex-wrap">
-                      {phaseFocus.nutrients.map((n) => (
-                        <span key={n.en} title={phaseFocus.why[isEs ? 'es' : 'en']} className="text-xs font-semibold px-2 py-0.5 rounded-full bg-card/80 text-phase shrink-0 whitespace-nowrap cursor-help">{n[isEs ? 'es' : 'en']}</span>
-                      ))}
+          <section role="tabpanel" id="nutrition-panel-recipes" aria-labelledby="nutrition-tab-recipes" className="w-full">
+            <RecipesTab
+              library={library}
+              language={isEs ? 'es' : 'en'}
+              isGuest={isGuest}
+              hideNumbers={hideNumbers}
+              likes={likes}
+              avoid={avoid}
+              proteinTarget={nutritionTargets.proteinGrams}
+              today={todayIntake}
+              onOpen={(r) => setOpenRecipeId(r.id)}
+              onGenerate={() => (isGuest ? promptSignup() : setShowGenerator(true))}
+              onNewRecipe={() => setShowRecipeForm(true)}
+              phaseSection={!cycleInfo?.paused && phasePicks.length > 0 && (
+                <div data-phase={phaseKey} className="bg-phase-soft rounded-3xl p-3 sm:p-6 flex flex-col gap-3 sm:gap-4">
+                  <div className="flex flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <h3 className="text-foreground text-lg sm:text-xl font-semibold flex items-center gap-2">
+                        <Icon name="auto_awesome" size={20} className="text-phase" />
+                        {isGuest
+                          ? (isEs ? `Recetas para la fase ${phaseDisplay}` : `Recipes for the ${phase} phase`)
+                          : (isEs ? `Para tu fase ${phaseDisplay}` : `For your ${phase} phase`)}
+                      </h3>
+                      <div ref={phaseTagsRef} className="flex gap-1.5 max-sm:w-full max-sm:overflow-x-auto scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,black_80%,transparent)] sm:flex-wrap">
+                        {phaseFocus.nutrients.map((n) => (
+                          <span key={n.en} title={phaseFocus.why[isEs ? 'es' : 'en']} className="text-xs font-semibold px-2.5 py-1 rounded-full bg-card/80 text-phase shrink-0 whitespace-nowrap cursor-help">{n[isEs ? 'es' : 'en']}</span>
+                        ))}
+                      </div>
                     </div>
+                    <p className="max-sm:hidden text-foreground/70 text-sm max-w-prose">{phaseFocus.why[isEs ? 'es' : 'en']}</p>
                   </div>
-                  <p className="max-sm:hidden text-foreground/70 text-sm max-w-prose">{phaseFocus.why[isEs ? 'es' : 'en']}</p>
+                  <PhaseRecipePicks carousel onScrollProgress={(p) => { const el = phaseTagsRef.current; if (el) el.scrollLeft = p * (el.scrollWidth - el.clientWidth); }} matches={phasePicks} onOpen={(r) => setOpenRecipeId(r.id)} />
                 </div>
-                <PhaseRecipePicks carousel onScrollProgress={(p) => { const el = phaseTagsRef.current; if (el) el.scrollLeft = p * (el.scrollWidth - el.clientWidth); }} matches={phasePicks} onOpen={(r) => setOpenRecipeId(r.id)} />
-              </div>
-            )}
-
-            {library.error && (
-              <div role="alert" className="p-4 bg-destructive/10 text-destructive rounded-xl border border-destructive/20 text-sm">{library.error}</div>
-            )}
-
-            {library.loading ? (
-              <p className="text-muted-foreground text-center py-12">{isEs ? 'Cargando tus recetas...' : 'Loading your recipes...'}</p>
-            ) : library.filtered.length > 0 ? (
-              <>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                  {pagedRecipes.map((r, index) => (
-                  <RecipeCard
-                    key={r.id}
-                    recipe={r}
-                      eagerImage={index < 3}
-                    onToggleFavorite={isGuest ? undefined : library.toggleFavorite}
-                    onOpen={(rec) => setOpenRecipeId(rec.id)}
-                  />
-                ))}
-              </div>
-              {recipePages > 1 && (
-                <nav aria-label={isEs ? 'Paginación de recetas' : 'Recipe pagination'} className="flex items-center justify-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setRecipePage(currentRecipePage - 1)}
-                    disabled={currentRecipePage === 1}
-                    className="min-h-11 px-4 rounded-xl bg-secondary text-foreground text-sm font-medium disabled:opacity-40 hover:bg-accent"
-                  >
-                    {isEs ? 'Anterior' : 'Previous'}
-                  </button>
-                  <span className="text-sm text-muted-foreground tabular-nums" aria-live="polite">{currentRecipePage} / {recipePages}</span>
-                  <button
-                    type="button"
-                    onClick={() => setRecipePage(currentRecipePage + 1)}
-                    disabled={currentRecipePage === recipePages}
-                    className="min-h-11 px-4 rounded-xl bg-secondary text-foreground text-sm font-medium disabled:opacity-40 hover:bg-accent"
-                  >
-                    {isEs ? 'Siguiente' : 'Next'}
-                  </button>
-                </nav>
               )}
-              </>
-            ) : (
-              <div className="text-center py-12">
-                <span className="material-symbols-outlined text-6xl text-muted-foreground opacity-50">bookmark</span>
-                <p className="text-muted-foreground mt-4">
-                  {library.recipes.length === 0
-                    ? (isEs ? 'Aún no tienes recetas guardadas. Las recetas que busques se guardan aquí, y puedes añadir las tuyas.' : 'No saved recipes yet. Recipes you search for are saved here, and you can add your own.')
-                    : (isEs ? 'Ninguna receta coincide con tus filtros.' : 'No recipes match your filters.')}
-                </p>
-              </div>
-            )}
+            />
           </section>
         )}
 
         {/* === ANALYZE PLATE TAB === */}
-        {shownTab === 'analyze' && (
-          <section role="tabpanel" id="nutrition-panel-analyze" aria-labelledby="nutrition-tab-analyze" tabIndex={0} className="w-full grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-start">
-            <div className="flex flex-col gap-4 sm:gap-6 min-w-0">
-            <div className="bg-card rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-6 flex flex-col gap-6">
-              <div className="flex items-center gap-3">
-                <div className="p-3 bg-primary/10 rounded-xl">
-                  <span className="material-symbols-outlined text-primary text-2xl">photo_camera</span>
-                </div>
+        {shownTab === 'analyze' && (() => {
+          const history = !isGuest && savedAnalyses.available ? savedAnalyses.items : [];
+          const hasLive = analysis.loading || !!analysis.result || (!hideNumbers && !!analysis.raw);
+          const showLive = hasLive && (selectedAnalysis === 'live' || history.length === 0);
+          const savedItem = showLive ? null : history.find((i) => i.id === selectedAnalysis) ?? history[0] ?? null;
+          const savedItemResult = savedItem ? savedResult(savedItem) : null;
+          const saveRecipe = isGuest ? undefined : (result: MealAnalysis) => async () => {
+            await library.addCustom(mealAnalysisToRecipe(result, isEs ? 'es' : 'en', hideNumbers));
+          };
+          const isToday = (iso: string) => {
+            const d = new Date(iso);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` === todayLocal();
+          };
+          const removeSaved = (id: string) => { savedAnalyses.remove(id); setSelectedAnalysis(null); };
+          const segment = 'min-h-12 px-2 sm:px-3 w-full inline-flex items-center justify-center gap-2 rounded-full text-sm text-muted-foreground transition-colors peer-checked:bg-foreground peer-checked:text-background peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-primary';
+          const dropzone = 'w-full border-2 border-dashed border-border rounded-2xl p-6 sm:p-12 flex flex-col items-center gap-3 text-center hover:border-primary/50 hover:bg-primary/5 transition-all cursor-pointer disabled:cursor-default disabled:opacity-60';
+          const primaryBtn = 'w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold min-h-14 py-3 rounded-full transition-all flex items-center justify-center gap-2 disabled:opacity-40';
+          const panel = 'bg-card rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-7 flex flex-col';
+
+          return (
+          <section role="tabpanel" id="nutrition-panel-analyze" aria-labelledby="nutrition-tab-analyze" tabIndex={0} className="w-full grid grid-cols-1 lg:grid-cols-2 lg:grid-rows-[auto_1fr] gap-4 sm:gap-6 items-start">
+            {/* Input: photo, barcode or text */}
+            <div className="flex flex-col gap-4 min-w-0 lg:col-start-1 lg:row-start-1">
+              <div className={`${panel} gap-5`}>
                 <div>
-                  <h3 className="text-foreground text-lg sm:text-xl font-semibold text-balance">{isEs ? 'Analiza tu plato o producto' : 'Analyze your meal or product'}</h3>
-                  <p className="text-muted-foreground text-sm">{isEs ? 'Elige cómo quieres registrar tu comida.' : 'Choose how you want to log your meal.'}</p>
+                  <h3 className="text-foreground text-lg sm:text-xl font-semibold text-balance">{isEs ? 'Analiza tu comida o producto' : 'Analyze your meal or product'}</h3>
+                  <p className="text-muted-foreground text-sm">{isEs ? 'Elige cómo quieres registrarla' : 'Choose how you want to log it'}</p>
                 </div>
+
+                <fieldset disabled={analysis.loading} className="grid grid-cols-3 gap-1 rounded-full bg-secondary p-1.5">
+                  <legend className="sr-only">{isEs ? 'Modo de registro' : 'Logging mode'}</legend>
+                  {([
+                    ['photo', 'photo_camera', isEs ? 'Foto' : 'Photo'],
+                    ['barcode', 'barcode', isEs ? 'Código de barras' : 'Barcode'],
+                    ['text', 'edit', isEs ? 'Escribir' : 'Write'],
+                  ] as const).map(([mode, icon, label]) => (
+                    <label key={mode} className="cursor-pointer min-w-0">
+                      <input type="radio" name="meal-mode" value={mode} checked={analysisMode === mode}
+                        onChange={() => setAnalysisMode(mode)} className="peer sr-only" />
+                      <span className={segment}>
+                        <Icon name={icon} size={18} className="hidden min-[400px]:inline-block" />
+                        <span className="truncate">{label}</span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+
+                {analysisMode === 'text' && (
+                  <form method="post" action="/api/food/text-analyze" onSubmit={handleTextAnalyze} aria-labelledby="meal-description-label" className="flex flex-col gap-3">
+                    <label id="meal-description-label" htmlFor="meal-description" className="text-sm font-semibold">{isEs ? '¿Qué comiste?' : 'What did you eat?'}</label>
+                    <textarea id="meal-description" name="description" required maxLength={600} rows={4}
+                      value={mealDescription} onChange={(event) => setMealDescription(event.target.value)}
+                      aria-describedby="meal-description-hint" className="rounded-2xl border border-border bg-background p-4 text-base"
+                      placeholder={isEs ? 'Ej. Pollo, brócoli al vapor y medio camote' : 'E.g. Chicken, steamed broccoli and half a sweet potato'} />
+                    <p id="meal-description-hint" className="text-sm text-muted-foreground">{isEs ? 'Incluye las porciones que recuerdes. También puedes usar el dictado de tu teclado.' : 'Include any portions you remember. You can also use your keyboard’s dictation.'}</p>
+                    <button type="submit" disabled={analysis.loading || !mealDescription.trim()} className={primaryBtn}>
+                      <Icon name={analysis.loading ? 'progress_activity' : 'auto_awesome'} size={20} className={analysis.loading ? 'animate-spin' : ''} />
+                      {analysis.loading ? (isEs ? 'Analizando…' : 'Analyzing…') : (isEs ? 'Analizar comida' : 'Analyze meal')}
+                    </button>
+                  </form>
+                )}
+
+                {analysisMode === 'barcode' && (
+                  <button type="button" onClick={() => setIsBarcodeOpen(true)} disabled={analysis.loading} className={dropzone}>
+                    <Icon name={analysis.loading ? 'progress_activity' : 'barcode'} size={44} className={`text-muted-foreground ${analysis.loading ? 'animate-spin' : ''}`} />
+                    <span className="text-foreground/80 font-medium">{analysis.loading ? (isEs ? 'Buscando el producto…' : 'Looking up the product…') : (isEs ? 'Toca para escanear el código de barras' : 'Tap to scan the barcode')}</span>
+                    <span className="text-muted-foreground text-sm">{isEs ? 'Usa la cámara de tu dispositivo' : 'Uses your device camera'}</span>
+                  </button>
+                )}
+
+                <div hidden={analysisMode !== 'photo'} className={analysisMode === 'photo' ? 'flex flex-col gap-4' : ''}>
+                  <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+                  {previewImage ? (
+                    <div className="relative rounded-2xl overflow-hidden border border-border">
+                      <img src={previewImage} alt={isEs ? 'Vista previa de tu comida' : 'Meal preview'} className="w-full max-h-[400px] object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => { setPreviewImage(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
+                        aria-label={isEs ? 'Quitar foto' : 'Remove photo'}
+                        className="absolute top-3 right-3 bg-black/60 text-white size-11 inline-flex items-center justify-center rounded-full hover:bg-black/80 transition-colors"
+                      >
+                        <Icon name="close" size={20} />
+                      </button>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={() => fileInputRef.current?.click()} className={dropzone}>
+                      <Icon name="add_a_photo" size={44} className="text-muted-foreground" />
+                      <span className="text-foreground/80 font-medium">{isEs ? 'Toca para subir una foto de tu comida' : 'Tap to upload a photo of your meal'}</span>
+                      <span className="text-muted-foreground text-sm">{isEs ? 'JPG o PNG de hasta 10 MB' : 'JPG or PNG up to 10 MB'}</span>
+                    </button>
+                  )}
+                  <button type="button" onClick={handleAnalyze} disabled={!previewImage || analysis.loading} className={primaryBtn}>
+                    <Icon name={analysis.loading ? 'progress_activity' : 'auto_awesome'} size={20} className={analysis.loading ? 'animate-spin' : ''} />
+                    {analysis.loading ? (isEs ? 'Analizando con IA…' : 'Analyzing with AI…') : (isEs ? 'Analizar nutrición' : 'Analyze nutrition')}
+                  </button>
+                </div>
+
+                <p className="text-sm text-muted-foreground text-pretty">
+                  {isEs ? 'Es una estimación educativa basada en lo que se ve o escribes. Las respuestas de cada cuerpo varían.' : 'An educational estimate based on what is visible or what you write. Every body responds differently.'}
+                </p>
               </div>
 
-              <fieldset disabled={analysis.loading} className="flex flex-wrap gap-2">
-                <legend className="sr-only">{isEs ? 'Modo de registro' : 'Logging mode'}</legend>
-                {([
-                  ['photo', 'photo_camera', isEs ? 'Foto' : 'Photo'],
-                  ['barcode', 'barcode_scanner', isEs ? 'Código de barras' : 'Barcode'],
-                  ['text', 'edit_note', isEs ? 'Escribir comida' : 'Write meal'],
-                ] as const).map(([mode, icon, label]) => (
-                  <label key={mode} className="cursor-pointer">
-                    <input type="radio" name="meal-mode" value={mode} checked={analysisMode === mode}
-                      onChange={() => setAnalysisMode(mode)} className="peer sr-only" />
-                    <span className="min-h-12 px-3 inline-flex items-center gap-2 rounded-xl border border-border text-sm peer-checked:border-primary peer-checked:bg-primary/10 peer-focus-visible:ring-2 peer-focus-visible:ring-primary">
-                      <span className="material-symbols-outlined text-lg" aria-hidden="true">{icon}</span>{label}
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-
-              {analysisMode === 'text' && (
-                <form method="post" action="/api/food/text-analyze" onSubmit={handleTextAnalyze} aria-labelledby="meal-description-label" className="flex flex-col gap-2">
-                  <label id="meal-description-label" htmlFor="meal-description" className="text-sm font-semibold">{isEs ? '¿Qué comiste?' : 'What did you eat?'}</label>
-                  <textarea id="meal-description" name="description" required maxLength={600} rows={3}
-                    value={mealDescription} onChange={(event) => setMealDescription(event.target.value)}
-                    aria-describedby="meal-description-hint" className="rounded-xl border border-border bg-background p-3 text-base"
-                    placeholder={isEs ? 'Ej. Pollo, brócoli al vapor y medio camote' : 'E.g. Chicken, steamed broccoli and half a sweet potato'} />
-                  <p id="meal-description-hint" className="text-sm text-muted-foreground">{isEs ? 'Incluye las porciones que recuerdes. También puedes usar el dictado de tu teclado.' : 'Include any portions you remember. You can also use your keyboard’s dictation.'}</p>
-                  <button type="submit" disabled={analysis.loading} className="min-h-12 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
-                    {analysis.loading ? (isEs ? 'Analizando…' : 'Analyzing…') : (isEs ? 'Analizar comida' : 'Analyze meal')}
-                  </button>
-                </form>
+              {analysis.error && (
+                <div role="alert" className="p-4 bg-destructive/10 text-destructive rounded-2xl border border-destructive/20 text-sm">
+                  {analysis.error}
+                </div>
               )}
 
-              {analysisMode === 'barcode' && <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsBarcodeOpen(true)}
-                  disabled={analysis.loading}
-                  className="flex-1 border border-border hover:border-primary/50 bg-card hover:bg-primary/5 font-medium min-h-11 py-2.5 px-3 rounded-xl transition-all flex items-center justify-center gap-2 text-sm text-foreground"
-                >
-                  <span className="material-symbols-outlined text-primary text-xl">barcode_scanner</span>
-                  <span>{isEs ? 'Escanear código de barras' : 'Scan barcode'}</span>
-                </button>
-              </div>}
+              {analysisSaved !== null && !analysis.loading && (
+                <p role="status" className={`inline-flex items-center gap-1.5 text-sm font-medium ${analysisSaved ? 'text-leaf' : 'text-destructive'}`}>
+                  <Icon name={analysisSaved ? 'check' : 'close'} size={16} weight="bold" />
+                  {analysisSaved
+                    ? (isEs ? 'Guardado en tus análisis' : 'Saved to your analyses')
+                    : (isEs ? 'No se pudo guardar este análisis' : 'Could not save this analysis')}
+                </p>
+              )}
+            </div>
 
-              <div hidden={analysisMode !== 'photo'} className={analysisMode === 'photo' ? 'flex flex-col gap-3' : ''}>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                className="hidden"
-              />
-
-              {previewImage ? (
-                <div className="relative rounded-xl overflow-hidden border border-border">
-                  <img src={previewImage} alt="Meal preview" className="w-full max-h-[400px] object-cover" />
-                  <button
-                    onClick={() => { setPreviewImage(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
-                    aria-label={isEs ? 'Quitar foto' : 'Remove photo'}
-                    className="absolute top-3 right-3 bg-black/60 text-white size-11 inline-flex items-center justify-center rounded-full hover:bg-black/80 transition-colors"
-                  >
-                    <span className="material-symbols-outlined">close</span>
-                  </button>
+            {/* Detail of the selected analysis */}
+            <div ref={analysisDetailRef} className="min-w-0 scroll-mt-4 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+              {showLive ? (
+                analysis.loading ? (
+                  <div role="status" className={`${panel} gap-6`}>
+                    <div className="flex flex-col gap-2">
+                      <div className="h-7 w-2/3 rounded-full bg-secondary animate-pulse" />
+                      <div className="h-4 w-1/3 rounded-full bg-secondary animate-pulse" />
+                    </div>
+                    {liveImage
+                      ? <img src={liveImage} alt="" className="w-full aspect-[16/9] max-h-80 rounded-2xl object-cover opacity-70" />
+                      : <div className="w-full aspect-[16/9] max-h-80 rounded-2xl bg-secondary animate-pulse" />}
+                    <p className="inline-flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                      <Icon name="progress_activity" size={18} className="animate-spin" />
+                      {isEs ? 'Analizando tu comida…' : 'Analyzing your meal…'}
+                    </p>
+                    <div className="h-32 rounded-2xl bg-secondary animate-pulse" />
+                  </div>
+                ) : analysis.result ? (
+                  <MealAnalysisResult
+                    key="live"
+                    result={analysis.result}
+                    isEs={isEs}
+                    pmos={showPmos}
+                    image={liveImage}
+                    onAddToDay={isGuest || !savedAnalyses.available ? undefined : async () => {
+                      const thumbnail = liveImage ? await makeThumbnail(liveImage) : null;
+                      const saved = await savedAnalyses.save({ thumbnail, result: analysis.result, raw: '' });
+                      if (saved) { setAnalysisSaved(true); setSelectedAnalysis(null); }
+                      return saved;
+                    }}
+                    onSaveRecipe={saveRecipe?.(analysis.result)}
+                  />
+                ) : (
+                  /* Fallback when the reply could not be read as structured data. */
+                  <div className={`${panel} gap-4`}>
+                    <h3 className="text-foreground text-lg sm:text-xl font-semibold text-balance">{isEs ? 'Resultados del análisis' : 'Analysis results'}</h3>
+                    <p className="text-sm text-muted-foreground whitespace-pre-line text-pretty">{analysis.raw}</p>
+                  </div>
+                )
+              ) : savedItem && savedItemResult ? (
+                <MealAnalysisResult
+                  key={savedItem.id}
+                  result={savedItemResult}
+                  isEs={isEs}
+                  pmos={showPmos}
+                  image={savedItem.thumbnail}
+                  when={formatAnalysisWhen(savedItem.created_at, isEs)}
+                  onDelete={() => removeSaved(savedItem.id)}
+                  inToday={isToday(savedItem.created_at)}
+                  // A meal from another day is logged again with today's date, so it counts toward today.
+                  onAddToDay={async () => {
+                    const saved = await savedAnalyses.save({ thumbnail: savedItem.thumbnail, result: savedItemResult, raw: '' });
+                    if (saved) setSelectedAnalysis(null);
+                    return saved;
+                  }}
+                  onSaveRecipe={saveRecipe?.(savedItemResult)}
+                />
+              ) : savedItem ? (
+                <div className={`${panel} gap-4`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="text-foreground text-lg sm:text-xl font-semibold">{formatAnalysisWhen(savedItem.created_at, isEs)}</h3>
+                    <button type="button" onClick={() => removeSaved(savedItem.id)} aria-label={isEs ? 'Borrar análisis' : 'Delete analysis'}
+                      className="shrink-0 size-12 inline-flex items-center justify-center rounded-full bg-secondary text-muted-foreground hover:text-destructive hover:bg-destructive/10">
+                      <Icon name="delete" size={20} />
+                    </button>
+                  </div>
+                  <p className="text-sm text-muted-foreground whitespace-pre-line text-pretty">{hideNumbers ? (isEs ? 'Vista previa no disponible' : 'Preview unavailable') : savedItem.raw}</p>
                 </div>
               ) : (
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="border-2 border-dashed border-border rounded-xl p-6 sm:p-12 flex flex-col items-center gap-4 hover:border-primary/50 hover:bg-primary/5 transition-all cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-5xl text-muted-foreground">add_a_photo</span>
-                  <p className="text-muted-foreground font-medium">{isEs ? 'Haz clic para subir una foto de tu comida' : 'Click to upload a photo of your meal'}</p>
-                  <p className="text-muted-foreground text-sm">{isEs ? 'JPG, PNG hasta 10MB' : 'JPG, PNG up to 10MB'}</p>
-                </button>
-              )}
-
-              <button
-                onClick={handleAnalyze}
-                disabled={!previewImage || analysis.loading}
-                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold min-h-12 py-3 rounded-xl transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg shadow-primary/20"
-              >
-                <span className="material-symbols-outlined">{analysis.loading ? 'hourglass_empty' : 'auto_awesome'}</span>
-                {analysis.loading ? (isEs ? 'Analizando con IA...' : 'Analyzing with AI...') : (isEs ? 'Analizar nutrición' : 'Analyze nutrition')}
-              </button>
-              </div>
-            </div>
-
-            {analysis.error && (
-              <div className="p-4 bg-destructive/10 text-destructive rounded-xl border border-destructive/20 text-sm">
-                {analysis.error}
-              </div>
-            )}
-
-            {analysisSaved !== null && !analysis.loading && (
-              <p role="status" className={`-mt-2 inline-flex items-center gap-1.5 text-sm font-medium ${analysisSaved ? 'text-leaf' : 'text-destructive'}`}>
-                <Icon name={analysisSaved ? 'check' : 'close'} size={16} weight="bold" />
-                {analysisSaved
-                  ? (isEs ? 'Guardado en tus análisis' : 'Saved to your analyses')
-                  : (isEs ? 'No se pudo guardar este análisis' : 'Could not save this analysis')}
-              </p>
-            )}
-
-            {analysis.result && <MealAnalysisResult result={analysis.result} isEs={isEs} pmos={showPmos} />}
-
-            {/* Fallback when the reply could not be read as structured data. */}
-            {!hideNumbers && analysis.raw && (
-              <div className="bg-card rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-6">
-                <div className="flex items-center gap-2 mb-4">
-                  <span className="material-symbols-outlined text-primary">analytics</span>
-                  <h3 className="text-foreground text-lg sm:text-xl font-semibold text-balance">{isEs ? 'Resultados del análisis' : 'Analysis results'}</h3>
+                <div className="bg-card rounded-2xl sm:rounded-3xl border border-dashed border-border p-8 sm:p-12 flex flex-col items-center gap-3 text-center">
+                  <span className="size-14 rounded-full bg-secondary grid place-items-center">
+                    <Icon name="meal_ideas" size={26} className="text-muted-foreground" />
+                  </span>
+                  <h3 className="text-foreground text-lg font-semibold text-balance">{isEs ? 'Aquí verás el análisis de tu comida' : 'Your meal analysis shows up here'}</h3>
+                  <p className="text-sm text-muted-foreground text-pretty max-w-sm">
+                    {isEs ? 'Sube una foto, escanea un producto o escribe lo que comiste para ver su puntaje, macros e ideas para la próxima.' : 'Upload a photo, scan a product or write what you ate to see its score, macros and ideas for next time.'}
+                  </p>
                 </div>
-                <p className="text-sm text-muted-foreground whitespace-pre-line text-pretty">{analysis.raw}</p>
-              </div>
-            )}
-
+              )}
             </div>
-            {!isGuest && savedAnalyses.available && (
-              <SavedMealAnalyses items={savedAnalyses.items} isEs={isEs} pmos={showPmos} onRemove={savedAnalyses.remove} />
+
+            {history.length > 0 && (
+              <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+                <SavedMealAnalyses
+                  items={history}
+                  isEs={isEs}
+                  selectedId={showLive ? null : savedItem?.id ?? null}
+                  onSelect={selectSavedAnalysis}
+                />
+              </div>
             )}
           </section>
-        )}
+          );
+        })()}
 
       </div>
 

@@ -30,10 +30,16 @@ export async function listCatalogTitles(db: SupabaseClient, language: RecipeLang
 export async function saveCatalogRecipes(
   db: SupabaseClient,
   recipes: NewRecipe[],
-  source: Exclude<RecipeSource, 'custom'>
+  source: Exclude<RecipeSource, 'custom'>,
+  preloadedTitles?: Partial<Record<RecipeLanguage, string[]>>
 ): Promise<SaveResult> {
   const result: SaveResult = { saved: [], duplicates: [] };
   const known = new Map<RecipeLanguage, string[]>();
+  if (preloadedTitles) {
+    for (const [lang, list] of Object.entries(preloadedTitles) as [RecipeLanguage, string[] | undefined][]) {
+      if (list) known.set(lang, [...list]);
+    }
+  }
 
   for (const recipe of recipes) {
     if (!known.has(recipe.language)) {
