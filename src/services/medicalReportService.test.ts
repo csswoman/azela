@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { generateMedicalReport, selectReportData, type ReportData } from './medicalReportService';
 import { DEFAULT_REPORT_SECTIONS, effectiveReportSections, REPORT_SECTION_KEYS, type ReportSections } from '@/lib/reports/sections';
+import { withHealthSleep } from '@/lib/health/dailyMeasurements';
+import { buildReportDocument } from '@/lib/reports/reportDocument';
 
 const none = Object.fromEntries(REPORT_SECTION_KEYS.map((key) => [key, false])) as ReportSections;
 const fixture = (): ReportData => ({
@@ -15,7 +17,7 @@ const fixture = (): ReportData => ({
     sideEffects: [{ medication: 'MEDICAMENTO_PRIVADO', entries: [{ date: '2026-11-20', effect: 'EFECTO_PRIVADO', severity: 'leve' }] }],
     labs: [{ label: 'LAB_PRIVADO', value: '42', date: '2026-11-01', flag: null }],
     bloodPressure: { value: '123/78', date: '2026-11-01', category: 'normal' },
-    hirsutism: { total: 13, date: '2026-11-02', previous: null },
+    hirsutism: { scores: [{ total: 13, date: '2026-11-02' }] },
     wellbeing: { date: '2026-11-02', phq2: 3, gad2: 2, sleepSigns: 0 },
     diagnosis: { phenotype: null, diagnosedOn: null, criteria: [], notes: 'NOTA_PRIVADA', events: [] },
     questions: ['PREGUNTA_ELEGIDA'],
@@ -32,6 +34,7 @@ function render(data: ReportData): string {
           if (key === 'text') return (value: string | string[]) => output.push(...[value].flat());
           if (key === 'splitTextToSize') return (value: string) => [value];
           if (key === 'getNumberOfPages') return () => 1;
+          if (key === 'getTextWidth') return (value: string) => value.length * 2;
           return () => undefined;
         },
       });
@@ -42,6 +45,17 @@ function render(data: ReportData): string {
 }
 
 describe('medical report sharing choices', () => {
+  it('does not count imported-sleep-only dates as days with symptom records', () => {
+    const data = fixture();
+    data.dailyLogs = withHealthSleep('owner', data.dailyLogs, [
+      { date: '2026-11-22', sleep_duration_seconds: 25200 },
+      { date: '2026-11-21', sleep_duration_seconds: 25200 },
+    ]);
+    const doc = buildReportDocument(data);
+    const rows = doc.sections.flatMap((section) => section.blocks)
+      .flatMap((block) => block.kind === 'progress' ? block.rows : []);
+    expect(rows.find((row) => row.label === 'SINTOMA_PRIVADO')).toMatchObject({ pct: 1, right: '1 de 1 días' });
+  });
   it('keeps medical history and mental-health screening opt-in', () => {
     expect(DEFAULT_REPORT_SECTIONS.history).toBe(false);
     expect(DEFAULT_REPORT_SECTIONS.wellbeing).toBe(false);
@@ -76,8 +90,8 @@ describe('medical report sharing choices', () => {
     const data = { ...fixture(), sections: none };
     const selected = selectReportData(data);
     expect(selected.pmos).toEqual({
-      cycleLengths: [], daysSinceLastPeriod: null, ovulation: [], bleeding: undefined,
-      medications: [], sideEffects: undefined, labs: [], bloodPressure: null,
+      cycleLengths: [], cycleStarts: undefined, nextPeriod: null, daysSinceLastPeriod: null, ovulation: [], bleeding: undefined,
+      medications: [], sideEffects: undefined, labs: [], homaNeedsInsulin: false, bloodPressure: null,
       hirsutism: null, diagnosis: undefined, questions: [], wellbeing: null,
     });
     expect(data.pmos?.medications).toHaveLength(1);
@@ -87,7 +101,8 @@ describe('medical report sharing choices', () => {
   it('includes explicitly selected sensitive sections', () => {
     const output = render({ ...fixture(), sections: { ...none, history: true, wellbeing: true } });
     expect(output).toContain('NOTA_PRIVADA');
-    expect(output).toContain('PHQ-2 / GAD-2');
+    expect(output).toContain('PHQ-2');
+    expect(output).toContain('3 / 6');
     expect(output).not.toContain('MEDICAMENTO_PRIVADO');
   });
 
@@ -112,8 +127,9 @@ describe('medical report sharing choices', () => {
       { date: '2026-11-20', energy_level: NaN, sleep_hours: Infinity },
     ] as ReportData['dailyLogs'];
     const output = render({ ...data, sections: { ...none, daily: true } });
-    expect(output).toContain('4.0 / 10 (n=2)');
-    expect(output).toContain('7.0 horas (n=2)');
+    expect(output).toContain('4.0 / 10');
+    expect(output).toContain('7.0 horas');
+    expect(output.match(/^n=2$/gm)).toHaveLength(2);
     expect(output).not.toContain('NaN');
     expect(output).not.toContain('Infinity');
   });
@@ -130,8 +146,9 @@ describe('medical report sharing choices', () => {
     const data = fixture();
     data.dailyLogs[0].symptoms = ['SINTOMA_PRIVADO', 'SINTOMA_PRIVADO'];
     const output = render({ ...data, sections: { ...none, symptoms: true } });
-    expect(output).toContain('SINTOMA_PRIVADO (1x)');
-    expect(output).not.toContain('SINTOMA_PRIVADO (2x)');
+    expect(output).toContain('SINTOMA_PRIVADO');
+    expect(output).toContain('1 de 1 días');
+    expect(output).not.toContain('2 de 1 días');
   });
 
   it('includes extended scores without treating missing ratings as zero or exporting skin notes', () => {
@@ -147,5 +164,20 @@ describe('medical report sharing choices', () => {
     expect(output).not.toContain('neck');
     expect(output).not.toContain('Acné:');
     expect(render({ ...data, sections: { ...none, questions: true } })).not.toContain('acantosis');
+  });
+
+  it('switches the cycle pattern independently from the cycle history', () => {
+    const withPattern = render({ ...fixture(), sections: { ...none, cycle: true, pattern: true } });
+    expect(withPattern).toContain('Duración de los últimos ciclos');
+    const without = render({ ...fixture(), sections: { ...none, cycle: true } });
+    expect(without).toContain('Resumen del ciclo');
+    expect(without).not.toContain('Duración de los últimos ciclos');
+    expect(selectReportData({ ...fixture(), sections: { ...none, cycle: true } }).pmos?.cycleLengths).toEqual([]);
+  });
+
+  it('labels time-bound sections with the chosen range', () => {
+    const output = render({ ...fixture(), rangeDays: 90, today: '2026-11-30', sections: { ...none, daily: true } });
+    expect(output).toContain('Últimos 3 meses · 1 registro');
+    expect(output).toContain('Período: 2 de septiembre al 30');
   });
 });

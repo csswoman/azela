@@ -1,291 +1,430 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useCycleInfo } from '@/hooks/useCycleInfo';
 import { useLanguage } from '@/i18n/LanguageContext';
-import type { DailyLog, PMOSSymptomEntry, Habit, HabitLog } from '@/types';
-import { toISODate } from '@/lib/cycle/cycleEngine';
 import { usePMOSOverview } from '@/hooks/usePMOSOverview';
 import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
-import { buildPMOSReport } from './buildPMOSReport';
-import { DEFAULT_REPORT_SECTIONS, effectiveReportSections, type ReportSection, type ReportSections } from '@/lib/reports/sections';
-import { GardenCorner, PetalDrift, TitleSprig } from '@/components/ui/Botanical';
+import { sliceToRange, useMedicalReport } from './useMedicalReport';
+import { DEFAULT_REPORT_SECTIONS, effectiveReportSections, REPORT_RANGES, type ReportRange, type ReportSection, type ReportSections } from '@/lib/reports/sections';
+import { Icon } from '@/components/ui/Icon';
+import { Switch } from '@/features/health/pmos/ui';
+import type { ReportPage } from '@/lib/reports/reportLayout';
+import { ReportPreview } from './ReportPreview';
+
+type Lang = 'es' | 'en';
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const TEXT = {
   es: {
-    title: 'Reporte Médico',
-    subtitle: 'Elige qué información incluir en el PDF para tu próxima consulta.',
-    chooseSections: 'Elige qué compartir',
-    sectionHelp: 'Solo se incluyen las secciones marcadas que tengan datos. Tu nombre y la fecha del reporte siempre aparecen. El PDF se descarga en tu dispositivo; tú decides a quién enviarlo.',
-    selectOne: 'Selecciona al menos una sección para descargar el reporte.',
+    title: 'Informe médico',
+    subtitle: 'Elige qué incluir en el PDF para tu próxima consulta',
+    stats: { cycles: 'Ciclos registrados', daily: 'Registros diarios', symptoms: 'Síntomas registrados', habits: 'Hábitos activos' },
+    include: 'Qué incluir',
+    includeHelp: 'Solo se incluyen las secciones activas que tienen datos.',
+    rangeLabel: 'Período del informe',
+    ranges: { 30: '30 días', 90: '3 meses', 180: '6 meses' } as Record<ReportRange, string>,
+    groups: { cycle: 'Ciclo', wellbeing: 'Síntomas y bienestar', treatment: 'Tratamiento y análisis', habits: 'Hábitos y consulta' },
+    sections: {
+      cycle: { label: 'Historial de ciclos, sangrado y estimaciones', short: 'Historial de ciclos' },
+      pattern: { label: 'Patrón del ciclo y ovulación', short: 'Patrón del ciclo y ovulación' },
+      daily: { label: 'Energía, sueño y ánimo', short: 'Energía, sueño y ánimo' },
+      symptoms: { label: 'Frecuencia e intensidad de síntomas', short: 'Síntomas' },
+      wellbeing: { label: 'Chequeo de bienestar (ánimo, ansiedad y sueño)', short: 'Chequeo de bienestar' },
+      medications: { label: 'Medicación, indicaciones y adherencia', short: 'Medicación' },
+      labs: { label: 'Análisis, HOMA-IR, andrógenos libres y presión', short: 'Análisis' },
+      hirsutism: { label: 'Escala de vello (mFG)', short: 'Escala de vello (mFG)' },
+      habits: { label: 'Cumplimiento de hábitos', short: 'Cumplimiento de hábitos' },
+      questions: { label: 'Tus preguntas pendientes', short: 'Tus preguntas pendientes' },
+      history: { label: 'Historial médico', short: 'Historial médico' },
+    } as Record<ReportSection, { label: string; short: string }>,
+    count: {
+      cycles: (n: number) => plural(n, 'ciclo', 'ciclos'),
+      logs: (n: number) => plural(n, 'registro', 'registros'),
+      checks: (n: number) => plural(n, 'chequeo', 'chequeos'),
+      meds: (n: number) => plural(n, 'medicamento', 'medicamentos'),
+      results: (n: number) => plural(n, 'resultado', 'resultados'),
+      scores: (n: number) => plural(n, 'puntuación', 'puntuaciones'),
+      habits: (n: number) => plural(n, 'hábito', 'hábitos'),
+      questions: (n: number) => plural(n, 'pregunta', 'preguntas'),
+    },
+    historyDetail: 'Diagnóstico y eventos',
+    noData: 'Sin datos: no se incluirá',
+    privacyNote: 'El historial médico y el bienestar empiezan apagados. Tus fotos privadas y los datos de actividad sexual nunca se incluyen.',
+    preview: 'Vista previa',
+    previewMeta: (n: number, pages: number) => `${plural(n, 'sección', 'secciones')} · ~${plural(pages, 'página', 'páginas')}`,
+    reportKicker: 'Informe de salud',
+    emptyPreview: 'Activa al menos una sección con datos.',
+    selectOne: 'Selecciona al menos una sección para descargar el informe.',
     generationError: 'No pudimos generar el PDF. Vuelve a intentarlo.',
-    history: 'Diagnóstico registrado, notas y eventos médicos',
-    cardTitle: 'Reporte de salud Azela',
-    cardSubtitle: 'Datos integrales de ciclo y bienestar',
-    reportContents: 'Contenido del reporte',
-    dailyLogs: 'Registros diarios',
-    pmosEntries: 'Registros de síntomas hormonales',
-    activeHabits: 'Hábitos activos',
-    sections: [
-      { key: 'cycle', icon: 'water_drop', label: 'Historial del ciclo, sangrado y estimaciones de fase', color: 'text-primary' },
-      { key: 'daily', icon: 'monitoring', label: 'Energía, sueño y estado de ánimo (30 días)', color: 'text-moss' },
-      { key: 'symptoms', icon: 'medical_services', label: 'Frecuencia y severidad de síntomas registrados', color: 'text-destructive' },
-      { key: 'habits', icon: 'check_circle', label: 'Tasas de cumplimiento de hábitos (7 días)', color: 'text-leaf' },
-      { key: 'medications', icon: 'medication', label: 'Medicamentos, indicaciones médicas y adherencia (30 días)', color: 'text-primary' },
-      { key: 'labs', icon: 'biotech', label: 'Últimos análisis de laboratorio, HOMA-IR, índice de andrógenos libres y presión arterial', color: 'text-primary' },
-      { key: 'hirsutism', icon: 'spa', label: 'Tendencia de puntuación de hirsutismo (mFG)', color: 'text-primary' },
-      { key: 'questions', icon: 'chat', label: 'Tus preguntas pendientes para la consulta médica', color: 'text-primary' },
+    generating: 'Generando…',
+    downloadPdf: 'Descargar PDF',
+    fullPreview: 'Ver vista previa completa',
+    previewTitle: 'Vista previa del PDF',
+    previewSubtitle: 'Así se verá el informe en tamaño A4',
+    changeSections: 'Cambiar secciones',
+    previewLoading: 'Preparando la vista previa…',
+    previewError: 'No pudimos preparar la vista previa. Vuelve a intentarlo.',
+    pageLabel: (i: number, n: number) => `Página ${i} de ${n}`,
+    notes: [
+      'Tu nombre y la fecha del informe siempre aparecen.',
+      'El PDF se descarga en tu dispositivo y nunca se envía automáticamente. Tú decides a quién dárselo.',
+      'Se basa en lo que registras. No es un diagnóstico ni reemplaza el criterio de tu médica.',
     ],
-    includeWellbeing: 'Incluir mi último chequeo de ánimo, ansiedad y sueño (PHQ-2 / GAD-2)',
-    includeWellbeingSubtext: 'El chequeo de salud mental y el historial médico empiezan desactivados. Las fotos y los campos de actividad sexual quedan fuera. Revisa las notas y preguntas que hayas escrito antes de compartir.',
-    generating: 'Generando...',
-    downloadPdf: 'Descargar Reporte PDF',
-    disclaimer: 'Este reporte se genera a partir de tus datos autorregistrados y tiene como fin orientar a profesionales de la salud durante las consultas. No constituye asesoramiento ni diagnóstico médico. Consulta siempre a un profesional sanitario cualificado para decisiones médicas.',
-    locale: 'es-ES',
+    locale: 'es-MX',
     defaultPatient: 'Paciente',
   },
   en: {
-    title: 'Medical Report',
-    subtitle: 'Choose what to include in the PDF for your next appointment.',
-    chooseSections: 'Choose what to share',
-    sectionHelp: 'Only checked sections with available data are included. Your name and the report date always appear. The PDF downloads to your device; you decide who receives it.',
+    title: 'Medical report',
+    subtitle: 'Choose what to include in the PDF for your next appointment',
+    stats: { cycles: 'Cycles logged', daily: 'Daily logs', symptoms: 'Symptoms logged', habits: 'Active habits' },
+    include: 'What to include',
+    includeHelp: 'Only active sections that have data are included.',
+    rangeLabel: 'Report period',
+    ranges: { 30: '30 days', 90: '3 months', 180: '6 months' } as Record<ReportRange, string>,
+    groups: { cycle: 'Cycle', wellbeing: 'Symptoms & wellbeing', treatment: 'Treatment & labs', habits: 'Habits & appointment' },
+    sections: {
+      cycle: { label: 'Cycle history, bleeding and estimates', short: 'Cycle history' },
+      pattern: { label: 'Cycle pattern and ovulation', short: 'Cycle pattern and ovulation' },
+      daily: { label: 'Energy, sleep and mood', short: 'Energy, sleep and mood' },
+      symptoms: { label: 'Symptom frequency and intensity', short: 'Symptoms' },
+      wellbeing: { label: 'Wellbeing check-in (mood, anxiety and sleep)', short: 'Wellbeing check-in' },
+      medications: { label: 'Medication, instructions and adherence', short: 'Medication' },
+      labs: { label: 'Labs, HOMA-IR, free androgens and blood pressure', short: 'Labs' },
+      hirsutism: { label: 'Hair growth score (mFG)', short: 'Hair growth score (mFG)' },
+      habits: { label: 'Habit completion', short: 'Habit completion' },
+      questions: { label: 'Your pending questions', short: 'Your pending questions' },
+      history: { label: 'Medical history', short: 'Medical history' },
+    } as Record<ReportSection, { label: string; short: string }>,
+    count: {
+      cycles: (n: number) => plural(n, 'cycle', 'cycles'),
+      logs: (n: number) => plural(n, 'entry', 'entries'),
+      checks: (n: number) => plural(n, 'check-in', 'check-ins'),
+      meds: (n: number) => plural(n, 'medication', 'medications'),
+      results: (n: number) => plural(n, 'result', 'results'),
+      scores: (n: number) => plural(n, 'score', 'scores'),
+      habits: (n: number) => plural(n, 'habit', 'habits'),
+      questions: (n: number) => plural(n, 'question', 'questions'),
+    },
+    historyDetail: 'Diagnosis and events',
+    noData: 'No data: will not be included',
+    privacyNote: 'Medical history and wellbeing start off. Your private photos and sexual-activity data are never included.',
+    preview: 'Preview',
+    previewMeta: (n: number, pages: number) => `${plural(n, 'section', 'sections')} · ~${plural(pages, 'page', 'pages')}`,
+    reportKicker: 'Health report',
+    emptyPreview: 'Turn on at least one section with data.',
     selectOne: 'Select at least one section to download the report.',
     generationError: 'We could not generate the PDF. Please try again.',
-    history: 'Recorded diagnosis, notes and medical events',
-    cardTitle: 'Azela Health Report',
-    cardSubtitle: 'Comprehensive cycle & wellness data',
-    reportContents: 'Report Contents',
-    dailyLogs: 'Daily Logs',
-    pmosEntries: 'Hormonal symptom entries',
-    activeHabits: 'Active Habits',
-    sections: [
-      { key: 'cycle', icon: 'water_drop', label: 'Cycle history, bleeding and phase estimates', color: 'text-primary' },
-      { key: 'daily', icon: 'monitoring', label: 'Energy, sleep, and mood trends (30 days)', color: 'text-moss' },
-      { key: 'symptoms', icon: 'medical_services', label: 'Frequency and severity of recorded symptoms', color: 'text-destructive' },
-      { key: 'habits', icon: 'check_circle', label: 'Habit completion rates (7 days)', color: 'text-leaf' },
-      { key: 'medications', icon: 'medication', label: "Medications, doctor's instructions and adherence (30 days)", color: 'text-primary' },
-      { key: 'labs', icon: 'biotech', label: 'Latest labs, HOMA-IR, free androgen index and blood pressure', color: 'text-primary' },
-      { key: 'hirsutism', icon: 'spa', label: 'Hirsutism score (mFG) trend', color: 'text-primary' },
-      { key: 'questions', icon: 'chat', label: 'Your pending questions for the doctor', color: 'text-primary' },
+    generating: 'Generating…',
+    downloadPdf: 'Download PDF',
+    fullPreview: 'See full preview',
+    previewTitle: 'PDF preview',
+    previewSubtitle: 'This is how the report will look on A4',
+    changeSections: 'Change sections',
+    previewLoading: 'Preparing the preview…',
+    previewError: 'We could not prepare the preview. Please try again.',
+    pageLabel: (i: number, n: number) => `Page ${i} of ${n}`,
+    notes: [
+      'Your name and the report date always appear.',
+      'The PDF downloads to your device and is never sent automatically. You decide who gets it.',
+      'It is based on what you log. It is not a diagnosis and does not replace your doctor’s judgement.',
     ],
-    includeWellbeing: 'Include my latest mood, anxiety and sleep check-in (PHQ-2 / GAD-2)',
-    includeWellbeingSubtext: 'Mental-health screening and medical history start unchecked. Photos and sexual-activity fields are excluded. Review any notes and questions you have written before sharing.',
-    generating: 'Generating...',
-    downloadPdf: 'Download PDF Report',
-    disclaimer: 'This report is generated from your self-reported data and is intended to assist healthcare providers during consultations. It does not constitute medical advice or diagnosis. Always consult a qualified healthcare professional for medical decisions.',
     locale: 'en-US',
     defaultPatient: 'Patient',
   },
+} satisfies Record<Lang, unknown>;
+
+const SECTION_ICONS: Record<ReportSection, string> = {
+  cycle: 'water_drop', pattern: 'calendar', daily: 'monitor_heart', symptoms: 'medical_services', wellbeing: 'favorite',
+  medications: 'medication', labs: 'science', hirsutism: 'spa', habits: 'check_circle',
+  questions: 'help', history: 'history',
 };
+
+const GROUPS: { key: 'cycle' | 'wellbeing' | 'treatment' | 'habits'; sections: ReportSection[] }[] = [
+  { key: 'cycle', sections: ['cycle', 'pattern'] },
+  { key: 'wellbeing', sections: ['daily', 'symptoms', 'wellbeing'] },
+  { key: 'treatment', sections: ['medications', 'labs', 'hirsutism'] },
+  { key: 'habits', sections: ['habits', 'questions', 'history'] },
+];
+
+/** Head-only counts for sections whose rows are not loaded elsewhere on this page. */
+function useExtraCounts() {
+  const [counts, setCounts] = useState<{ questions: number; wellbeing: number } | null>(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { if (live) setCounts({ questions: 0, wellbeing: 0 }); return; }
+      const [q, w] = await Promise.all([
+        supabase.from('doctor_questions').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('done', false),
+        supabase.from('wellbeing_checks').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
+      ]);
+      if (live) setCounts({ questions: q.error ? 0 : q.count ?? 0, wellbeing: w.error ? 0 : w.count ?? 0 });
+    })();
+    return () => { live = false; };
+  }, []);
+  return counts;
+}
 
 export default function ExportReport() {
   const { language } = useLanguage();
-  const isEs = language === 'es';
-  const tx = TEXT[isEs ? 'es' : 'en'];
+  const lang: Lang = language === 'es' ? 'es' : 'en';
+  const tx = TEXT[lang];
   const { cycleInfo, loading: cycleLoading } = useCycleInfo();
   const { data: overview, loading: overviewLoading } = usePMOSOverview();
   const showPmos = usePmosToolsVisible();
+  const extra = useExtraCounts();
   const [sections, setSections] = useState<ReportSections>({ ...DEFAULT_REPORT_SECTIONS });
-  const selected = effectiveReportSections(sections, showPmos);
-  const hasSelection = Object.values(selected).some(Boolean);
-  const [generationError, setGenerationError] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
-  const [stats, setStats] = useState({
-    dailyLogCount: 0,
-    pmosEntryCount: 0,
-    habitCount: 0,
+  const selected = useMemo(() => effectiveReportSections(sections, showPmos), [sections, showPmos]);
+  const { data: reportData, loading, generating, error: generationError, generate, preview } = useMedicalReport({
+    lang, defaultPatient: tx.defaultPatient, overview, cycleInfo, focus: showPmos ? 'PMOS' : null,
   });
+  const [range, setRange] = useState<ReportRange>(30);
+  const ranged = reportData ? sliceToRange(reportData, range) : null;
+  const [view, setView] = useState<'choose' | 'preview'>('choose');
+  const [previewPages, setPreviewPages] = useState<ReportPage[] | null>(null);
+  const [previewState, setPreviewState] = useState<'idle' | 'loading' | 'error'>('idle');
 
-  const [reportData, setReportData] = useState<{
-    userName: string;
-    cycleLength: number;
-    lastPeriodStart: string | null;
-    dailyLogs: DailyLog[];
-    pmosEntries: PMOSSymptomEntry[];
-    habits: Habit[];
-    habitLogs: HabitLog[];
-  } | null>(null);
+  const isLoading = loading || cycleLoading || overviewLoading || !extra;
 
-  useEffect(() => {
-    async function loadData() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { setLoading(false); return; }
+  const n = {
+    cycles: overview?.periodStarts.length ?? 0,
+    daily: ranged?.dailyLogs.length ?? 0,
+    symptoms: ranged?.pmosEntries.length ?? 0,
+    habits: reportData?.habits.length ?? 0,
+    meds: overview?.medications.filter((m) => m.active !== false).length ?? 0,
+    labs: (overview?.labs.length ?? 0) + (overview?.latestBloodPressure ? 1 : 0),
+    hirsutism: overview?.hirsutism.length ?? 0,
+    questions: extra?.questions ?? 0,
+    wellbeing: extra?.wellbeing ?? 0,
+  };
 
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      const dateStr = toISODate(thirtyDaysAgo);
+  /** Detail line under each row; null count means the section has nothing to show. */
+  const detail: Record<ReportSection, string | null> = {
+    cycle: n.cycles || reportData?.lastPeriodStart ? tx.count.cycles(n.cycles) : null,
+    pattern: overview && n.cycles >= 2 ? tx.count.cycles(n.cycles) : null,
+    daily: n.daily ? tx.count.logs(n.daily) : null,
+    symptoms: n.symptoms ? tx.count.logs(n.symptoms) : null,
+    wellbeing: n.wellbeing ? tx.count.checks(n.wellbeing) : null,
+    medications: n.meds ? tx.count.meds(n.meds) : null,
+    labs: n.labs ? tx.count.results(n.labs) : null,
+    hirsutism: n.hirsutism ? tx.count.scores(n.hirsutism) : null,
+    habits: n.habits ? tx.count.habits(n.habits) : null,
+    questions: n.questions ? tx.count.questions(n.questions) : null,
+    history: tx.historyDetail,
+  };
 
-      const sevenDaysAgo = new Date();
-      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-      const weekStr = toISODate(sevenDaysAgo);
+  const groups = GROUPS
+    .map((g) => ({ ...g, sections: g.sections.filter((s) => showPmos || s !== 'hirsutism') }))
+    .filter((g) => g.sections.length);
+  const ordered = groups.flatMap((g) => g.sections);
+  const included = ordered.filter((s) => selected[s] && detail[s] !== null);
+  const hasSelection = Object.values(selected).some(Boolean);
+  const pages = Math.max(1, Math.ceil(included.length / 4));
 
-      const [configRes, logsRes, pmosRes, habitsRes, habitLogsRes] = await Promise.all([
-        supabase.from('cycle_config').select('*').eq('user_id', user.id).single(),
-        supabase.from('daily_logs').select('*').eq('user_id', user.id).gte('date', dateStr).order('date'),
-        supabase.from('pcos_symptoms').select('*').eq('user_id', user.id).gte('date', dateStr).order('date'),
-        supabase.from('habits').select('*').eq('user_id', user.id).eq('active', true),
-        supabase.from('habit_logs').select('*').eq('user_id', user.id).gte('date', weekStr),
-      ]);
-
-      const dailyLogs = (logsRes.data as DailyLog[]) ?? [];
-      const pmosEntries = (pmosRes.data as PMOSSymptomEntry[]) ?? [];
-      const habits = (habitsRes.data as Habit[]) ?? [];
-      const habitLogs = (habitLogsRes.data as HabitLog[]) ?? [];
-
-      setStats({
-        dailyLogCount: dailyLogs.length,
-        pmosEntryCount: pmosEntries.length,
-        habitCount: habits.length,
-      });
-
-      setReportData({
-        userName: user.user_metadata?.full_name || user.email || tx.defaultPatient,
-        cycleLength: configRes.data?.cycle_length ?? 28,
-        lastPeriodStart: configRes.data?.last_period_start ?? null,
-        dailyLogs,
-        pmosEntries,
-        habits,
-        habitLogs,
-      });
-
-      setLoading(false);
-    }
-    loadData();
-  }, [tx.defaultPatient]);
+  const today = new Date().toLocaleDateString(tx.locale, { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '');
+  const patient = reportData?.userName ?? tx.defaultPatient;
 
   const handleGenerate = async () => {
     if (!reportData || !hasSelection) return;
-    setGenerationError(false);
-    setGenerating(true);
-    try {
-      const [{ generateMedicalReport }, { default: jsPDF }] = await Promise.all([
-        import('@/services/medicalReportService'),
-        import('jspdf'),
-      ]);
-      const pmos = overview ? await buildPMOSReport(overview, selected.wellbeing, isEs ? 'es' : 'en') : undefined;
-      generateMedicalReport(
-        {
-          ...reportData,
-          sections: selected,
-          lang: isEs ? 'es' : 'en',
-          pmos,
-          cycleInfo: cycleInfo ?? null,
-          generatedAt: new Date().toLocaleDateString(tx.locale, {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-          }),
-        },
-        jsPDF,
-      );
-    } catch {
-      setGenerationError(true);
-    } finally {
-      setGenerating(false);
-    }
+    await generate(selected, range);
   };
 
-  const isLoading = loading || cycleLoading || overviewLoading;
+  useEffect(() => {
+    if (view !== 'preview') return;
+    let current = true;
+    setPreviewPages(null);
+    setPreviewState('loading');
+    if (!isLoading) {
+      void preview(selected, range).then((result) => {
+        if (!current) return;
+        setPreviewPages(result);
+        setPreviewState(result ? 'idle' : 'error');
+      }).catch(() => { if (current) setPreviewState('error'); });
+    }
+    return () => { current = false; };
+  }, [view, isLoading, preview, selected, range]);
+
+  const openPreview = () => setView('preview');
+
+  const canDownload = !isLoading && !generating && !!reportData && hasSelection;
+  const downloadButton = (className: string) => (
+    <button
+      type="button"
+      onClick={handleGenerate}
+      disabled={!canDownload}
+      className={`flex items-center justify-center gap-2 bg-primary text-primary-foreground rounded-full font-semibold hover:bg-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${className}`}
+    >
+      <Icon name={generating ? 'progress_activity' : 'download'} size={20} className={generating ? 'animate-spin' : ''} />
+      {generating ? tx.generating : tx.downloadPdf}
+    </button>
+  );
+
+  if (view === 'preview') {
+    return (
+      <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 pb-32">
+          <header className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <h1 className="text-foreground text-3xl md:text-4xl font-semibold leading-tight tracking-tight text-balance">{tx.previewTitle}</h1>
+              <p className="text-muted-foreground text-base">{tx.previewSubtitle}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" onClick={() => setView('choose')}
+                className="min-h-12 flex items-center gap-2 rounded-full bg-card px-5 font-semibold text-foreground border border-border hover:bg-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                <Icon name="tune" size={18} />
+                {tx.changeSections}
+              </button>
+              {downloadButton('min-h-12 px-6 text-base')}
+            </div>
+          </header>
+          {generationError && <p role="alert" className="text-sm text-destructive">{tx.generationError}</p>}
+          <div className="rounded-3xl bg-muted px-3 sm:px-8 lg:px-16 py-6 sm:py-10" aria-busy={previewState === 'loading'}>
+            {previewState === 'loading' && (
+              <p role="status" className="flex items-center justify-center gap-2 py-24 text-muted-foreground">
+                <Icon name="progress_activity" size={20} className="animate-spin text-primary" />
+                {tx.previewLoading}
+              </p>
+            )}
+            {previewState === 'error' && <p role="alert" className="py-24 text-center text-destructive">{tx.previewError}</p>}
+            {previewPages && <ReportPreview pages={previewPages} pageLabel={tx.pageLabel} />}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const statCards = [
+    { label: tx.stats.cycles, value: n.cycles },
+    { label: tx.stats.daily, value: n.daily },
+    { label: tx.stats.symptoms, value: n.symptoms },
+    { label: tx.stats.habits, value: n.habits },
+  ];
 
   return (
     <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-10 flex flex-col gap-10 pb-32">
-        {/* Header */}
-        <section className="relative overflow-hidden rounded-3xl garden-wash border border-border/80 shadow-sm p-6 sm:p-8">
-          <GardenCorner variant="blossom" className="size-32 sm:size-44 opacity-80" />
-          <PetalDrift className="absolute top-4 right-[38%] w-24 opacity-60 hidden sm:block" />
-          <div className="relative flex flex-col gap-2 pr-24 sm:pr-44">
-            <h1 className="text-foreground text-3xl md:text-4xl font-semibold leading-tight tracking-tight">
-              <TitleSprig />{tx.title}
-            </h1>
-            <p className="text-muted-foreground text-base">
-              {tx.subtitle}
-            </p>
-          </div>
-        </section>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 pb-32">
+        <header className="flex flex-col gap-1">
+          <h1 className="text-foreground text-3xl md:text-4xl font-semibold leading-tight tracking-tight text-balance">{tx.title}</h1>
+          <p className="text-muted-foreground text-base">{tx.subtitle}</p>
+        </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Contents */}
-          <div className="lg:col-span-8 bg-card rounded-2xl border border-border shadow-sm divide-y divide-border">
-            <section className="p-6 sm:p-8 flex flex-col gap-5">
-              <h2 className="text-foreground font-semibold text-base">{tx.reportContents}</h2>
-              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-5 sm:gap-6">
-                {[
-                  { icon: 'calendar_today', color: 'text-moss', value: stats.dailyLogCount, label: tx.dailyLogs },
-                  { icon: 'medical_services', color: 'text-blossom', value: stats.pmosEntryCount, label: tx.pmosEntries },
-                  { icon: 'check_circle', color: 'text-leaf', value: stats.habitCount, label: tx.activeHabits },
-                ].map((s) => (
-                  <div key={s.label} className="flex items-start gap-3 min-w-0">
-                    <span className="size-10 shrink-0 rounded-full bg-muted flex items-center justify-center" aria-hidden>
-                      <span className={`material-symbols-outlined text-[22px] ${s.color}`}>{s.icon}</span>
-                    </span>
-                    <div className="flex flex-col min-w-0">
-                      <dd className="text-foreground font-semibold text-2xl tabular-nums leading-tight order-first">{isLoading ? '...' : s.value}</dd>
-                      <dt className="text-muted-foreground text-sm leading-snug">{s.label}</dt>
-                    </div>
-                  </div>
+        <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {statCards.map((s) => (
+            <div key={s.label} className="bg-card rounded-3xl px-5 sm:px-6 py-5 flex flex-col gap-1 min-w-0">
+              <dt className="text-muted-foreground text-sm leading-snug">{s.label}</dt>
+              <dd className="text-foreground text-4xl font-semibold tabular-nums leading-tight">{isLoading ? '–' : s.value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+          {/* Section choices */}
+          <section className="lg:col-span-7 bg-card rounded-3xl p-5 sm:p-7 flex flex-col gap-5" aria-labelledby="report-include">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex flex-col gap-0.5">
+                <h2 id="report-include" className="text-foreground text-xl font-semibold">{tx.include}</h2>
+                <p className="text-muted-foreground text-sm">{tx.includeHelp}</p>
+              </div>
+              <div role="radiogroup" aria-label={tx.rangeLabel} className="flex rounded-full bg-muted p-1">
+                {REPORT_RANGES.map((r) => (
+                  <button key={r} type="button" role="radio" aria-checked={range === r} disabled={generating} onClick={() => setRange(r)}
+                    className={`min-h-10 rounded-full px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${range === r ? 'bg-foreground text-background font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
+                    {tx.ranges[r]}
+                  </button>
                 ))}
-              </dl>
-            </section>
+              </div>
+            </div>
 
-            <section className="p-6 sm:p-8">
-              <fieldset className="flex flex-col gap-4" disabled={generating} aria-describedby="report-section-help">
-                <legend className="text-foreground font-semibold text-base mb-3">{tx.chooseSections}</legend>
-                <p id="report-section-help" className="text-muted-foreground text-sm leading-relaxed">{tx.sectionHelp}</p>
-                {[
-                  ...tx.sections.filter((item) => showPmos || item.key !== 'hirsutism'),
-                  { key: 'history', icon: 'history', label: tx.history, color: 'text-primary' },
-                  { key: 'wellbeing', icon: 'psychology', label: tx.includeWellbeing, color: 'text-primary' },
-                ].map((item) => {
-                  const key = item.key as ReportSection;
+            {groups.map((group) => (
+              <div key={group.key} className="flex flex-col gap-2">
+                <h3 className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{tx.groups[group.key]}</h3>
+                {group.sections.map((key) => {
+                  const on = selected[key];
+                  const info = detail[key];
+                  const label = tx.sections[key].label;
                   return (
-                    <label key={key} className="flex items-start gap-3 min-h-12 py-2 cursor-pointer text-foreground">
-                      <input type="checkbox" name={`report-${key}`} checked={selected[key]}
-                        onChange={(e) => setSections((previous) => ({ ...previous, [key]: e.target.checked }))}
-                        className="size-5 mt-0.5 shrink-0 accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" />
-                      <span className={`material-symbols-outlined text-[20px] shrink-0 ${item.color}`} aria-hidden>{item.icon}</span>
-                      <span className="text-sm leading-snug">{item.label}</span>
-                    </label>
+                    <div key={key}
+                      className={`flex items-center gap-4 rounded-2xl px-3 sm:px-4 py-3 border transition-colors ${on ? 'bg-muted border-transparent' : 'bg-card border-border'}`}>
+                      <span className={`size-11 shrink-0 rounded-xl flex items-center justify-center ${on ? 'bg-rosa-soft text-primary' : 'bg-muted text-muted-foreground'}`} aria-hidden>
+                        <Icon name={SECTION_ICONS[key]} size={20} />
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-foreground font-semibold leading-snug">{label}</p>
+                        <p className={`text-sm leading-snug ${info === null ? 'text-durazno-ink' : 'text-muted-foreground'}`}>
+                          {isLoading ? '…' : info ?? tx.noData}
+                        </p>
+                      </div>
+                      <Switch checked={on} label={label} disabled={generating}
+                        onChange={(v) => setSections((prev) => ({ ...prev, [key]: v }))} />
+                    </div>
                   );
                 })}
-                <p className="text-sm text-muted-foreground">{tx.includeWellbeingSubtext}</p>
-              </fieldset>
-            </section>
-          </div>
-
-          {/* Action panel */}
-          <aside className="lg:col-span-4 lg:sticky lg:top-6 bg-card rounded-2xl border border-border shadow-sm divide-y divide-border">
-            <div className="p-6 sm:p-8 flex flex-col gap-5">
-              <div>
-                <h2 className="text-foreground font-semibold text-base">{tx.cardTitle}</h2>
-                <p className="text-muted-foreground text-sm">{tx.cardSubtitle}</p>
               </div>
-              {!hasSelection && <p role="status" className="text-sm text-muted-foreground">{tx.selectOne}</p>}
-              {generationError && <p role="alert" className="text-sm text-destructive">{tx.generationError}</p>}
-              <button
-                onClick={handleGenerate}
-                disabled={isLoading || generating || !reportData || !hasSelection}
-                className="w-full min-h-12 flex items-center justify-center gap-2 bg-primary text-primary-foreground rounded-full px-4 font-semibold text-base hover:bg-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {generating ? (
-                  <>
-                    <span className="material-symbols-outlined animate-spin" aria-hidden>progress_activity</span>
-                    {tx.generating}
-                  </>
-                ) : (
-                  <>
-                    <span className="material-symbols-outlined" aria-hidden>download</span>
-                    {tx.downloadPdf}
-                  </>
-                )}
-              </button>
-            </div>
-            <p className="p-6 sm:p-8 text-muted-foreground text-sm leading-relaxed flex items-start gap-3">
-              <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden>info</span>
-              <span>{tx.disclaimer}</span>
+            ))}
+
+            <p className="flex items-start gap-3 rounded-2xl bg-verde-soft px-4 py-3 text-sm text-foreground">
+              <Icon name="lock" size={18} className="mt-0.5 text-verde-ink" />
+              <span>{tx.privacyNote}</span>
             </p>
+          </section>
+
+          {/* Preview + download */}
+          <aside className="lg:col-span-5 lg:sticky lg:top-6 bg-card rounded-3xl p-5 sm:p-7 flex flex-col gap-5" aria-labelledby="report-preview">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 id="report-preview" className="text-foreground text-xl font-semibold">{tx.preview}</h2>
+              <p className="text-muted-foreground text-sm tabular-nums">{tx.previewMeta(included.length, pages)}</p>
+            </div>
+
+            <div className="rounded-3xl bg-muted px-6 sm:px-10 pt-5" aria-hidden>
+              <div className="mx-auto max-w-sm min-h-[26rem] bg-[light-dark(#FFFFFF,#352C3C)] rounded-t-md shadow-md dark:shadow-black/40 border-t-4 border-primary overflow-hidden">
+                <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-border text-xs">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm text-foreground">Azela</p>
+                    <p className="text-muted-foreground">{tx.reportKicker}</p>
+                  </div>
+                  <div className="text-right min-w-0">
+                    <p className="truncate text-foreground">{patient}</p>
+                    <p className="text-muted-foreground">{today}</p>
+                  </div>
+                </div>
+                <ul className="px-5 py-4 flex flex-col gap-4">
+                  {included.length === 0 && <li className="text-xs text-muted-foreground">{tx.emptyPreview}</li>}
+                  {included.map((key) => (
+                    <li key={key} className="flex flex-col gap-1.5">
+                      <p className="border-l-[3px] border-primary pl-2 text-xs font-semibold leading-tight text-foreground">{tx.sections[key].short}</p>
+                      <span className="h-1 w-11/12 rounded-full bg-[light-dark(#F1EBEE,#4A3F52)]" />
+                      <span className="h-1 w-2/3 rounded-full bg-[light-dark(#F1EBEE,#4A3F52)]" />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            {!hasSelection && <p role="status" className="text-sm text-muted-foreground">{tx.selectOne}</p>}
+            {generationError && <p role="alert" className="text-sm text-destructive">{tx.generationError}</p>}
+
+            <button
+              type="button"
+              onClick={openPreview}
+              disabled={isLoading || !reportData || !hasSelection}
+              className="w-full min-h-12 flex items-center justify-center gap-2 rounded-full bg-muted px-4 font-semibold text-foreground hover:bg-rosa-soft transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <Icon name="visibility" size={20} />
+              {tx.fullPreview}
+            </button>
+            {downloadButton('w-full min-h-14 px-4 text-lg')}
+
+            <ul className="flex flex-col gap-2.5">
+              {tx.notes.map((note) => (
+                <li key={note} className="flex items-start gap-2.5 text-sm text-muted-foreground leading-relaxed">
+                  <Icon name="check" size={16} className="mt-0.5 text-verde-ink" />
+                  <span>{note}</span>
+                </li>
+              ))}
+            </ul>
           </aside>
         </div>
       </div>

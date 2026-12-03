@@ -1,3 +1,4 @@
+import type { ReportSections } from '@/lib/reports/sections';
 import { supabase } from '@/lib/supabase';
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
 import type { PMOSReportExtra, ReportLang } from '@/services/medicalReportService';
@@ -5,9 +6,11 @@ import { adherence, instructionLabel, medicationStart, toLocalISO } from '@/lib/
 import { ovulationHistory, periodGap } from '@/lib/pmos/cycleStatus';
 import { analyzeCycles, cycleHealthFlags } from '@/lib/cycle/cycleAnalysis';
 import { periodBleedingDays } from '@/lib/cycle/bleeding';
-import { parseLocalDate } from '@/lib/cycle/cycleEngine';
+import { parseLocalDate, toISODate } from '@/lib/cycle/cycleEngine';
+import { cyclePairs } from '@/lib/cycle/pregnancy';
+import { forecastNextPeriod } from '@/lib/pmos/periodForecast';
 import {
-  bloodPressureCategory, derivedSeries, FAI_HIGH, freeAndrogenIndex, homaIr, LAB_MARKERS, markerStatus, type LabMarker,
+  bloodPressureCategory, derivedSeries, effectiveRange, FAI_HIGH, formatRange, freeAndrogenIndex, homaIr, LAB_MARKERS, markerStatus, type LabMarker,
 } from '@/lib/pmos/metrics';
 import { phenotype, PHENOTYPE_INFO, type DiagnosisCriteria } from '@/lib/pmos/diagnosis';
 import { effectLabel, SEVERITY_LABELS } from '@/lib/pmos/sideEffects';
@@ -24,44 +27,58 @@ const CRITERIA_TEXT: Record<ReportLang, Record<keyof DiagnosisCriteria, string>>
 };
 
 /** Collects the PMOS follow-up sections of the PDF report. Missing tables just leave sections out. */
-export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: boolean, lang: ReportLang = 'es'): Promise<PMOSReportExtra> {
+export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: boolean, lang: ReportLang = 'es', rangeDays = 30, sections?: ReportSections): Promise<PMOSReportExtra> {
   const { data: { session } } = await supabase.auth.getSession();
   const uid = session?.user?.id;
-  const soft = async <T,>(q: PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> => {
-    if (!uid) return [];
+  const rows = async <T,>(section: keyof ReportSections, q: PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> => {
+    if (!uid || (sections && !sections[section])) return [];
     const { data: d, error } = await q;
+    if (error && sections?.[section]) throw new Error('Report section unavailable: ' + section);
     return error ? [] : ((d as T[]) ?? []);
   };
   const [hirsutism, wellbeing, questions, bp, dxRows, eventRows, effectRows] = await Promise.all([
-    soft<{ date: string; total: number }>(supabase.from('hirsutism_scores').select('date,total').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(2)),
+    rows<{ date: string; total: number }>('hirsutism', supabase.from('hirsutism_scores').select('date,total').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(4)),
     includeWellbeing
-      ? soft<WellbeingAnswers & { date: string }>(supabase.from('wellbeing_checks').select('*').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(1))
+      ? rows<WellbeingAnswers & { date: string }>('wellbeing', supabase.from('wellbeing_checks').select('*').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(1))
       : Promise.resolve([]),
-    soft<{ question: string }>(supabase.from('doctor_questions').select('question').eq('user_id', uid ?? '').eq('done', false).order('created_at')),
-    soft<{ date: string; systolic: number; diastolic: number }>(
+    rows<{ question: string }>('questions', supabase.from('doctor_questions').select('question').eq('user_id', uid ?? '').eq('done', false).order('created_at')),
+    rows<{ date: string; systolic: number; diastolic: number }>('labs',
       supabase.from('pmos_metrics').select('date,systolic,diastolic').eq('user_id', uid ?? '').not('systolic', 'is', null).order('date', { ascending: false }).limit(1)),
-    soft<DiagnosisCriteria & { diagnosed_on: string | null; notes: string | null }>(supabase.from('pmos_diagnosis').select('*').eq('user_id', uid ?? '').limit(1)),
-    soft<{ date: string; kind: string; summary: string }>(supabase.from('health_events').select('date,kind,summary').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(10)),
-    soft<{ medication_id: string; date: string; effect: string; severity: number }>(
+    rows<DiagnosisCriteria & { diagnosed_on: string | null; notes: string | null }>('history', supabase.from('pmos_diagnosis').select('*').eq('user_id', uid ?? '').limit(1)),
+    rows<{ date: string; kind: string; summary: string }>('history', supabase.from('health_events').select('date,kind,summary').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(10)),
+    rows<{ medication_id: string; date: string; effect: string; severity: number }>('medications',
       supabase.from('medication_side_effects').select('medication_id,date,effect,severity').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(60)),
   ]);
 
   const today = data.today;
-  const from = new Date(); from.setDate(from.getDate() - 29);
+  const from = new Date(); from.setDate(from.getDate() - (rangeDays - 1));
   const analysis = analyzeCycles(data.periodStarts.map((s) => ({ start_date: s })), new Date(), data.pregnancies);
 
-  const latestLab = new Map<string, { date: string; value: number }>();
-  for (const l of [...data.labs].sort((a, b) => a.date.localeCompare(b.date))) latestLab.set(l.marker, { date: l.date, value: l.value });
+  const locale = lang === 'es' ? 'es-ES' : 'en-US';
+  const num = (v: number) => v.toLocaleString(locale, { maximumFractionDigits: 2 });
+  const latestLab = new Map<string, { date: string; value: number; ref_low?: number | null; ref_high?: number | null }>();
+  for (const l of [...data.labs].sort((a, b) => a.date.localeCompare(b.date))) latestLab.set(l.marker, l);
   const homa = derivedSeries(data.labs as { date: string; marker: LabMarker; value: number }[], 'fasting_glucose', 'fasting_insulin', homaIr).at(-1);
   const fai = derivedSeries(data.labs as { date: string; marker: LabMarker; value: number }[], 'testosterone', 'shbg', freeAndrogenIndex).at(-1);
 
   const labs: PMOSReportExtra['labs'] = LAB_MARKERS.flatMap((info) => {
     const l = latestLab.get(info.key);
     if (!l) return [];
-    return [{ label: lang === 'es' ? info.labelEs : info.label, value: `${l.value} ${info.unit}`.trim(), date: l.date, flag: markerStatus(info, l.value) === 'none' ? null : markerStatus(info, l.value) as 'low' | 'high' | 'ok' }];
+    const lab = { low: l.ref_low ?? null, high: l.ref_high ?? null };
+    const status = markerStatus(info, l.value, lab);
+    const r = effectiveRange(info, lab);
+    const range = formatRange(r.low, r.high, '', lang);
+    return [{
+      label: lang === 'es' ? info.labelEs : info.label, value: `${num(l.value)} ${info.unit}`.trim(), date: l.date,
+      flag: status === 'none' ? null : status, range: range && lang === 'es' ? range.replace(/\./g, ',') : range,
+    }];
   });
-  if (homa && !latestLab.has('homa_ir')) labs.push({ label: lang === 'es' ? 'HOMA-IR (calculado)' : 'HOMA-IR (calculated)', value: String(homa.value), date: homa.date, flag: homa.value > 2.5 ? 'high' : 'ok' });
-  if (fai) labs.push({ label: lang === 'es' ? 'Índice de andrógenos libres (calc.)' : 'Free androgen index (calc.)', value: String(fai.value), date: fai.date, flag: fai.value >= FAI_HIGH ? 'high' : 'ok' });
+  if (homa && !latestLab.has('homa_ir')) labs.push({ label: lang === 'es' ? 'HOMA-IR (calculado)' : 'HOMA-IR (calculated)', value: num(homa.value), date: homa.date, flag: homa.value > 2.5 ? 'high' : 'ok', range: lang === 'es' ? 'hasta 2,5' : 'up to 2.5' });
+  if (fai) labs.push({ label: lang === 'es' ? 'Índice de andrógenos libres (calc.)' : 'Free androgen index (calc.)', value: num(fai.value), date: fai.date, flag: fai.value >= FAI_HIGH ? 'high' : 'ok', range: `< ${num(FAI_HIGH)}` });
+  const homaNeedsInsulin = !homa && latestLab.has('fasting_glucose') && !latestLab.has('fasting_insulin') && !latestLab.has('homa_ir');
+  const forecast = forecastNextPeriod(data.periodStarts, data.configuredCycleLength ?? null, data.configuredLastPeriod ?? null, parseLocalDate(today), data.pregnancies);
+  const starts = Array.from(new Set(data.periodStarts.map((s) => s.slice(0, 10)))).sort();
+  const cycleStarts = cyclePairs(starts, data.pregnancies).map(([a]) => a).slice(-6);
 
   // Only flow, clots and pain go into the report. Sexual activity and notes in the same table stay out.
   const bleedingPeriods = [...data.periodRuns]
@@ -93,7 +110,10 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
 
   return {
     cycleLengths: analysis.cycles,
-    daysSinceLastPeriod: periodGap(data.periodStarts, today, data.pregnancies)?.days ?? null,
+    cycleStarts: cycleStarts.length === analysis.cycles.length ? cycleStarts : undefined,
+    nextPeriod: forecast ? { earliest: toISODate(forecast.earliest), latest: toISODate(forecast.latest) } : null,
+    homaNeedsInsulin,
+    daysSinceLastPeriod: periodGap(data.periodStarts.length ? data.periodStarts : data.configuredLastPeriod ? [data.configuredLastPeriod] : [], today, data.pregnancies)?.days ?? null,
     ovulation: data.hormonal ? [] : ovulationHistory(data.periodStarts, data.signs, today).map((o) => ({ start: o.start, length: o.length, status: o.status })),
     bleeding: bleedingPeriods.length ? { flags: bleedingFlags, periods: bleedingPeriods } : undefined,
     medications: data.medications.filter((m) => m.active).map((m) => {
@@ -105,12 +125,12 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
         ? `${lang === 'es' ? 'blíster' : 'pack'} ${m.pack_active_days}+${m.pack_break_days ?? 0}`
         : m.days_of_week?.length && m.days_of_week.length < 7 ? m.days_of_week.map((d) => DAYS[lang][d]).join('/') : lang === 'es' ? 'diario' : 'daily';
       const a = adherence([m], data.medLogs, toLocalISO(from), today, today);
-      return { name: m.name, dose: m.dose, schedule: `${days} · ${times}`, notes: m.notes, adherencePct: a.total >= 3 ? a.pct : null, since: medicationStart(m) };
+      return { name: m.name, dose: m.dose, schedule: `${days} · ${times}`, notes: m.notes, adherencePct: a.total >= 3 ? a.pct : null, taken: a.taken, total: a.total, since: medicationStart(m) };
     }),
     labs,
     bloodPressure: bp[0] ? { value: `${bp[0].systolic}/${bp[0].diastolic}`, date: bp[0].date, category: BP_TEXT[lang][bloodPressureCategory(bp[0].systolic, bp[0].diastolic)] } : null,
-    hirsutism: hirsutism[0] ? { ...hirsutism[0], previous: hirsutism[1] ?? null } : null,
-    wellbeing: w && ws ? { date: w.date, phq2: ws.phq2, gad2: ws.gad2, sleepSigns: [w.snoring, w.daytime_tiredness, w.observed_apnea].filter(Boolean).length } : null,
+    hirsutism: hirsutism.length ? { scores: [...hirsutism].reverse() } : null,
+    wellbeing: w && ws ? { date: w.date, phq2: ws.phq2, gad2: ws.gad2, sleepSigns: ws.sleepSigns } : null,
     questions: questions.map((q) => q.question),
     diagnosis,
     sideEffects: sideEffects.length ? sideEffects : undefined,
