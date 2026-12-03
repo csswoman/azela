@@ -63,7 +63,9 @@ function pickPrograms(lowActivity: boolean) {
  * A few catalog videos for the phase, with YouTube thumbnails, read from the bundled
  * list so it works for guests and offline. The pick rotates daily.
  */
-export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; lowActivity?: boolean; count?: number }> = ({ phase, lang, lowActivity = false, count = 3 }) => {
+export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; lowActivity?: boolean; count?: number; showPrograms?: boolean; carousel?: boolean }> = ({ phase, lang, lowActivity = false, count = 3, showPrograms = true, carousel = false }) => {
+    const listRef = React.useRef<HTMLUListElement>(null);
+    const [activeIdx, setActiveIdx] = React.useState(0);
     const picks = useMemo(() => {
         const all = workoutVideos as RawVideo[];
         const byIntensity = (allowed: Array<RawVideo['intensity']>) =>
@@ -92,15 +94,35 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
         return out;
     }, [phase, lowActivity, count]);
 
-    const programs = useMemo(() => pickPrograms(lowActivity), [lowActivity]);
+    const programs = useMemo(() => (showPrograms ? pickPrograms(lowActivity) : []), [lowActivity, showPrograms]);
     const pc = PROGRAMS_COPY[lang];
+    const single = picks.length === 1;
+    const scrollTo = (idx: number) => {
+        const el = listRef.current;
+        if (!el) return;
+        const clamped = Math.max(0, Math.min(idx, picks.length - 1));
+        el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' });
+        setActiveIdx(clamped);
+    };
     if (picks.length === 0 && programs.length === 0) return null;
     return (
         <>
         {picks.length > 0 && (
-        <ul className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:grid sm:grid-cols-3 sm:gap-4">
+        <div className="relative">
+        <ul
+            ref={listRef}
+            onScroll={carousel ? (e) => {
+                const el = e.currentTarget;
+                if (el.clientWidth > 0) setActiveIdx(Math.round(el.scrollLeft / el.clientWidth));
+            } : undefined}
+            className={carousel
+                ? 'flex overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible'
+                : single
+                    ? 'grid grid-cols-1'
+                    : 'flex gap-2.5 overflow-x-auto snap-x snap-mandatory scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:grid sm:grid-cols-3 sm:gap-4'}
+        >
             {picks.map((v, i) => (
-                <li key={v.id} className="max-sm:w-[58%] max-sm:shrink-0 snap-start">
+                <li key={v.id} className={carousel ? 'w-full shrink-0 snap-start sm:w-auto' : single ? 'min-w-0' : 'max-sm:w-[58%] max-sm:shrink-0 snap-start'}>
                     <Link href="/routines?tab=phase" className="group w-full h-full flex flex-col gap-2">
                         {/* Flat tinted tile instead of the YouTube frame, whose burned-in text clashed with ours. */}
                         <div className="relative w-full aspect-video shrink-0 rounded-lg overflow-hidden grid place-items-center" style={{ background: TILE_BG[i % TILE_BG.length] }}>
@@ -123,11 +145,37 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
                 </li>
             ))}
         </ul>
+        {carousel && picks.length > 1 && (
+            <div className="flex sm:hidden items-center justify-between gap-2 mt-2">
+                <span className="text-xs font-medium text-muted-foreground tabular-nums">{activeIdx + 1} / {picks.length}</span>
+                <div className="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        onClick={() => scrollTo(activeIdx - 1)}
+                        disabled={activeIdx === 0}
+                        aria-label={lang === 'es' ? 'Clase anterior' : 'Previous class'}
+                        className="grid place-items-center size-10 rounded-full bg-muted text-foreground hover:bg-segmented disabled:opacity-40 cursor-pointer disabled:cursor-default transition-colors"
+                    >
+                        <Icon name="chevron_left" size={18} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => scrollTo(activeIdx + 1)}
+                        disabled={activeIdx >= picks.length - 1}
+                        aria-label={lang === 'es' ? 'Siguiente clase' : 'Next class'}
+                        className="grid place-items-center size-10 rounded-full bg-muted text-foreground hover:bg-segmented disabled:opacity-40 cursor-pointer disabled:cursor-default transition-colors"
+                    >
+                        <Icon name="chevron_right" size={18} />
+                    </button>
+                </div>
+            </div>
+        )}
+        </div>
         )}
         {programs.length > 0 && (
-            <>
+            <div className={carousel ? 'hidden sm:block' : undefined}>
                 <p className="text-sm font-semibold text-foreground mt-2">{pc.title}</p>
-                <ul className="flex gap-2 overflow-x-auto snap-x scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:grid sm:grid-cols-2 sm:gap-3">
+                <ul className="flex gap-2 overflow-x-auto snap-x scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:grid sm:grid-cols-2 sm:gap-3 mt-2">
                     {programs.map((p) => (
                         <li key={p.id} className="max-sm:shrink-0 max-sm:max-w-[70%] snap-start">
                             <Link
@@ -147,7 +195,7 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
                         </li>
                     ))}
                 </ul>
-            </>
+            </div>
         )}
         </>
     );

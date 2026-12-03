@@ -98,9 +98,10 @@ export const PhaseRecommendations: React.FC<Props> = ({ phase, answers }) => {
                         <p className={eyebrow}>{extra.forPhase} · {copy.name}</p>
                         <button onClick={() => router.push('/routines?tab=phase')} className={cta}>{text.workoutCta}<Icon name="arrow_forward" size={14} /></button>
                     </div>
-                    <h3 className="text-foreground text-[17px] sm:text-[18px] font-semibold tracking-tight text-balance" title={copy.movement.desc}>{copy.movement.title}</h3>
+                    <h3 className="text-foreground text-[17px] sm:text-[18px] font-semibold tracking-tight text-balance">{copy.movement.title}</h3>
+                    <p className="text-xs text-muted-foreground leading-snug text-pretty">{copy.movement.desc}</p>
                 </div>
-                <PhaseVideoPicks phase={key} lang={lang} lowActivity={answers.activity === 'low'} />
+                <PhaseVideoPicks phase={key} lang={lang} lowActivity={answers.activity === 'low'} count={3} carousel />
                 {showGoals
                     ? <div className="mt-auto"><WeekGoals lang={lang} note={note ?? undefined} /></div>
                     : note && <div className="mt-auto rounded-2xl bg-muted px-4 py-3"><Tip text={note} /></div>}
@@ -111,14 +112,14 @@ export const PhaseRecommendations: React.FC<Props> = ({ phase, answers }) => {
                         <p className={eyebrow}>{extra.forPhase} · {copy.name}</p>
                         <button onClick={() => router.push('/nutrition?tab=recipes')} className={cta}>{text.foodCta}<Icon name="arrow_forward" size={14} /></button>
                     </div>
-                    {/* The "why these nutrients now" reason lives in the title tooltip to keep the card visual. */}
-                    <h3 className="text-foreground text-[17px] sm:text-[18px] font-semibold tracking-tight text-balance" title={focus.why[lang]}>{copy.food.title}</h3>
+                    <h3 className="text-foreground text-[17px] sm:text-[18px] font-semibold tracking-tight text-balance">{copy.food.title}</h3>
+                    <p className="text-xs text-muted-foreground leading-snug text-pretty">{focus.why[lang]}</p>
                 </div>
                 {picks.length > 0
-                    ? <PhaseRecipePicks compact matches={picks.slice(0, 3)} onOpen={() => router.push('/nutrition?tab=recipes')} />
+                    ? <PhaseRecipePicks compact carousel matches={picks.slice(0, 3)} onOpen={() => router.push('/nutrition?tab=recipes')} />
                     : <p className="text-muted-foreground text-sm">{copy.food.desc}</p>}
                 {picks.length > 3 && (
-                    <div className="flex flex-col gap-2">
+                    <div className="hidden sm:flex flex-col gap-2">
                         <p className="text-sm font-semibold text-foreground">{extra.more}</p>
                         <PhaseRecipePicks twoCols matches={picks.slice(3)} onOpen={() => router.push('/nutrition?tab=recipes')} />
                     </div>
