@@ -1,5 +1,5 @@
 import { predictionsPaused, type Pregnancy } from '@/lib/cycle/pregnancy';
-import { daysBetween, estimateCycle, projectCycles, toISODate } from '@/lib/cycle/cycleEngine';
+import { daysBetween, estimateCycle, projectCycles, resolveLastPeriodStart, toISODate } from '@/lib/cycle/cycleEngine';
 
 export interface PeriodForecast {
   /** Earliest and latest likely start dates (local midnight). */
@@ -26,8 +26,8 @@ export function forecastNextPeriod(
   now: Date = new Date(),
   pregnancies: Pregnancy[] = [],
 ): PeriodForecast | null {
-  const starts = Array.from(new Set(periodStarts.map((s) => s.slice(0, 10)))).sort();
-  const last = starts.length ? starts[starts.length - 1] : configLastPeriodStart?.slice(0, 10) ?? null;
+  const starts = Array.from(new Set(periodStarts.map((s) => s.slice(0, 10)))).sort().slice(-12);
+  const last = resolveLastPeriodStart(starts, configLastPeriodStart);
   if (!last) return null;
   if (predictionsPaused(last, pregnancies, toISODate(now))) return null;
 

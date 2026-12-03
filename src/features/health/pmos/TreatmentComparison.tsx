@@ -1,20 +1,32 @@
 'use client';
-import React, { useCallback, useEffect, useState, useId } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AccountScope } from '@/components/AccountScope';
+import { Icon } from '@/components/ui/Icon';
 import { supabase } from '@/lib/supabase';
 import { usePMOSSymptoms } from '@/hooks/usePMOSSymptoms';
 import { toISODate } from '@/lib/cycle/cycleEngine';
 import { compareTreatment, validDate, TREATMENTS_CHANGED_EVENT, type TreatmentAnchor } from '@/lib/pmos/treatmentComparison';
 import { symptomLabel } from '@/lib/pmos/symptomCatalog';
 
+const DAYS = 28;
+const MAX_CHIPS = 6;
+
+const Bar = ({ label, value, n, after }: { label: string; value: number | null; n: number; after?: boolean }) => (
+  <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 text-sm">
+    <span className="text-muted-foreground">{label}</span>
+    <span className="h-2.5 rounded-full bg-secondary overflow-hidden" aria-hidden="true">
+      {value != null && <span className={`block h-full rounded-full ${after ? 'bg-primary' : 'bg-border-empty'}`} style={{ width: `${Math.max(2, (value / 3) * 100)}%` }} />}
+    </span>
+    <span className="text-right tabular-nums text-muted-foreground" title={`n=${n}`}>{value == null ? '—' : value.toFixed(1)}</span>
+  </div>
+);
+
 function Comparison({ userId, lang }: { userId: string | null; lang: 'es' | 'en' }) {
   const es = lang === 'es';
-  const formId = useId();
-  const { entries, loading: symptomsLoading, error: symptomError, reload } = usePMOSSymptoms();
+  const { entries, loading: symptomsLoading, error: symptomError } = usePMOSSymptoms();
   const [anchors, setAnchors] = useState<TreatmentAnchor[]>([]);
   const [selected, setSelected] = useState('');
-  const [days, setDays] = useState<14 | 28 | 56>(28);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const load = useCallback(async () => {
@@ -41,49 +53,76 @@ function Comparison({ userId, lang }: { userId: string | null; lang: 'es' | 'en'
   useEffect(() => { void load(); const listener = () => { void load(); }; window.addEventListener(TREATMENTS_CHANGED_EVENT, listener); return () => window.removeEventListener(TREATMENTS_CHANGED_EVENT, listener); }, [load]);
   const today = toISODate(new Date());
   const anchor = anchors.find((a) => a.id === selected);
-  const comparison = anchor ? compareTreatment(entries, anchor, anchors, today, days) : null;
+  const comparison = anchor ? compareTreatment(entries, anchor, anchors, today, DAYS) : null;
   const rows = comparison?.rows ?? [];
-  const format = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(es ? 'es-PE' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  const short = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(es ? 'es-MX' : 'en-US', { day: 'numeric', month: 'short' }).replace('.', '');
+  const kindIcon = (a: TreatmentAnchor) => a.kind === 'care' ? 'drop' : 'medication';
   const kind = (a: TreatmentAnchor) => a.kind === 'care' ? (es ? 'Cuidado de piel' : 'Skin care') : a.kind === 'dose' ? (es ? 'Cambio de dosis' : 'Dose change') : (es ? 'Inicio de medicación' : 'Medication start');
-  const metric = (v: { n: number; average: number | null }) => v.average == null ? (es ? 'Sin registros' : 'No records') : `${v.average.toFixed(1)}/3 · n=${v.n}`;
   if (!userId) return null;
-  return <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-label={es ? 'Antes y después' : 'Before and after'}>
-    <div><h2 className="text-xl font-semibold text-foreground">{es ? 'Antes y después de un cambio' : 'Before and after a change'}</h2>
-      <p className="mt-1 max-w-prose text-sm text-muted-foreground">{es ? 'Revisa tus síntomas alrededor del inicio de una medicación, cambio de dosis, producto o rutina. Son observaciones personales: no prueban que el tratamiento causó el cambio ni indican modificarlo.' : 'Review symptoms around a medication start, dose change, product or routine. These are personal observations: they do not prove that a treatment caused a change or suggest changing it.'}</p></div>
-    <button type="button" onClick={() => { void load(); void reload(); }} className="min-h-11 text-sm font-semibold text-primary underline">{es ? 'Actualizar registros' : 'Refresh records'}</button>
-    {(error || symptomError) && <p role="alert" className="text-sm text-destructive">{es ? 'No pudimos cargar todos los datos. Revisa tu conexión y vuelve a actualizar.' : 'Could not load all data. Check your connection and refresh.'}</p>}
-    {loading || symptomsLoading ? <p role="status">{es ? 'Cargando comparación…' : 'Loading comparison…'}</p> : !anchors.length ? <div className="space-y-2 text-sm text-muted-foreground">
-      <p>{es ? 'Añade una fecha de inicio a tu medicación, producto o rutina para comparar tus registros.' : 'Add a start date to a medication, product or routine to compare records.'}</p>
-      <Link href="/medications" className="inline-flex min-h-11 items-center text-primary underline">{es ? 'Ver mi medicación' : 'View medication'}</Link>
-    </div> : <>
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="min-w-0">
-          <label htmlFor={`${formId}-change`} className="text-sm text-foreground">{es ? 'Cambio registrado' : 'Recorded change'}</label>
-          <select id={`${formId}-change`} value={selected} onChange={(e) => setSelected(e.target.value)} className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-base">
-            {anchors.map((a) => <option key={a.id} value={a.id}>{a.label} · {kind(a)} · {a.date}</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={`${formId}-days`} className="text-sm text-foreground">{es ? 'Días a cada lado' : 'Days on each side'}</label>
-          <select id={`${formId}-days`} value={days} onChange={(e) => setDays(Number(e.target.value) as 14 | 28 | 56)} className="mt-1 min-h-12 w-full rounded-xl border border-border bg-background px-3 text-base">{[14,28,56].map((n) => <option key={n} value={n}>{n}</option>)}</select>
-        </div>
+  const shown = anchors.slice(0, MAX_CHIPS);
+
+  return (
+    <section aria-labelledby="treatment-compare-title" className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-4">
+      <div>
+        <h2 id="treatment-compare-title" className="text-foreground text-xl font-semibold tracking-tight">{es ? 'Antes y después de un cambio' : 'Before and after a change'}</h2>
+        <p className="text-sm text-muted-foreground">{es ? `Promedio de tus síntomas ${DAYS / 7} semanas antes y ${DAYS / 7} semanas después` : `Average of your symptoms ${DAYS / 7} weeks before and ${DAYS / 7} weeks after`}</p>
       </div>
-      {!comparison ? <p role="status" className="text-sm text-muted-foreground">{es ? 'La fecha está en el futuro o no es válida. La comparación estará disponible desde el inicio registrado.' : 'The date is in the future or invalid. Comparison is available from the recorded start.'}</p> : <>
-        <p className="text-sm text-muted-foreground">{es ? 'Antes' : 'Before'}: {format(comparison.beforeStart)} – {format(comparison.beforeEnd)}. {es ? 'Después' : 'After'}: {format(comparison.afterStart)} – {format(comparison.afterEnd)}.</p>
-        {comparison.nextChange && comparison.nextChange.date <= today && <p className="text-sm text-muted-foreground">{es ? 'El periodo posterior termina antes del siguiente cambio registrado para esta medicación.' : 'The after period ends before the next recorded change to this medication.'}</p>}
-        {!rows.length ? <p role="status" className="text-sm text-muted-foreground">{es ? 'Aún no tienes síntomas registrados en estas fechas. Comienza con el registro de hoy.' : 'No symptoms recorded on these dates yet. Start with today’s check-in.'}</p> : <div className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" tabIndex={0} role="region" aria-label={es ? 'Tabla de comparación; desplaza para ver todas las columnas' : 'Comparison table; scroll to see all columns'}>
-          <table className="w-full text-left text-sm text-foreground">
-            <caption className="pb-3 text-left text-sm text-muted-foreground">{es ? 'Promedio de severidad percibida (0 a 3). n = días con ese síntoma marcado, incluido 0. Se necesitan al menos 3 días a cada lado para mostrar una diferencia.' : 'Average perceived severity (0 to 3). n = days rated for this symptom, including 0. At least 3 days on each side are needed to show a difference.'}</caption>
-            <thead><tr className="border-b border-border">{(es ? ['Síntoma','Antes','Después','Diferencia'] : ['Symptom','Before','After','Difference']).map((t) => <th key={t} scope="col" className="px-2 py-3 font-semibold">{t}</th>)}</tr></thead>
-            <tbody>{rows.map((r) => <tr key={r.key} className="border-b border-border"><th scope="row" className="px-2 py-3 font-medium">{symptomLabel(r.key, lang)}</th><td className="px-2 py-3 tabular-nums">{metric(r.before)}</td><td className="px-2 py-3 tabular-nums">{metric(r.after)}</td><td className="px-2 py-3 tabular-nums">{r.delta == null ? (es ? 'Faltan registros' : 'More records needed') : Math.abs(r.delta) < 0.05 ? (es ? 'Sin cambio' : 'No change') : `${r.delta > 0 ? '+' : ''}${r.delta.toFixed(1)}`}</td></tr>)}</tbody>
-          </table>
-        </div>}
-        {!!comparison.concurrent.length && <details><summary className="min-h-11 cursor-pointer text-sm font-semibold text-foreground">{es ? 'Otros cambios en este periodo' : 'Other changes in this period'} ({comparison.concurrent.length})</summary><ul className="space-y-1 text-sm text-muted-foreground">{comparison.concurrent.map((a) => <li key={a.id}>{a.date} · {a.label} · {kind(a)}</li>)}</ul></details>}
-        <p className="text-sm text-muted-foreground">{es ? 'Una diferencia negativa indica menor severidad registrada; una positiva, mayor. Los días sin registro no cuentan como 0. Esta ventana es descriptiva, no un plazo esperado de respuesta. El ciclo, otros productos y cambios cotidianos también pueden influir.' : 'A negative difference means lower recorded severity; a positive one means higher. Missing days are not zero. This window is descriptive, not an expected response time. Cycle context, other products and everyday changes may also influence symptoms.'}</p>
-      </>}
-    </>}
-  </section>;
+      {(error || symptomError) && <p role="alert" className="text-sm text-destructive">{es ? 'No pudimos cargar todos los datos. Revisa tu conexión.' : 'Could not load all data. Check your connection.'}</p>}
+      {loading || symptomsLoading ? <p role="status" className="text-sm text-muted-foreground">{es ? 'Cargando comparación…' : 'Loading comparison…'}</p> : !anchors.length ? (
+        <div className="flex flex-col gap-2 text-sm text-muted-foreground rounded-2xl bg-secondary p-4">
+          <p>{es ? 'Añade una fecha de inicio a tu medicación, producto o rutina para comparar tus registros.' : 'Add a start date to a medication, product or routine to compare records.'}</p>
+          <Link href="/medications" className="self-start inline-flex min-h-10 items-center font-semibold text-vino hover:underline">{es ? 'Ver mi medicación' : 'View medication'}</Link>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={es ? 'Cambio registrado' : 'Recorded change'}>
+            {shown.map((a) => (
+              <button key={a.id} type="button" aria-pressed={a.id === selected} onClick={() => setSelected(a.id)} title={kind(a)}
+                className={`inline-flex items-center gap-1.5 min-h-11 px-4 rounded-full text-sm font-semibold border transition-colors ${a.id === selected ? 'bg-rosa-soft border-primary/50 text-vino' : 'bg-card border-border text-foreground hover:border-primary/40'}`}>
+                <Icon name={kindIcon(a)} size={16} /> {a.label} · {es ? 'desde' : 'from'} {short(a.date)}
+              </button>
+            ))}
+            {anchors.length > MAX_CHIPS && (
+              <select value={shown.some((a) => a.id === selected) ? '' : selected} onChange={(e) => e.target.value && setSelected(e.target.value)}
+                aria-label={es ? 'Más cambios' : 'More changes'} className="min-h-11 rounded-full border border-border bg-card px-4 text-sm text-foreground">
+                <option value="">{es ? 'Más…' : 'More…'}</option>
+                {anchors.slice(MAX_CHIPS).map((a) => <option key={a.id} value={a.id}>{a.label} · {short(a.date)}</option>)}
+              </select>
+            )}
+          </div>
+          {!comparison ? (
+            <p role="status" className="text-sm text-muted-foreground">{es ? 'La fecha está en el futuro o no es válida. La comparación estará disponible desde el inicio registrado.' : 'The date is in the future or invalid. Comparison is available from the recorded start.'}</p>
+          ) : !rows.length ? (
+            <p role="status" className="text-sm text-muted-foreground rounded-2xl bg-secondary p-4">{es ? 'Aún no tienes síntomas registrados en estas fechas.' : 'No symptoms recorded on these dates yet.'}</p>
+          ) : (
+            <ul className="flex flex-col gap-4">
+              {rows.map((r) => (
+                <li key={r.key} className="flex flex-col gap-1.5">
+                  <h3 className="text-sm font-semibold text-foreground">{symptomLabel(r.key, lang)}</h3>
+                  <Bar label={es ? 'Antes' : 'Before'} value={r.before.average} n={r.before.n} />
+                  <Bar label={es ? 'Después' : 'After'} value={r.after.average} n={r.after.n} after />
+                  {r.delta == null && <p className="text-xs text-muted-foreground">{es ? 'Faltan registros: se necesitan 3 días a cada lado.' : 'More records needed: 3 days on each side.'}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {comparison && comparison.concurrent.length > 0 && (
+            <details>
+              <summary className="min-h-10 cursor-pointer text-sm font-semibold text-foreground">{es ? 'Otros cambios en este periodo' : 'Other changes in this period'} ({comparison.concurrent.length})</summary>
+              <ul className="space-y-1 text-sm text-muted-foreground">{comparison.concurrent.map((a) => <li key={a.id}>{short(a.date)} · {a.label} · {kind(a)}</li>)}</ul>
+            </details>
+          )}
+        </>
+      )}
+      <p className="text-sm text-muted-foreground text-pretty">
+        {es
+          ? 'Escala de 0 a 3. Son observaciones personales: no prueban que un tratamiento causó el cambio ni sugieren cambiarlo. Los días sin registro no cuentan como 0.'
+          : 'Scale 0 to 3. These are personal observations: they do not prove a treatment caused a change or suggest changing it. Days without a record are not counted as 0.'}
+      </p>
+    </section>
+  );
 }
+
 export default function TreatmentComparison({ lang, revision }: { lang: 'es' | 'en'; revision?: string }) {
   return <AccountScope>{(userId) => <Comparison key={`${userId}:${revision ?? ''}`} userId={userId} lang={lang} />}</AccountScope>;
 }

@@ -1,16 +1,18 @@
 'use client';
+import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { readPMOSSymptoms } from '@/lib/sync/readRecords';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { TODAY_CHANGED_EVENT } from '@/hooks/useTodayCheckin';
-import { supabase } from '@/lib/supabase';
 import { useAppStore } from '@/stores/appStore';
-import { savePMOSEntryOffline, getUnsyncedPMOSEntries } from '@/lib/offlineHelpers';
+import { savePMOSEntryOffline } from '@/lib/offlineHelpers';
 import { syncAll } from '@/hooks/useOfflineSync';
 import type { PMOSSymptomEntry } from '@/types';
 import { toISODate } from '@/lib/cycle/cycleEngine';
 import { scoresFromEntry, validScores, SYMPTOM_KEYS, SKIN_AREAS, type SymptomScores } from '@/lib/pmos/symptomCatalog';
 
 export function usePMOSSymptoms(days = 400) {
+  const recordsRevision = useRecordsRevision();
   const userId = useAppStore((s) => s.user?.id ?? null);
   const authReady = useAppStore((s) => s.authReady);
   const live = useRef(userId); live.current = userId;
@@ -30,16 +32,7 @@ export function usePMOSSymptoms(days = 400) {
     const from = new Date(); from.setDate(from.getDate() - days);
     const fromDate = toISODate(from);
     try {
-      const { data, error: remoteError } = await supabase.from('pcos_symptoms').select('*')
-        .eq('user_id', userId).gte('date', fromDate).lte('date', today).order('date');
-      const pending = await getUnsyncedPMOSEntries(userId, fromDate);
-      let all = remoteError ? [] : ((data as PMOSSymptomEntry[]) ?? []);
-      all = all.filter((e) => !pending.some((p) => p.date === e.date));
-      for (const p of pending.filter((p) => p.date <= today)) all.push({
-        id: `local-${p.id}`, user_id: p.userId, date: p.date, acne: p.acne, fatigue: p.fatigue,
-        hirsutism: p.hirsutism, hair_loss: p.hairLoss, mood_swings: p.moodSwings, bloating: p.bloating,
-        symptom_scores: p.symptomScores, skin_areas: p.skinAreas, skin_notes: p.skinNotes,
-      });
+      const { data: all, error: remoteError } = await readPMOSSymptoms(userId, fromDate, today);
       if (live.current !== userId || token !== request.current) return;
       all.sort((a, b) => a.date.localeCompare(b.date));
       setEntries(all); setTodayEntry(all.find((e) => e.date === today) ?? null);
@@ -50,10 +43,8 @@ export function usePMOSSymptoms(days = 400) {
 
   useEffect(() => {
     void loadEntries();
-    const refresh = () => { void loadEntries(); };
-    window.addEventListener(TODAY_CHANGED_EVENT, refresh);
-    return () => { ++request.current; window.removeEventListener(TODAY_CHANGED_EVENT, refresh); };
-  }, [loadEntries]);
+    return () => { ++request.current; };
+  }, [loadEntries, recordsRevision]);
 
   const entryFor = useCallback(
     (date: string) => entries.find((e) => e.date === date) ?? null,

@@ -4,21 +4,27 @@
  * assessment). The sleep questions come from STOP-Bang (snoring, tiredness, observed apnea).
  * Depression, anxiety and sleep apnea are all more common with PMOS (2023 guideline).
  */
+/** Each answer is null when the user chose not to answer it. */
 export interface WellbeingAnswers {
-  phq_interest: number;
-  phq_mood: number;
-  gad_nervous: number;
-  gad_worry: number;
-  snoring: boolean;
-  daytime_tiredness: boolean;
-  observed_apnea: boolean;
+  phq_interest: number | null;
+  phq_mood: number | null;
+  gad_nervous: number | null;
+  gad_worry: number | null;
+  snoring: boolean | null;
+  daytime_tiredness: boolean | null;
+  observed_apnea: boolean | null;
 }
 
 export interface WellbeingResult {
-  phq2: number;
-  gad2: number;
+  /** Sum of the answered items (0-6); null when none of them was answered. */
+  phq2: number | null;
+  gad2: number | null;
+  /** Items left unanswered per scale. With any skipped, a score is a lower bound. */
+  skipped: { mood: number; anxiety: number; sleep: number };
   moodFlag: boolean;
   anxietyFlag: boolean;
+  /** Sleep-apnea signs answered "yes" (0-3). */
+  sleepSigns: number;
   /** Two or more sleep-apnea signs. */
   sleepFlag: boolean;
 }
@@ -26,11 +32,30 @@ export interface WellbeingResult {
 export const SCREEN_CUTOFF = 3;
 export const CHECK_INTERVAL_DAYS = 30;
 
+const answered = <T,>(xs: (T | null | undefined)[]) => xs.filter((x): x is T => x != null);
+const total = (xs: (number | null | undefined)[]) => {
+  const a = answered(xs);
+  return a.length ? a.reduce((sum, v) => sum + v, 0) : null;
+};
+
+/**
+ * PHQ-2 / GAD-2 totals and flags. Skipped answers are not counted as 0: the score sums only
+ * what was answered, so a positive flag still holds and a negative one is reported as partial.
+ */
 export function scoreWellbeing(a: WellbeingAnswers): WellbeingResult {
-  const phq2 = a.phq_interest + a.phq_mood;
-  const gad2 = a.gad_nervous + a.gad_worry;
-  const sleepSigns = [a.snoring, a.daytime_tiredness, a.observed_apnea].filter(Boolean).length;
-  return { phq2, gad2, moodFlag: phq2 >= SCREEN_CUTOFF, anxietyFlag: gad2 >= SCREEN_CUTOFF, sleepFlag: sleepSigns >= 2 };
+  const mood = [a.phq_interest, a.phq_mood];
+  const anxiety = [a.gad_nervous, a.gad_worry];
+  const sleep = [a.snoring, a.daytime_tiredness, a.observed_apnea];
+  const phq2 = total(mood);
+  const gad2 = total(anxiety);
+  const sleepSigns = sleep.filter((v) => v === true).length;
+  return {
+    phq2, gad2, sleepSigns,
+    skipped: { mood: mood.length - answered(mood).length, anxiety: anxiety.length - answered(anxiety).length, sleep: sleep.length - answered(sleep).length },
+    moodFlag: phq2 != null && phq2 >= SCREEN_CUTOFF,
+    anxietyFlag: gad2 != null && gad2 >= SCREEN_CUTOFF,
+    sleepFlag: sleepSigns >= 2,
+  };
 }
 
 /**

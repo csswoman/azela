@@ -10,11 +10,16 @@ import { BODY_PHOTO_AREAS, PHOTO_AREAS, PHOTO_VIEWS, PROGRESS_PHOTO_BUCKET, phot
 /** Body photos only: skin areas are shown in the skincare view, so a photo never appears in both. */
 const BODY_AREAS = new Set<string>(BODY_PHOTO_AREAS);
 import { toLocalISO } from '@/lib/medications/schedule';
+import { Icon } from '@/components/ui/Icon';
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
+
+/** Angle filters shown as chips; other angles still appear under "all". */
+const ANGLE_FILTERS = ['all', 'front', 'side', 'back'] as const satisfies readonly (PhotoView | 'all')[];
 
 type Lang = 'es' | 'en';
 type Photo = Omit<ProgressPhoto, 'path'>;
 const control = 'min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
-const button = 'min-h-12 rounded-full border border-border px-4 text-sm font-semibold text-foreground hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50';
+const button = 'min-h-11 rounded-full bg-secondary px-4 text-sm font-semibold text-foreground hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50';
 
 function PhotoTile({ photo, owner, lang, onDelete }: { photo: Photo; owner: string; lang: Lang; onDelete: (id: string) => Promise<boolean> }) {
   const es = lang === 'es';
@@ -115,6 +120,7 @@ function PhotoPanel({ lang, userId, defaultArea }: { lang: Lang; userId: string 
   const [uploadError, setUploadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [adding, setAdding] = useState(false);
   const active = useRef(true);
   const sequence = useRef(0);
   const input = useRef<HTMLInputElement>(null);
@@ -154,7 +160,9 @@ function PhotoPanel({ lang, userId, defaultArea }: { lang: Lang; userId: string 
       await uploadProgressPhoto(supabase, userId, blob, { area, view, date, note });
       if (!own()) return;
       setNote(''); setFile(null); if (input.current) input.current.value = '';
-      setSaved(true); setSelected(['', '']); await load();
+      setSaved(true); setAdding(false); setSelected(['', '']);
+      if (angle !== 'all' && angle !== view) setAngle('all');
+      await load();
     } catch { if (own()) { setUploadError(true); await load(); } }
     finally { if (own()) setBusy(false); }
   };
@@ -165,52 +173,74 @@ function PhotoPanel({ lang, userId, defaultArea }: { lang: Lang; userId: string 
     if (result.ok) setPhotos((previous) => previous.filter((p) => p.id !== photoId));
     return result.ok;
   };
-  if (!userId) return <p className="text-sm text-muted-foreground">{es ? 'Inicia sesión para guardar y ver tus fotos personales.' : 'Sign in to save and view your personal photos.'}</p>;
-  return <section className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby={`${id}-title`}>
-    <div>
-      <h2 id={`${id}-title`} className="text-xl font-semibold text-foreground">{es ? 'Mis fotos privadas' : 'My private photos'}</h2>
-      <p className="mt-2 max-w-prose text-sm text-muted-foreground">{es ? 'Abdomen, cintura y otras zonas del cuerpo; las fotos de piel están en Piel. El acceso desde la app está restringido a tu cuenta: no se comparten con tu pareja ni se incluyen en el PDF o la IA. Se muestran solo cuando lo decides y se ocultan al salir de esta ventana.' : 'Abdomen, waist and other body areas; skin photos live in Skin care. In-app access is restricted to your account: photos are not shared with your partner or included in PDFs or AI. They appear only when you choose and hide when this window loses focus.'}</p>
+  const chip = (on: boolean) => `shrink-0 min-h-11 px-4 rounded-full text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${on ? 'bg-foreground text-background font-semibold' : 'bg-secondary text-foreground hover:bg-accent'}`;
+  const areaName = PHOTO_AREAS[area][lang];
+  const header = <div className="flex items-start justify-between gap-3">
+    <div className="flex items-center gap-2 min-w-0">
+      <h2 id={`${id}-title`} className="text-xl font-semibold tracking-tight text-foreground">{es ? 'Fotos privadas del cuerpo' : 'Private body photos'}</h2>
+      <InfoTooltip label={es ? 'Cómo se protegen tus fotos' : 'How your photos are protected'}>
+        {es ? 'Abdomen, cintura y otras zonas del cuerpo; las fotos de piel están en Piel. El acceso desde la app está restringido a tu cuenta. Se muestran solo cuando lo decides y se ocultan al salir de esta ventana. Antes de subirla, la foto se convierte a JPG y se le quitan los metadatos, como la ubicación.' : 'Abdomen, waist and other body areas; skin photos live in Skin care. In-app access is restricted to your account. Photos appear only when you choose and hide when this window loses focus. Before upload, each photo is converted to JPG and stripped of metadata such as location.'}
+      </InfoTooltip>
     </div>
-    <div className="grid gap-4 sm:grid-cols-2">
-      <div><label htmlFor={`${id}-area`} className="text-sm text-foreground">{es ? 'Zona corporal' : 'Body area'}</label>
-        <select id={`${id}-area`} className={`${control} mt-1`} value={area} disabled={busy} onChange={(e) => { setArea(e.target.value as PhotoArea); setSelected(['','']); setAll(false); }}>{BODY_PHOTO_AREAS.map((key) => <option key={key} value={key}>{PHOTO_AREAS[key][lang]}</option>)}</select>
+    <span className="shrink-0 inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full bg-secondary text-sm font-semibold text-foreground">
+      <Icon name="lock" size={14} weight="bold" />{es ? 'Solo tú' : 'Only you'}
+    </span>
+  </div>;
+  if (!userId) return <section className="flex flex-col gap-4 rounded-3xl bg-card p-5 sm:p-7 min-w-0" aria-labelledby={`${id}-title`}>
+    {header}
+    <p className="text-sm text-muted-foreground">{es ? 'Inicia sesión para guardar y ver tus fotos personales.' : 'Sign in to save and view your personal photos.'}</p>
+  </section>;
+  const form = <form onSubmit={upload} className="flex flex-col gap-3 rounded-2xl bg-secondary p-4 sm:p-5">
+    <fieldset disabled={busy} className="flex flex-col gap-3 min-w-0"><legend className="mb-1 font-semibold text-foreground">{es ? `Nueva foto de ${areaName.toLowerCase()}` : `New ${areaName.toLowerCase()} photo`}</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div><label htmlFor={`${id}-date`} className="block text-sm text-muted-foreground">{es ? 'Fecha de la foto' : 'Photo date'}</label>
+          <input id={`${id}-date`} name="date" type="date" required max={toLocalISO(new Date())} className={`${control} mt-1`} value={date} onChange={(e) => setDate(e.target.value)} /></div>
+        <div><label htmlFor={`${id}-view`} className="block text-sm text-muted-foreground">{es ? 'Ángulo' : 'Angle'}</label>
+          <select id={`${id}-view`} name="view" className={`${control} mt-1`} value={view} onChange={(e) => setView(e.target.value as PhotoView)}>{Object.entries(PHOTO_VIEWS).map(([key,label]) => <option key={key} value={key}>{label[lang]}</option>)}</select></div>
       </div>
-      <div><label htmlFor={`${id}-filter`} className="text-sm text-foreground">{es ? 'Filtrar por ángulo' : 'Filter by angle'}</label>
-        <select id={`${id}-filter`} className={`${control} mt-1`} value={angle} onChange={(e) => { setAngle(e.target.value as PhotoView | 'all'); setSelected(['','']); }}>{[['all', es ? 'Todos los ángulos' : 'All angles'], ...Object.entries(PHOTO_VIEWS).map(([key,label]) => [key,label[lang]])].map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select>
+      <div><label htmlFor={`${id}-note`} className="block text-sm text-muted-foreground">{es ? 'Nota (opcional)' : 'Note (optional)'}</label>
+        <input id={`${id}-note`} name="note" maxLength={200} className={`${control} mt-1`} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+      <div><label htmlFor={`${id}-file`} className="block text-sm text-muted-foreground">{es ? 'Archivo JPG, PNG o WebP (máximo 12 MB)' : 'JPG, PNG or WebP file (up to 12 MB)'}</label>
+        <input id={`${id}-file`} ref={input} name="photo" type="file" required accept="image/jpeg,image/png,image/webp" className={`${control} mt-1 py-3`} onChange={(e) => { setFile(e.target.files?.[0] ?? null); setSaved(false); }} /></div>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="min-h-12 rounded-full bg-vino px-6 font-semibold text-card hover:opacity-90 disabled:opacity-50">{busy ? (es ? 'Guardando foto…' : 'Saving photo…') : (es ? 'Guardar foto' : 'Save photo')}</button>
+        <button type="button" className="min-h-12 rounded-full px-4 text-sm font-semibold text-muted-foreground hover:text-foreground" onClick={() => { setAdding(false); setUploadError(false); }}>{es ? 'Cancelar' : 'Cancel'}</button>
+      </div>
+    </fieldset>
+    {uploadError && <p role="alert" className="text-sm text-destructive">{es ? 'No pudimos guardar la foto. Revisa el formato, tamaño, sesión y conexión e inténtalo de nuevo.' : 'Could not save the photo. Check its format, size, your session and connection, then retry.'}</p>}
+  </form>;
+  return <section className="flex flex-col gap-5 rounded-3xl bg-card p-5 sm:p-7 min-w-0" aria-labelledby={`${id}-title`}>
+    {header}
+    <div className="flex flex-col gap-3">
+      <div role="group" aria-label={es ? 'Zona corporal' : 'Body area'} className="flex gap-2 overflow-x-auto scrollbar-hide -mx-1 px-1 sm:flex-wrap">
+        {BODY_PHOTO_AREAS.map((key) => <button key={key} type="button" aria-pressed={area === key} disabled={busy} className={chip(area === key)} onClick={() => { setArea(key); setSelected(['','']); setAll(false); }}>{PHOTO_AREAS[key][lang]}</button>)}
+      </div>
+      {/* Angle is a secondary filter: a segmented control, so it reads apart from the area chips. */}
+      <div role="group" aria-label={es ? 'Ángulo' : 'Angle'} className="self-start flex gap-1 bg-segmented p-1 rounded-full overflow-x-auto scrollbar-hide max-w-full">
+        {ANGLE_FILTERS.map((key) => <button key={key} type="button" aria-pressed={angle === key} className={`shrink-0 min-h-10 px-4 rounded-full text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${angle === key ? 'bg-card text-foreground font-semibold shadow-xs' : 'text-muted-foreground hover:text-foreground'}`} onClick={() => { setAngle(key); setSelected(['','']); if (key !== 'all') setView(key); }}>{key === 'all' ? (es ? 'Todos los ángulos' : 'All angles') : PHOTO_VIEWS[key][lang]}</button>)}
       </div>
     </div>
-    <p className="text-sm text-muted-foreground">{es ? 'Para comparar, usa una luz, postura, distancia y ángulo similares. Las fotos no calculan medidas ni evalúan el tono de tu piel.' : 'For comparison, use similar light, posture, distance and angle. Photos do not calculate measurements or assess your skin tone.'}</p>
-    {error && <div role="alert" className="text-sm text-destructive"><p>{es ? 'No pudimos cargar tus fotos.' : 'Could not load your photos.'}</p><button type="button" className={button} onClick={() => void load()}>{es ? 'Reintentar' : 'Retry'}</button></div>}
-    <button type="button" disabled={busy || loading} className={button} onClick={() => void load()}>{es ? 'Actualizar y recuperar cargas' : 'Refresh and recover uploads'}</button>
-    {loading ? <p role="status">{es ? 'Cargando registros…' : 'Loading records…'}</p> : !filtered.length ? <p className="py-5 text-sm text-muted-foreground">{es ? 'No hay fotos de esta zona y ángulo. Puedes agregar la primera abajo.' : 'No photos for this area and angle. Add your first one below.'}</p> : <>
-      {filtered.length >= 2 && !all && <fieldset className="grid gap-4 sm:grid-cols-2"><legend className="mb-3 font-semibold text-foreground">{es ? 'Comparar dos fotos' : 'Compare two photos'}</legend>
-        {[0,1].map((side) => <div key={side}><label htmlFor={`${id}-compare-${side}`} className="text-sm text-foreground">{side === 0 ? (es ? 'Foto A' : 'Photo A') : (es ? 'Foto B' : 'Photo B')}</label><select id={`${id}-compare-${side}`} className={`${control} mt-1`} value={side === 0 ? first?.id : second?.id} onChange={(e) => setSelected(side === 0 ? [e.target.value, second?.id ?? ''] : [first?.id ?? '', e.target.value])}>
+    {error && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive"><p>{es ? 'No pudimos cargar tus fotos.' : 'Could not load your photos.'}</p><button type="button" className={button} onClick={() => void load()}>{es ? 'Reintentar' : 'Retry'}</button></div>}
+    {saved && <p role="status" className="text-sm text-leaf font-medium">{es ? 'Foto guardada.' : 'Photo saved.'}</p>}
+    {loading ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">{es ? 'Cargando fotos…' : 'Loading photos…'}</p> : !filtered.length ? (adding ? form : <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border-empty px-5 py-10 text-center">
+      <Icon name="add_a_photo" size={36} weight="light" className="text-muted-foreground/60" />
+      <p className="text-base font-semibold text-foreground">{angle === 'all' ? (es ? `Aún no hay fotos de ${areaName.toLowerCase()}` : `No ${areaName.toLowerCase()} photos yet`) : (es ? `Aún no hay fotos de ${areaName.toLowerCase()} de ${PHOTO_VIEWS[angle][lang].toLowerCase()}` : `No ${PHOTO_VIEWS[angle][lang].toLowerCase()} ${areaName.toLowerCase()} photos yet`)}</p>
+      <p className="max-w-sm text-sm text-muted-foreground text-pretty">{es ? 'Para comparar, usa luz, postura, distancia y ángulo parecidos. Las fotos no calculan medidas ni evalúan tu piel.' : 'For comparison, use similar light, posture, distance and angle. Photos do not calculate measurements or assess your skin.'}</p>
+      <button type="button" className="mt-1 min-h-12 rounded-full bg-vino px-6 font-semibold text-card hover:opacity-90" onClick={() => { setAdding(true); setSaved(false); }}>{es ? 'Añadir foto' : 'Add photo'}</button>
+    </div>) : <>
+      {filtered.length >= 2 && !all && <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="mb-2 font-semibold text-foreground">{es ? 'Comparar dos fotos' : 'Compare two photos'}</legend>
+        {[0,1].map((side) => <div key={side}><label htmlFor={`${id}-compare-${side}`} className="text-sm text-muted-foreground">{side === 0 ? (es ? 'Foto A' : 'Photo A') : (es ? 'Foto B' : 'Photo B')}</label><select id={`${id}-compare-${side}`} className={`${control} mt-1`} value={side === 0 ? first?.id : second?.id} onChange={(e) => setSelected(side === 0 ? [e.target.value, second?.id ?? ''] : [first?.id ?? '', e.target.value])}>
           {filtered.filter((p) => p.id !== (side === 0 ? second?.id : first?.id)).map((p) => <option key={p.id} value={p.id}>{p.date} · {PHOTO_VIEWS[p.view ?? 'unspecified'][lang]}{p.note ? ` · ${p.note}` : ''}</option>)}
         </select></div>)}
       </fieldset>}
-      <div className="grid grid-cols-2 gap-3 sm:gap-6">{shown.map((photo) => <PhotoTile key={photo.id} photo={photo} owner={userId} lang={lang} onDelete={remove} />)}</div>
-      {filtered.length > 2 && <button type="button" className={button} onClick={() => setAll((v) => !v)}>{all ? (es ? 'Volver a comparar dos' : 'Compare two again') : es ? `Ver historial (${filtered.length})` : `View history (${filtered.length})`}</button>}
+      <div className="grid grid-cols-2 gap-3 sm:gap-5">{shown.map((photo) => <PhotoTile key={photo.id} photo={photo} owner={userId} lang={lang} onDelete={remove} />)}</div>
+      <div className="flex flex-wrap gap-2">
+        {filtered.length > 2 && <button type="button" className={button} onClick={() => setAll((v) => !v)}>{all ? (es ? 'Volver a comparar dos' : 'Compare two again') : es ? `Ver historial (${filtered.length})` : `View history (${filtered.length})`}</button>}
+        {!adding && <button type="button" className={`${button} inline-flex items-center gap-2`} onClick={() => { setAdding(true); setSaved(false); }}><Icon name="add_a_photo" size={16} />{es ? 'Añadir foto' : 'Add photo'}</button>}
+      </div>
+      {adding && form}
     </>}
-    <details className="border-t border-border pt-4">
-      <summary className="min-h-12 cursor-pointer font-semibold text-foreground">{es ? 'Agregar foto personal' : 'Add personal photo'}</summary>
-      <form onSubmit={upload} className="mt-3 space-y-3">
-        <fieldset disabled={busy} className="space-y-3"><legend className="sr-only">{es ? 'Datos de la foto' : 'Photo information'}</legend>
-          <label htmlFor={`${id}-date`} className="block text-sm text-foreground">{es ? 'Fecha de la foto' : 'Photo date'}</label>
-          <input id={`${id}-date`} name="date" type="date" required max={toLocalISO(new Date())} className={control} value={date} onChange={(e) => setDate(e.target.value)} />
-          <label htmlFor={`${id}-view`} className="block text-sm text-foreground">{es ? 'Ángulo de la foto' : 'Photo angle'}</label>
-          <select id={`${id}-view`} name="view" className={control} value={view} onChange={(e) => setView(e.target.value as PhotoView)}>{Object.entries(PHOTO_VIEWS).map(([key,label]) => <option key={key} value={key}>{label[lang]}</option>)}</select>
-          <label htmlFor={`${id}-note`} className="block text-sm text-foreground">{es ? 'Nota de la foto (opcional)' : 'Photo note (optional)'}</label>
-          <input id={`${id}-note`} name="note" maxLength={200} className={control} value={note} onChange={(e) => setNote(e.target.value)} />
-          <label htmlFor={`${id}-file`} className="block text-sm text-foreground">{es ? 'Archivo JPG, PNG o WebP (máximo 12 MB)' : 'JPG, PNG or WebP file (up to 12 MB)'}</label>
-          <input id={`${id}-file`} ref={input} name="photo" type="file" required accept="image/jpeg,image/png,image/webp" className={`${control} py-3`} onChange={(e) => { setFile(e.target.files?.[0] ?? null); setSaved(false); }} />
-          <p className="text-sm text-muted-foreground">{es ? 'La foto se convierte a JPG y se reduce antes de subirla, quitando los metadatos EXIF, como la ubicación. Requiere conexión.' : 'The photo is converted to JPG and resized before upload, removing EXIF metadata such as location. Requires a connection.'}</p>
-          <button type="submit" className="min-h-12 rounded-full bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-50">{busy ? (es ? 'Guardando foto…' : 'Saving photo…') : (es ? 'Guardar foto privada' : 'Save private photo')}</button>
-        </fieldset>
-        {saved && <p role="status" className="text-sm text-muted-foreground">{es ? 'Foto guardada. Si no aparece, revisa el filtro de ángulo.' : 'Photo saved. If it is not visible, check the angle filter.'}</p>}
-        {uploadError && <p role="alert" className="text-sm text-destructive">{es ? 'No pudimos guardar la foto. Revisa el formato, tamaño, sesión y conexión e inténtalo de nuevo.' : 'Could not save the photo. Check its format, size, your session and connection, then retry.'}</p>}
-      </form>
-    </details>
-    <p className="text-sm text-muted-foreground">{es ? 'Descargar es opcional. Las copias descargadas o capturas de pantalla quedan fuera de la protección de Azela. Al eliminar una foto aquí, esas copias no se borran.' : 'Downloading is optional. Downloads and screenshots are outside Azela’s protection. Deleting a photo here does not delete those copies.'}</p>
+    <p className="text-sm text-muted-foreground text-pretty">{es ? 'No se comparten con tu pareja ni se incluyen en PDF o IA. Las descargas y capturas quedan fuera de la protección de Azela.' : 'Not shared with your partner or included in PDFs or AI. Downloads and screenshots are outside Azela’s protection.'}</p>
   </section>;
 }
 export const ProgressPhotos: React.FC<{ lang: Lang; defaultArea?: PhotoArea }> = ({ lang, defaultArea = 'abdomen' }) =>

@@ -5,41 +5,87 @@ import { useAppStore } from '@/stores/appStore';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
 import { usePMOSOverview } from '@/hooks/usePMOSOverview';
-import PeriodForecastCard from './PeriodForecastCard';
+import { usePMOSSymptoms } from '@/hooks/usePMOSSymptoms';
+import { scoresFromEntry } from '@/lib/pmos/symptomCatalog';
 import BodyMetricsSection from './BodyMetricsSection';
 import LabResultsSection from './LabResultsSection';
-import { CycleStatusCard, InsightsCard, MealGlucoseCard, ScreeningCard } from './PMOSOverviewCards';
+import { CycleStatusCard, InsightsCard, MealGlucoseCard, ScreeningCard, type LabsTarget } from './PMOSOverviewCards';
 import WellbeingCheck from './WellbeingCheck';
 import HirsutismTracker from './HirsutismTracker';
 import DoctorQuestions from './DoctorQuestions';
 import DiagnosisCard from './DiagnosisCard';
+import SymptomSignals from './SymptomSignals';
+import TreatmentComparison from './TreatmentComparison';
+import SummaryStats, { type TodaySymptoms } from './SummaryStats';
+import PMOSHeader from './PMOSHeader';
+import PMOSArticles from './PMOSArticles';
+import { useConfiguredSymptoms } from './useConfiguredSymptoms';
+import { PMOS_SYMPTOM_CONFIGS } from './symptomFaqData';
+import type { LabMarker } from '@/lib/pmos/metrics';
 import { InductionCycleCard, PregnancyGlucoseCard, PregnancyMedicationCard, PreconceptionCard } from '@/features/pregnancy/PregnancyCards';
 import { activePregnancy, predictionsPaused } from '@/lib/cycle/pregnancy';
+import type { Lang } from './ui';
 
 type Tab = 'summary' | 'labs' | 'skin' | 'wellbeing' | 'visit';
-const TABS: { id: Tab; icon: string; es: string; en: string }[] = [
-  { id: 'summary', icon: 'insights', es: 'Resumen', en: 'Summary' },
-  { id: 'labs', icon: 'biotech', es: 'Análisis y medidas', en: 'Labs & measurements' },
-  { id: 'skin', icon: 'spa', es: 'Piel y vello', en: 'Skin & hair' },
-  { id: 'wellbeing', icon: 'favorite', es: 'Bienestar', en: 'Wellbeing' },
-  { id: 'visit', icon: 'stethoscope', es: 'Mi cita', en: 'My appointment' },
+const TABS: { id: Tab; icon: string; es: string; en: string; subEs: string; subEn: string }[] = [
+  { id: 'summary', icon: 'analytics', es: 'Resumen', en: 'Summary',
+    subEs: 'Tu diagnóstico, ciclos, controles y lecturas en un lugar', subEn: 'Your diagnosis, cycles, check-ups and reading in one place' },
+  { id: 'labs', icon: 'science', es: 'Análisis y medidas', en: 'Labs & measurements',
+    subEs: 'Resultados de laboratorio y medidas en casa', subEn: 'Lab results and home measurements' },
+  { id: 'skin', icon: 'spa', es: 'Vello y señales', en: 'Hair & signs',
+    subEs: 'Escala de vello, señales de tu registro y cambios de tratamiento', subEn: 'Hair scale, signs from your log and treatment changes' },
+  { id: 'wellbeing', icon: 'favorite', es: 'Bienestar', en: 'Wellbeing',
+    subEs: 'Un chequeo corto cada mes para tu ánimo, ansiedad y sueño', subEn: 'A short monthly check-in for your mood, anxiety and sleep' },
+  { id: 'visit', icon: 'stethoscope', es: 'Mi consulta', en: 'My visit',
+    subEs: 'Tu próxima cita, qué llevar y tus preguntas', subEn: 'Your next appointment, what to bring and your questions' },
 ];
 
-const MemberContent: React.FC<{ lang: 'es' | 'en' }> = ({ lang }) => {
+/** Today's symptom load from the configured symptoms (0-3 each). */
+function useTodaySymptoms(lang: Lang) {
+  const { todayEntry, alerts } = usePMOSSymptoms(30);
+  const [configured] = useConfiguredSymptoms();
+  const scores = scoresFromEntry(todayEntry ?? {});
+  const rated = configured.flatMap((key) => { const s = scores[key as keyof typeof scores]; return s == null ? [] : [s]; });
+  const es = lang === 'es';
+  let today: TodaySymptoms = { label: null, tone: 'ok' };
+  if (rated.length) {
+    const total = rated.reduce<number>((a, b) => a + b, 0);
+    const max = rated.length * 3;
+    const pct = (total / max) * 100;
+    today = {
+      label: pct === 0 ? (es ? 'Sin síntomas' : 'No symptoms') : pct <= 33 ? (es ? 'Carga leve' : 'Mild load') : pct <= 66 ? (es ? 'Carga moderada' : 'Moderate load') : (es ? 'Carga elevada' : 'High load'),
+      tone: pct <= 33 ? 'ok' : pct <= 66 ? 'mid' : 'high',
+      points: `${total} / ${max} ${es ? 'puntos' : 'pts'}`,
+    };
+  }
+  return { today, alerts };
+}
+
+const MemberContent: React.FC<{ lang: Lang }> = ({ lang }) => {
+  const es = lang === 'es';
   const [tab, setTab] = useState<Tab>('summary');
-  const [labsView, setLabsView] = useState<'labs' | 'body'>('labs');
+  const [labsFocus, setLabsFocus] = useState<{ marker: LabMarker } | null>(null);
+  const [bpForm, setBpForm] = useState<object | null>(null);
   const { data, loading } = usePMOSOverview();
+  const { today, alerts } = useTodaySymptoms(lang);
 
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('tab');
     if (TABS.some((t) => t.id === requested)) setTab(requested as Tab);
   }, []);
 
-  const go = (next: Tab) => {
+  const go = (next: Tab, scroll = false) => {
     setTab(next);
     const url = new URL(window.location.href);
     url.searchParams.set('tab', next);
     window.history.replaceState(null, '', url);
+    if (scroll) document.getElementById('pmos-top')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const openLabs = (target?: LabsTarget) => {
+    // The blood pressure form scrolls itself into view; on phones so does the lab panel.
+    if (target === 'bp') setBpForm({});
+    else if (target) setLabsFocus({ marker: target });
+    go('labs', target !== 'bp');
   };
 
   const onTabKey = (e: React.KeyboardEvent) => {
@@ -53,131 +99,154 @@ const MemberContent: React.FC<{ lang: 'es' | 'en' }> = ({ lang }) => {
     document.getElementById(`pmos-tab-${TABS[next].id}`)?.focus({ preventScroll: true });
   };
 
+  const current = TABS.find((t) => t.id === tab)!;
   const pregnancy = data ? activePregnancy(data.pregnancies, data.today) : null;
   const paused = data ? predictionsPaused(data.periodStarts.at(-1) ?? null, data.pregnancies, data.today) : false;
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="relative -mx-4 sm:mx-0">
-        <div
-          role="tablist"
-          aria-label={lang === 'es' ? 'Secciones de PMOS' : 'PMOS sections'}
-          onKeyDown={onTabKey}
-          className="flex gap-2 overflow-x-auto px-4 sm:px-0 pb-1 snap-x scroll-px-4 scrollbar-hide"
-        >
+      <div id="pmos-top" className="scroll-mt-6">
+        <PMOSHeader lang={lang} subtitle={es ? current.subEs : current.subEn} showLogCta />
+      </div>
+      <div className="-mx-4 sm:mx-0 px-4 sm:px-0 overflow-x-auto scrollbar-hide">
+        <div role="tablist" aria-label={es ? 'Secciones de PMOS' : 'PMOS sections'} onKeyDown={onTabKey}
+          className="inline-flex gap-1 rounded-full bg-card p-1.5">
           {TABS.map((t) => (
             <button key={t.id} id={`pmos-tab-${t.id}`} role="tab" type="button" aria-selected={tab === t.id}
               aria-controls={`pmos-panel-${t.id}`} tabIndex={tab === t.id ? 0 : -1} onClick={() => go(t.id)}
-              className={`snap-start shrink-0 flex items-center gap-2 min-h-11 px-4 rounded-full text-sm font-semibold whitespace-nowrap border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${tab === t.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-foreground border-border hover:border-primary/50'}`}>
+              className={`shrink-0 flex items-center gap-2 min-h-12 px-5 rounded-full text-base whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${tab === t.id ? 'bg-foreground text-background font-semibold' : 'text-foreground hover:bg-secondary'}`}>
               <Icon name={t.icon} size={18} /> {t[lang]}
             </button>
           ))}
         </div>
       </div>
+
       <div role="tabpanel" id={`pmos-panel-${tab}`} aria-labelledby={`pmos-tab-${tab}`} className="flex flex-col gap-6">
-      {tab === 'summary' && (
-        loading || !data ? <p className="text-sm text-muted-foreground">{lang === 'es' ? 'Cargando…' : 'Loading…'}</p> : (
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-6 items-start">
-            <div className="flex flex-col gap-6">
-              {activePregnancy(data.pregnancies, data.today) && <PregnancyMedicationCard lang={lang} />}
-              <DiagnosisCard lang={lang} data={data} />
-              <InsightsCard lang={lang} data={data} />
+        {tab === 'summary' && (
+          loading || !data ? <p className="text-sm text-muted-foreground">{es ? 'Cargando…' : 'Loading…'}</p> : (
+            <>
+              {alerts.length > 0 && (
+                <div role="status" className="bg-destructive/10 rounded-card p-5 flex items-start gap-4">
+                  <Icon name="warning" size={24} className="text-destructive shrink-0" />
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <h2 className="text-foreground font-semibold text-lg">{es ? 'Síntomas elevados en los últimos 7 días' : 'Elevated symptoms in the past 7 days'}</h2>
+                    <p className="text-muted-foreground text-sm sm:text-base text-pretty">
+                      {es ? 'Tus niveles de ' : 'Your '}
+                      <strong className="text-foreground">{alerts.map((a) => PMOS_SYMPTOM_CONFIGS[a]?.name[lang] ?? a).join(', ')}</strong>
+                      {es
+                        ? ' han estado altos de forma constante durante la última semana. Considera comentarlo con tu especialista.'
+                        : ` ${alerts.length === 1 ? 'has' : 'have'} been consistently high over the past 7 days. Consider reviewing this with your healthcare provider.`}
+                    </p>
+                  </div>
+                </div>
+              )}
+              <SummaryStats lang={lang} data={data} paused={paused} today={today} onOpenVisit={() => go('visit', true)} />
+              <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-6 items-start">
+                <div className="flex flex-col gap-6 min-w-0">
+                  {pregnancy && <PregnancyMedicationCard lang={lang} />}
+                  <DiagnosisCard lang={lang} data={data} onOpenLabs={(m) => openLabs(m)} />
+                </div>
+                <div className="flex flex-col gap-6 min-w-0">
+                  {pregnancy && <PregnancyGlucoseCard lang={lang} data={data} pregnancy={pregnancy} />}
+                  {!paused && <PreconceptionCard lang={lang} data={data} />}
+                  <InductionCycleCard lang={lang} data={data} />
+                  {!paused && <CycleStatusCard lang={lang} data={data} />}
+                </div>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                <InsightsCard lang={lang} data={data} />
+                <ScreeningCard lang={lang} data={data} onOpenLabs={openLabs} />
+              </div>
               <MealGlucoseCard lang={lang} data={data} />
-              <ScreeningCard lang={lang} data={data} onOpenLabs={() => go('labs')} />
+              <PMOSArticles lang={lang} />
+            </>
+          )
+        )}
+        {tab === 'labs' && (
+          <LabResultsSection lang={lang} focus={labsFocus}>
+            <BodyMetricsSection lang={lang} openForm={bpForm} />
+          </LabResultsSection>
+        )}
+        {tab === 'skin' && (
+          <>
+            <div className="flex flex-col md:flex-row md:items-center gap-4 rounded-card bg-agua-soft p-4 sm:px-6">
+              <Icon name="swap_horiz" size={22} className="shrink-0 text-agua-ink" />
+              <p className="flex-1 text-sm text-foreground text-pretty">
+                <strong className="font-semibold">{es ? 'Lo de piel ya tiene su lugar.' : 'Skin now has its own place.'}</strong>{' '}
+                {es
+                  ? 'Tus síntomas diarios de piel se registran en Registro diario, y tus rutinas, productos y fotos privadas están en Hábitos y piel. Aquí ves el resumen.'
+                  : 'Daily skin symptoms are logged in the daily log, and your routines, products and private photos live in Habits & skin. Here you see the summary.'}
+              </p>
+              <div className="flex flex-wrap gap-2 shrink-0">
+                <Link href="/log?tab=symptoms" className="inline-flex items-center min-h-11 px-5 rounded-full bg-card text-foreground text-sm font-semibold hover:text-vino">{es ? 'Registro diario' : 'Daily log'}</Link>
+                <Link href="/skincare" className="inline-flex items-center min-h-11 px-5 rounded-full bg-card text-foreground text-sm font-semibold hover:text-vino">{es ? 'Hábitos y piel' : 'Habits & skin'}</Link>
+              </div>
             </div>
-            <div className="flex flex-col gap-6">
-              {pregnancy && <PregnancyGlucoseCard lang={lang} data={data} pregnancy={pregnancy} />}
-              {!paused && <PreconceptionCard lang={lang} data={data} />}
-              <InductionCycleCard lang={lang} data={data} />
-              {!paused && <CycleStatusCard lang={lang} data={data} />}
-              {!paused && <PeriodForecastCard lang={lang} />}
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,6fr)] gap-6 items-start">
+              <HirsutismTracker lang={lang} />
+              <div className="flex flex-col gap-6 min-w-0">
+                <SymptomSignals lang={lang} />
+                <TreatmentComparison lang={lang} />
+              </div>
             </div>
-          </div>
-        )
-      )}
-      {tab === 'labs' && (
-        <div className="flex flex-col gap-6">
-          <div role="group" aria-label={lang === 'es' ? 'Sección' : 'Section'} className="flex gap-6 border-b border-border">
-            {([['labs', 'biotech', 'Análisis de laboratorio', 'Lab results'], ['body', 'monitor_weight', 'Medidas del cuerpo', 'Body measurements']] as const).map(([id, icon, es, en]) => (
-              <button key={id} type="button" aria-pressed={labsView === id} onClick={() => setLabsView(id)}
-                className={`inline-flex items-center gap-2 min-h-11 -mb-px text-sm font-semibold border-b-2 ${labsView === id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
-                <Icon name={icon} size={18} /> {lang === 'es' ? es : en}
-              </button>
-            ))}
-          </div>
-          {labsView === 'labs' ? <LabResultsSection lang={lang} /> : <BodyMetricsSection lang={lang} />}
-        </div>
-      )}
-      {tab === 'skin' && (
-        <div className="space-y-8">
-          <Link href="/skincare" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-5 hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-primary">
-            <span>
-              <span className="block text-lg font-semibold text-foreground">{lang === 'es' ? 'Tu piel ahora tiene su propio espacio' : 'Your skin now has its own space'}</span>
-              <span className="block text-sm text-muted-foreground">{lang === 'es' ? 'Tu rutina, productos y fotos de piel están en Piel. Los síntomas de piel se registran en tu diario.' : 'Your skin routine, products and photos live in Skin care. Skin symptoms are recorded in your daily log.'}</span>
-            </span>
-            <span className="inline-flex items-center gap-1 min-h-11 text-sm font-semibold text-vino">{lang === 'es' ? 'Ir a Piel' : 'Go to Skin care'}<Icon name="arrow_forward" size={16} /></span>
-          </Link>
-          <HirsutismTracker lang={lang} />
-        </div>
-      )}
-      {tab === 'wellbeing' && <WellbeingCheck lang={lang} />}
-      {tab === 'visit' && <DoctorQuestions lang={lang} data={data} onOpenLabs={() => go('labs')} />}
+          </>
+        )}
+        {tab === 'wellbeing' && <WellbeingCheck lang={lang} />}
+        {tab === 'visit' && <DoctorQuestions lang={lang} data={data} onOpenLabs={() => openLabs()} />}
       </div>
     </div>
   );
 };
 
-/** Tracking tools that store personal health data, so they only render for signed-in users. */
-const PMOSMemberTools: React.FC = () => {
-  const user = useAppStore((s) => s.user);
-  const authReady = useAppStore((s) => s.authReady);
+/** Signed-out view: what the kit does, with a sign-up prompt. */
+const GuestContent: React.FC<{ lang: Lang }> = ({ lang }) => {
   const setSignupPromptOpen = useAppStore((s) => s.setSignupPromptOpen);
-  const { language } = useLanguage();
-  const lang: 'es' | 'en' = language === 'es' ? 'es' : 'en';
-
-  if (!authReady) return null;
-
-  if (!user) {
-    return (
-      <>
-      <section className="bg-card rounded-2xl border border-border p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-foreground text-lg font-semibold tracking-tight flex items-center gap-2 text-balance">
-            {lang === 'es' ? 'Sigue tu glucosa, análisis y ciclo' : 'Track glucose, labs and your cycle range'}
-          </h2>
+  const es = lang === 'es';
+  return (
+    <div className="flex flex-col gap-6">
+      <PMOSHeader lang={lang} subtitle={TABS[0][es ? 'subEs' : 'subEn']} showLogCta={false} />
+      <section className="bg-card rounded-card p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <div className="flex flex-col gap-2">
+          <h2 className="text-foreground text-xl font-semibold tracking-tight text-balance">{es ? 'Sigue tu glucosa, análisis y ciclo' : 'Track glucose, labs and your cycle range'}</h2>
           <p className="text-muted-foreground text-sm sm:text-base text-pretty max-w-[60ch]">
-            {lang === 'es'
+            {es
               ? 'Crea una cuenta gratis para registrar glucosa, insulina, presión, medidas y análisis, ver si tu tratamiento funciona y recibir una predicción basada en tus propios ciclos.'
               : 'Create a free account to log glucose, insulin, blood pressure, measurements and lab results, see whether your treatment is working and get a prediction based on your own cycles.'}
           </p>
-          <div className="pt-3 flex flex-col gap-2">
-            <p className="text-sm text-muted-foreground">{lang === 'es' ? 'Vista de ejemplo, no son datos reales. También incluye análisis y medidas, piel y vello, bienestar y preparación de tu cita.' : 'Preview only, not real data. Also includes labs and measurements, skin and hair, wellbeing and appointment prep.'}</p>
-            <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {([
-                ['water_drop', lang === 'es' ? 'Estado del ciclo' : 'Cycle status', lang === 'es' ? 'Día 14, fase ovulatoria' : 'Day 14, ovulatory phase'],
-                ['event', lang === 'es' ? 'Pronóstico del periodo' : 'Period forecast', lang === 'es' ? 'En 12 días' : 'In 12 days'],
-                ['restaurant', lang === 'es' ? 'Glucosa tras comidas' : 'Glucose after meals', '112 mg/dL'],
-              ] as const).map(([icon, l, v]) => (
-                <li key={l} className="flex items-center gap-3 rounded-2xl border border-dashed border-border px-3 py-2.5">
-                  <Icon name={icon} size={20} className="text-primary shrink-0" />
-                  <span className="flex flex-col min-w-0">
-                    <span className="text-sm text-muted-foreground">{l}</span>
-                    <span className="text-sm font-semibold text-muted-foreground">{v}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <p className="text-sm text-muted-foreground pt-2">{es ? 'Vista de ejemplo, no son datos reales.' : 'Preview only, not real data.'}</p>
+          <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {([
+              ['water_drop', es ? 'Estado del ciclo' : 'Cycle status', es ? 'Día 14, fase ovulatoria' : 'Day 14, ovulatory phase'],
+              ['event_upcoming', es ? 'Próxima regla' : 'Next period', es ? 'En 12 días' : 'In 12 days'],
+              ['restaurant', es ? 'Glucosa tras comidas' : 'Glucose after meals', '112 mg/dL'],
+            ] as const).map(([icon, l, v]) => (
+              <li key={l} className="flex items-center gap-3 rounded-2xl bg-secondary px-3 py-2.5">
+                <Icon name={icon} size={20} className="text-primary shrink-0" />
+                <span className="flex flex-col min-w-0">
+                  <span className="text-sm text-muted-foreground">{l}</span>
+                  <span className="text-sm font-semibold text-muted-foreground">{v}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <button onClick={() => setSignupPromptOpen(true)}
-          className="shrink-0 min-h-11 bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold px-6 rounded-full">
-          {lang === 'es' ? 'Crear cuenta' : 'Create account'}
+        <button type="button" onClick={() => setSignupPromptOpen(true)} className="shrink-0 min-h-12 bg-primary hover:bg-primary-hover text-primary-foreground text-base font-semibold px-6 rounded-full">
+          {es ? 'Crear cuenta' : 'Create account'}
         </button>
       </section>
-      </>
-    );
-  }
+      <PMOSArticles lang={lang} />
+    </div>
+  );
+};
 
-  return <MemberContent lang={lang} />;
+/** The PMOS kit. Tracking tools store personal health data, so they only render for signed-in users. */
+const PMOSMemberTools: React.FC = () => {
+  const user = useAppStore((s) => s.user);
+  const authReady = useAppStore((s) => s.authReady);
+  const { language } = useLanguage();
+  const lang: Lang = language === 'es' ? 'es' : 'en';
+  if (!authReady) return null;
+  return user ? <MemberContent lang={lang} /> : <GuestContent lang={lang} />;
 };
 
 export default PMOSMemberTools;

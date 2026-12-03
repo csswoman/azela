@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 import type { LabMarker } from '@/lib/pmos/metrics';
 
 export interface LabResult {
@@ -52,6 +53,7 @@ export function useLabResults() {
       const { error: err } = await supabase.from('lab_results').insert({ user_id: session.user.id, marker, value, date, ...range });
       if (err) { setError(err.message); return false; }
       await load();
+      window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));
       return true;
     } finally {
       setSaving(false);
@@ -71,6 +73,7 @@ export function useLabResults() {
       );
       if (err) { setError(err.message); return false; }
       await load();
+      window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));
       return true;
     } finally {
       setSaving(false);
@@ -79,7 +82,10 @@ export function useLabResults() {
   const remove = async (id: string) => {
     const { error: err } = await supabase.from('lab_results').delete().eq('id', id);
     if (err) setError(err.message);
-    else setResults((prev) => prev.filter((r) => r.id !== id));
+    else {
+      setResults((prev) => prev.filter((r) => r.id !== id));
+      window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));
+    }
   };
 
   return { results, loading, saving, error, add, addMany, remove };

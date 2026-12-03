@@ -35,7 +35,7 @@ export interface InsightInput {
   /** Daily PMOS symptom total (sum of the 0-3 scores). */
   symptomTotals: { date: string; total: number }[];
   fastingGlucose: { date: string; value: number }[];
-  dailyLogs: { date: string; sleep_hours: number | null; energy_level: number | null; symptoms: string[] | null }[];
+  dailyLogs: { date: string; sleep_hours: number | null; energy_level: number | null; symptoms: string[] | null; health_sleep_only?: boolean }[];
   /** Dates with at least one logged workout (`workout_logs`). */
   workoutDates?: string[];
   /** Daily wearable totals (`health_data`); steps 0 or null count as no data. */
@@ -154,9 +154,11 @@ export function sleepInsights(input: InsightInput): Insight[] {
   const good = logs.filter((l) => (l.sleep_hours as number) >= 7);
   const out: Insight[] = [];
   if (short.length < MIN_GROUP || good.length < MIN_GROUP) return out;
+  const shortCravings = short.filter((log) => !log.health_sleep_only);
+  const goodCravings = good.filter((log) => !log.health_sleep_only);
   const craving = (ls: typeof logs) => Math.round((ls.filter((l) => l.symptoms?.includes('Sugar Cravings')).length / ls.length) * 100);
-  const cs = craving(short), cg = craving(good);
-  if (cs - cg >= 15) {
+  const cs = craving(shortCravings), cg = craving(goodCravings);
+  if (shortCravings.length >= MIN_GROUP && goodCravings.length >= MIN_GROUP && cs - cg >= 15) {
     out.push({ id: 'sleep-cravings', tone: 'attention', icon: 'bedtime',
       es: `Registraste antojos de azúcar en el ${cs}% de los días que dormiste menos de 6 h, frente al ${cg}% cuando dormiste 7 h o más.`,
       en: `You logged sugar cravings on ${cs}% of days after under 6 h of sleep, versus ${cg}% after 7 h or more.` });
@@ -266,7 +268,13 @@ export function exerciseInsight(input: InsightInput): Insight | null {
 }
 /** Steps and sleep from the wearable vs the same day's symptom score. */
 export function activitySleepInsight(input: InsightInput): Insight | null {
-  const health = (input.healthData ?? []).filter((h) => h.date < input.today);
+  const byDate = new Map((input.healthData ?? []).map((row) => [row.date, { ...row }]));
+  for (const log of input.dailyLogs) {
+    if (log.sleep_hours == null) continue;
+    const row = byDate.get(log.date) ?? { date: log.date, steps: null, sleep_duration_seconds: null };
+    byDate.set(log.date, { ...row, sleep_duration_seconds: log.sleep_hours * 3600 });
+  }
+  const health = [...byDate.values()].filter((h) => h.date < input.today);
   if (health.length === 0) return null;
   const sym = new Map(input.symptomTotals.map((s) => [s.date, s.total]));
   const totals = (pred: (h: (typeof health)[number]) => boolean) =>

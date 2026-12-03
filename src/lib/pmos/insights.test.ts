@@ -63,7 +63,7 @@ describe('cycle status', () => {
 describe('wellbeing', () => {
   it('scores PHQ-2 / GAD-2 and sleep signs', () => {
     const r = scoreWellbeing({ phq_interest: 2, phq_mood: 1, gad_nervous: 1, gad_worry: 1, snoring: true, daytime_tiredness: true, observed_apnea: false });
-    expect(r).toEqual({ phq2: 3, gad2: 2, moodFlag: true, anxietyFlag: false, sleepFlag: true });
+    expect(r).toMatchObject({ phq2: 3, gad2: 2, moodFlag: true, anxietyFlag: false, sleepFlag: true });
     expect(isCheckDue('2026-10-10', '2026-11-16')).toBe(true);
     expect(isCheckDue('2026-11-01', '2026-11-16')).toBe(false);
   });
@@ -95,6 +95,13 @@ describe('phase 6 insights', () => {
     expect(activitySleepInsight({ ...base, healthData, symptomTotals })?.tone).toBe('positive');
     expect(activitySleepInsight({ ...base, healthData, symptomTotals: symptomTotals.map((s) => ({ ...s, total: 5 })) })).toBeNull();
     expect(activitySleepInsight({ ...base, healthData: healthData.slice(0, 3), symptomTotals })).toBeNull();
+  });
+  it('compares diary sleep and gives it priority over imported sleep', () => {
+    const dailyLogs = Array.from({ length: 8 }, (_, i) => ({ date: day(i), sleep_hours: i < 4 ? 8 : 5, energy_level: null, symptoms: [] }));
+    const symptomTotals = dailyLogs.map((row, i) => ({ date: row.date, total: i < 4 ? 3 : 8 }));
+    const healthData = dailyLogs.map((row) => ({ date: row.date, steps: null, sleep_duration_seconds: 7 * 3600 }));
+    expect(activitySleepInsight({ ...base, dailyLogs, symptomTotals, healthData })?.tone).toBe('positive');
+    expect(activitySleepInsight({ ...base, dailyLogs, symptomTotals })?.tone).toBe('positive');
   });
   const spiro = { id: 's', name: 'Espironolactona', times: ['08:00'], start: '2026-05-01', start_date: '2026-05-01', active: true };
   const range = (from: string, n: number, f: (i: number) => number) =>

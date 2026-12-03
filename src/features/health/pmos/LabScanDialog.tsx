@@ -4,6 +4,7 @@ import { aiFetch, AiConsentDeclinedError } from '@/lib/ai/consent';
 import { markerInfo, markerLabel, markerStatus } from '@/lib/pmos/metrics';
 import type { ExtractedLab } from '@/lib/pmos/labExtract';
 import { todayLocal } from './shared';
+import { Icon } from '@/components/ui/Icon';
 
 type Lang = 'es' | 'en';
 
@@ -68,9 +69,12 @@ interface Props {
   lang: Lang;
   saving: boolean;
   onSave: (rows: { marker: ExtractedLab['marker']; value: number; date: string }[]) => Promise<boolean>;
+  /** Button text; defaults to "Upload results". */
+  label?: string;
+  icon?: string;
 }
 
-const LabScanDialog: React.FC<Props> = ({ lang, saving, onSave }) => {
+const LabScanDialog: React.FC<Props> = ({ lang, saving, onSave, label, icon = 'upload_file' }) => {
   const t = T[lang];
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -120,9 +124,9 @@ const LabScanDialog: React.FC<Props> = ({ lang, saving, onSave }) => {
       <input ref={inputRef} type="file" accept="image/*,application/pdf" className="hidden"
         onChange={(e) => handleFile(e.target.files?.[0])} aria-label={t.choose} />
       <button type="button" onClick={() => inputRef.current?.click()}
-        className="inline-flex items-center gap-2 bg-secondary hover:bg-secondary/70 text-foreground font-semibold text-sm min-h-11 px-5 rounded-full border border-border">
-        <span className="material-symbols-outlined text-base">upload_file</span>
-        {t.upload}
+        className="inline-flex items-center gap-2 bg-secondary hover:bg-rosa-soft text-foreground font-semibold text-sm min-h-11 px-5 rounded-full transition-colors">
+        <Icon name={icon} size={18} />
+        {label ?? t.upload}
       </button>
       {open && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-label={t.upload}>

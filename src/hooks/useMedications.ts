@@ -1,4 +1,6 @@
 'use client';
+import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { dosesOn, findLog, toLocalISO } from '@/lib/medications/schedule';
@@ -100,6 +102,7 @@ const isMissingColumn = (e: { code?: string; message?: string } | null) =>
   !!e && (e.code === 'PGRST204' || e.code === '42703' || /column/i.test(e.message ?? ''));
 
 export function useMedications() {
+  const recordsRevision = useRecordsRevision();
   const [medications, setMedications] = useState<Medication[]>([]);
   const [logs, setLogs] = useState<MedicationLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -132,7 +135,7 @@ export function useMedications() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load, view]);
+  useEffect(() => { load(); }, [load, view, recordsRevision]);
 
   const showMonth = useCallback((year: number, month: number) => {
     const d = new Date(year, month, 1);
@@ -194,6 +197,7 @@ export function useMedications() {
     });
     if (error) throw error;
     await load();
+    window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));
   };
 
   const todayDoses = dosesOn(medications, today);

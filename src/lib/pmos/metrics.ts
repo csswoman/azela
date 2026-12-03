@@ -66,19 +66,25 @@ export interface LabMarkerInfo {
   high: number | null;
   noteEs?: string;
   noteEn?: string;
+  /** Reference values beyond the single range: cut-offs by category or by cycle phase. */
+  refEs?: string;
+  refEn?: string;
 }
 
 export const LAB_MARKERS: LabMarkerInfo[] = [
   { key: 'testosterone', label: 'Total testosterone', labelEs: 'Testosterona total', unit: 'ng/dL', group: 'hormones', low: 15, high: 70 },
   { key: 'shbg', label: 'SHBG', labelEs: 'SHBG', unit: 'nmol/L', group: 'hormones', low: 18, high: 144,
     noteEs: 'Con testosterona del mismo día se calcula el índice de andrógenos libres.', noteEn: 'With same-day testosterone the free androgen index is calculated.' },
-  { key: 'lh', label: 'LH', labelEs: 'LH', unit: 'mIU/mL', group: 'hormones', low: 2, high: 15 },
-  { key: 'fsh', label: 'FSH', labelEs: 'FSH', unit: 'mIU/mL', group: 'hormones', low: 3, high: 10 },
+  { key: 'lh', label: 'LH', labelEs: 'LH', unit: 'mIU/mL', group: 'hormones', low: 2, high: 15,
+    refEs: 'Folicular 2–13 · pico ovulatorio 14–96 · lútea 1–11 mIU/mL.', refEn: 'Follicular 2–13 · ovulatory peak 14–96 · luteal 1–11 mIU/mL.' },
+  { key: 'fsh', label: 'FSH', labelEs: 'FSH', unit: 'mIU/mL', group: 'hormones', low: 3, high: 10,
+    refEs: 'Folicular 3.5–12.5 · ovulación 4.7–21.5 · lútea 1.7–7.7 mIU/mL.', refEn: 'Follicular 3.5–12.5 · ovulation 4.7–21.5 · luteal 1.7–7.7 mIU/mL.' },
   { key: 'amh', label: 'AMH', labelEs: 'AMH (antimülleriana)', unit: 'ng/mL', group: 'hormones', low: 1, high: 4,
     noteEs: 'Cambia mucho con la edad. Un valor alto es frecuente con PMOS.', noteEn: 'Varies a lot with age. A high value is common with PMOS.' },
   { key: 'prolactin', label: 'Prolactin', labelEs: 'Prolactina', unit: 'ng/mL', group: 'hormones', low: 5, high: 25 },
   { key: 'tsh', label: 'TSH', labelEs: 'TSH (tiroides)', unit: 'mIU/L', group: 'hormones', low: 0.4, high: 4 },
-  { key: 'fasting_glucose', label: 'Fasting glucose', labelEs: 'Glucosa en ayunas', unit: 'mg/dL', group: 'metabolic', low: 70, high: 99 },
+  { key: 'fasting_glucose', label: 'Fasting glucose', labelEs: 'Glucosa en ayunas', unit: 'mg/dL', group: 'metabolic', low: 70, high: 99,
+    refEs: '100–125 prediabetes · 126 o más (confirmado) diabetes.', refEn: '100–125 prediabetes · 126 or more (confirmed) diabetes.' },
   { key: 'fasting_insulin', label: 'Fasting insulin', labelEs: 'Insulina en ayunas', unit: 'µIU/mL', group: 'metabolic', low: 2, high: 20,
     noteEs: 'El rango de laboratorio es amplio. Muchos médicos ya ven resistencia a la insulina con valores de 10 a 12 o más; mira también el HOMA-IR.',
     noteEn: 'Lab ranges are wide. Many doctors already see insulin resistance from about 10 to 12; check HOMA-IR too.' },
@@ -86,27 +92,44 @@ export const LAB_MARKERS: LabMarkerInfo[] = [
     noteEs: 'Se calcula solo si registras glucosa e insulina en ayunas del mismo día.', noteEn: 'Calculated automatically from same-day fasting glucose and insulin.' },
   { key: 'hba1c', label: 'HbA1c', labelEs: 'Hemoglobina glicosilada (HbA1c)', unit: '%', group: 'metabolic', low: null, high: 5.6,
     noteEs: '5.7–6.4 % se considera prediabetes; 6.5 % o más, diabetes.', noteEn: '5.7–6.4% is prediabetes; 6.5% or more, diabetes.' },
-  { key: 'total_cholesterol', label: 'Total cholesterol', labelEs: 'Colesterol total', unit: 'mg/dL', group: 'lipids', low: null, high: 200 },
-  { key: 'ldl', label: 'LDL', labelEs: 'Colesterol LDL', unit: 'mg/dL', group: 'lipids', low: null, high: 130 },
-  { key: 'hdl', label: 'HDL', labelEs: 'Colesterol HDL', unit: 'mg/dL', group: 'lipids', low: 50, high: null },
-  { key: 'triglycerides', label: 'Triglycerides', labelEs: 'Triglicéridos', unit: 'mg/dL', group: 'lipids', low: null, high: 150 },
-  { key: 'vitamin_d', label: 'Vitamin D (25-OH)', labelEs: 'Vitamina D (25-OH)', unit: 'ng/mL', group: 'other', low: 30, high: 100 },
+  { key: 'total_cholesterol', label: 'Total cholesterol', labelEs: 'Colesterol total', unit: 'mg/dL', group: 'lipids', low: null, high: 200,
+    refEs: '200–239 límite alto · 240 o más alto.', refEn: '200–239 borderline high · 240 or more high.' },
+  { key: 'ldl', label: 'LDL', labelEs: 'Colesterol LDL', unit: 'mg/dL', group: 'lipids', low: null, high: 130,
+    refEs: 'Óptimo menos de 100 · 130–159 límite alto · 160 o más alto.', refEn: 'Optimal under 100 · 130–159 borderline high · 160 or more high.' },
+  { key: 'hdl', label: 'HDL', labelEs: 'Colesterol HDL', unit: 'mg/dL', group: 'lipids', low: 50, high: null,
+    refEs: 'En mujeres, menos de 50 es bajo · 60 o más es protector.', refEn: 'In women, under 50 is low · 60 or more is protective.' },
+  { key: 'triglycerides', label: 'Triglycerides', labelEs: 'Triglicéridos', unit: 'mg/dL', group: 'lipids', low: null, high: 150,
+    refEs: '150–199 límite alto · 200–499 alto · 500 o más muy alto.', refEn: '150–199 borderline high · 200–499 high · 500 or more very high.' },
+  { key: 'vitamin_d', label: 'Vitamin D (25-OH)', labelEs: 'Vitamina D (25-OH)', unit: 'ng/mL', group: 'other', low: 30, high: 100,
+    refEs: '20–29 insuficiencia · menos de 20 deficiencia.', refEn: '20–29 insufficient · under 20 deficient.' },
   { key: 'vitamin_b12', label: 'Vitamin B12', labelEs: 'Vitamina B12', unit: 'pg/mL', group: 'other', low: 200, high: 900,
     noteEs: 'Conviene revisarla si tomas metformina por mucho tiempo.', noteEn: 'Worth checking on long-term metformin.' },
-  // Markers below have no reference range until a clinical source is chosen: they are stored without a flag.
-  { key: 'ferritin', label: 'Ferritin', labelEs: 'Ferritina', unit: 'ng/mL', group: 'other', low: null, high: null },
-  { key: 'dheas', label: 'DHEA-S', labelEs: 'DHEA-S', unit: 'µg/dL', group: 'hormones', low: null, high: null },
-  { key: 'androstenedione', label: 'Androstenedione', labelEs: 'Androstenediona', unit: 'ng/mL', group: 'hormones', low: null, high: null },
-  { key: 'free_testosterone', label: 'Free testosterone', labelEs: 'Testosterona libre', unit: 'pg/mL', group: 'hormones', low: null, high: null },
-  { key: 'ohp17', label: '17-OH progesterone', labelEs: '17-OH progesterona', unit: 'ng/mL', group: 'hormones', low: null, high: null },
+  { key: 'ferritin', label: 'Ferritin', labelEs: 'Ferritina', unit: 'ng/mL', group: 'other', low: 15, high: 150,
+    refEs: 'Menos de 15 indica reservas de hierro agotadas; muchos médicos buscan más de 30.', refEn: 'Under 15 means depleted iron stores; many doctors aim for over 30.' },
+  { key: 'dheas', label: 'DHEA-S', labelEs: 'DHEA-S', unit: 'µg/dL', group: 'hormones', low: 35, high: 430,
+    refEs: 'Baja con la edad y cambia según el laboratorio.', refEn: 'Falls with age and differs between labs.' },
+  { key: 'androstenedione', label: 'Androstenedione', labelEs: 'Androstenediona', unit: 'ng/mL', group: 'hormones', low: 0.3, high: 2,
+    refEs: 'Cambia según el método del laboratorio.', refEn: 'Differs with the lab method.' },
+  // Free testosterone ranges differ several-fold between methods, so the app sets none.
+  { key: 'free_testosterone', label: 'Free testosterone', labelEs: 'Testosterona libre', unit: 'pg/mL', group: 'hormones', low: null, high: null,
+    refEs: 'El rango depende mucho del método (inmunoensayo directo o diálisis): usa siempre el de tu laboratorio.',
+    refEn: "The range depends heavily on the method (direct immunoassay or dialysis): always use your lab's." },
+  { key: 'ohp17', label: '17-OH progesterone', labelEs: '17-OH progesterona', unit: 'ng/mL', group: 'hormones', low: null, high: 2,
+    refEs: 'Se mide en fase folicular temprana, por la mañana. Más de 2 ng/mL suele llevar a más estudios.',
+    refEn: 'Measured in the early follicular phase, in the morning. Over 2 ng/mL usually prompts further tests.' },
+  // Estradiol and progesterone depend on cycle phase: no single range, only the phase table.
   { key: 'estradiol', label: 'Estradiol', labelEs: 'Estradiol', unit: 'pg/mL', group: 'hormones', low: null, high: null,
-    noteEs: 'Cambia mucho según la fase del ciclo.', noteEn: 'Varies a lot with cycle phase.' },
+    noteEs: 'Cambia mucho según la fase del ciclo.', noteEn: 'Varies a lot with cycle phase.',
+    refEs: 'Folicular 20–145 · ovulación 65–360 · lútea 55–215 pg/mL.', refEn: 'Follicular 20–145 · ovulation 65–360 · luteal 55–215 pg/mL.' },
   { key: 'progesterone', label: 'Progesterone', labelEs: 'Progesterona', unit: 'ng/mL', group: 'hormones', low: null, high: null,
-    noteEs: 'Un valor de fase lútea por encima de unos 3 ng/mL sugiere que hubo ovulación.', noteEn: 'A luteal-phase value above about 3 ng/mL suggests ovulation occurred.' },
+    noteEs: 'Un valor de fase lútea por encima de unos 3 ng/mL sugiere que hubo ovulación.', noteEn: 'A luteal-phase value above about 3 ng/mL suggests ovulation occurred.',
+    refEs: 'Folicular menos de 1 · lútea 2–25 ng/mL.', refEn: 'Follicular under 1 · luteal 2–25 ng/mL.' },
   { key: 'glucose_2h', label: 'Glucose at 2 h (OGTT)', labelEs: 'Glucosa a las 2 h (curva)', unit: 'mg/dL', group: 'metabolic', low: null, high: 139.9,
     noteEs: 'Menos de 140 normal, 140 a 199 prediabetes, 200 o más diabetes.', noteEn: 'Under 140 normal, 140 to 199 prediabetes, 200 or more diabetes.' },
-  { key: 'alt', label: 'ALT', labelEs: 'ALT (TGP)', unit: 'U/L', group: 'other', low: null, high: null },
-  { key: 'ast', label: 'AST', labelEs: 'AST (TGO)', unit: 'U/L', group: 'other', low: null, high: null },
+  { key: 'alt', label: 'ALT', labelEs: 'ALT (TGP)', unit: 'U/L', group: 'other', low: null, high: 35,
+    refEs: 'Muchos laboratorios usan 33–35 U/L como límite en mujeres.', refEn: 'Many labs use 33–35 U/L as the upper limit for women.' },
+  { key: 'ast', label: 'AST', labelEs: 'AST (TGO)', unit: 'U/L', group: 'other', low: null, high: 35,
+    refEs: 'Muchos laboratorios usan 32–35 U/L como límite en mujeres.', refEn: 'Many labs use 32–35 U/L as the upper limit for women.' },
 ];
 
 /** Converts total testosterone from ng/dL to nmol/L. */
@@ -167,4 +190,13 @@ export function markerStatus(info: LabMarkerInfo, value: number, lab?: LabRange 
   if (low != null && value < low) return 'low';
   if (high != null && value > high) return 'high';
   return 'ok';
+}
+
+/** "15–70 ng/dL", "up to 200 mg/dL", "from 50 mg/dL", or null when there is no range. */
+export function formatRange(low: number | null | undefined, high: number | null | undefined, unit: string, lang: 'es' | 'en'): string | null {
+  const u = unit ? ` ${unit}` : '';
+  if (low != null && high != null) return `${low}–${high}${u}`;
+  if (high != null) return `${lang === 'es' ? 'hasta' : 'up to'} ${high}${u}`;
+  if (low != null) return `${lang === 'es' ? 'desde' : 'from'} ${low}${u}`;
+  return null;
 }
