@@ -5,6 +5,17 @@ import { youtubeThumbnailUrl } from '@/lib/youtube';
 import type { Routine, VideoCategory, VideoIntensity, VideoPhase, WorkoutVideo } from '@/types/exercises';
 import type { WorkoutEntry } from '@/services/plannerService';
 import { PROGRAMS, programEntryTitle } from '@/lib/planner/programs';
+import { Icon } from '@/components/ui/Icon';
+
+/** Icon for a planned workout, from its video category or, failing that, its title. */
+const workoutIcon = (entry: WorkoutEntry, video?: WorkoutVideo): string => {
+    if (entry.kind === 'rest') return 'bedtime';
+    const text = fold(entry.title);
+    if (video?.category === 'yoga' || video?.category === 'pilates' || /yoga|pilates|estira|stretch|movilidad|mobility/.test(text)) return 'self_improvement';
+    if (/camina|walk|paseo/.test(text)) return 'directions_walk';
+    if (video?.category === 'dance' || /baile|danc|cardio/.test(text)) return 'bolt';
+    return 'fitness_center';
+};
 
 type Category = VideoCategory | 'all' | 'routines' | 'programs';
 type Duration = 'all' | 'short' | 'mid' | 'long' | 'xl';
@@ -134,44 +145,26 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
         close();
     };
 
-    // --- Trigger shown inside the day row ---
-    let triggerBody: React.ReactNode;
-    if (selectedVideo) {
-        triggerBody = (
-            <>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                    src={youtubeThumbnailUrl(selectedVideo.videoId)}
-                    alt=""
-                    loading="lazy"
-                    className={`h-12 w-[4.5rem] rounded-lg object-cover shrink-0 bg-muted ${entry?.done ? 'opacity-60' : ''}`}
-                />
-                <span className="min-w-0 flex flex-col text-left">
-                    <span className={`text-sm font-medium leading-snug line-clamp-2 text-foreground ${entry?.done ? 'line-through text-muted-foreground' : ''}`}>
-                        {selectedVideo.title}
-                    </span>
-                    <span className="text-xs text-muted-foreground tabular-nums">{selectedVideo.durationMinutes} min</span>
-                </span>
-            </>
-        );
-    } else if (entry) {
-        const isRest = entry.kind === 'rest';
-        triggerBody = (
-            <>
-                <span className={`size-12 rounded-lg flex items-center justify-center shrink-0 ${isRest ? 'bg-leaf-soft text-leaf' : 'bg-blush text-primary'}`}>
-                    <Glyph name={isRest ? 'bedtime' : 'fitness_center'} className="text-2xl" />
-                </span>
-                <span className="text-sm font-medium text-foreground text-left leading-snug">{entry.title}</span>
-            </>
-        );
-    } else {
-        triggerBody = (
-            <span className="flex items-center justify-center gap-1.5 w-full text-xs font-medium text-muted-foreground group-hover:text-primary">
-                <Glyph name="add" className="text-base" />
-                Elegir entreno
+    // --- Trigger shown inside the day row (the cell around it paints the background) ---
+    const minutes = selectedVideo?.durationMinutes ?? entry?.durationMinutes ?? null;
+    const triggerBody = entry ? (
+        <>
+            <span className={`size-10 rounded-lg flex items-center justify-center shrink-0 ${entry.kind === 'rest' ? 'bg-leaf-soft text-leaf' : 'bg-lila-soft text-lila-ink'}`}>
+                <Icon name={workoutIcon(entry, selectedVideo)} size={20} weight="bold" />
             </span>
-        );
-    }
+            <span className="min-w-0 flex flex-col text-left">
+                <span className="text-sm font-semibold leading-tight line-clamp-2 break-words text-foreground">
+                    {selectedVideo?.title ?? entry.title}
+                </span>
+                {minutes ? <span className="text-xs text-muted-foreground tabular-nums mt-0.5">{minutes} min</span> : null}
+            </span>
+        </>
+    ) : (
+        <span className="flex items-center justify-center gap-2 w-full text-sm text-muted-foreground group-hover:text-primary">
+            <Icon name="add" size={16} />
+            Elegir entreno
+        </span>
+    );
 
     return (
         <>
@@ -182,10 +175,10 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
                 onClick={() => setOpen(true)}
                 aria-haspopup="dialog"
                 aria-label={entry ? `Cambiar entrenamiento: ${entry.title}` : 'Elegir entrenamiento'}
-                className={`group w-full min-h-14 flex items-center gap-2 p-1.5 rounded-xl transition-colors cursor-pointer disabled:opacity-60 ${
+                className={`group min-w-0 flex items-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60 ${
                     entry
-                        ? 'bg-muted/30 hover:bg-muted/50'
-                        : 'border border-dashed border-border/70 hover:border-primary/50 hover:bg-primary/5'
+                        ? 'flex-1 min-h-12 rounded-lg'
+                        : 'w-full min-h-[4.75rem] p-2 rounded-lg border border-dashed border-border-empty dark:border-muted-foreground/30 hover:border-primary/50 hover:bg-primary/5'
                 }`}
             >
                 {triggerBody}

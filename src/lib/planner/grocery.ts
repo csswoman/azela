@@ -344,13 +344,14 @@ function parseGroceryQuantity(raw: string): [string, number] | null {
   return [unit ?? 'unit', amount];
 }
 
-export const groceryDepartments = ['produce', 'protein', 'dairy', 'pantry', 'other'] as const;
+export const groceryDepartments = ['protein', 'produce', 'grains', 'dairy', 'pantry', 'other'] as const;
 
 export function groceryDepartment(key: string): typeof groceryDepartments[number] {
-  if (/^(?:leche|yogur|queso|mantequilla|milk|yogurt|cheese|butter)\b/.test(key)) return 'dairy';
+  if (/^(?:leche|yogur|queso|mantequilla(?! de)|milk|yogurt|cheese|butter)\b/.test(key)) return 'dairy';
   if (/\b(?:pollo|res|cerdo|pavo|huevo|atun|salmon|pescado|tofu|carne|camar[oó]n|chicken|beef|egg|fish|shrimp)\b/.test(key)) return 'protein';
-  if (/^(?:arroz|pasta|avena|harina|aceite|quinoa|lenteja|garbanzo|frijol|pan|azucar|semilla|nuez|almendra|rice|oat|flour|oil|bread|lentil|bean)\b/.test(key)) return 'pantry';
-  if (/\b(?:tomate|cebolla|ajo|zanahoria|limon|palta|aguacate|platano|manzana|espinaca|lechuga|papa|camote|pepino|brocoli|pimiento|apio|fresa|naranja|repollo|mango|tomato|onion|garlic|carrot|lemon|avocado|apple|spinach|potato)\b/.test(key)) return 'produce';
+  if (/^(?:arroz|pasta|avena|harina|quinoa|lenteja|garbanzo|frijol|pan|tortilla|fideo|cuscus|rice|oat|flour|bread|lentil|bean|chickpea|noodle)\b/.test(key)) return 'grains';
+  if (/^(?:aceite|azucar|semilla|nuez|almendra|cacao|mantequilla de|miel|vinagre|oil|sugar|seed|nut|almond|cocoa|honey|vinegar)\b/.test(key)) return 'pantry';
+  if (/\b(?:tomate|cebolla|ajo|zanahoria|limon|palta|aguacate|platano|manzana|espinaca|lechuga|papa|camote|pepino|brocoli|pimiento|apio|fresa|naranja|repollo|mango|fruto|tomato|onion|garlic|carrot|lemon|avocado|apple|spinach|potato|berr(?:y|ies))\b/.test(key)) return 'produce';
   return 'other';
 }
 

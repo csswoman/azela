@@ -31,7 +31,9 @@ describe('buildGroceryList', () => {
     expect(groceryDepartment('tomate')).toBe('produce');
     expect(groceryDepartment('huevo')).toBe('protein');
     expect(groceryDepartment('queso')).toBe('dairy');
-    expect(groceryDepartment('arroz')).toBe('pantry');
+    expect(groceryDepartment('arroz')).toBe('grains');
+    expect(groceryDepartment('aceite de oliva')).toBe('pantry');
+    expect(groceryDepartment('mantequilla de almendra')).toBe('pantry');
     expect(formatGroceryQuantity({ key: 'avena', label: 'Avena', count: 1, quantities: { cup: 0.75 } }, false))
       .toBe('0.75 cup');
   });

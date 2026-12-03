@@ -130,6 +130,7 @@ export async function setDone(table: 'meal' | 'workout', id: string, done: boole
         .update({ done })
         .eq('id', id);
     if (error) throw error;
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('cyclesync:today-changed'));
 }
 
 export async function deleteEntry(table: 'meal' | 'workout', id: string) {
@@ -262,4 +263,76 @@ export async function planMealsFromLibrary(
         await applyGeneratedPlan(weekStart, { meals: result.meals, workouts: [] }, { video: new Map() });
     }
     return { filled: result.meals.length, missing: result.missing };
+}
+
+/** A named snapshot of a week's meals; day 0 = Monday … 6 = Sunday. */
+export interface MenuTemplateMeal {
+    day: number;
+    slot: MealSlot;
+    title: string;
+    ingredients: string[];
+}
+
+export interface MenuTemplate {
+    id: string;
+    name: string;
+    meals: MenuTemplateMeal[];
+    createdAt: string;
+}
+
+const toTemplate = (r: any): MenuTemplate => ({
+    id: r.id,
+    name: r.name,
+    meals: Array.isArray(r.meals) ? (r.meals as MenuTemplateMeal[]) : [],
+    createdAt: r.created_at,
+});
+
+export async function listMenuTemplates(): Promise<MenuTemplate[]> {
+    const userId = await currentUserId();
+    const { data, error } = await supabase
+        .from('meal_plan_templates')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map(toTemplate);
+}
+
+/** Saves the meals of the week starting on `weekStart` as a reusable menu. */
+export async function saveMenuTemplate(name: string, weekStart: string, meals: MealEntry[]): Promise<MenuTemplate> {
+    const userId = await currentUserId();
+    const days = weekDays(weekStart);
+    const rows: MenuTemplateMeal[] = meals
+        .filter((m) => days.includes(m.date))
+        .map((m) => ({ day: days.indexOf(m.date), slot: m.slot, title: m.title, ingredients: m.ingredients }));
+    const { data, error } = await supabase
+        .from('meal_plan_templates')
+        .insert({ user_id: userId, name: name.trim().slice(0, 80), meals: rows })
+        .select()
+        .single();
+    if (error) throw error;
+    return toTemplate(data);
+}
+
+export async function deleteMenuTemplate(id: string) {
+    const { error } = await supabase.from('meal_plan_templates').delete().eq('id', id);
+    if (error) throw error;
+}
+
+/**
+ * Writes a saved menu into the week starting on `weekStart`.
+ * With `replace` every slot the menu covers is overwritten; otherwise only empty slots are filled.
+ * Returns how many meals were written.
+ */
+export async function applyMenuTemplate(weekStart: string, template: MenuTemplate, current: MealEntry[], replace: boolean) {
+    const userId = await currentUserId();
+    const days = weekDays(weekStart);
+    const taken = new Set(current.map((m) => `${m.date}-${m.slot}`));
+    const rows = template.meals
+        .filter((m) => m.day >= 0 && m.day <= 6 && (replace || !taken.has(`${days[m.day]}-${m.slot}`)))
+        .map((m) => ({ user_id: userId, plan_date: days[m.day], slot: m.slot, title: m.title, ingredients: m.ingredients, done: false }));
+    if (rows.length === 0) return 0;
+    const { error } = await supabase.from('meal_plan_entries').upsert(rows, { onConflict: 'user_id,plan_date,slot' });
+    if (error) throw error;
+    return rows.length;
 }

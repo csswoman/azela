@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
-import { TitleSprig, WeekSprouts } from '@/components/ui/Botanical';
+import { useBodyData } from '@/hooks/useBodyData';
+import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
+import { calculateNutritionTargets } from '@/lib/nutrition/targets';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useCycleInfo } from '@/hooks/useCycleInfo';
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
@@ -16,6 +17,9 @@ import { samples as CATALOG_RECIPES, photos as CATALOG_ORIGINAL_TITLES } from '@
 import { foodImageFor } from '@/lib/planner/foodImage';
 import WorkoutPicker from './WorkoutPicker';
 import MealPicker from './MealPicker';
+import DayDetailDialog from './DayDetailDialog';
+import MenuTemplatesDialog from './MenuTemplatesDialog';
+import { RecipeDetailModal } from '@/features/health/components/RecipeDetailModal';
 import { ingredientName } from '@/lib/planner/fromRecipes';
 import type { LibraryRecipe } from '@/types/recipes';
 import type { VideoPhase } from '@/types/exercises';
@@ -35,18 +39,23 @@ import { parseNum } from '@/features/health/pmos/shared';
 import {
     addPantryItem,
     applyGeneratedPlan,
+    applyMenuTemplate,
     clearWeek,
     deleteEntry,
+    deleteMenuTemplate,
+    listMenuTemplates,
     listPantry,
     loadWeek,
     removePantryItem,
     requestPlan,
     saveMeal,
+    saveMenuTemplate,
     saveWorkout,
     setDone,
     setGroceryChecked,
     planMealsFromLibrary,
     type MealEntry,
+    type MenuTemplate,
     type PantryItem,
     type WorkoutEntry,
 } from '@/services/plannerService';
@@ -60,24 +69,57 @@ const TEXT = {
         twoHours: '2 h después',
         glucoseSaveError: 'No se pudo guardar la glucosa.',
         glucoseInvalid: 'Escribe un valor de glucosa válido.',
-        subtitle: 'Menús y entrenamientos sincronizados con la fisiología de tu ciclo menstrual.',
+        subtitle: 'Comidas y entrenos de tu semana, en un solo lugar',
         phaseContext: 'Fase actual',
-        fromRecipes: 'Planear con mis recetas',
+        fromRecipes: 'Con mis recetas',
         fromRecipesBusy: 'Armando plan…',
         fromRecipesNone: 'Ya hay comidas en todos los espacios de esta semana.',
-        gapNotice: (n: number) => `${n} ${n === 1 ? 'espacio quedó' : 'espacios quedaron'} sin receta que encaje. La IA puede completarlos.`,
-        completeWithAi: 'Completar con IA',
-        aiLabel: 'Con IA:',
         savedRecipes: (n: number) => `${n} ${n === 1 ? 'receta nueva guardada' : 'recetas nuevas guardadas'} en tu biblioteca.`,
-        generate: 'Todo con IA',
-        generateMeals: 'Comidas con IA',
-        generateWorkouts: 'Entrenos con IA',
+        generateAi: 'Generar con IA',
+        generateEmpty: 'Solo los espacios vacíos',
+        generate: 'Toda la semana',
+        generateMeals: 'Solo comidas',
+        generateWorkouts: 'Solo entrenos',
         generating: 'Generando plan…',
         clear: 'Vaciar semana',
         today: 'Hoy',
-        slots: { breakfast: 'Desayuno', lunch: 'Almuerzo', snack: 'Snack', dinner: 'Cena' } as Record<MealSlot, string>,
-        slotIcons: { breakfast: 'meal_ideas', lunch: 'restaurant', snack: 'plant', dinner: 'nutrition' } as Record<MealSlot, string>,
-        workout: 'Entrenamiento',
+        slots: { breakfast: 'Desayuno', lunch: 'Almuerzo', snack: 'Merienda', dinner: 'Cena' } as Record<MealSlot, string>,
+        slotIcons: { breakfast: 'free_breakfast', lunch: 'restaurant', snack: 'cookie', dinner: 'soup_kitchen' } as Record<MealSlot, string>,
+        workout: 'Entreno',
+        markDone: (t: string) => `Marcar como hecho: ${t}`,
+        removeWorkout: 'Quitar entreno',
+        proteinShort: 'proteína',
+        doneThisWeek: 'Hecho esta semana',
+        of: 'de',
+        plannedProtein: 'Proteína planificada',
+        perDay: 'g/día',
+        proteinGoal: (n: number) => `Tu meta: ${n} g`,
+        proteinHelp: 'Promedio diario de la proteína de las recetas de tu semana. Las comidas sin datos nutricionales no suman.',
+        grocerySubtitle: 'Ingredientes de las comidas de esta semana',
+        hideBought: 'Ocultar lo comprado',
+        showBought: 'Mostrar lo comprado',
+        exportList: 'Exportar',
+        exportTitle: 'Exportar lista',
+        close: 'Cerrar',
+        share: 'Compartir por WhatsApp',
+        copyFailed: 'No se pudo copiar la lista.',
+        toBuy: 'Por comprar',
+        bought: 'Comprados',
+        inPantry: 'Ya en tu despensa',
+        allBought: 'Ya compraste todo. ¡Lista completa!',
+        items: (n: number) => `${n} ${n === 1 ? 'artículo' : 'artículos'}`,
+        pageNav: (d: string) => `Páginas de ${d}`,
+        pageRange: (a: number, b: number, n: number) => `${a}–${b} de ${n}`,
+        pageN: (n: number) => `Página ${n}`,
+        prevPage: 'Página anterior',
+        nextPage: 'Página siguiente',
+        pantryCount: (n: number) => `${n} ${n === 1 ? 'ingrediente' : 'ingredientes'}`,
+        pantryRecipes: 'Sugerir recetas con estos ingredientes',
+        gapsTitle: '¿Huecos en tu semana?',
+        gapsBody: (n: number) => `${n} ${n === 1 ? 'espacio vacío' : 'espacios vacíos'}. La IA puede llenarlos con tus gustos, tu despensa y tu meta de proteína.`,
+        completeWeek: 'Completar mi semana',
+        pregnancy: 'Modo embarazo',
+        undetermined: 'Fase sin determinar',
         none: 'Sin entreno',
         rest: 'Día de descanso',
         gym: 'Gimnasio / Fuerza',
@@ -85,8 +127,8 @@ const TEXT = {
         mealIngredients: 'Ingredientes (separados por coma)',
         save: 'Guardar',
         cancel: 'Cancelar',
-        addMealPrompt: 'Agregar plato',
-        grocery: 'Lista del súper',
+        addMealPrompt: 'Añadir',
+        grocery: 'Lista de compras',
         groceryEmpty: 'Agrega comidas con ingredientes a tu semana para consolidar tu lista de compras automáticamente.',
         groceryCompleted: 'comprados',
         groceryCopy: 'Copiar lista',
@@ -116,19 +158,26 @@ const TEXT = {
         dayCopied: (n: number, d: string) => (n > 0 ? `${n} elementos copiados al ${d}.` : `Nada que copiar: ${d} ya tiene esos platos.`),
         dayProgress: (a: number, b: number) => `${a} de ${b} hechas`,
         retry: 'Reintentar',
-        dayN: (n: number) => `Día ${n}`,
+        dayN: (n: number) => `día ${n}`,
         pantryEmpty: 'Tu despensa está vacía. Agrega lo que tienes en cocina para que la IA lo use primero.',
         removeItem: (name: string) => `Quitar ${name}`,
         groceryMealsCount: (n: number) => `${n} ${n === 1 ? 'comida' : 'comidas'}`,
         pantry: 'Mi despensa',
-        pantryHint: 'Ingredientes que ya tienes en casa. La IA los prioriza y se omiten de tu lista del súper.',
-        pantryAdd: 'Agregar',
-        pantryPlaceholder: 'Ej. avena, arroz integral, chía...',
-        pantryQuickSuggestions: 'Sugerencias frecuentes:',
+        pantryHint: 'Lo que ya tienes en casa. La IA lo usa primero y lo quita de tu lista de compras.',
+        pantryAdd: 'Añadir',
+        pantryPlaceholder: 'Por ejemplo: avena, arroz integral',
+        pantryQuickSuggestions: 'Sugerencias',
         progress: 'Cumplimiento semanal',
         completedText: 'completado',
         error: 'Algo salió mal. Intenta de nuevo.',
         confirmClear: '¿Vaciar todas las comidas y entrenos de esta semana?',
+        savedMenus: 'Menús guardados',
+        viewDay: (d: string) => `Ver ${d} completo`,
+        viewRecipe: (t: string) => `Ver receta: ${t}`,
+        changeDish: 'Cambiar plato',
+        menuApplied: (n: number, name: string) => (n > 0 ? `Menú «${name}» aplicado: ${n} ${n === 1 ? 'plato' : 'platos'}.` : 'Nada que aplicar: esta semana ya tiene esos espacios ocupados.'),
+        menuDefaultName: (range: string) => `Menú ${range}`,
+        menuLoadError: 'No se pudieron cargar tus menús.',
     },
     en: {
         title: 'Weekly plan',
@@ -138,24 +187,57 @@ const TEXT = {
         twoHours: '2 h after',
         glucoseSaveError: 'Could not save the glucose reading.',
         glucoseInvalid: 'Enter a valid glucose value.',
-        subtitle: 'Meals and workouts synchronized with your menstrual cycle physiology.',
+        subtitle: 'Your week of meals and workouts, in one place',
         phaseContext: 'Current phase',
-        fromRecipes: 'Plan with my recipes',
+        fromRecipes: 'With my recipes',
         fromRecipesBusy: 'Building plan…',
         fromRecipesNone: 'Every meal slot this week already has a meal.',
-        gapNotice: (n: number) => `${n} ${n === 1 ? 'slot has' : 'slots have'} no matching recipe. The AI can fill them.`,
-        completeWithAi: 'Complete with AI',
-        aiLabel: 'With AI:',
         savedRecipes: (n: number) => `${n} new ${n === 1 ? 'recipe' : 'recipes'} saved to your library.`,
-        generate: 'Everything with AI',
-        generateMeals: 'Meals with AI',
-        generateWorkouts: 'Workouts with AI',
+        generateAi: 'Generate with AI',
+        generateEmpty: 'Only the empty slots',
+        generate: 'The whole week',
+        generateMeals: 'Meals only',
+        generateWorkouts: 'Workouts only',
         generating: 'Generating plan…',
         clear: 'Clear week',
         today: 'Today',
         slots: { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snack', dinner: 'Dinner' } as Record<MealSlot, string>,
-        slotIcons: { breakfast: 'meal_ideas', lunch: 'restaurant', snack: 'plant', dinner: 'nutrition' } as Record<MealSlot, string>,
+        slotIcons: { breakfast: 'free_breakfast', lunch: 'restaurant', snack: 'cookie', dinner: 'soup_kitchen' } as Record<MealSlot, string>,
         workout: 'Workout',
+        markDone: (t: string) => `Mark as done: ${t}`,
+        removeWorkout: 'Remove workout',
+        proteinShort: 'protein',
+        doneThisWeek: 'Done this week',
+        of: 'of',
+        plannedProtein: 'Planned protein',
+        perDay: 'g/day',
+        proteinGoal: (n: number) => `Your goal: ${n} g`,
+        proteinHelp: "Daily average of the protein in this week's recipes. Meals without nutrition data are not counted.",
+        grocerySubtitle: "Ingredients from this week's meals",
+        hideBought: 'Hide purchased',
+        showBought: 'Show purchased',
+        exportList: 'Export',
+        exportTitle: 'Export list',
+        close: 'Close',
+        share: 'Share on WhatsApp',
+        copyFailed: 'Could not copy the list.',
+        toBuy: 'To buy',
+        bought: 'Purchased',
+        inPantry: 'Already in your pantry',
+        allBought: 'You bought everything. List complete!',
+        items: (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`,
+        pageNav: (d: string) => `${d} pages`,
+        pageRange: (a: number, b: number, n: number) => `${a}–${b} of ${n}`,
+        pageN: (n: number) => `Page ${n}`,
+        prevPage: 'Previous page',
+        nextPage: 'Next page',
+        pantryCount: (n: number) => `${n} ${n === 1 ? 'ingredient' : 'ingredients'}`,
+        pantryRecipes: 'Suggest recipes with these ingredients',
+        gapsTitle: 'Gaps in your week?',
+        gapsBody: (n: number) => `${n} empty ${n === 1 ? 'slot' : 'slots'}. The AI can fill them with your tastes, your pantry and your protein goal.`,
+        completeWeek: 'Complete my week',
+        pregnancy: 'Pregnancy mode',
+        undetermined: 'Phase undetermined',
         none: 'No workout',
         rest: 'Rest day',
         gym: 'Gym / Strength',
@@ -163,8 +245,8 @@ const TEXT = {
         mealIngredients: 'Ingredients (comma separated)',
         save: 'Save',
         cancel: 'Cancel',
-        addMealPrompt: 'Add dish',
-        grocery: 'Grocery list',
+        addMealPrompt: 'Add',
+        grocery: 'Shopping list',
         groceryEmpty: 'Add meals with ingredients to your week to consolidate your grocery list automatically.',
         groceryCompleted: 'purchased',
         groceryCopy: 'Copy list',
@@ -194,19 +276,26 @@ const TEXT = {
         dayCopied: (n: number, d: string) => (n > 0 ? `${n} items copied to ${d}.` : `Nothing to copy: ${d} already has those meals.`),
         dayProgress: (a: number, b: number) => `${a} of ${b} done`,
         retry: 'Retry',
-        dayN: (n: number) => `Day ${n}`,
+        dayN: (n: number) => `day ${n}`,
         pantryEmpty: 'Your pantry is empty. Add what you have at home so the AI uses it first.',
         removeItem: (name: string) => `Remove ${name}`,
         groceryMealsCount: (n: number) => `${n} ${n === 1 ? 'meal' : 'meals'}`,
         pantry: 'My pantry',
-        pantryHint: 'Ingredients already in your kitchen. AI prioritizes them and leaves them off your shopping list.',
+        pantryHint: 'What you already have at home. The AI uses it first and removes it from your shopping list.',
         pantryAdd: 'Add',
-        pantryPlaceholder: 'e.g. oats, brown rice, chia seeds...',
-        pantryQuickSuggestions: 'Common suggestions:',
+        pantryPlaceholder: 'For example: oats, brown rice',
+        pantryQuickSuggestions: 'Suggestions',
         progress: 'Weekly progress',
         completedText: 'completed',
         error: 'Something went wrong. Try again.',
         confirmClear: 'Clear all meals and workouts of this week?',
+        savedMenus: 'Saved menus',
+        viewDay: (d: string) => `View all of ${d}`,
+        viewRecipe: (t: string) => `View recipe: ${t}`,
+        changeDish: 'Change dish',
+        menuApplied: (n: number, name: string) => (n > 0 ? `Menu "${name}" applied: ${n} ${n === 1 ? 'meal' : 'meals'}.` : 'Nothing to apply: those slots are already taken this week.'),
+        menuDefaultName: (range: string) => `Menu ${range}`,
+        menuLoadError: 'Could not load your menus.',
     },
 };
 
@@ -220,7 +309,49 @@ const PHASE_NAMES: Record<string, { es: string; en: string }> = {
 const QUICK_PANTRY_SUGGESTIONS = ['Avena', 'Huevos', 'Arroz integral', 'Espinacas', 'Semillas de chía', 'Aceite de oliva'];
 
 // Day label | workout | 4 meal slots. Only applies from lg up; below that each day stacks.
-const ROW_COLS = 'lg:grid-cols-[7rem_8rem_repeat(4,minmax(12rem,1fr))]';
+const ROW_COLS = 'lg:grid-cols-[8.5rem_repeat(5,minmax(0,1fr))]';
+
+/** Rounded cell that holds one planned item; turns green once it is done. */
+const cellClass = (done: boolean) =>
+    `group relative flex items-center gap-2 pl-1 pr-0.5 py-1.5 rounded-lg min-h-[4.75rem] transition-colors ${done ? 'bg-verde-soft-alt' : 'bg-muted'}`;
+const emptyCellClass =
+    'w-full min-h-[4.75rem] px-2 rounded-lg border border-dashed border-border-empty dark:border-muted-foreground/30 hover:border-primary/50 hover:bg-primary/5 text-sm text-muted-foreground hover:text-primary flex items-center justify-center gap-2 transition-colors cursor-pointer';
+const pillClass =
+    'inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-full bg-muted hover:bg-rosa-soft text-sm font-semibold text-foreground whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none';
+const menuItemClass =
+    'min-h-10 px-3 rounded-xl text-sm text-left flex items-center gap-2 hover:bg-muted dark:hover:bg-rosa-soft transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none';
+
+/** Items per page in each shopping-list department. */
+const GROCERY_PAGE_SIZE = 5;
+
+const DEPT_STYLE: Record<(typeof groceryDepartments)[number], { icon: string; tone: string }> = {
+    protein: { icon: 'restaurant', tone: 'text-vino' },
+    produce: { icon: 'eco', tone: 'text-verde-dark' },
+    grains: { icon: 'grain', tone: 'text-durazno-ink' },
+    dairy: { icon: 'water_drop', tone: 'text-lila-ink' },
+    pantry: { icon: 'soup_kitchen', tone: 'text-agua-ink' },
+    other: { icon: 'more_horiz', tone: 'text-muted-foreground' },
+};
+
+/** Round "done" toggle used by every planned meal and workout. */
+const CheckDot: React.FC<{ done: boolean; label: string; onToggle: () => void }> = ({ done, label, onToggle }) => (
+    <button
+        type="button"
+        role="checkbox"
+        aria-checked={done}
+        aria-label={label}
+        onClick={onToggle}
+        className="group/check grid size-10 place-items-center shrink-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-primary"
+    >
+        <span
+            className={`grid size-7 place-items-center rounded-full transition-colors ${
+                done ? 'bg-verde text-card' : 'bg-card border-2 border-border-empty dark:border-muted-foreground/40 group-hover/check:border-verde'
+            }`}
+        >
+            {done && <Icon name="check" size={15} weight="bold" />}
+        </span>
+    </button>
+);
 
 const collectPhotos = (recipes: { title: string; imageUrl?: string | null }[]) =>
     recipes.filter((r) => r.imageUrl).map((r) => ({ title: r.title, key: titleKey(r.title), url: r.imageUrl as string }));
@@ -237,7 +368,7 @@ const FoodThumb: React.FC<{ name: string }> = ({ name }) => {
             src={url}
             alt=""
             loading="lazy"
-            className="size-8 rounded-full object-cover shrink-0 bg-muted ring-1 ring-border/60 shadow-2xs"
+            className="size-8 rounded-full object-cover shrink-0 bg-muted ring-1 ring-border/60 shadow-2xs dark:brightness-90"
         />
     ) : (
         <span className="size-8 rounded-full shrink-0 bg-leaf-soft text-leaf flex items-center justify-center ring-1 ring-border/40 shadow-2xs">
@@ -254,9 +385,10 @@ const WeeklyPlanner: React.FC = () => {
     const answers = useOnboardingAnswers();
     const phaseReliable = !!cycleInfo && !cycleInfo.paused && !phaseIsUnreliable({ ...cycleInfo, hormonal: usesHormonalContraception(answers) });
     const phase = phaseReliable ? cycleInfo.phase : '';
-    const phaseLabel = phase ? (PHASE_NAMES[phase]?.[isEs ? 'es' : 'en'] ?? phase) : (isEs ? 'Fase sin determinar' : 'Phase undetermined');
+    const phaseLabel = phase ? (PHASE_NAMES[phase]?.[isEs ? 'es' : 'en'] ?? phase) : tx.undetermined;
 
     const [weekStart, setWeekStart] = useState(() => weekStartOf());
+    const recordsRevision = useRecordsRevision();
     const [meals, setMeals] = useState<MealEntry[]>([]);
     const [workouts, setWorkouts] = useState<WorkoutEntry[]>([]);
     const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -295,8 +427,15 @@ const WeeklyPlanner: React.FC = () => {
             window.removeEventListener('resize', updateMore);
         };
     }, [updateMore, weekStart]);
-    const [gaps, setGaps] = useState<{ day: number; slot: MealSlot }[]>([]);
     const foodPrefs = useFoodPreferences();
+    const { hideNumbers } = useDisplayPrefs();
+    const bodyData = useBodyData();
+
+    const [hideBought, setHideBought] = useState(false);
+    const [deptPages, setDeptPages] = useState<Record<string, number>>({});
+    useEffect(() => setDeptPages({}), [weekStart, hideBought]);
+    const [genMenuOpen, setGenMenuOpen] = useState(false);
+    const [recipesBusy, setRecipesBusy] = useState(false);
     const [mealCols, setMealCols] = useState(false);
     const [library, setLibrary] = useState<LibraryRecipe[]>([]);
     const [picking, setPicking] = useState<{ date: string; slot: MealSlot } | null>(null);
@@ -318,6 +457,12 @@ const WeeklyPlanner: React.FC = () => {
     const lastGen = useRef<(() => void) | null>(null);
     const [brokenImages, setBrokenImages] = useState<Set<string>>(new Set());
     const [undo, setUndo] = useState<{ date: string; slot: MealSlot; title: string; ingredients: string[] }[] | null>(null);
+    const [dayView, setDayView] = useState<string | null>(null);
+    /** Recipe opened from a planned meal; `fromDay` reopens the day view when it closes. */
+    const [recipeView, setRecipeView] = useState<{ meal: MealEntry; recipe: LibraryRecipe; fromDay: string | null } | null>(null);
+    const [menusOpen, setMenusOpen] = useState(false);
+    const [templates, setTemplates] = useState<MenuTemplate[] | null>(null);
+    const [templatesError, setTemplatesError] = useState<string | null>(null);
 
     const days = useMemo(() => weekDays(weekStart), [weekStart]);
     const todayISO = toISODate(new Date());
@@ -371,7 +516,7 @@ const WeeklyPlanner: React.FC = () => {
     useEffect(() => {
         setLoading(true);
         refresh();
-    }, [refresh]);
+    }, [refresh, recordsRevision]);
 
     useEffect(() => {
         listPantry().then(setPantry).catch(fail);
@@ -425,9 +570,83 @@ const WeeklyPlanner: React.FC = () => {
     };
     const workoutAt = (date: string) => workouts.find((w) => w.date === date);
 
+    // Protein per planned meal, from the nutrition of the library recipe it came from (entries only store the title).
+    const mealProtein = useMemo(() => {
+        const index = library.flatMap((r) => {
+            const g = r.nutrition?.protein;
+            if (!g || g <= 0) return [];
+            const titles = [r.title, r.titleEn].filter((t): t is string => !!t);
+            return titles.map((title) => ({ title, key: titleKey(title), g: Math.round(g) }));
+        });
+        const out = new Map<string, number>();
+        for (const m of meals) {
+            const key = titleKey(m.title);
+            const hit = index.find((r) => r.key === key) ?? index.find((r) => isSimilarTitle(r.title, m.title));
+            if (hit) out.set(m.id, hit.g);
+        }
+        return out;
+    }, [library, meals]);
+    // Library recipe behind a planned meal, so the planner can open it.
+    const recipeIndex = useMemo(
+        () =>
+            library.flatMap((r) =>
+                [r.title, r.titleEn].filter((t): t is string => !!t).map((title) => ({ title, key: titleKey(title), recipe: r })),
+            ),
+        [library],
+    );
+    const recipeFor = (title: string): LibraryRecipe | undefined => {
+        const key = titleKey(title);
+        return (recipeIndex.find((r) => r.key === key) ?? recipeIndex.find((r) => isSimilarTitle(r.title, title)))?.recipe;
+    };
+    /** Opens the recipe of a planned meal, or the meal picker when the dish has no saved recipe. */
+    const openMeal = (m: MealEntry, fromDay: string | null = null) => {
+        const recipe = recipeFor(m.title);
+        if (recipe) setRecipeView({ meal: m, recipe, fromDay });
+        else setPicking({ date: m.date, slot: m.slot });
+    };
+    const openMenus = () => {
+        setMenusOpen(true);
+        setTemplatesError(null);
+        listMenuTemplates()
+            .then(setTemplates)
+            .catch((err) => {
+                console.error('Menu templates error:', err);
+                setTemplates([]);
+                setTemplatesError(tx.menuLoadError);
+            });
+    };
+    const applyMenu = (t: MenuTemplate, replace: boolean) => {
+        setMenusOpen(false);
+        run(async () => {
+            const n = await applyMenuTemplate(weekStart, t, meals, replace);
+            setNotice(tx.menuApplied(n, t.name));
+        });
+    };
+
+    const dayProtein = (date: string): number | null => {
+        const known = meals.filter((m) => m.date === date && mealProtein.has(m.id));
+        return known.length ? known.reduce((sum, m) => sum + (mealProtein.get(m.id) ?? 0), 0) : null;
+    };
+    const proteinDays = days.map(dayProtein).filter((g): g is number => g != null);
+    const avgProtein = proteinDays.length ? Math.round(proteinDays.reduce((a, b) => a + b, 0) / proteinDays.length) : null;
+    // Same weight as Nutrition and My progress: the latest one logged.
+    const weightKg = bodyData.currentWeight?.value ?? bodyData.profile.startWeightKg ?? null;
+    const proteinGoal = weightKg
+        ? calculateNutritionTargets(weightKg, bodyData.profile.heightCm).proteinGrams
+        : null;
+
+    // Empty slots the AI can fill without touching what is already planned.
+    const emptyMealSlots = days.flatMap((d, day) => MEAL_SLOTS.filter((slot) => !mealAt(d, slot)).map((slot) => ({ day, slot })));
+    const emptyWorkoutDays = days.flatMap((d, day) => (workoutAt(d) ? [] : [day]));
+    const emptyCount = emptyMealSlots.length + emptyWorkoutDays.length;
+
     const grocery = useMemo(
         () => buildGroceryList(meals.map((m) => m.ingredients), pantry.map((p) => p.name)),
         [meals, pantry],
+    );
+    const inPantryCount = useMemo(
+        () => buildGroceryList(meals.map((m) => m.ingredients), []).length - grocery.length,
+        [meals, grocery],
     );
 
     const groceryCheckedCount = useMemo(
@@ -436,8 +655,8 @@ const WeeklyPlanner: React.FC = () => {
     );
 
     const departmentLabels = isEs
-        ? { produce: 'Frutas y verduras', protein: 'Proteínas', dairy: 'Lácteos', pantry: 'Despensa', other: 'Otros' }
-        : { produce: 'Produce', protein: 'Protein', dairy: 'Dairy', pantry: 'Pantry', other: 'Other' };
+        ? { produce: 'Verduras y frutas', protein: 'Proteínas', grains: 'Granos y legumbres', dairy: 'Lácteos', pantry: 'Despensa', other: 'Otros' }
+        : { produce: 'Produce', protein: 'Protein', grains: 'Grains & legumes', dairy: 'Dairy', pantry: 'Pantry', other: 'Other' };
     const groceryGroups = groceryDepartments.map((department) => ({
         department,
         items: grocery.filter((item) => groceryDepartment(item.key) === department),
@@ -478,13 +697,13 @@ const WeeklyPlanner: React.FC = () => {
     };
 
     const lang = isEs ? 'es' : 'en';
-    const generate = (includeMeals: boolean, includeWorkouts: boolean, onlySlots?: { day: number; slot: MealSlot }[]) => {
-        lastGen.current = () => generate(includeMeals, includeWorkouts, onlySlots);
+    /** onlySlots / onlyWorkoutDays limit what gets written, so planned items outside them stay untouched. */
+    const generate = (includeMeals: boolean, includeWorkouts: boolean, onlySlots?: { day: number; slot: MealSlot }[], onlyWorkoutDays?: number[]) => {
+        lastGen.current = () => generate(includeMeals, includeWorkouts, onlySlots, onlyWorkoutDays);
         setAiBusy(true);
         return run(async () => {
             setNotice(null);
-            setGaps([]);
-            const plan = await requestPlan({
+            const generated = await requestPlan({
                 language: lang,
                 phase,
                 pantry: pantry.map((p) => p.name),
@@ -493,13 +712,21 @@ const WeeklyPlanner: React.FC = () => {
                 includeWorkouts,
                 onlySlots,
             });
+            const plan = {
+                ...generated,
+                meals: onlySlots ? generated.meals.filter((m) => onlySlots.some((o) => o.day === m.day && o.slot === m.slot)) : generated.meals,
+                workouts: onlyWorkoutDays ? generated.workouts.filter((w) => onlyWorkoutDays.includes(w.day)) : generated.workouts,
+            };
             await applyGeneratedPlan(weekStart, plan, { video: new Map(videos.map((v) => [v.id, v.title])) });
-            if (plan.savedRecipes) setNotice(tx.savedRecipes(plan.savedRecipes));
+            if (generated.savedRecipes) setNotice(tx.savedRecipes(generated.savedRecipes));
             lastGen.current = null;
         }).finally(() => setAiBusy(false));
     };
-    const planFromRecipes = () =>
-        run(async () => {
+    const completeWeek = () =>
+        generate(emptyMealSlots.length > 0, emptyWorkoutDays.length > 0, emptyMealSlots, emptyWorkoutDays);
+    const planFromRecipes = () => {
+        setRecipesBusy(true);
+        return run(async () => {
             setNotice(null);
             const taken = new Set(meals.map((m) => `${days.indexOf(m.date)}-${m.slot}`));
             const result = await planMealsFromLibrary(weekStart, {
@@ -509,9 +736,9 @@ const WeeklyPlanner: React.FC = () => {
                 likes: foodPrefs.prefs.likes,
                 taken,
             });
-            setGaps(result.missing);
             if (result.filled === 0 && result.missing.length === 0) setNotice(tx.fromRecipesNone);
-        });
+        }).finally(() => setRecipesBusy(false));
+    };
     const startEdit = (date: string, slot: MealSlot) => {
         const current = mealAt(date, slot);
         setDraft({ title: current?.title ?? '', ingredients: current?.ingredients.join(', ') ?? '' });
@@ -671,168 +898,212 @@ const WeeklyPlanner: React.FC = () => {
         }
     };
 
+    const locale = isEs ? 'es' : 'en';
+    const noDots = (s: string) => s.replace(/\./g, '');
+    const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+    const monthShort = (d: Date) => noDots(d.toLocaleDateString(locale, { month: 'short' }));
     const dayLabel = (iso: string) =>
-        parseISODate(iso).toLocaleDateString(isEs ? 'es' : 'en', { weekday: 'short', day: 'numeric', month: 'short' });
-    const dayNameShort = (iso: string) =>
-        parseISODate(iso).toLocaleDateString(isEs ? 'es' : 'en', { weekday: 'long' });
-    const dayDateNum = (iso: string) =>
-        parseISODate(iso).toLocaleDateString(isEs ? 'es' : 'en', { day: 'numeric', month: 'short' });
+        parseISODate(iso).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
+    const dayNameShort = (iso: string) => parseISODate(iso).toLocaleDateString(locale, { weekday: 'long' });
+    const dayDateNum = (iso: string) => {
+        const d = parseISODate(iso);
+        return `${d.getDate()} ${monthShort(d)}`;
+    };
+    const rangeLabel = (() => {
+        const a = parseISODate(days[0]);
+        const b = parseISODate(days[6]);
+        const wd = (d: Date) => cap(noDots(d.toLocaleDateString(locale, { weekday: 'short' })));
+        const sameMonth = a.getMonth() === b.getMonth();
+        return `${wd(a)} ${a.getDate()}${sameMonth ? '' : ` ${monthShort(a)}`} – ${wd(b)} ${b.getDate()} ${monthShort(b)}`;
+    })();
 
-    const rangeLabel = `${dayLabel(days[0])} – ${dayLabel(days[6])}`;
+    const columns = [
+        { key: 'workout', label: tx.workout, icon: 'fitness_center', tone: 'text-lila-ink' },
+        ...MEAL_SLOTS.map((slot) => ({ key: slot, label: tx.slots[slot], icon: tx.slotIcons[slot], tone: 'text-vino' })),
+    ];
+    // Pending items first; each department is paginated so the list never grows past one page.
+    const visibleGroups = groceryGroups
+        .map((g) => {
+            const pending = g.items.filter((item) => !checked.has(item.key));
+            const list = hideBought ? pending : [...pending, ...g.items.filter((item) => checked.has(item.key))];
+            const pages = Math.max(1, Math.ceil(list.length / GROCERY_PAGE_SIZE));
+            const page = Math.min(deptPages[g.department] ?? 0, pages - 1);
+            const shown = list.slice(page * GROCERY_PAGE_SIZE, (page + 1) * GROCERY_PAGE_SIZE);
+            return { ...g, list, shown, page, pages, pending: pending.length };
+        })
+        .filter((g) => g.list.length > 0);
+    const goToPage = (department: string, page: number) => setDeptPages((prev) => ({ ...prev, [department]: page }));
+    const showProtein = !hideNumbers;
 
     return (
         <div className="flex-1 overflow-y-auto h-full scrollbar-hide">
-            <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 sm:gap-8 pb-36 md:pb-28">
-                {/* HERO HEADER */}
-                <header className="relative overflow-hidden rounded-2xl garden-wash border border-border/80 shadow-sm px-4 py-3 sm:px-5 sm:py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-5">
-                    <div className="relative flex flex-col gap-1">
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground text-wrap-balance">
-                                <TitleSprig />{tx.title}
-                            </h1>
-                            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-semibold shrink-0">
-                                <Icon name="sparkles" size={13} weight="bold" />
-                                <span>{cycleInfo?.paused ? (isEs ? 'Modo embarazo' : 'Pregnancy mode') : phaseLabel}</span>
-                                {cycleInfo?.cycleDay && !cycleInfo.paused && <span className="opacity-75">• {tx.dayN(cycleInfo.cycleDay)}</span>}
-                            </div>
-                        </div>
-                        <p className="text-muted-foreground text-sm leading-snug text-wrap-pretty max-w-2xl">
-                            {tx.subtitle}
-                        </p>
+            <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-5 sm:gap-6 pb-36 md:pb-28">
+                {/* HEADER */}
+                <header className="flex flex-col gap-1">
+                    <div className="flex items-center gap-3 flex-wrap">
+                        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground text-wrap-balance">{tx.title}</h1>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-verde-soft-alt text-verde-ink text-xs sm:text-sm font-semibold shrink-0">
+                            <Icon name="eco" size={14} />
+                            <span>{cycleInfo?.paused ? tx.pregnancy : phaseLabel}</span>
+                            {cycleInfo?.cycleDay && !cycleInfo.paused ? <span>· {tx.dayN(cycleInfo.cycleDay)}</span> : null}
+                        </span>
                     </div>
-
-                    {/* One sprout per day; they bloom as the planned items get done. */}
-                    <div className="relative flex items-center gap-4 md:shrink-0 max-md:w-full">
-                    <WeekSprouts
-                        bloomed={planned > 0 ? Math.round((completed / planned) * 7) : 0}
-                        className="hidden sm:block h-12"
-                    />
-                    {/* WEEKLY PROGRESS METRIC */}
-                    {planned > 0 && (
-                        <div className="flex items-center gap-3 bg-card/80 backdrop-blur-sm border border-border/70 rounded-xl px-3 py-2 shadow-xs md:shrink-0 max-md:w-full">
-                            <div className="flex items-center justify-center size-8 rounded-lg bg-primary/10 text-primary shrink-0">
-                                <Icon name="task_alt" size={16} weight="bold" />
-                            </div>
-                            <div className="flex flex-col gap-1 max-md:flex-1 min-w-0">
-                                <div className="flex items-center justify-between gap-3 text-xs">
-                                    <span className="font-semibold text-muted-foreground">{tx.progress}</span>
-                                    <span className="font-bold text-foreground tabular-nums">
-                                        {completed} / {planned} <span className="text-xs font-normal text-muted-foreground">({progressPercent}%)</span>
-                                    </span>
-                                </div>
-                                <div className="w-full md:w-44 bg-muted rounded-full h-1.5 overflow-hidden">
-                                    <div
-                                        className="bg-garden h-full rounded-full transition-all duration-500"
-                                        style={{ width: `${progressPercent}%` }}
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                    </div>
+                    <p className="text-sm text-muted-foreground text-wrap-pretty">{tx.subtitle}</p>
                 </header>
 
-                {/* CONTROLS & ACTION TOOLBAR */}
-                <div className="relative z-20 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3.5 bg-card/60 backdrop-blur-sm border border-border/70 rounded-2xl p-3 sm:p-4 shadow-xs">
-                    {/* Date Navigation */}
-                    <div className="flex items-center gap-2">
-                        <div className="flex flex-1 lg:flex-none min-w-0 items-center bg-background rounded-xl border border-border/80 shadow-xs p-0.5">
+                {/* TOOLBAR + WEEK SUMMARY */}
+                <div className="relative z-20 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] gap-4">
+                    <div className="rounded-card bg-card shadow-xs dark:shadow-none dark:ring-1 dark:ring-border p-3 sm:p-4 flex flex-wrap items-center gap-2 sm:gap-3">
+                        <div className="flex items-center gap-1 rounded-full bg-muted p-1 max-sm:flex-1 min-w-0">
                             <button
                                 type="button"
                                 onClick={() => setWeekStart(addDays(weekStart, -7))}
-                                className="grid size-10 place-items-center hover:bg-muted text-muted-foreground hover:text-foreground rounded-lg transition-colors cursor-pointer"
+                                className="grid size-10 place-items-center rounded-full bg-card dark:bg-white/10 shadow-xs text-foreground hover:text-vino transition-colors cursor-pointer shrink-0"
                                 aria-label={tx.prevWeek}
                                 title={tx.prevWeek}
                             >
                                 <Icon name="chevron_left" size={18} weight="bold" />
                             </button>
-                            <div className="flex items-center gap-1.5 px-1 sm:px-3 py-1 text-sm font-semibold text-foreground flex-1 sm:min-w-[13rem] min-w-0 whitespace-nowrap justify-center capitalize select-none">
-                                <Icon name="calendar" size={15} className="text-primary/80 max-sm:hidden" />
-                                <span>{rangeLabel}</span>
-                            </div>
+                            <span className="flex-1 min-w-0 flex items-center justify-center gap-2 px-2 sm:px-3 text-sm sm:text-base font-semibold text-foreground whitespace-nowrap select-none">
+                                <Icon name="calendar" size={17} className="text-vino max-sm:hidden" />
+                                <span className="truncate">{rangeLabel}</span>
+                            </span>
                             <button
                                 type="button"
                                 onClick={() => setWeekStart(addDays(weekStart, 7))}
-                                className="grid size-10 place-items-center hover:bg-muted text-muted-foreground hover:text-foreground rounded-lg transition-colors cursor-pointer shrink-0"
+                                className="grid size-10 place-items-center rounded-full bg-card dark:bg-white/10 shadow-xs text-foreground hover:text-vino transition-colors cursor-pointer shrink-0"
                                 aria-label={tx.nextWeek}
                                 title={tx.nextWeek}
                             >
                                 <Icon name="chevron_right" size={18} weight="bold" />
                             </button>
                         </div>
-
-                        <Button
-                            variant={isCurrentWeek ? 'secondary' : 'primary'}
-                            size="sm"
+                        <button
+                            type="button"
                             onClick={() => setWeekStart(currentWeekStart)}
-                            className="text-xs shrink-0"
+                            aria-current={isCurrentWeek ? 'date' : undefined}
+                            className={`${pillClass} ${isCurrentWeek ? '' : 'text-vino ring-1 ring-vino/40'}`}
                         >
                             {tx.today}
-                        </Button>
+                        </button>
+
+                        <div className="flex items-center gap-2 sm:ml-auto max-sm:w-full">
+                            <button type="button" disabled={busy} onClick={planFromRecipes} className={`${pillClass} max-sm:flex-1`}>
+                                <Icon name="menu_book" size={18} />
+                                {recipesBusy ? tx.fromRecipesBusy : tx.fromRecipes}
+                            </button>
+
+                            <div className="relative max-sm:flex-1" onKeyDown={(e) => e.key === 'Escape' && setGenMenuOpen(false)}>
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    aria-haspopup="menu"
+                                    aria-expanded={genMenuOpen}
+                                    onClick={() => setGenMenuOpen((o) => !o)}
+                                    className="inline-flex w-full items-center justify-center gap-2 min-h-11 px-5 rounded-full bg-vino text-primary-foreground text-sm font-semibold whitespace-nowrap shadow-sm hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
+                                >
+                                    <Icon name="auto_awesome" size={18} />
+                                    {aiBusy ? tx.generating : tx.generateAi}
+                                </button>
+                                {aiBusy && <span role="status" className="sr-only">{tx.generating}</span>}
+                                {genMenuOpen && (
+                                    <>
+                                        <div className="fixed inset-0 z-30" aria-hidden="true" onClick={() => setGenMenuOpen(false)} />
+                                        <div role="menu" className="absolute right-0 top-full mt-1.5 z-40 min-w-60 rounded-2xl border border-border bg-card dark:bg-popover p-1.5 shadow-[var(--shadow-med)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex flex-col">
+                                            <button type="button" role="menuitem" disabled={emptyCount === 0} className={menuItemClass} onClick={() => { setGenMenuOpen(false); completeWeek(); }}>
+                                                <Icon name="add_circle" size={16} className="text-vino" />
+                                                {tx.generateEmpty}
+                                            </button>
+                                            <div className="my-1 border-t border-border/60" role="separator" />
+                                            <button type="button" role="menuitem" className={menuItemClass} onClick={() => { setGenMenuOpen(false); generate(true, true); }}>{tx.generate}</button>
+                                            <button type="button" role="menuitem" className={menuItemClass} onClick={() => { setGenMenuOpen(false); generate(true, false); }}>{tx.generateMeals}</button>
+                                            <button type="button" role="menuitem" className={menuItemClass} onClick={() => { setGenMenuOpen(false); generate(false, true); }}>{tx.generateWorkouts}</button>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+
+                            <div className="relative" onKeyDown={(e) => e.key === 'Escape' && setAiMenuOpen(false)}>
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    aria-haspopup="menu"
+                                    aria-expanded={aiMenuOpen}
+                                    aria-label={tx.aiMenu}
+                                    title={tx.aiMenu}
+                                    onClick={() => setAiMenuOpen((o) => !o)}
+                                    className="grid size-11 place-items-center rounded-full bg-muted hover:bg-rosa-soft text-foreground transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                    <Icon name="more_horiz" size={20} weight="bold" />
+                                </button>
+                                {aiMenuOpen && (
+                                    <>
+                                        <div className="fixed inset-0 z-30" aria-hidden="true" onClick={() => setAiMenuOpen(false)} />
+                                        <div role="menu" className="absolute right-0 top-full mt-1.5 z-40 min-w-56 rounded-2xl border border-border bg-card dark:bg-popover p-1.5 shadow-[var(--shadow-med)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex flex-col">
+                                            <button type="button" role="menuitem" className={menuItemClass} onClick={() => { setAiMenuOpen(false); openMenus(); }}>
+                                                <Icon name="bookmark" size={16} />
+                                                {tx.savedMenus}
+                                            </button>
+                                            <button type="button" role="menuitem" className={menuItemClass} onClick={() => { setAiMenuOpen(false); repeatLastWeek(); }}>
+                                                <Icon name="history" size={16} />
+                                                {tx.repeatLastWeek}
+                                            </button>
+                                            <div className="my-1 border-t border-border/60" role="separator" />
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                disabled={planned === 0}
+                                                className={`${menuItemClass} text-muted-foreground hover:text-destructive`}
+                                                onClick={() => { setAiMenuOpen(false); if (window.confirm(tx.confirmClear)) run(() => clearWeek(weekStart)); }}
+                                            >
+                                                <Icon name="delete" size={16} />
+                                                {tx.clear}
+                                            </button>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </div>
                     </div>
 
-                    {/* AI Actions & Clear */}
-                    <div className="flex items-center gap-2 flex-wrap lg:justify-end">
-                        <Button
-                            size="sm"
-                            icon="menu_book"
-                            disabled={busy}
-                            onClick={planFromRecipes}
-                            className="shadow-sm max-sm:flex-1 max-sm:min-w-[12rem]"
-                        >
-                            {busy ? tx.fromRecipesBusy : tx.fromRecipes}
-                        </Button>
-                        <div className="relative max-sm:flex-1" onKeyDown={(e) => e.key === 'Escape' && setAiMenuOpen(false)}>
-                            <Button
-                                size="sm"
-                                variant="secondary"
-                                className="max-sm:w-full"
-                                icon={aiBusy ? 'auto_awesome' : 'more_horiz'}
-                                disabled={busy}
-                                aria-haspopup="menu"
-                                aria-expanded={aiMenuOpen}
-                                onClick={() => setAiMenuOpen((o) => !o)}
+                    <div className={`rounded-card bg-card shadow-xs dark:shadow-none dark:ring-1 dark:ring-border px-5 py-4 sm:px-6 grid gap-5 items-center ${showProtein ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                        <div className="flex flex-col gap-1.5 min-w-0">
+                            <span className="text-sm text-muted-foreground">{tx.doneThisWeek}</span>
+                            <span className="flex items-baseline gap-1 text-foreground">
+                                <span className="text-3xl font-bold tabular-nums leading-none">{completed}</span>
+                                <span className="text-sm text-muted-foreground tabular-nums">{tx.of} {planned}</span>
+                            </span>
+                            <div
+                                role="progressbar"
+                                aria-label={tx.progress}
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                                aria-valuenow={progressPercent}
+                                className="w-full bg-muted rounded-full h-1.5 overflow-hidden mt-1"
                             >
-                                {aiBusy ? tx.generating : tx.aiMenu}
-                            </Button>
-                            {aiBusy && <span role="status" className="sr-only">{tx.generating}</span>}
-                            {aiMenuOpen && (
-                                <>
-                                    <div className="fixed inset-0 z-30" aria-hidden="true" onClick={() => setAiMenuOpen(false)} />
-                                    <div role="menu" className="absolute right-0 top-full mt-1.5 z-40 min-w-56 rounded-2xl border border-border bg-card p-1.5 shadow-[var(--shadow-med)] flex flex-col">
-                                        <button type="button" role="menuitem" className="min-h-10 px-3 rounded-xl text-sm text-left flex items-center gap-2 hover:bg-muted transition-colors cursor-pointer" onClick={() => { setAiMenuOpen(false); repeatLastWeek(); }}>{tx.repeatLastWeek}</button>
-                                        <div className="my-1 border-t border-border/60" role="separator" />
-                                        <button type="button" role="menuitem" className="min-h-10 px-3 rounded-xl text-sm text-left flex items-center gap-2 hover:bg-muted transition-colors cursor-pointer" onClick={() => { setAiMenuOpen(false); generate(true, true); }}>{tx.generate}</button>
-                                        <button type="button" role="menuitem" className="min-h-10 px-3 rounded-xl text-sm text-left flex items-center gap-2 hover:bg-muted transition-colors cursor-pointer" onClick={() => { setAiMenuOpen(false); generate(true, false); }}>{tx.generateMeals}</button>
-                                        <button type="button" role="menuitem" className="min-h-10 px-3 rounded-xl text-sm text-left flex items-center gap-2 hover:bg-muted transition-colors cursor-pointer" onClick={() => { setAiMenuOpen(false); generate(false, true); }}>{tx.generateWorkouts}</button>
-                                        <div className="my-1 border-t border-border/60" role="separator" />
-                                        <button
-                                            type="button"
-                                            role="menuitem"
-                                            disabled={planned === 0}
-                                            className="min-h-10 px-3 rounded-xl text-sm text-left flex items-center gap-2 hover:bg-muted transition-colors cursor-pointer text-muted-foreground hover:text-destructive disabled:opacity-50 disabled:pointer-events-none"
-                                            onClick={() => { setAiMenuOpen(false); if (window.confirm(tx.confirmClear)) run(() => clearWeek(weekStart)); }}
-                                        >
-                                            <Icon name="delete" size={16} />
-                                            {tx.clear}
-                                        </button>
-                                    </div>
-                                </>
-                            )}
+                                <div className="bg-verde h-full rounded-full transition-all duration-500" style={{ width: `${progressPercent}%` }} />
+                            </div>
                         </div>
+                        {showProtein && (
+                            <div className="flex flex-col gap-1 min-w-0">
+                                <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                                    {tx.plannedProtein}
+                                    <span title={tx.proteinHelp} aria-label={tx.proteinHelp} role="img" className="inline-grid cursor-help">
+                                        <Icon name="help" size={16} />
+                                    </span>
+                                </span>
+                                <span className="flex items-baseline gap-1 text-vino">
+                                    <span className="text-3xl font-bold tabular-nums leading-none">{avgProtein != null ? `~${avgProtein}` : '—'}</span>
+                                    {avgProtein != null && <span className="text-sm">{tx.perDay}</span>}
+                                </span>
+                                {proteinGoal != null && <span className="text-sm text-muted-foreground tabular-nums">{tx.proteinGoal(proteinGoal)}</span>}
+                            </div>
+                        )}
                     </div>
                 </div>
 
-                {gaps.length > 0 && (
-                    <div className="p-3 rounded-xl bg-primary/10 border border-primary/30 text-sm flex items-center justify-between gap-3 flex-wrap">
-                        <span>{tx.gapNotice(gaps.length)}</span>
-                        <Button size="sm" icon="auto_awesome" disabled={busy} onClick={() => generate(true, false, gaps)} className="text-xs">
-                            {tx.completeWithAi}
-                        </Button>
-                    </div>
-                )}
                 {notice && (
-                    <div className="p-3 rounded-xl bg-muted/50 border border-border text-sm text-muted-foreground flex flex-wrap items-center gap-x-3">
+                    <div className="p-3 rounded-xl bg-card border border-border text-sm text-muted-foreground flex flex-wrap items-center gap-x-3">
                         {notice}
                         {noticeGo && noticeGo.text === notice && (
                             <button type="button" className="min-h-10 font-semibold text-primary cursor-pointer" onClick={() => {
@@ -878,307 +1149,324 @@ const WeeklyPlanner: React.FC = () => {
                 )}
 
                 {/* WEEK AGENDA: one row per day on wide screens, one block per day on small ones */}
-                <div className="relative">
-                <div ref={scrollRef} onScroll={updateMore} aria-busy={busy} className={`flex flex-col gap-3 lg:overflow-x-auto lg:pb-3 `}>
+                <div className="relative rounded-card bg-card shadow-xs dark:shadow-none dark:ring-1 dark:ring-border p-3 sm:p-4 lg:p-5">
                     <button
                         type="button"
                         onClick={() => setOpenDays(allOpen ? new Set() : new Set(days))}
-                        className="lg:hidden self-start -ml-3 inline-flex items-center gap-1.5 min-h-10 px-3 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                        className="lg:hidden inline-flex items-center gap-1.5 min-h-10 px-2 mb-1 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
                     >
                         <Icon name={allOpen ? 'expand_less' : 'expand_more'} size={18} />
                         {allOpen ? tx.collapseAll : tx.expandAll}
                     </button>
-                    <div className="flex flex-col gap-3 lg:min-w-[68rem]">
-                    <div className={`hidden lg:grid ${ROW_COLS} gap-3 px-4 text-xs font-semibold text-muted-foreground`}>
-                        <span />
-                        <span>{tx.workout}</span>
-                        {MEAL_SLOTS.map((slot) => (
-                            <span key={slot} className="flex items-center gap-1.5">
-                                <Icon name={tx.slotIcons[slot]} size={13} className="opacity-70" />
-                                {tx.slots[slot]}
-                            </span>
-                        ))}
-                    </div>
+                    <div ref={scrollRef} onScroll={updateMore} aria-busy={busy} className="lg:overflow-x-auto lg:-m-1 lg:p-1">
+                        <div className="flex flex-col gap-2.5 lg:gap-2 lg:min-w-[64rem]">
+                            <div className={`hidden lg:grid ${ROW_COLS} gap-2.5 px-3 pb-2`}>
+                                <span />
+                                {columns.map((c) => (
+                                    <span key={c.key} className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-foreground/80">
+                                        <Icon name={c.icon} size={16} className={c.tone} />
+                                        {c.label}
+                                    </span>
+                                ))}
+                            </div>
 
-                    {days.map((date) => {
-                        const w = workoutAt(date);
-                        const isToday = date === todayISO;
-                        const dayMeals = MEAL_SLOTS.map((s) => mealAt(date, s)).filter(Boolean);
-                        const tone = phaseOn(date);
-                        const toneName = tone ? PHASE_NAMES[tone.charAt(0).toUpperCase() + tone.slice(1)]?.[isEs ? 'es' : 'en'] : undefined;
-                        const open = openDays.has(date);
-                        const dayPlanned = dayMeals.length + (w && w.kind !== 'rest' ? 1 : 0);
-                        const dayDone = dayMeals.filter((m) => m?.done).length + (w && w.kind !== 'rest' && w.done ? 1 : 0);
+                            {days.map((date) => {
+                                const w = workoutAt(date);
+                                const isToday = date === todayISO;
+                                const dayMeals = MEAL_SLOTS.map((s) => mealAt(date, s)).filter(Boolean);
+                                const tone = phaseOn(date);
+                                const toneName = tone ? PHASE_NAMES[tone.charAt(0).toUpperCase() + tone.slice(1)]?.[isEs ? 'es' : 'en'] : undefined;
+                                const open = openDays.has(date);
+                                const dayPlanned = dayMeals.length + (w && w.kind !== 'rest' ? 1 : 0);
+                                const dayDone = dayMeals.filter((m) => m?.done).length + (w && w.kind !== 'rest' && w.done ? 1 : 0);
+                                const protein = dayProtein(date);
 
-                        return (
-                            <section
-                                key={date}
-                                aria-label={toneName ? `${dayNameShort(date)}, ${toneName}` : dayNameShort(date)}
-                                data-phase={tone ?? undefined}
-                                className={`group/day relative transition-opacity ${workingDate === date ? 'opacity-60' : ''} overflow-clip rounded-2xl border bg-card p-3.5 sm:p-4 grid grid-cols-1 ${ROW_COLS} gap-x-3 gap-y-3 items-start shadow-xs ${
-                                    isToday ? 'ring-2 ring-primary/60 border-primary/40' : 'border-border/80'
-                                }`}
-                            >
-                                {/* DAY LABEL */}
-                                <div className="relative lg:col-span-1 flex max-lg:flex-wrap lg:flex-col items-center lg:items-start justify-between lg:justify-start gap-x-2 gap-y-1 lg:pt-2 lg:sticky lg:left-2 lg:z-10 lg:bg-card lg:pr-2">
-                                    <div className="flex lg:flex-col items-baseline lg:items-start gap-2 lg:gap-0 whitespace-nowrap">
-                                        <span className="text-base font-semibold text-foreground capitalize leading-tight">
-                                            {dayNameShort(date)}
-                                        </span>
-                                        <span className="text-sm text-muted-foreground capitalize">{dayDateNum(date)}</span>
-                                    </div>
-                                    <div className="flex max-lg:flex-nowrap flex-wrap items-center gap-1.5 lg:mt-1.5">
-                                        {isToday && (
-                                            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-primary text-primary-foreground">
-                                                {tx.today}
-                                            </span>
-                                        )}
-                                        {dayPlanned > 0 && (
-                                            <span title={tx.dayProgress(dayDone, dayPlanned)} aria-label={tx.dayProgress(dayDone, dayPlanned)} className="text-xs font-semibold tabular-nums text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
-                                                {dayDone}/{dayPlanned}
-                                            </span>
-                                        )}
-                                        <button
-                                            type="button"
-                                            aria-expanded={open}
-                                            aria-label={open ? tx.hideDay(dayNameShort(date)) : tx.showDay(dayNameShort(date))}
-                                            onClick={() => toggleDay(date)}
-                                            className="lg:hidden grid size-10 -mr-2 place-items-center rounded-full text-muted-foreground cursor-pointer after:absolute after:inset-0 after:content-['']"
-                                        >
-                                            <Icon name={open ? 'expand_less' : 'expand_more'} size={20} />
-                                        </button>
-                                    </div>
-                                    {dayMeals.length > 0 && (
-                                        <div className={`${open ? "flex" : "max-lg:hidden flex"} items-center gap-0.5 -ml-2.5 max-lg:w-full max-lg:ml-0 max-lg:gap-2 lg:[@media(hover:hover)]:opacity-0 lg:group-hover/day:opacity-100 lg:group-focus-within/day:opacity-100 transition-opacity`}>
-                                            {<button type="button" disabled={busy} title={tx.copyDay} aria-label={tx.copyDay} onClick={() => copyDayNext(date)} className="grid max-lg:grid-flow-col max-lg:gap-2 max-lg:px-3 max-lg:rounded-xl max-lg:border max-lg:border-border size-10 max-lg:w-auto place-items-center rounded-full text-muted-foreground hover:text-primary cursor-pointer">
-                                                <Icon name="content_copy" size={16} />
-                                                <span className="lg:hidden text-sm font-medium">{tx.copyDay}</span>
-                                            </button>}
-                                            <button type="button" disabled={busy} title={`${tx.clearDay} (${dayMeals.length})`} aria-label={`${tx.clearDay} (${dayMeals.length})`} onClick={() => clearDay(date)} className="lg:ml-1 grid max-lg:grid-flow-col max-lg:gap-2 max-lg:px-3 max-lg:rounded-xl max-lg:border max-lg:border-border size-10 max-lg:w-auto place-items-center rounded-full text-muted-foreground hover:text-destructive cursor-pointer">
-                                                <Icon name="delete" size={16} />
-                                                <span className="lg:hidden text-sm font-medium">{tx.clearDay}</span>
-                                            </button>
+                                return (
+                                    <section
+                                        key={date}
+                                        aria-label={toneName ? `${dayNameShort(date)}, ${toneName}` : dayNameShort(date)}
+                                        data-phase={tone ?? undefined}
+                                        className={`group/day relative grid grid-cols-1 ${ROW_COLS} gap-2.5 items-stretch rounded-xl p-2.5 lg:px-3 lg:py-2 transition-opacity ${
+                                            workingDate === date ? 'opacity-60' : ''
+                                        } ${isToday ? 'ring-2 ring-rosa/70 bg-rosa-soft/40' : 'max-lg:ring-1 max-lg:ring-border'}`}
+                                    >
+                                        {/* DAY LABEL */}
+                                        <div className="relative flex lg:flex-col items-center lg:items-start justify-between lg:justify-center gap-x-2 gap-y-1 min-w-0">
+                                            <div className="flex flex-col min-w-0 pl-1">
+                                                <span className="flex items-center gap-2">
+                                                    <span className="text-base font-semibold text-foreground capitalize leading-tight">{dayNameShort(date)}</span>
+                                                    {isToday && (
+                                                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-vino text-primary-foreground">{tx.today}</span>
+                                                    )}
+                                                </span>
+                                                <span className="text-sm text-muted-foreground tabular-nums">
+                                                    {dayDateNum(date)}
+                                                    {dayPlanned > 0 && (
+                                                        <>
+                                                            {' · '}
+                                                            <span title={tx.dayProgress(dayDone, dayPlanned)} aria-label={tx.dayProgress(dayDone, dayPlanned)}>
+                                                                {dayDone}/{dayPlanned}
+                                                            </span>
+                                                        </>
+                                                    )}
+                                                </span>
+                                                {showProtein && protein != null && (
+                                                    <span className="text-sm font-semibold text-vino tabular-nums">~{protein} g {tx.proteinShort}</span>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center gap-0.5 lg:-ml-1.5">
+                                                {dayMeals.length > 0 && (
+                                                    <div className={`${open ? 'flex' : 'max-lg:hidden flex'} relative z-10 items-center gap-0.5 lg:[@media(hover:hover)]:opacity-0 lg:group-hover/day:opacity-100 lg:group-focus-within/day:opacity-100 transition-opacity`}>
+                                                        <button type="button" disabled={busy} title={tx.copyDay} aria-label={tx.copyDay} onClick={() => copyDayNext(date)} className="grid size-9 place-items-center rounded-full text-muted-foreground hover:text-primary hover:bg-muted cursor-pointer">
+                                                            <Icon name="content_copy" size={15} />
+                                                        </button>
+                                                        <button type="button" disabled={busy} title={`${tx.clearDay} (${dayMeals.length})`} aria-label={`${tx.clearDay} (${dayMeals.length})`} onClick={() => clearDay(date)} className="grid size-9 place-items-center rounded-full text-muted-foreground hover:text-destructive hover:bg-muted cursor-pointer">
+                                                            <Icon name="delete" size={15} />
+                                                        </button>
+                                                    </div>
+                                                )}
+                                                {(dayMeals.length > 0 || w) && (
+                                                    <button
+                                                        type="button"
+                                                        title={tx.viewDay(dayNameShort(date))}
+                                                        aria-label={tx.viewDay(dayNameShort(date))}
+                                                        onClick={() => setDayView(date)}
+                                                        className="relative z-10 grid size-9 place-items-center rounded-full text-muted-foreground hover:text-primary hover:bg-muted cursor-pointer"
+                                                    >
+                                                        <Icon name="open_in_full" size={15} />
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    aria-expanded={open}
+                                                    aria-label={open ? tx.hideDay(dayNameShort(date)) : tx.showDay(dayNameShort(date))}
+                                                    onClick={() => toggleDay(date)}
+                                                    className="lg:hidden grid size-10 -mr-1 place-items-center rounded-full text-muted-foreground cursor-pointer after:absolute after:inset-0 after:content-['']"
+                                                >
+                                                    <Icon name={open ? 'expand_less' : 'expand_more'} size={20} />
+                                                </button>
+                                            </div>
                                         </div>
-                                    )}
-                                </div>
 
-                                {!open && dayMeals.length > 0 && (
-                                    <ul className="lg:hidden -mt-1 flex flex-col gap-0.5 text-sm text-muted-foreground">
+                                        {!open && dayMeals.length > 0 && (
+                                            <ul className="lg:hidden -mt-1 pl-1 flex flex-col gap-0.5 text-sm text-muted-foreground">
+                                                {MEAL_SLOTS.map((slot) => {
+                                                    const m = mealAt(date, slot);
+                                                    return m ? (
+                                                        <li key={slot} className="flex items-center gap-1.5 min-w-0">
+                                                            <Icon name={m.done ? 'check_circle' : tx.slotIcons[slot]} size={14} className={`shrink-0 ${m.done ? 'text-verde' : 'opacity-70'}`} />
+                                                            <span className="truncate">{m.title}</span>
+                                                        </li>
+                                                    ) : null;
+                                                })}
+                                            </ul>
+                                        )}
+
+                                        {/* WORKOUT */}
+                                        <div className={`flex flex-col gap-1.5 min-w-0 ${open ? '' : 'max-lg:hidden'}`}>
+                                            <span className="flex lg:sr-only items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                                <Icon name="fitness_center" size={14} className="text-lila-ink" />
+                                                {tx.workout}
+                                            </span>
+                                            {w ? (
+                                                <div className={cellClass(w.kind !== 'rest' && w.done)}>
+                                                    {w.kind !== 'rest' ? (
+                                                        <CheckDot done={w.done} label={tx.markDone(w.title)} onToggle={() => toggle('workout', w)} />
+                                                    ) : (
+                                                        <span className="w-1.5 shrink-0" />
+                                                    )}
+                                                    <WorkoutPicker
+                                                        videos={videos}
+                                                        routines={routines}
+                                                        entry={w}
+                                                        phase={phase.toLowerCase() as VideoPhase}
+                                                        disabled={busy}
+                                                        onChange={(value) => changeWorkout(date, value)}
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        disabled={busy}
+                                                        aria-label={tx.removeWorkout}
+                                                        title={tx.removeWorkout}
+                                                        onClick={() => changeWorkout(date, '')}
+                                                        className="grid size-9 place-items-center rounded-full text-muted-foreground hover:text-destructive transition-colors cursor-pointer shrink-0 self-center"
+                                                    >
+                                                        <Icon name="close" size={15} />
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <WorkoutPicker
+                                                    videos={videos}
+                                                    routines={routines}
+                                                    entry={undefined}
+                                                    phase={phase.toLowerCase() as VideoPhase}
+                                                    disabled={busy}
+                                                    onChange={(value) => changeWorkout(date, value)}
+                                                />
+                                            )}
+                                        </div>
+
+                                        {/* MEAL SLOTS */}
                                         {MEAL_SLOTS.map((slot) => {
                                             const m = mealAt(date, slot);
-                                            return m ? (
-                                                <li key={slot} className="flex items-center gap-1.5 min-w-0">
-                                                    <Icon name={tx.slotIcons[slot]} size={13} className="opacity-70 shrink-0" />
-                                                    <span className={`truncate ${m.done ? "line-through" : ""}`}>{m.title}</span>
-                                                </li>
-                                            ) : null;
-                                        })}
-                                    </ul>
-                                )}
+                                            const isEditing = editing?.date === date && editing.slot === slot;
+                                            const image = m ? imageFor(m.title) : null;
+                                            const grams = m ? mealProtein.get(m.id) : undefined;
 
-                                {/* WORKOUT */}
-                                <div className={`flex flex-col gap-1.5 min-w-0 ${open ? '' : 'max-lg:hidden'}`}>
-                                    <span className="flex lg:sr-only items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                                        <Icon name="fitness_center" size={13} className="text-primary" />
-                                        {tx.workout}
-                                        {w && w.durationMinutes ? <span className="font-normal tabular-nums">· {w.durationMinutes}′</span> : null}
-                                    </span>
-                                    <div className="flex items-center gap-2 min-h-10">
-                                        {w && w.kind !== 'rest' && (
-                                            <label className="grid size-10 -mx-2.5 place-items-center cursor-pointer shrink-0">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={w.done}
-                                                    onChange={() => toggle('workout', w)}
-                                                    aria-label={tx.workout}
-                                                    className="size-5 rounded border-border text-primary focus:ring-primary/40 cursor-pointer accent-primary"
-                                                />
-                                            </label>
-                                        )}
-                                        <WorkoutPicker
-                                            videos={videos}
-                                            routines={routines}
-                                            entry={w}
-                                            phase={phase.toLowerCase() as VideoPhase}
-                                            disabled={busy}
-                                            onChange={(value) => changeWorkout(date, value)}
-                                        />
-                                    </div>
-                                </div>
+                                            return (
+                                                <div key={slot} className={`flex flex-col gap-1.5 min-w-0 ${open ? '' : 'max-lg:hidden'}`}>
+                                                    <span className={`flex lg:sr-only items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground ${!m && !isEditing ? 'max-lg:hidden' : ''}`}>
+                                                        <Icon name={tx.slotIcons[slot]} size={14} className="text-vino" />
+                                                        {tx.slots[slot]}
+                                                    </span>
 
-                                {/* MEAL SLOTS */}
-                                {MEAL_SLOTS.map((slot) => {
-                                    const m = mealAt(date, slot);
-                                    const isEditing = editing?.date === date && editing.slot === slot;
-                                    const image = m ? imageFor(m.title) : null;
-
-                                    return (
-                                        <div key={slot} className={`flex flex-col gap-1.5 min-w-0 ${open ? '' : 'max-lg:hidden'}`}>
-                                            <span className={`flex lg:sr-only items-center gap-1.5 text-xs font-semibold text-muted-foreground ${!m && !isEditing ? 'max-lg:hidden' : ''}`}>
-                                                <Icon name={tx.slotIcons[slot]} size={13} className="opacity-70" />
-                                                {tx.slots[slot]}
-                                            </span>
-
-                                            {isEditing ? (
-                                                <div className="flex flex-col gap-1.5 p-2 rounded-xl bg-background border border-primary/50 shadow-xs">
-                                                    <input
-                                                        className={inputClass}
-                                                        autoFocus
-                                                        placeholder={tx.mealTitle}
-                                                        value={draft.title}
-                                                        onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                                                        onKeyDown={(e) => {
-                                                            if (e.key === 'Enter') submitMeal();
-                                                            else if (e.key === 'Escape') setEditing(null);
-                                                        }}
-                                                    />
-                                                    <input
-                                                        className={inputClass}
-                                                        placeholder={tx.mealIngredients}
-                                                        value={draft.ingredients}
-                                                        onChange={(e) => setDraft({ ...draft, ingredients: e.target.value })}
-                                                        onKeyDown={(e) => {
-                                                            if (e.key === 'Enter') submitMeal();
-                                                            else if (e.key === 'Escape') setEditing(null);
-                                                        }}
-                                                    />
-                                                    <div className="flex items-center justify-end gap-1.5 pt-1">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setEditing(null)}
-                                                            className="min-h-10 px-3 text-sm font-medium text-muted-foreground hover:text-foreground rounded-lg transition-colors cursor-pointer"
-                                                        >
-                                                            {tx.cancel}
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={submitMeal}
-                                                            className="min-h-10 px-4 text-sm font-semibold bg-primary text-primary-foreground rounded-lg hover:opacity-90 transition-opacity cursor-pointer shadow-xs"
-                                                        >
-                                                            {tx.save}
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            ) : m ? (
-                                                <>
-                                                    <div className="group relative flex items-center gap-2 p-1.5 rounded-xl bg-muted/30 hover:bg-muted/50 transition-colors min-h-[4.5rem]">
-                                                        <label className="grid size-10 -mx-2.5 place-items-center cursor-pointer shrink-0">
+                                                    {isEditing ? (
+                                                        <div className="flex flex-col gap-1.5 p-2 rounded-lg bg-background border border-primary/50 shadow-xs">
                                                             <input
-                                                                type="checkbox"
-                                                                checked={m.done}
-                                                                onChange={() => toggle('meal', m)}
-                                                                aria-label={m.title}
-                                                                className="size-5 rounded border-border text-primary focus:ring-primary/40 cursor-pointer accent-primary"
-                                                            />
-                                                        </label>
-                                                        <button
-                                                            type="button"
-                                                            className="relative flex-1 min-w-0 min-h-10 flex items-center gap-2 cursor-pointer text-left"
-                                                            onClick={() => setPicking({ date, slot })}
-                                                            title={m.ingredients.length > 0 ? `${m.title}: ${m.ingredients.join(', ')}` : m.title}
-                                                        >
-                                                            {image && !brokenImages.has(image) ? (
-                                                                // eslint-disable-next-line @next/next/no-img-element
-                                                                <>
-                                                                <span aria-hidden="true" className="absolute -left-1 -top-1 z-10 hidden lg:grid size-5 place-items-center rounded-full bg-card shadow-xs text-muted-foreground">
-                                                                    <Icon name={tx.slotIcons[slot]} size={11} />
-                                                                </span>
-                                                                <img
-                                                                    src={image}
-                                                                    alt=""
-                                                                    loading="lazy"
-                                                                    className={`size-10 rounded-xl object-cover shrink-0 bg-muted`}
-                                                                    onError={() => setBrokenImages((prev) => new Set(prev).add(image))}
-                                                                />
-                                                                </>
-                                                            ) : (
-                                                                <span className="size-10 rounded-xl shrink-0 bg-muted flex items-center justify-center text-muted-foreground/70">
-                                                                    <Icon name={tx.slotIcons[slot]} size={22} />
-                                                                </span>
-                                                            )}
-                                                            <span
-                                                                className={`block text-sm font-medium leading-snug line-clamp-3 break-words transition-colors group-hover:text-primary ${
-                                                                    m.done ? 'line-through text-muted-foreground' : 'text-foreground'
-                                                                }`}
-                                                            >
-                                                                {m.title}
-                                                            </span>
-                                                        </button>
-                                                        {canAddGlucoseFromMeal(m.done, mealCols) && (
-                                                            <button
-                                                                type="button"
-                                                                aria-label={tx.addGlucose}
-                                                                title={tx.addGlucose}
-                                                                className="grid size-10 -mx-2 place-items-center text-muted-foreground hover:text-primary transition-colors cursor-pointer shrink-0 lg:absolute lg:top-1 lg:m-0 lg:rounded-full lg:bg-card/90 lg:shadow-xs lg:[@media(hover:hover)]:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:right-11"
-                                                                onClick={() => {
-                                                                    setGlucoseFor(glucoseFor === m.id ? null : m.id);
-                                                                    setGlucoseError(null);
-                                                                    setGlucoseDraft({ value: '', interval: null });
+                                                                className={inputClass}
+                                                                autoFocus
+                                                                placeholder={tx.mealTitle}
+                                                                value={draft.title}
+                                                                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                                                                onKeyDown={(e) => {
+                                                                    if (e.key === 'Enter') submitMeal();
+                                                                    else if (e.key === 'Escape') setEditing(null);
                                                                 }}
-                                                            >
-                                                                <Icon name="glucose" size={16} />
-                                                            </button>
-                                                        )}
-                                                        <button
-                                                            type="button"
-                                                            aria-label={tx.deleteMeal}
-                                                            title={tx.deleteMeal}
-                                                            className="grid size-10 -mx-2 place-items-center text-muted-foreground hover:text-destructive transition-colors cursor-pointer shrink-0 lg:absolute lg:top-1 lg:m-0 lg:rounded-full lg:bg-card/90 lg:shadow-xs lg:[@media(hover:hover)]:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:right-1"
-                                                            onClick={() => removeMeal(m)}
-                                                        >
-                                                            <Icon name="close" size={16} />
-                                                        </button>
-                                                    </div>
-                                                    {glucoseFor === m.id && canAddGlucoseFromMeal(m.done, mealCols) && (
-                                                        <div className="flex flex-col gap-1.5 p-1.5">
-                                                            <input
-                                                                inputMode="decimal"
-                                                                value={glucoseDraft.value}
-                                                                onChange={(e) => setGlucoseDraft((d) => ({ ...d, value: e.target.value }))}
-                                                                placeholder={tx.glucoseValue}
-                                                                aria-label={tx.glucoseValue}
-                                                                className={inputClass}
                                                             />
-                                                            <select
-                                                                value={glucoseDraft.interval ?? ''}
-                                                                onChange={(e) => setGlucoseDraft((d) => ({ ...d, interval: e.target.value === '' ? null : (Number(e.target.value) as 1 | 2) }))}
+                                                            <input
                                                                 className={inputClass}
-                                                            >
-                                                                <option value="">—</option>
-                                                                <option value="1">{tx.oneHour}</option>
-                                                                <option value="2">{tx.twoHours}</option>
-                                                            </select>
-                                                            {glucoseError && <p className="text-xs text-destructive">{glucoseError}</p>}
-                                                            <div className="flex justify-end gap-1.5">
-                                                                <button type="button" onClick={() => setGlucoseFor(null)} className="min-h-10 px-3 text-sm text-muted-foreground cursor-pointer">
+                                                                placeholder={tx.mealIngredients}
+                                                                value={draft.ingredients}
+                                                                onChange={(e) => setDraft({ ...draft, ingredients: e.target.value })}
+                                                                onKeyDown={(e) => {
+                                                                    if (e.key === 'Enter') submitMeal();
+                                                                    else if (e.key === 'Escape') setEditing(null);
+                                                                }}
+                                                            />
+                                                            <div className="flex items-center justify-end gap-1.5 pt-1">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setEditing(null)}
+                                                                    className="min-h-10 px-3 text-sm font-medium text-muted-foreground hover:text-foreground rounded-lg transition-colors cursor-pointer"
+                                                                >
                                                                     {tx.cancel}
                                                                 </button>
-                                                                <button type="button" onClick={() => saveGlucose(m)} className="min-h-10 px-4 text-sm font-semibold bg-primary text-primary-foreground rounded-lg hover:opacity-90 cursor-pointer">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={submitMeal}
+                                                                    className="min-h-10 px-4 text-sm font-semibold bg-vino text-primary-foreground rounded-full hover:opacity-90 transition-opacity cursor-pointer shadow-xs"
+                                                                >
                                                                     {tx.save}
                                                                 </button>
                                                             </div>
                                                         </div>
+                                                    ) : m ? (
+                                                        <>
+                                                            <div className={cellClass(m.done)}>
+                                                                <CheckDot done={m.done} label={tx.markDone(m.title)} onToggle={() => toggle('meal', m)} />
+                                                                <button
+                                                                    type="button"
+                                                                    className="flex-1 min-w-0 min-h-10 flex items-center gap-2.5 cursor-pointer text-left"
+                                                                    onClick={() => openMeal(m)}
+                                                                    aria-label={recipeFor(m.title) ? tx.viewRecipe(m.title) : undefined}
+                                                                    title={m.ingredients.length > 0 ? `${m.title}: ${m.ingredients.join(', ')}` : m.title}
+                                                                >
+                                                                    {image && !brokenImages.has(image) ? (
+                                                                        // eslint-disable-next-line @next/next/no-img-element
+                                                                        <img
+                                                                            src={image}
+                                                                            alt=""
+                                                                            loading="lazy"
+                                                                            className="size-11 rounded-full object-cover shrink-0 bg-card shadow-xs dark:brightness-90 dark:ring-1 dark:ring-white/10"
+                                                                            onError={() => setBrokenImages((prev) => new Set(prev).add(image))}
+                                                                        />
+                                                                    ) : (
+                                                                        <span className="size-11 rounded-full shrink-0 bg-card flex items-center justify-center text-muted-foreground/70 shadow-xs">
+                                                                            <Icon name={tx.slotIcons[slot]} size={20} />
+                                                                        </span>
+                                                                    )}
+                                                                    <span className="min-w-0 flex flex-col">
+                                                                        <span className="text-sm font-semibold leading-tight line-clamp-2 break-words text-foreground group-hover:text-vino transition-colors">
+                                                                            {m.title}
+                                                                        </span>
+                                                                        {showProtein && grams != null && (
+                                                                            <span className="text-xs text-muted-foreground tabular-nums mt-0.5">~{grams} g {tx.proteinShort}</span>
+                                                                        )}
+                                                                    </span>
+                                                                </button>
+                                                                <div className="flex flex-col items-center justify-center shrink-0">
+                                                                    {canAddGlucoseFromMeal(m.done, mealCols) && (
+                                                                        <button
+                                                                            type="button"
+                                                                            aria-label={tx.addGlucose}
+                                                                            title={tx.addGlucose}
+                                                                            className="grid size-9 place-items-center rounded-full text-muted-foreground hover:text-primary transition-colors cursor-pointer"
+                                                                            onClick={() => {
+                                                                                setGlucoseFor(glucoseFor === m.id ? null : m.id);
+                                                                                setGlucoseError(null);
+                                                                                setGlucoseDraft({ value: '', interval: null });
+                                                                            }}
+                                                                        >
+                                                                            <Icon name="glucose" size={15} />
+                                                                        </button>
+                                                                    )}
+                                                                    <button
+                                                                        type="button"
+                                                                        aria-label={tx.deleteMeal}
+                                                                        title={tx.deleteMeal}
+                                                                        className="grid size-9 place-items-center rounded-full text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                                                                        onClick={() => removeMeal(m)}
+                                                                    >
+                                                                        <Icon name="close" size={15} />
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                            {glucoseFor === m.id && canAddGlucoseFromMeal(m.done, mealCols) && (
+                                                                <div className="flex flex-col gap-1.5 p-1.5">
+                                                                    <input
+                                                                        inputMode="decimal"
+                                                                        value={glucoseDraft.value}
+                                                                        onChange={(e) => setGlucoseDraft((d) => ({ ...d, value: e.target.value }))}
+                                                                        placeholder={tx.glucoseValue}
+                                                                        aria-label={tx.glucoseValue}
+                                                                        className={inputClass}
+                                                                    />
+                                                                    <select
+                                                                        value={glucoseDraft.interval ?? ''}
+                                                                        onChange={(e) => setGlucoseDraft((d) => ({ ...d, interval: e.target.value === '' ? null : (Number(e.target.value) as 1 | 2) }))}
+                                                                        className={inputClass}
+                                                                    >
+                                                                        <option value="">—</option>
+                                                                        <option value="1">{tx.oneHour}</option>
+                                                                        <option value="2">{tx.twoHours}</option>
+                                                                    </select>
+                                                                    {glucoseError && <p className="text-xs text-destructive">{glucoseError}</p>}
+                                                                    <div className="flex justify-end gap-1.5">
+                                                                        <button type="button" onClick={() => setGlucoseFor(null)} className="min-h-10 px-3 text-sm text-muted-foreground cursor-pointer">
+                                                                            {tx.cancel}
+                                                                        </button>
+                                                                        <button type="button" onClick={() => saveGlucose(m)} className="min-h-10 px-4 text-sm font-semibold bg-vino text-primary-foreground rounded-full hover:opacity-90 cursor-pointer">
+                                                                            {tx.save}
+                                                                        </button>
+                                                                    </div>
+                                                                </div>
+                                                            )}
+                                                        </>
+                                                    ) : (
+                                                        <button type="button" className={emptyCellClass} onClick={() => setPicking({ date, slot })}>
+                                                            <Icon name="add" size={16} />
+                                                            <span><span className="lg:hidden">{tx.slots[slot]} · </span>{tx.addMealPrompt}</span>
+                                                        </button>
                                                     )}
-                                                </>
-                                            ) : (
-                                                <button
-                                                    type="button"
-                                                    className="w-full min-h-14 px-2 rounded-xl border border-dashed border-border/50 hover:border-primary/50 hover:bg-primary/5 text-muted-foreground hover:text-primary text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer group"
-                                                    onClick={() => setPicking({ date, slot })}
-                                                >
-                                                    <Icon name={tx.slotIcons[slot]} size={14} className="opacity-70" />
-                                                    <span><span className="lg:hidden">{tx.slots[slot]} · </span>{tx.addMealPrompt}</span>
-                                                </button>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </section>
-                        );
-                    })}
+                                                </div>
+                                            );
+                                        })}
+                                    </section>
+                                );
+                            })}
+                        </div>
                     </div>
-                </div>
-                {moreRight && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 hidden lg:block w-6 bg-gradient-to-l from-background to-transparent" />}
+                    {moreRight && <div aria-hidden="true" className="pointer-events-none absolute inset-y-5 right-5 hidden lg:block w-6 bg-gradient-to-l from-card to-transparent" />}
                 </div>
 
                 <MealPicker
@@ -1214,7 +1502,7 @@ const WeeklyPlanner: React.FC = () => {
                                   .filter((d) => d !== picking.date)
                                   .map((d) => ({
                                       date: d,
-                                      label: parseISODate(d).toLocaleDateString(isEs ? 'es' : 'en', { weekday: 'short', day: 'numeric' }),
+                                      label: parseISODate(d).toLocaleDateString(locale, { weekday: 'short', day: 'numeric' }),
                                       occupied: !!mealAt(d, picking.slot),
                                   }))
                             : undefined
@@ -1223,188 +1511,378 @@ const WeeklyPlanner: React.FC = () => {
                     onClose={() => setPicking(null)}
                 />
 
-                {/* BOTTOM SECTION: GROCERY & PANTRY */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-2">
-                    {/* GROCERY LIST CARD */}
-                    <Card hoverable={false} className="p-5 flex flex-col gap-4 border border-border/70 shadow-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 pb-3 border-b border-border/60">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 text-primary shrink-0">
-                                    <Icon name="task_alt" size={17} weight="bold" />
-                                </div>
-                                <div>
-                                    <h2 className="text-base font-bold text-foreground leading-tight whitespace-nowrap">{tx.grocery}</h2>
-                                    {grocery.length > 0 && (
-                                        <p className="text-xs text-muted-foreground mt-0.5">
-                                            {groceryCheckedCount === grocery.length
-                                                ? tx.groceryDone
-                                                : tx.groceryPending(grocery.length - groceryCheckedCount)}
-                                        </p>
-                                    )}
-                                </div>
+                {dayView && (() => {
+                    const date = dayView;
+                    const w = workoutAt(date);
+                    const dMeals = MEAL_SLOTS.map((s) => mealAt(date, s)).filter((m): m is MealEntry => !!m);
+                    const planned = dMeals.length + (w && w.kind !== 'rest' ? 1 : 0);
+                    const done = dMeals.filter((m) => m.done).length + (w && w.kind !== 'rest' && w.done ? 1 : 0);
+                    return (
+                        <DayDetailDialog
+                            isEs={isEs}
+                            title={dayNameShort(date)}
+                            subtitle={`${dayDateNum(date)}${planned > 0 ? ` · ${tx.dayProgress(done, planned)}` : ''}`}
+                            isToday={date === todayISO}
+                            workout={w}
+                            showProtein={showProtein}
+                            totalProtein={dayProtein(date)}
+                            busy={busy}
+                            slots={MEAL_SLOTS.map((slot) => {
+                                const m = mealAt(date, slot);
+                                const image = m ? imageFor(m.title) : null;
+                                return {
+                                    slot,
+                                    label: tx.slots[slot],
+                                    icon: tx.slotIcons[slot],
+                                    meal: m,
+                                    image: image && !brokenImages.has(image) ? image : null,
+                                    grams: m ? mealProtein.get(m.id) : undefined,
+                                    hasRecipe: !!m && !!recipeFor(m.title),
+                                };
+                            })}
+                            onViewRecipe={(m) => {
+                                setDayView(null);
+                                openMeal(m, date);
+                            }}
+                            onChange={(slot) => {
+                                setDayView(null);
+                                setPicking({ date, slot });
+                            }}
+                            onToggle={(m) => toggle('meal', m)}
+                            onClose={() => setDayView(null)}
+                        />
+                    );
+                })()}
+
+                {recipeView && (
+                    <RecipeDetailModal
+                        recipe={recipeView.recipe}
+                        suggestions={[]}
+                        onClose={() => {
+                            const back = recipeView.fromDay;
+                            setRecipeView(null);
+                            if (back) setDayView(back);
+                        }}
+                        actions={
+                            <>
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => {
+                                        const m = recipeView.meal;
+                                        setRecipeView(null);
+                                        setPicking({ date: m.date, slot: m.slot });
+                                    }}
+                                    className={pillClass}
+                                >
+                                    <Icon name="swap_horiz" size={17} />
+                                    {tx.changeDish}
+                                </button>
+                                {(() => {
+                                    const live = meals.find((x) => x.id === recipeView.meal.id);
+                                    if (!live) return null;
+                                    return (
+                                        <button
+                                            type="button"
+                                            role="checkbox"
+                                            aria-checked={live.done}
+                                            onClick={() => toggle('meal', live)}
+                                            className={`${pillClass} ${live.done ? '!bg-verde !text-card' : ''}`}
+                                        >
+                                            <Icon name="check" size={17} weight="bold" />
+                                            {live.done ? (isEs ? 'Hecho' : 'Done') : tx.markDone(tx.slots[live.slot].toLowerCase())}
+                                        </button>
+                                    );
+                                })()}
+                            </>
+                        }
+                    />
+                )}
+
+                {menusOpen && (
+                    <MenuTemplatesDialog
+                        isEs={isEs}
+                        weekLabel={rangeLabel}
+                        weekMealCount={meals.length}
+                        defaultName={tx.menuDefaultName(rangeLabel)}
+                        templates={templates}
+                        loadError={templatesError}
+                        busy={busy}
+                        slotLabels={tx.slots}
+                        slotIcons={tx.slotIcons}
+                        dayNames={days.map((d) => noDots(parseISODate(d).toLocaleDateString(locale, { weekday: 'short' })))}
+                        onSave={async (name) => {
+                            const t = await saveMenuTemplate(name, weekStart, meals);
+                            setTemplates((prev) => [t, ...(prev ?? [])]);
+                        }}
+                        onApply={applyMenu}
+                        onDelete={async (t) => {
+                            try {
+                                await deleteMenuTemplate(t.id);
+                                setTemplates((prev) => (prev ?? []).filter((x) => x.id !== t.id));
+                            } catch (err) {
+                                setTemplatesError(err instanceof Error && err.message ? err.message : tx.error);
+                            }
+                        }}
+                        onClose={() => setMenusOpen(false)}
+                    />
+                )}
+
+                {/* BOTTOM SECTION: SHOPPING LIST + PANTRY */}
+                <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] gap-4 items-start">
+                    {/* SHOPPING LIST */}
+                    <section aria-labelledby="grocery-title" className="rounded-card bg-card shadow-xs dark:shadow-none dark:ring-1 dark:ring-border p-4 sm:p-6 flex flex-col gap-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0">
+                                <h2 id="grocery-title" className="text-lg font-bold text-foreground leading-tight">{tx.grocery}</h2>
+                                <p className="text-sm text-muted-foreground mt-0.5">{tx.grocerySubtitle}</p>
                             </div>
-                            <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
-                                {grocery.length > 0 && (
-                                    <button type="button" onClick={() => groceryDialog.current?.showModal()}
-                                        className="min-h-11 px-4 rounded-xl border border-border font-medium text-sm">
-                                        {isEs ? 'Abrir lista' : 'Open list'}
+                            {grocery.length > 0 && (
+                                <div className="flex items-center gap-2 max-sm:w-full">
+                                    <button type="button" aria-pressed={hideBought} onClick={() => setHideBought((h) => !h)} className={`${pillClass} max-sm:flex-1`}>
+                                        <Icon name={hideBought ? 'visibility' : 'visibility_off'} size={17} />
+                                        {hideBought ? tx.showBought : tx.hideBought}
                                     </button>
-                                )}
-                            </div>
+                                    <button type="button" onClick={() => groceryDialog.current?.showModal()} className={`${pillClass} max-sm:flex-1`}>
+                                        <Icon name="export" size={17} />
+                                        {tx.exportList}
+                                    </button>
+                                </div>
+                            )}
                         </div>
 
-                        {grocery.length > 0 && (
-                            <div className="w-full bg-muted/60 h-1.5 rounded-full overflow-hidden -mt-1">
-                                <div
-                                    className="bg-primary h-full transition-all duration-300 rounded-full"
-                                    style={{ width: `${(groceryCheckedCount / grocery.length) * 100}%` }}
-                                />
-                            </div>
-                        )}
+                        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                            {[
+                                { label: tx.toBuy, value: grocery.length - groceryCheckedCount, cls: 'bg-muted', ink: 'text-muted-foreground' },
+                                { label: tx.bought, value: groceryCheckedCount, cls: 'bg-verde-soft-alt', ink: 'text-verde-ink' },
+                                { label: tx.inPantry, value: inPantryCount, cls: 'bg-agua-soft', ink: 'text-agua-ink' },
+                            ].map((t) => (
+                                <div key={t.label} className={`rounded-2xl ${t.cls} px-3 py-3 sm:px-5 sm:py-4 flex flex-col gap-1 min-w-0`}>
+                                    <span className={`text-xs sm:text-sm ${t.ink} leading-tight`}>{t.label}</span>
+                                    <span className={`text-2xl sm:text-3xl font-bold tabular-nums leading-none ${t.cls === 'bg-muted' ? 'text-foreground' : t.ink}`}>{t.value}</span>
+                                </div>
+                            ))}
+                        </div>
 
                         {loading ? (
                             <p className="text-sm text-muted-foreground py-4 text-center">{tx.loadingList}</p>
                         ) : grocery.length === 0 ? (
                             <div className="flex flex-col items-center justify-center py-8 text-center px-4">
-                                <div className="size-12 rounded-2xl bg-muted/60 flex items-center justify-center text-muted-foreground mb-3">
+                                <div className="size-12 rounded-2xl bg-muted flex items-center justify-center text-muted-foreground mb-3">
                                     <Icon name="meal_ideas" size={24} />
                                 </div>
-                                <p className="text-sm text-muted-foreground max-w-sm text-wrap-pretty leading-relaxed">
-                                    {tx.groceryEmpty}
-                                </p>
+                                <p className="text-sm text-muted-foreground max-w-sm text-wrap-pretty leading-relaxed">{tx.groceryEmpty}</p>
                             </div>
+                        ) : visibleGroups.length === 0 ? (
+                            <p className="text-sm text-verde-ink bg-verde-soft-alt rounded-2xl py-4 px-4 text-center font-medium">{tx.allBought}</p>
                         ) : (
-                            <dialog ref={groceryDialog} aria-labelledby="grocery-dialog-title"
-                                className="m-auto w-[calc(100%-2rem)] max-w-xl max-h-[85dvh] rounded-2xl border border-border bg-card text-foreground p-5 overscroll-contain backdrop:bg-black/60 backdrop:overflow-hidden backdrop:overscroll-contain">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+                                {visibleGroups.map(({ department, items, list, shown, page, pages, pending }) => (
+                                    <section key={department} aria-labelledby={`dept-${department}`} className="rounded-2xl bg-muted px-4 py-3 flex flex-col">
+                                        <div className="flex items-center justify-between gap-2 pb-1">
+                                            <h3 id={`dept-${department}`} className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                                                <Icon name={DEPT_STYLE[department].icon} size={17} className={DEPT_STYLE[department].tone} />
+                                                {departmentLabels[department]}
+                                            </h3>
+                                            <span className="text-xs text-muted-foreground tabular-nums">
+                                                {pending < items.length ? `${pending}/${items.length}` : tx.items(items.length)}
+                                            </span>
+                                        </div>
+                                        <ul
+                                            id={`dept-list-${department}`}
+                                            aria-live="polite"
+                                            className={`divide-y divide-border/70 ${pages > 1 ? 'min-h-[12.5rem]' : ''}`}
+                                        >
+                                            {shown.map((item) => {
+                                                const isChecked = checked.has(item.key);
+                                                return (
+                                                    <li key={item.key}>
+                                                        <label title={item.label} className="flex items-center gap-2.5 min-h-10 cursor-pointer">
+                                                            <input type="checkbox" checked={isChecked} onChange={() => toggleGrocery(item.key)} className="peer sr-only" />
+                                                            <span
+                                                                aria-hidden="true"
+                                                                className={`grid size-5 place-items-center rounded-md shrink-0 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-primary/50 ${
+                                                                    isChecked ? 'bg-verde text-card' : 'bg-card border-2 border-border-empty dark:border-muted-foreground/40'
+                                                                }`}
+                                                            >
+                                                                {isChecked && <Icon name="check" size={13} weight="bold" />}
+                                                            </span>
+                                                            <span className={`flex-1 min-w-0 truncate text-sm ${isChecked ? 'line-through text-muted-foreground' : 'text-foreground'}`}>{item.label}</span>
+                                                            <span className="shrink-0 max-w-[45%] truncate text-xs text-muted-foreground tabular-nums">{formatGroceryQuantity(item, isEs)}</span>
+                                                        </label>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                        {pages > 1 && (
+                                            <nav
+                                                aria-label={tx.pageNav(departmentLabels[department])}
+                                                className="mt-2 pt-2 border-t border-border/70 flex items-center justify-between gap-2 min-w-0"
+                                            >
+                                                <span className="min-w-0 truncate whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+                                                    {tx.pageRange(page * GROCERY_PAGE_SIZE + 1, Math.min((page + 1) * GROCERY_PAGE_SIZE, list.length), list.length)}
+                                                </span>
+                                                <div className="flex items-center gap-1 shrink-0">
+                                                    <button
+                                                        type="button"
+                                                        disabled={page === 0}
+                                                        aria-controls={`dept-list-${department}`}
+                                                        aria-label={tx.prevPage}
+                                                        title={tx.prevPage}
+                                                        onClick={() => goToPage(department, page - 1)}
+                                                        className="grid size-9 place-items-center rounded-full bg-card dark:bg-white/10 text-foreground hover:text-vino transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+                                                    >
+                                                        <Icon name="chevron_left" size={16} weight="bold" />
+                                                    </button>
+                                                    <span aria-label={tx.pageN(page + 1)} className="min-w-[3.5rem] px-1 text-center text-xs font-semibold tabular-nums text-foreground whitespace-nowrap">
+                                                        {page + 1} / {pages}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        disabled={page === pages - 1}
+                                                        aria-controls={`dept-list-${department}`}
+                                                        aria-label={tx.nextPage}
+                                                        title={tx.nextPage}
+                                                        onClick={() => goToPage(department, page + 1)}
+                                                        className="grid size-9 place-items-center rounded-full bg-card dark:bg-white/10 text-foreground hover:text-vino transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+                                                    >
+                                                        <Icon name="chevron_right" size={16} weight="bold" />
+                                                    </button>
+                                                </div>
+                                            </nav>
+                                        )}
+                                    </section>
+                                ))}
+                            </div>
+                        )}
+
+                        {grocery.length > 0 && (
+                            <dialog
+                                ref={groceryDialog}
+                                aria-labelledby="grocery-dialog-title"
+                                className="m-auto w-[calc(100%-2rem)] max-w-xl max-h-[85dvh] rounded-card border border-border bg-card text-foreground p-5 overscroll-contain backdrop:bg-black/60"
+                            >
                                 <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                                    <h2 id="grocery-dialog-title" className="text-lg font-semibold">{tx.grocery}</h2>
+                                    <h2 id="grocery-dialog-title" className="text-lg font-semibold">{tx.exportTitle}</h2>
                                     <form method="dialog">
-                                        <button autoFocus className="min-h-11 px-3 rounded-xl border border-border">{isEs ? 'Cerrar' : 'Close'}</button>
+                                        <button autoFocus className={pillClass}>{tx.close}</button>
                                     </form>
                                 </div>
                                 <div className="flex flex-wrap gap-2 mb-4">
-                                    <button type="button" onClick={copyGroceryList} className="min-h-11 px-3 rounded-xl border border-border">
+                                    <button type="button" onClick={copyGroceryList} className={pillClass}>
+                                        <Icon name="content_copy" size={16} />
                                         {copied ? tx.groceryCopied : tx.groceryCopy}
                                     </button>
-                                    <a href={'https://wa.me/?text=' + encodeURIComponent(groceryText)} target="_blank" rel="noopener noreferrer"
-                                        className="min-h-11 px-3 rounded-xl border border-border inline-flex items-center">
-                                        {isEs ? 'Compartir por WhatsApp' : 'Share on WhatsApp'}
+                                    <a href={'https://wa.me/?text=' + encodeURIComponent(groceryText)} target="_blank" rel="noopener noreferrer" className={pillClass}>
+                                        <Icon name="send" size={16} />
+                                        {tx.share}
                                     </a>
                                 </div>
-                                {copyFailed && <p role="status" className="text-sm mb-4">{isEs ? 'No se pudo copiar la lista.' : 'Could not copy the list.'}</p>}
-                                {groceryGroups.map(({ department, items }) => (
-                                    <section key={department} className="mb-4">
-                                        <h3 className="font-semibold mb-1">{departmentLabels[department]}</h3>
-                                        <ul className="divide-y divide-border">
-                                            {items.map((item) => (
-                                                <li key={item.key}>
-                                                    <label className="flex items-center gap-3 min-h-11 cursor-pointer">
-                                                        <input type="checkbox" checked={checked.has(item.key)} onChange={() => toggleGrocery(item.key)} className="size-4 accent-primary" />
-                                                        <span className={checked.has(item.key) ? 'line-through text-muted-foreground' : ''}>{item.label}</span>
-                                                        <span className="ms-auto text-sm text-muted-foreground">{formatGroceryQuantity(item, isEs)}</span>
-                                                    </label>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </section>
-                                ))}
+                                {copyFailed && <p role="status" className="text-sm mb-4">{tx.copyFailed}</p>}
+                                <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed bg-muted rounded-2xl p-4 max-h-[50dvh] overflow-auto">{groceryText}</pre>
                             </dialog>
                         )}
-                    </Card>
+                    </section>
 
-                    {/* PANTRY CARD */}
-                    <Card hoverable={false} className="p-5 flex flex-col gap-4 border border-border/70 shadow-xs">
-                        <div className="flex items-center justify-between pb-2 border-b border-border/60">
-                            <div className="flex items-center gap-2.5">
-                                <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 text-primary">
-                                    <Icon name="restaurant" size={17} weight="bold" />
+                    <div className="flex flex-col gap-4">
+                        {/* PANTRY */}
+                        <section aria-labelledby="pantry-title" className="rounded-card bg-card shadow-xs dark:shadow-none dark:ring-1 dark:ring-border p-5 sm:p-6 flex flex-col gap-4">
+                            <div className="flex items-center justify-between gap-2">
+                                <h2 id="pantry-title" className="text-lg font-bold text-foreground">{tx.pantry}</h2>
+                                <span className="text-xs font-semibold tabular-nums text-foreground bg-muted px-3 py-1.5 rounded-full">{tx.pantryCount(pantry.length)}</span>
+                            </div>
+                            <p className="text-sm text-muted-foreground leading-relaxed -mt-2 text-wrap-pretty">{tx.pantryHint}</p>
+
+                            <form
+                                className="flex gap-2"
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    addPantry();
+                                }}
+                            >
+                                <input
+                                    className="flex-1 min-w-0 min-h-12 rounded-full bg-muted px-5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                    placeholder={tx.pantryPlaceholder}
+                                    aria-label={tx.pantry}
+                                    value={pantryInput}
+                                    onChange={(e) => setPantryInput(e.target.value)}
+                                />
+                                <button type="submit" className="min-h-12 px-5 rounded-full bg-vino text-primary-foreground text-sm font-semibold shrink-0 hover:opacity-90 transition-opacity cursor-pointer">
+                                    {tx.pantryAdd}
+                                </button>
+                            </form>
+
+                            {pantry.length > 0 && (
+                                <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto">
+                                    {pantry.map((p) => (
+                                        <span key={p.id} className="inline-flex items-center gap-2 rounded-full bg-agua-soft pl-1 pr-1 min-h-10 text-sm font-medium text-foreground">
+                                            <FoodThumb name={p.name} />
+                                            <span>{p.name}</span>
+                                            <button
+                                                type="button"
+                                                aria-label={tx.removeItem(p.name)}
+                                                className="grid size-8 place-items-center rounded-full text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                                                onClick={() =>
+                                                    removePantryItem(p.id)
+                                                        .then(() => setPantry((prev) => prev.filter((x) => x.id !== p.id)))
+                                                        .catch(fail)
+                                                }
+                                            >
+                                                <Icon name="close" size={14} />
+                                            </button>
+                                        </span>
+                                    ))}
                                 </div>
-                                <h2 className="text-base font-bold text-foreground">{tx.pantry}</h2>
-                            </div>
-                            <span className="text-xs font-semibold tabular-nums text-muted-foreground bg-muted px-2.5 py-1 rounded-full">
-                                {pantry.length} ingredientes
-                            </span>
-                        </div>
-
-                        <p className="text-xs text-muted-foreground leading-relaxed -mt-1 text-wrap-pretty">
-                            {tx.pantryHint}
-                        </p>
-                        {pantry.length > 0 && (
-                            <Link href="/nutrition?tab=pantry" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 px-3 text-sm font-semibold text-primary">
-                                {isEs ? 'Sugerir recetas con estos ingredientes' : 'Suggest recipes with these ingredients'}
-                            </Link>
-                        )}
-
-                        <form
-                            className="flex gap-2"
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                addPantry();
-                            }}
-                        >
-                            <input
-                                className={inputClass}
-                                placeholder={tx.pantryPlaceholder}
-                                value={pantryInput}
-                                onChange={(e) => setPantryInput(e.target.value)}
-                            />
-                            <Button size="sm" type="submit" disabled={!pantryInput.trim()} className="shrink-0">
-                                {tx.pantryAdd}
-                            </Button>
-                        </form>
-
-                        {/* Quick Suggestions */}
-                        <div className="flex flex-col gap-1.5 pt-1">
-                            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">
-                                {tx.pantryQuickSuggestions}
-                            </span>
-                            <div className="flex flex-wrap gap-1.5">
-                                {QUICK_PANTRY_SUGGESTIONS.filter((s) => !pantry.some((p) => p.name.toLowerCase() === s.toLowerCase())).map((sug) => (
-                                    <button
-                                        key={sug}
-                                        type="button"
-                                        onClick={() => addPantry(sug)}
-                                        className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-border/80 pl-1 pr-2.5 min-h-10 text-sm text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5 transition-all cursor-pointer"
-                                    >
-                                        <FoodThumb name={sug} />
-                                        <span>{sug}</span>
-                                        <Icon name="plus" size={10} />
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Pantry tags */}
-                        <div className="flex flex-wrap gap-2 pt-2 border-t border-border/50 max-h-48 overflow-y-auto">
-                            {pantry.length === 0 ? (
-                                <p className="text-xs text-muted-foreground italic py-2">
-                                    {tx.pantryEmpty}
-                                </p>
-                            ) : (
-                                pantry.map((p) => (
-                                    <span
-                                        key={p.id}
-                                        className="inline-flex items-center gap-2 rounded-full bg-secondary/60 border border-border/70 pl-1 pr-3 min-h-10 text-sm font-medium text-foreground transition-colors group"
-                                    >
-                                        <FoodThumb name={p.name} />
-                                        <span>{p.name}</span>
-                                        <button
-                                            type="button"
-                                            aria-label={tx.removeItem(p.name)}
-                                            className="grid size-10 -mr-2 place-items-center text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
-                                            onClick={() =>
-                                                removePantryItem(p.id)
-                                                    .then(() => setPantry((prev) => prev.filter((x) => x.id !== p.id)))
-                                                    .catch(fail)
-                                            }
-                                        >
-                                            <Icon name="close" size={15} />
-                                        </button>
-                                    </span>
-                                ))
                             )}
-                        </div>
-                    </Card>
+                            {pantry.length > 0 && (
+                                <Link href="/nutrition?tab=pantry" className="self-start inline-flex items-center gap-1.5 min-h-10 text-sm font-semibold text-vino hover:underline">
+                                    {tx.pantryRecipes}
+                                    <Icon name="arrow_forward" size={15} />
+                                </Link>
+                            )}
+
+                            {(() => {
+                                const suggestions = QUICK_PANTRY_SUGGESTIONS.filter((s) => !pantry.some((p) => p.name.toLowerCase() === s.toLowerCase()));
+                                return suggestions.length > 0 ? (
+                                    <div className="flex flex-col gap-2.5">
+                                        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{tx.pantryQuickSuggestions}</span>
+                                        <div className="flex flex-wrap gap-2">
+                                            {suggestions.map((sug) => (
+                                                <button
+                                                    key={sug}
+                                                    type="button"
+                                                    onClick={() => addPantry(sug)}
+                                                    className="inline-flex items-center gap-2 rounded-full bg-muted hover:bg-rosa-soft px-4 min-h-10 text-sm text-foreground transition-colors cursor-pointer"
+                                                >
+                                                    <Icon name="add" size={14} />
+                                                    {sug}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ) : null;
+                            })()}
+                        </section>
+
+                        {/* EMPTY SLOTS → AI */}
+                        {!loading && emptyCount > 0 && (
+                            <section aria-labelledby="gaps-title" className="rounded-card bg-foreground text-background dark:bg-[#3B1E2D] dark:text-foreground dark:ring-1 dark:ring-rosa/25 p-5 sm:p-6 flex flex-col gap-3 shadow-sm dark:shadow-none">
+                                <h2 id="gaps-title" className="flex items-center gap-2 text-lg font-bold">
+                                    <Icon name="auto_awesome" size={20} className="text-rosa-light" />
+                                    {tx.gapsTitle}
+                                </h2>
+                                <p className="text-sm leading-relaxed opacity-85 text-wrap-pretty">{tx.gapsBody(emptyCount)}</p>
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={completeWeek}
+                                    className="mt-1 w-full min-h-12 rounded-full bg-card text-vino dark:bg-vino dark:text-primary-foreground text-sm sm:text-base font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
+                                >
+                                    {aiBusy ? tx.generating : tx.completeWeek}
+                                </button>
+                            </section>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>
