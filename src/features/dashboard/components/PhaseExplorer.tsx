@@ -4,7 +4,6 @@ import { useRouter } from 'next/navigation';
 import { useGuest } from '@/hooks/useGuest';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
-import { Bloom } from '@/components/ui/Bloom';
 import { CyclePhase } from '@/types';
 import type { OnboardingAnswers } from '@/features/setup/onboarding';
 import { PhaseRecommendations } from './PhaseRecommendations';
@@ -101,7 +100,7 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.
                                 onClick={() => { setPlaying(false); setSelected(p.phase); setDay(p.days[0]); }}
                                 style={{ flexGrow: Math.max(len, 4), flexBasis: 0 }}
                                 className={`min-w-0 rounded-2xl px-2.5 py-2.5 text-left transition-all duration-300 cursor-pointer border ${active
-                                    ? 'bg-phase-soft border-transparent shadow-sm'
+                                    ? 'bg-phase-soft border-transparent'
                                     : 'bg-secondary/40 border-transparent hover:bg-secondary/70'
                                     }`}
                             >
@@ -123,9 +122,8 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.
                 </div>
 
                 {/* One panel: the phase focus, then the 28 days with the current one marked, then what an account adds. */}
-                <div className="phase-wash relative overflow-hidden rounded-2xl border border-border/60 p-4 sm:p-5 flex flex-col gap-4">
-                    <Bloom growth={current.growth} tone={current.tone} className="absolute top-2 right-2 h-20 sm:h-24 w-auto opacity-90" />
-                    <div className="relative pr-16 flex flex-col gap-1">
+                <div className="bg-muted rounded-2xl border border-border p-4 sm:p-5 flex flex-col gap-4">
+                    <div className="flex flex-col gap-1">
                         <h3 className="text-foreground text-xl sm:text-2xl font-semibold tracking-tight text-balance">{phaseCopy.focus}</h3>
                         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                             <span className="font-semibold text-phase">{phaseCopy.hormones}</span>

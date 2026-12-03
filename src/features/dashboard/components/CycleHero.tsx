@@ -2,8 +2,6 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/i18n/LanguageContext';
-import { GrowingBloom } from '@/components/ui/GrowingBloom';
-import { CardFlowers } from '@/components/ui/CardFlowers';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { bloomTone } from '@/lib/cycle/bloom';
@@ -59,11 +57,11 @@ const PHASE_ENERGY = { Menstrual: 1, Follicular: 3, Ovulation: 4, Luteal: 2 } as
 const PHASES = ['Menstrual', 'Follicular', 'Ovulation', 'Luteal'] as const;
 export type PhaseName = typeof PHASES[number];
 
-const PHASE_META: Record<PhaseName, { tone: string; color: string; icon: string }> = {
-    Menstrual: { tone: 'menstrual', color: 'var(--rosa)', icon: 'water_drop' },
-    Follicular: { tone: 'follicular', color: 'var(--verde)', icon: 'plant' },
-    Ovulation: { tone: 'ovulation', color: 'var(--rosa)', icon: 'light_mode' },
-    Luteal: { tone: 'luteal', color: 'var(--durazno)', icon: 'dark_mode' },
+const PHASE_META: Record<PhaseName, { tone: string; color: string; textColor: string; icon: string }> = {
+    Menstrual: { tone: 'menstrual', color: 'var(--rosa)', textColor: 'var(--vino)', icon: 'water_drop' },
+    Follicular: { tone: 'follicular', color: 'var(--verde)', textColor: 'var(--verde-ink)', icon: 'plant' },
+    Ovulation: { tone: 'ovulation', color: 'var(--rosa)', textColor: 'var(--vino)', icon: 'light_mode' },
+    Luteal: { tone: 'luteal', color: 'var(--durazno)', textColor: 'var(--durazno-ink)', icon: 'dark_mode' },
 };
 
 const ARC_CX = 130;
@@ -332,7 +330,7 @@ const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLength, per
                     <span className="text-xs sm:text-sm font-medium text-muted-foreground">{c.yourCycle}</span>
                     <h2 className="text-foreground text-[20px] sm:text-[26px] font-semibold tracking-tight leading-tight text-balance">
                         {possible ? c.possible : c.phase}:{' '}
-                        <span style={{ color: PHASE_META[phase].color }}>{todayCopy.name.toLowerCase()}</span>
+                        <span style={{ color: PHASE_META[phase].textColor }}>{todayCopy.name.toLowerCase()}</span>
                     </h2>
                     <p className="text-xs sm:text-sm text-muted-foreground text-pretty">{confidence}</p>
                 </div>
@@ -453,17 +451,16 @@ export const CycleHero: React.FC<{
             );
         }
         return (
-            <div data-phase="follicular" className="phase-wash relative isolate overflow-hidden rounded-[28px] p-5 sm:p-8 flex flex-col">
-                <CardFlowers variant="hero" />
-                <GrowingBloom className="absolute -bottom-1 right-0 sm:right-4 h-32 sm:h-44 w-auto" />
-                <div className="relative flex flex-col gap-4 sm:gap-5 my-auto">
+            <div data-phase="follicular" className="bg-card rounded-[28px] border border-border p-5 sm:p-8 flex flex-col">
+                <div className="flex flex-col gap-4 sm:gap-5 my-auto">
                     <div className="flex flex-col gap-1">
                         <h2 className="text-foreground text-xl sm:text-3xl font-semibold tracking-tight text-balance">{text.noDataTitle}</h2>
-                        <p className="text-foreground/80 text-sm sm:text-base mt-1 max-w-xl sm:pr-28">{text.noDataBody}</p>
+                        <p className="text-muted-foreground text-sm sm:text-base mt-1 max-w-xl">{text.noDataBody}</p>
                     </div>
                     <button
+                        type="button"
                         onClick={() => router.push('/period-history')}
-                        className="w-full sm:w-auto sm:self-start px-6 h-11 rounded-full bg-bloom text-primary-foreground font-bold shadow-md shadow-blossom/20 transition-transform hover:scale-[1.02] active:scale-95"
+                        className="w-full sm:w-auto sm:self-start px-6 min-h-11 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 cursor-pointer transition-colors"
                     >
                         {text.noDataCta}
                     </button>

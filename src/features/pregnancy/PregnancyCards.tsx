@@ -2,7 +2,6 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
-import { CardFlowers } from '@/components/ui/CardFlowers';
 import { useCycleSigns } from '@/hooks/useCycleSigns';
 import { addDays, parseLocalDate, toISODate } from '@/lib/cycle/cycleEngine';
 import { gestationalAge, type Pregnancy } from '@/lib/cycle/pregnancy';
@@ -12,8 +11,8 @@ import { gestationalGlucosePlan } from '@/lib/pmos/screening';
 import type { CycleOverview } from '@/hooks/useCycleOverview';
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
 type Lang = 'es' | 'en';
-const shell = 'relative isolate overflow-hidden rounded-3xl border border-border/80 garden-wash shadow-sm p-6 sm:p-7 flex flex-col gap-4';
-const panel = 'relative isolate overflow-hidden bg-card rounded-2xl border border-border shadow-sm p-5 sm:p-6 flex flex-col gap-4';
+const shell = 'bg-card rounded-[28px] border border-border p-6 sm:p-7 flex flex-col gap-4';
+const panel = 'bg-card rounded-[28px] border border-border p-5 sm:p-6 flex flex-col gap-4';
 const fmt = (iso: string, lang: Lang) =>
   new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(parseLocalDate(iso));
 
@@ -53,7 +52,6 @@ export const PregnancyHero: React.FC<{ overview: CycleOverview; lang: Lang }> = 
   if (!pregnancy) {
     return (
       <div className={shell}>
-        <CardFlowers variant="pregnancy" />
         <h2 className="text-foreground text-xl sm:text-2xl font-semibold">{es ? 'Predicciones en pausa' : 'Predictions paused'}</h2>
         <p className="text-sm text-muted-foreground max-w-xl">
           {es ? 'Volverán cuando registres tu siguiente regla. Hasta entonces no se muestran fechas de regla, ovulación ni alertas de retraso.'
@@ -67,7 +65,6 @@ export const PregnancyHero: React.FC<{ overview: CycleOverview; lang: Lang }> = 
   }
   return (
     <div className={shell}>
-      <CardFlowers variant="pregnancy" />
       <div className="flex flex-col gap-1">
         <p className="text-xs font-bold uppercase tracking-wider text-primary">
           {es ? 'Modo embarazo' : 'Pregnancy mode'}
@@ -127,7 +124,6 @@ export const FertilityWindowCard: React.FC<{ overview: CycleOverview; lang: Lang
   }[state.level];
   return (
     <section className={panel}>
-      <CardFlowers variant="fertility" />
       <div className="flex items-start gap-3">
         <div className="size-10 shrink-0 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary"><Icon name="child_care" size={20} /></div>
         <div>
