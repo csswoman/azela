@@ -14,6 +14,7 @@ export interface Translations {
     weeklyPlanner: string;
 
     habits: string;
+    myProgress: string;
     skincare: string;
     medications: string;
 
@@ -260,7 +261,7 @@ export const translations: Record<Language, Translations> = {
         mealIdeas: 'Meal Ideas',
         weeklyPlanner: 'Weekly Plan',
         habits: 'Habits',
-        skincare: 'Skin care',
+        skincare: 'Habits & skin',
         medications: 'Medications',
 
         // Theme
@@ -350,6 +351,7 @@ export const translations: Record<Language, Translations> = {
         optionalStatement: 'Optional',
         changePhotoLabel: 'Change photo',
         periodHistory: 'Period History',
+        myProgress: 'My progress',
         addPeriod: 'Add Period',
         periodStartDate: 'Start Date',
         periodEndDate: 'End Date',
@@ -432,19 +434,19 @@ export const translations: Record<Language, Translations> = {
 
         healthWebhookSection: 'Samsung & Health Connect',
         healthWebhookDescription:
-            'Paste the webhook URL in the HC Webhook app on Android. Data from Samsung Health / Galaxy Watch (via Health Connect) syncs to Azela every 15+ minutes.',
+            'Syncs steps, sleep and heart rate from Samsung Health or your Galaxy Watch, every 15 minutes or more.',
         healthWebhookLoading: 'Loading…',
-        healthWebhookGenerate: 'Generate webhook URL',
-        healthWebhookRotate: 'Regenerate URL (old link stops working)',
+        healthWebhookGenerate: 'Generate URL',
+        healthWebhookRotate: 'New URL',
         healthWebhookUrlLabel: 'Webhook URL (paste in HC Webhook)',
         healthWebhookCopy: 'Copy',
         healthWebhookSecretHint: 'Token prefix',
         healthWebhookTokenCreated: 'New URL created and copied to clipboard.',
         healthWebhookCopied: 'Copied to clipboard.',
-        healthWebhookStep1: 'Install the HC Webhook app on Android, open it and add this URL under Webhooks.',
-        healthWebhookStep2: 'Grant Health Connect permissions for steps, sleep, heart rate, etc.',
-        healthWebhookStep3: 'Choose data types and Save configuration.',
-        healthWebhookStep4: 'Tap Sync Now in HC Webhook or wait for the interval.',
+        healthWebhookStep1: 'Install the HC Webhook app on Android, open it and paste this URL under Webhooks.',
+        healthWebhookStep2: 'Give Health Connect permission for steps, sleep, heart rate and anything else you want to share.',
+        healthWebhookStep3: 'Choose the data types and save the configuration.',
+        healthWebhookStep4: 'Tap "Sync Now" in HC Webhook or wait for the next interval.',
         wearableSectionTitle: 'Wearable',
         wearableHealthConnectHint:
             'Galaxy Watch data reaches Azela through Health Connect and the HC Webhook app.',
@@ -505,7 +507,7 @@ export const translations: Record<Language, Translations> = {
         mealIdeas: 'Ideas de comidas',
         weeklyPlanner: 'Plan semanal',
         habits: 'Hábitos',
-        skincare: 'Piel',
+        skincare: 'Hábitos y piel',
         medications: 'Medicamentos',
 
         // Theme
@@ -595,6 +597,7 @@ export const translations: Record<Language, Translations> = {
         optionalStatement: 'Opcional',
         changePhotoLabel: 'Cambiar foto',
         periodHistory: 'Historial de periodos',
+        myProgress: 'Mi progreso',
         addPeriod: 'Agregar Periodo',
         periodStartDate: 'Fecha de Inicio',
         periodEndDate: 'Fecha de Fin',
@@ -677,19 +680,19 @@ export const translations: Record<Language, Translations> = {
 
         healthWebhookSection: 'Samsung y Health Connect',
         healthWebhookDescription:
-            'Pega la URL del webhook en la app HC Webhook en Android. Los datos de Samsung Health / Galaxy Watch (vía Health Connect) se sincronizan con Azela cada 15+ minutos.',
+            'Sincroniza pasos, sueño y frecuencia cardiaca desde Samsung Health o tu Galaxy Watch, cada 15 minutos o más.',
         healthWebhookLoading: 'Cargando…',
-        healthWebhookGenerate: 'Generar URL del webhook',
-        healthWebhookRotate: 'Regenerar URL (el enlace anterior deja de funcionar)',
+        healthWebhookGenerate: 'Generar URL',
+        healthWebhookRotate: 'Nueva URL',
         healthWebhookUrlLabel: 'URL del webhook (pegar en HC Webhook)',
         healthWebhookCopy: 'Copiar',
         healthWebhookSecretHint: 'Prefijo del token',
         healthWebhookTokenCreated: 'Nueva URL creada y copiada al portapapeles.',
         healthWebhookCopied: 'Copiado al portapapeles.',
-        healthWebhookStep1: 'Instala la app HC Webhook en Android, ábrela y añade esta URL en Webhooks.',
-        healthWebhookStep2: 'Concede permisos de Health Connect (pasos, sueño, frecuencia cardíaca, etc.).',
-        healthWebhookStep3: 'Elige tipos de datos y guarda la configuración.',
-        healthWebhookStep4: 'Pulsa Sincronizar ahora en HC Webhook o espera el intervalo.',
+        healthWebhookStep1: 'Instala la app HC Webhook en Android, ábrela y pega esta URL en Webhooks.',
+        healthWebhookStep2: 'Da permiso a Health Connect para pasos, sueño, frecuencia cardiaca y lo que quieras compartir.',
+        healthWebhookStep3: 'Elige los tipos de datos y guarda la configuración.',
+        healthWebhookStep4: 'Toca "Sync Now" en HC Webhook o espera al siguiente intervalo.',
         wearableSectionTitle: 'Wearable',
         wearableHealthConnectHint:
             'Los datos del Galaxy Watch llegan a Azela mediante Health Connect y la app HC Webhook.',

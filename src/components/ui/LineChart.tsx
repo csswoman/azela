@@ -16,9 +16,13 @@ interface LineChartProps {
   goal?: number | null;
   goalLabel?: string;
   height?: number;
+  /** Drawing width in px (the viewBox). Pass the container width so text keeps its size. */
+  width?: number;
+  /** Classes for the <svg>; defaults to a centered, max-w-md chart. */
+  className?: string;
 }
 
-const W = 320;
+const DEFAULT_W = 320;
 const PAD = { l: 36, r: 10, t: 10, b: 22 };
 
 function toTime(date: string): number {
@@ -27,9 +31,10 @@ function toTime(date: string): number {
 }
 
 /** Small dependency-free SVG line chart over time. */
-export const LineChart: React.FC<LineChartProps> = ({ points, unit, refLow, refHigh, goal, goalLabel, height = 140 }) => {
+export const LineChart: React.FC<LineChartProps> = ({ points, unit, refLow, refHigh, goal, goalLabel, height = 140, width = DEFAULT_W, className = 'w-full max-w-md mx-auto' }) => {
   if (points.length === 0) return null;
   const H = height;
+  const W = Math.max(200, width);
   const times = points.map((p) => toTime(p.date));
   const t0 = Math.min(...times);
   const t1 = Math.max(...times);
@@ -56,7 +61,7 @@ export const LineChart: React.FC<LineChartProps> = ({ points, unit, refLow, refH
   const single = points.length === 1;
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-md mx-auto" role="img" aria-label={`Trend${unit ? ` in ${unit}` : ''}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} className={className} role="img" aria-label={`Trend${unit ? ` in ${unit}` : ''}`}>
       {(refLow != null || refHigh != null) && (
         <rect x={PAD.l} y={bandTop} width={W - PAD.l - PAD.r} height={Math.max(0, bandBottom - bandTop)} className="fill-leaf/10" />
       )}
