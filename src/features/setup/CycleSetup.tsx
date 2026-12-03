@@ -1,3 +1,4 @@
+import { CYCLE_CHANGED_EVENT } from '@/lib/sync/recordEvents';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from '@/types';
 import { StepCycleDetails } from './components/StepCycleDetails';
@@ -104,6 +105,7 @@ const CycleSetup: React.FC<CycleSetupProps> = ({ onNavigate }) => {
                 const { error: profileError } = await supabase.auth.updateUser({ data: { full_name: userName.trim() } });
                 if (profileError) throw profileError;
             }
+            window.dispatchEvent(new Event(CYCLE_CHANGED_EVENT));
             onNavigate(View.DASHBOARD);
         } catch (err) {
             console.error('Error saving setup:', err);

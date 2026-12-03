@@ -18,3 +18,10 @@ describe('buildExport', () => {
     expect(EXPORT_TABLES).not.toContain('fitbit_tokens' as never);
   });
 });
+
+it('includes saved menu templates in a full account export', () => {
+  const template = { id: 'template', name: 'Test menu' };
+  const out = buildExport({ id: 'owner' }, { meal_plan_templates: [template] });
+  expect(out.tables.meal_plan_templates).toEqual([template]);
+  expect(out.skipped).not.toContain('meal_plan_templates');
+});

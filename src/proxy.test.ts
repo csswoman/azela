@@ -12,7 +12,7 @@ beforeEach(() => {
 });
 
 describe('auth route protection', () => {
-  it.each(['/settings', '/log', '/habits', '/period-history', '/login-extra'])('redirects guests away from %s', async (path) => {
+  it.each(['/settings', '/log', '/skincare', '/period-history', '/login-extra'])('redirects guests away from %s', async (path) => {
     const result = await proxy(new NextRequest(`https://app.test${path}`));
     expect(result.headers.get('location')).toBe('https://app.test/login');
     expect(result.headers.get('cache-control')).toBe('private, no-store');

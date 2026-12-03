@@ -48,7 +48,7 @@ export const LEGACY_RECIPE_KEYS = {
 /** Old recipe keys are removed with the rest on sign-out. */
 const DEVICE_PERSONAL_KEYS = [LEGACY_RECIPE_KEYS.custom, LEGACY_RECIPE_KEYS.state];
 /** Key families that already include the owner id. */
-const PERSONAL_PREFIXES = [ACCOUNT_PREFIX, 'cyclesync.bodyGoals.', 'med-notified:'];
+const PERSONAL_PREFIXES = [ACCOUNT_PREFIX, 'cyclesync.bodyGoals.', 'med-notified:', 'articles:'];
 
 // Theme, language and the device PIN (cycle_sync_pin_lock) are device settings: never touched here.
 

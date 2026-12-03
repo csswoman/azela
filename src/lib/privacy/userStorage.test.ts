@@ -43,7 +43,7 @@ describe('clearPersonalKeys', () => {
     const s = memoryStore({
       theme: 'dark', language: 'es', [PIN_STORAGE_KEY]: '{}',
       [userKey(null, 'display_prefs')]: '{}',
-      [userKey('a', 'food_preferences')]: '{}', 'cyclesync.bodyGoals.a': '{}',
+      [userKey('a', 'food_preferences')]: '{}', 'cyclesync.bodyGoals.a': '{}', 'articles:read:a': '["1"]',
       cycle_sync_food_preferences: '{}', cycle_sync_user_weight_kg: '60', cs_onboarding_answers: '{}',
     });
     clearPersonalKeys(s);

@@ -1,10 +1,11 @@
 'use client';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { supabase } from '@/lib/supabase';
 import { db } from '@/lib/offlineDb';
-import { hasAiConsent, revokeAiConsent } from '@/lib/ai/consent';
-import { SettingsSection } from './components/SettingsComponents';
+import { revokeAiConsent } from '@/lib/ai/consent';
+import { Icon } from '@/components/ui/Icon';
+import { SettingsPanel, SwitchRow, btnMuted, btnPrimary, btnSoft, inputCls } from './components/SettingsComponents';
 import { PIN_CHANGED_EVENT } from '@/components/layout/PinLock';
 import { EXPORT_TABLES, buildExport } from '@/lib/privacy/export';
 import { purgeOrMarkPending } from '@/lib/privacy/pendingCleanup';
@@ -13,7 +14,6 @@ import {
 } from '@/lib/privacy/pin';
 
 const PAGE = 1000;
-const inputCls = 'w-full bg-secondary border border-border rounded-xl py-2.5 px-4 text-foreground focus:outline-none focus:border-primary transition-all';
 
 async function fetchAll(table: string, userId: string): Promise<unknown[] | null> {
   const rows: unknown[] = [];
@@ -25,10 +25,19 @@ async function fetchAll(table: string, userId: string): Promise<unknown[] | null
   }
 }
 
-const PrivacySettings: React.FC = () => {
+type Area = 'pin' | 'ai' | 'export' | 'delete';
+
+interface PrivacySettingsProps {
+  /** null while loading. Owned by the page so the menu can show "AI on". */
+  aiConsent: boolean | null;
+  onAiConsentChange: (allowed: boolean) => void;
+}
+
+const PrivacySettings: React.FC<PrivacySettingsProps> = ({ aiConsent, onAiConsentChange }) => {
   const { language } = useLanguage();
   const es = language === 'es';
   const [hasPin, setHasPin] = useState(() => loadPinRecord() !== null);
+  const [pinFormOpen, setPinFormOpen] = useState(false);
   const [idle, setIdle] = useState<number>(() => loadPinRecord()?.idleMinutes ?? DEFAULT_IDLE_MINUTES);
   const [pin, setPin] = useState('');
   const [pin2, setPin2] = useState('');
@@ -36,33 +45,43 @@ const PrivacySettings: React.FC = () => {
   const [deleting, setDeleting] = useState(false);
   const accountDeleted = useRef(false);
   const [word, setWord] = useState('');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const confirmWord = es ? 'BORRAR' : 'DELETE';
-  const [aiConsent, setAiConsent] = useState<boolean | null>(null);
-  useEffect(() => { void hasAiConsent().then(setAiConsent).catch(() => setAiConsent(false)); }, []);
+  const [msg, setMsg] = useState<{ area: Area; ok: boolean; text: string } | null>(null);
+  const confirmWord = es ? 'ELIMINAR' : 'DELETE';
+
+  const Msg = ({ area }: { area: Area }) =>
+    msg?.area === area ? (
+      <p role={msg.ok ? 'status' : 'alert'} className={`text-sm font-medium ${msg.ok ? 'text-leaf' : 'text-destructive'}`}>{msg.text}</p>
+    ) : null;
+
   const withdrawAi = async () => {
     const ok = await revokeAiConsent();
-    if (ok) setAiConsent(false);
+    if (ok) onAiConsentChange(false);
     setMsg(ok
-      ? { ok: true, text: es ? 'Permiso de IA retirado.' : 'AI permission withdrawn.' }
-      : { ok: false, text: es ? 'No se pudo retirar el permiso. Inténtalo de nuevo.' : 'Could not withdraw the permission. Try again.' });
+      ? { area: 'ai', ok: true, text: es ? 'Permiso de IA retirado.' : 'AI permission withdrawn.' }
+      : { area: 'ai', ok: false, text: es ? 'No se pudo retirar el permiso. Inténtalo de nuevo.' : 'Could not withdraw the permission. Try again.' });
   };
 
   const savePin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!PIN_PATTERN.test(pin)) return setMsg({ ok: false, text: es ? 'El PIN debe tener de 4 a 8 dígitos.' : 'The PIN must be 4 to 8 digits.' });
-    if (pin !== pin2) return setMsg({ ok: false, text: es ? 'Los PIN no coinciden.' : 'The PINs do not match.' });
+    if (!PIN_PATTERN.test(pin)) return setMsg({ area: 'pin', ok: false, text: es ? 'El PIN debe tener de 4 a 8 dígitos.' : 'The PIN must be 4 to 8 digits.' });
+    if (pin !== pin2) return setMsg({ area: 'pin', ok: false, text: es ? 'Los PIN no coinciden.' : 'The PINs do not match.' });
     savePinRecord(await createPinRecord(pin, idle));
-    setHasPin(true); setPin(''); setPin2('');
+    setHasPin(true); setPinFormOpen(false); setPin(''); setPin2('');
     window.dispatchEvent(new Event(PIN_CHANGED_EVENT));
-    setMsg({ ok: true, text: es ? 'PIN guardado en este dispositivo.' : 'PIN saved on this device.' });
+    setMsg({ area: 'pin', ok: true, text: es ? 'PIN guardado en este dispositivo.' : 'PIN saved on this device.' });
   };
   const removePin = () => {
-    clearPinRecord(); setHasPin(false);
+    clearPinRecord(); setHasPin(false); setPinFormOpen(false); setPin(''); setPin2('');
     window.dispatchEvent(new Event(PIN_CHANGED_EVENT));
-    setMsg({ ok: true, text: es ? 'PIN eliminado.' : 'PIN removed.' });
+    setMsg({ area: 'pin', ok: true, text: es ? 'PIN eliminado.' : 'PIN removed.' });
   };
-  const changeIdle = async (minutes: number) => {
+  const togglePin = (on: boolean) => {
+    setMsg(null);
+    if (on) setPinFormOpen(true);
+    else if (hasPin) removePin();
+    else { setPinFormOpen(false); setPin(''); setPin2(''); }
+  };
+  const changeIdle = (minutes: number) => {
     setIdle(minutes);
     const rec = loadPinRecord();
     if (rec) { savePinRecord({ ...rec, idleMinutes: minutes }); window.dispatchEvent(new Event(PIN_CHANGED_EVENT)); }
@@ -80,12 +99,23 @@ const PrivacySettings: React.FC = () => {
         while (next < EXPORT_TABLES.length) { const t = EXPORT_TABLES[next++]; results[t] = await fetchAll(t, user.id); }
       }));
       const out = buildExport({ id: user.id, email: user.email }, results);
-      const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+      const [dailyLogs, habitLogs, symptoms, workouts, cycleSigns] = await Promise.all([
+        db.dailyLogs.filter((row) => row.userId === user.id && (!row.synced || !!row.dirtyFields?.length)).toArray(),
+        db.habitLogs.filter((row) => row.userId === user.id && !row.synced).toArray(),
+        db.pcosEntries.filter((row) => row.userId === user.id && !row.synced).toArray(),
+        db.workoutLogs.filter((row) => row.userId === user.id && !row.synced).toArray(),
+        db.cycleSigns.filter((row) => row.userId === user.id && !row.synced).toArray(),
+      ]);
+      const pendingLocal = { dailyLogs, habitLogs, symptoms, workouts, cycleSigns };
+      const url = URL.createObjectURL(new Blob([JSON.stringify({ ...out, pendingLocal }, null, 2)], { type: 'application/json' }));
       const a = document.createElement('a');
       a.href = url; a.download = `azela-data-${out.exportedAt.slice(0, 10)}.json`; a.click();
       URL.revokeObjectURL(url);
+      if (out.skipped.length) setMsg({ area: 'export', ok: false, text: es
+        ? `La descarga está incompleta. No se pudieron leer ${out.skipped.length} secciones; sus nombres están en el archivo.`
+        : `The download is incomplete. ${out.skipped.length} sections could not be read; their names are in the file.` });
     } catch {
-      setMsg({ ok: false, text: es ? 'No se pudieron descargar tus datos.' : 'Could not download your data.' });
+      setMsg({ area: 'export', ok: false, text: es ? 'No se pudieron descargar tus datos.' : 'Could not download your data.' });
     } finally { setExporting(false); }
   };
 
@@ -108,97 +138,134 @@ const PrivacySettings: React.FC = () => {
       try {
         await purgeOrMarkPending();
       } catch {
-        setMsg({ ok: false, text: es ? 'Cuenta eliminada, limpieza local pendiente. Pulsa de nuevo para reintentar la limpieza.' : 'Account deleted, local cleanup pending. Press again to retry the cleanup.' });
+        setMsg({ area: 'delete', ok: false, text: es ? 'Cuenta eliminada, limpieza local pendiente. Pulsa de nuevo para reintentar la limpieza.' : 'Account deleted, local cleanup pending. Press again to retry the cleanup.' });
         setDeleting(false);
         return;
       }
       // Full reload: db is an in-memory singleton and is now closed/deleted.
       window.location.href = '/login';
     } catch {
-      setMsg({ ok: false, text: es ? 'No se pudo borrar la cuenta. No se perdió nada; inténtalo de nuevo.' : 'Could not delete the account. Nothing was lost; try again.' });
+      setMsg({ area: 'delete', ok: false, text: es ? 'No se pudo borrar la cuenta. No se perdió nada; inténtalo de nuevo.' : 'Could not delete the account. Nothing was lost; try again.' });
       setDeleting(false);
     }
   };
 
-  return (
-    <SettingsSection quiet title={es ? 'Privacidad y datos' : 'Privacy and data'} icon="lock">
-      <div className="flex flex-col gap-8">
-        {msg && (
-          <div role="status" className={`p-3 rounded-xl border text-sm ${msg.ok ? 'bg-leaf/10 border-leaf/20 text-leaf' : 'bg-destructive/10 border-destructive/20 text-destructive'}`}>{msg.text}</div>
-        )}
+  const aiUses = es
+    ? [['chat_dots', 'El asistente: tus mensajes'], ['science', 'Lectura de análisis: tus archivos'], ['photo_camera', 'Análisis de fotos y videos'], ['restaurant', 'Recetas y planes: un resumen de tus registros']]
+    : [['chat_dots', 'The assistant: your messages'], ['science', 'Lab reading: your files'], ['photo_camera', 'Photo and video analysis'], ['restaurant', 'Recipes and plans: a summary of your records']];
 
-        <div className="flex flex-col gap-3">
-          <h3 className="text-foreground font-semibold">{es ? 'Bloqueo con PIN' : 'PIN lock'}</h3>
-          <p className="text-sm text-muted-foreground">
-            {es ? 'Oculta la app al abrirla y tras un rato sin usarla. Se guarda solo en este dispositivo. Es una pantalla de privacidad, no cifra tus datos.'
-              : 'Hides the app when you open it and after a while unused. Stored only on this device. It is a privacy screen and does not encrypt your data.'}
-          </p>
-          <form onSubmit={savePin} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input type="password" inputMode="numeric" maxLength={8} autoComplete="off" className={inputCls} value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} placeholder={hasPin ? (es ? 'Nuevo PIN (4 a 8 dígitos)' : 'New PIN (4 to 8 digits)') : (es ? 'PIN (4 a 8 dígitos)' : 'PIN (4 to 8 digits)')} aria-label="PIN" />
-            <input type="password" inputMode="numeric" maxLength={8} autoComplete="off" className={inputCls} value={pin2}
-              onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))} placeholder={es ? 'Repite el PIN' : 'Repeat the PIN'} aria-label={es ? 'Repite el PIN' : 'Repeat the PIN'} />
-            <div className="flex gap-3 sm:col-span-2 items-center flex-wrap">
-              <button type="submit" className="px-6 h-11 rounded-xl bg-primary/10 text-primary font-bold hover:bg-primary/20">
-                {hasPin ? (es ? 'Cambiar PIN' : 'Change PIN') : (es ? 'Activar PIN' : 'Turn on PIN')}
-              </button>
-              {hasPin && <button type="button" onClick={removePin} className="px-6 h-11 rounded-xl border border-border text-foreground font-bold">{es ? 'Quitar PIN' : 'Remove PIN'}</button>}
-              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+  const pinOn = hasPin || pinFormOpen;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <SettingsPanel
+        icon="pin"
+        title={es ? 'Bloqueo con PIN' : 'PIN lock'}
+        description={es
+          ? 'Oculta la app al abrirla y tras un rato sin uso. Se guarda solo en este dispositivo: es una pantalla de privacidad y no cifra tus datos.'
+          : 'Hides the app when you open it and after a while unused. Stored only on this device: it is a privacy screen and does not encrypt your data.'}
+      >
+        <div className="flex flex-col gap-4">
+          <SwitchRow title={es ? 'Activar bloqueo con PIN' : 'Turn on PIN lock'} checked={pinOn} onChange={togglePin} />
+          {hasPin && !pinFormOpen && (
+            <div className="flex flex-wrap items-center gap-3 px-1">
+              <label className="flex items-center gap-3 text-sm font-semibold text-foreground">
                 {es ? 'Bloquear tras' : 'Lock after'}
-                <select value={idle} onChange={(e) => void changeIdle(Number(e.target.value))} className="bg-secondary border border-border rounded-xl px-3 min-h-10 text-foreground">
+                <select value={idle} onChange={(e) => changeIdle(Number(e.target.value))} className="h-11 rounded-full bg-secondary px-4 text-foreground border border-transparent focus:outline-none focus:border-primary">
                   {IDLE_OPTIONS.map((m) => <option key={m} value={m}>{m} min</option>)}
                 </select>
               </label>
+              <button type="button" onClick={() => setPinFormOpen(true)} className={btnMuted}>{es ? 'Cambiar PIN' : 'Change PIN'}</button>
             </div>
-          </form>
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <h3 className="text-foreground font-semibold">{es ? 'Funciones de IA (Google Gemini)' : 'AI features (Google Gemini)'}</h3>
-          <p className="text-sm text-muted-foreground">
-            {es ? 'El asistente, la lectura de análisis, el análisis de fotos y videos, y la generación de recetas y planes envían a Google Gemini tus mensajes, archivos y un resumen de tus registros de salud. Si retiras el permiso, se te preguntará otra vez antes de usar la IA.'
-              : 'The assistant, lab report reading, photo and video analysis, and recipe and plan generation send Google Gemini your messages, files and a summary of your health records. If you withdraw permission, you will be asked again before AI is used.'}
-          </p>
-          <p className="text-sm text-foreground">
-            {aiConsent === null ? '...' : aiConsent
-              ? (es ? 'Estado: permitido.' : 'Status: allowed.')
-              : (es ? 'Estado: no permitido.' : 'Status: not allowed.')}
-          </p>
-          {aiConsent && (
-            <button type="button" onClick={() => void withdrawAi()} className="w-fit px-6 h-11 rounded-xl border border-border text-foreground font-bold">
-              {es ? 'Retirar permiso' : 'Withdraw permission'}
-            </button>
           )}
+          {pinFormOpen && (
+            <form onSubmit={savePin} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input type="password" inputMode="numeric" maxLength={8} autoComplete="off" className={inputCls} value={pin} autoFocus
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} placeholder={hasPin ? (es ? 'Nuevo PIN (4 a 8 dígitos)' : 'New PIN (4 to 8 digits)') : (es ? 'PIN (4 a 8 dígitos)' : 'PIN (4 to 8 digits)')} aria-label="PIN" />
+              <input type="password" inputMode="numeric" maxLength={8} autoComplete="off" className={inputCls} value={pin2}
+                onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))} placeholder={es ? 'Repite el PIN' : 'Repeat the PIN'} aria-label={es ? 'Repite el PIN' : 'Repeat the PIN'} />
+              <div className="flex gap-3 sm:col-span-2 items-center flex-wrap">
+                <button type="submit" className={btnPrimary}>{hasPin ? (es ? 'Guardar PIN nuevo' : 'Save new PIN') : (es ? 'Activar PIN' : 'Turn on PIN')}</button>
+                {hasPin && <button type="button" onClick={() => { setPinFormOpen(false); setPin(''); setPin2(''); }} className={btnMuted}>{es ? 'Cancelar' : 'Cancel'}</button>}
+                {!hasPin && (
+                  <label className="flex items-center gap-3 text-sm font-semibold text-foreground">
+                    {es ? 'Bloquear tras' : 'Lock after'}
+                    <select value={idle} onChange={(e) => changeIdle(Number(e.target.value))} className="h-11 rounded-full bg-secondary px-4 text-foreground border border-transparent focus:outline-none focus:border-primary">
+                      {IDLE_OPTIONS.map((m) => <option key={m} value={m}>{m} min</option>)}
+                    </select>
+                  </label>
+                )}
+              </div>
+            </form>
+          )}
+          <Msg area="pin" />
         </div>
+      </SettingsPanel>
 
+      <SettingsPanel icon="sparkle" title={es ? 'Funciones con IA (Google Gemini)' : 'AI features (Google Gemini)'}>
+        <div className="flex flex-col gap-4">
+          <div className={`rounded-3xl px-5 sm:px-6 py-4 flex flex-wrap items-center gap-3 ${aiConsent ? 'bg-verde-soft' : 'bg-secondary'}`}>
+            <span className={`flex items-center gap-3 font-bold flex-1 min-w-[10rem] ${aiConsent ? 'text-verde-ink' : 'text-foreground'}`}>
+              <Icon name={aiConsent ? 'check_circle' : 'block'} size={22} className={aiConsent ? '' : 'text-muted-foreground'} />
+              {aiConsent === null ? '…' : aiConsent ? (es ? 'Permiso concedido' : 'Permission granted') : (es ? 'Sin permiso' : 'No permission')}
+            </span>
+            {aiConsent && <button type="button" onClick={() => void withdrawAi()} className={btnSoft}>{es ? 'Retirar permiso' : 'Withdraw permission'}</button>}
+          </div>
+          <Msg area="ai" />
+          <h3 className="mt-1 text-sm font-bold text-foreground">{es ? 'Qué se envía cuando usas la IA' : 'What is sent when you use AI'}</h3>
+          <ul className="list-none grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {aiUses.map(([icon, text]) => (
+              <li key={text} className="flex items-center gap-3 rounded-2xl bg-secondary px-4 py-3 text-sm text-foreground">
+                <Icon name={icon} size={20} className="text-lila-ink shrink-0" />
+                {text}
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs sm:text-sm text-muted-foreground">
+            {aiConsent === false
+              ? (es ? 'Te pediremos permiso antes de usar la IA.' : 'We will ask for permission before using AI.')
+              : (es ? 'Si retiras el permiso, te lo volveremos a pedir antes de usar la IA.' : 'If you withdraw permission, we will ask again before using AI.')}
+          </p>
+        </div>
+      </SettingsPanel>
+
+      <SettingsPanel
+        icon="download"
+        title={es ? 'Descargar mis datos' : 'Download my data'}
+        description={es
+          ? 'Un archivo JSON con tus registros de la cuenta y los cambios pendientes de este dispositivo. Las fotos de progreso no se incluyen, solo sus fechas y notas.'
+          : 'A JSON file with your account records and pending changes on this device. Progress photos are not included, only their dates and notes.'}
+      >
         <div className="flex flex-col gap-3">
-          <h3 className="text-foreground font-semibold">{es ? 'Descargar mis datos' : 'Download my data'}</h3>
-          <p className="text-sm text-muted-foreground">
-            {es ? 'Un archivo JSON con todos tus registros. Las fotos de progreso no van en el archivo; solo sus fechas y notas.'
-              : 'A JSON file with all your records. Progress photo files are not included, only their dates and notes.'}
-          </p>
-          <button type="button" onClick={() => void exportData()} disabled={exporting} className="w-fit px-6 h-11 rounded-xl bg-primary/10 text-primary font-bold hover:bg-primary/20 disabled:opacity-50">
-            {exporting ? '...' : (es ? 'Descargar JSON' : 'Download JSON')}
+          <button type="button" onClick={() => void exportData()} disabled={exporting} className={`${btnMuted} w-fit`}>
+            <Icon name={exporting ? 'progress_activity' : 'download'} size={18} className={exporting ? 'animate-spin' : ''} />
+            {exporting ? (es ? 'Preparando…' : 'Preparing…') : (es ? 'Descargar JSON' : 'Download JSON')}
           </button>
+          <Msg area="export" />
         </div>
+      </SettingsPanel>
 
-        <div className="flex flex-col gap-3 border-t border-border pt-6">
-          <h3 className="text-destructive font-semibold">{es ? 'Borrar mi cuenta' : 'Delete my account'}</h3>
-          <p className="text-sm text-muted-foreground">
-            {es ? 'Borra tu cuenta, todos tus registros y tus fotos. No se puede deshacer. Descarga tus datos antes si los quieres.'
-              : 'Deletes your account, all your records and your photos. This cannot be undone. Download your data first if you want a copy.'}
-          </p>
-          <label className="flex flex-col gap-1 text-sm text-foreground">
+      <SettingsPanel
+        danger
+        icon="delete"
+        title={es ? 'Eliminar mi cuenta' : 'Delete my account'}
+        description={es
+          ? 'Borra tu cuenta, todos tus registros y tus fotos. No se puede deshacer. Si quieres una copia, descarga tus datos primero.'
+          : 'Deletes your account, all your records and your photos. This cannot be undone. If you want a copy, download your data first.'}
+      >
+        <div className="flex flex-col gap-4">
+          <label className="flex flex-col gap-2.5 text-sm text-foreground">
             <span>{es ? <>Escribe <strong>{confirmWord}</strong> para confirmar</> : <>Type <strong>{confirmWord}</strong> to confirm</>}</span>
-            <input className={inputCls} value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" />
+            <input className={inputCls} value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" spellCheck={false} />
           </label>
-          <button type="button" onClick={() => void deleteAccount()} disabled={deleting || word.trim() !== confirmWord}
-            className="w-fit px-6 h-11 rounded-xl bg-destructive text-destructive-foreground font-bold disabled:opacity-50">
-            {deleting ? '...' : (es ? 'Borrar cuenta definitivamente' : 'Delete account permanently')}
+          <button type="button" onClick={() => void deleteAccount()} disabled={deleting || word.trim().toUpperCase() !== confirmWord}
+            className="inline-flex items-center justify-center min-h-12 px-7 w-fit rounded-full bg-destructive text-destructive-foreground font-bold hover:opacity-90 transition-opacity disabled:bg-destructive/20 disabled:cursor-not-allowed disabled:hover:opacity-100">
+            {deleting ? (es ? 'Eliminando…' : 'Deleting…') : (es ? 'Eliminar mi cuenta para siempre' : 'Delete my account forever')}
           </button>
+          <Msg area="delete" />
         </div>
-      </div>
-    </SettingsSection>
+      </SettingsPanel>
+    </div>
   );
 };
 

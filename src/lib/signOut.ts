@@ -16,9 +16,11 @@ function clearPersonalStorage() {
   }
 }
 
-/** Removes every offline row and personal browser key from this device. Rejects if the cache purge fails. */
-export async function clearAllLocalData() {
-  await Promise.all(db.tables.map((t) => t.clear())).catch(() => undefined);
+/** Removes offline rows (for `userId` when given, or all rows) and personal browser keys from this device. */
+export async function clearAllLocalData(userId?: string) {
+  await Promise.all(
+    db.tables.map((t) => (userId ? t.filter((row: { userId?: string }) => row.userId === userId).delete() : t.clear())),
+  ).catch(() => undefined);
   clearPersonalStorage();
   await purgeOrMarkPending();
 }
@@ -26,7 +28,7 @@ export async function clearAllLocalData() {
 /** Removes rows already saved on the server; unsynced rows are kept so nothing is lost. */
 export async function clearSyncedLocalData() {
   await Promise.all(
-    db.tables.map((t) => t.filter((row: { synced?: boolean }) => row.synced !== false).delete()),
+    db.tables.map((t) => t.filter((row: { synced?: boolean; dirtyFields?: string[] }) => row.synced !== false && !row.dirtyFields?.length).delete()),
   ).catch(() => undefined);
   clearPersonalStorage();
   // Called fire-and-forget: a failed purge sets the pending flag and startCleanupRetries retries it.
@@ -41,7 +43,8 @@ export async function clearSyncedLocalData() {
 export async function signOutAndClearDevice(es: boolean): Promise<boolean> {
   await syncAll();
   const { data: { session } } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
-  const pending = (await getPendingSyncCount().catch(() => 0)) + (session?.user ? countDirtyEnvelopes(session.user.id) : 0);
+  const uid = session?.user?.id;
+  const pending = (uid ? await getPendingSyncCount(uid).catch(() => 0) : 0) + (uid ? countDirtyEnvelopes(uid) : 0);
   if (pending > 0) {
     const ok = window.confirm(
       es
@@ -52,7 +55,7 @@ export async function signOutAndClearDevice(es: boolean): Promise<boolean> {
   }
   await supabase.auth.signOut().catch(() => undefined);
   try {
-    await clearAllLocalData();
+    await clearAllLocalData(uid);
   } catch {
     window.alert(
       es

@@ -2,12 +2,15 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { Icon } from '@/components/ui/Icon';
+import { btnPrimary, btnSoft } from './components/SettingsComponents';
 
 export default function HealthWebhookSettings() {
   const { t, language } = useLanguage();
+  const es = language === 'es';
   const friendly = (status: number, fallback: string) =>
     status === 401
-      ? language === 'es' ? 'Inicia sesión para conectar tu reloj.' : 'Sign in to connect your watch.'
+      ? es ? 'Inicia sesión para conectar tu reloj.' : 'Sign in to connect your watch.'
       : fallback;
   const [loading, setLoading] = useState(true);
   const [configured, setConfigured] = useState(false);
@@ -38,6 +41,7 @@ export default function HealthWebhookSettings() {
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -67,82 +71,71 @@ export default function HealthWebhookSettings() {
     }
   };
 
-  const copyUrl = () => {
-    if (webhookUrl) void navigator.clipboard.writeText(webhookUrl);
-    setMessage({ type: 'success', text: t.healthWebhookCopied });
+  const copyUrl = async () => {
+    if (!webhookUrl) return;
+    try {
+      await navigator.clipboard.writeText(webhookUrl);
+      setMessage({ type: 'success', text: t.healthWebhookCopied });
+    } catch {
+      setMessage({ type: 'error', text: es ? 'No se pudo copiar. Selecciona la URL y cópiala a mano.' : 'Could not copy. Select the URL and copy it by hand.' });
+    }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground">{t.healthWebhookLoading}</div>
-    );
-  }
+  const steps = [t.healthWebhookStep1, t.healthWebhookStep2, t.healthWebhookStep3, t.healthWebhookStep4];
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">{t.healthWebhookDescription}</p>
+    <div className="flex flex-col gap-6">
+      <div className="rounded-3xl bg-secondary p-4 sm:p-5 sm:pl-6 flex flex-wrap items-center gap-3 sm:gap-4">
+        <span className={`flex items-center gap-3 font-bold flex-1 min-w-[10rem] ${configured ? 'text-verde-ink' : 'text-foreground'}`}>
+          <Icon name={loading ? 'progress_activity' : configured ? 'check_circle' : 'link_off'} size={22} className={loading ? 'animate-spin' : configured ? '' : 'text-muted-foreground'} />
+          {loading ? t.healthWebhookLoading : configured ? (es ? 'Conectado' : 'Connected') : (es ? 'Sin conectar' : 'Not connected')}
+          {configured && secretPrefix && <span className="font-normal text-sm text-muted-foreground">· {t.healthWebhookSecretHint} {secretPrefix}</span>}
+        </span>
+        {!loading && (
+          <button type="button" disabled={generating} onClick={handleGenerate} className={configured ? btnSoft : btnPrimary}>
+            {generating ? (es ? 'Generando…' : 'Generating…') : configured ? t.healthWebhookRotate : t.healthWebhookGenerate}
+          </button>
+        )}
+      </div>
 
       {message && (
-        <div
-          className={`p-3 rounded-xl text-sm border ${
-            message.type === 'success'
-              ? 'bg-leaf/10 border-leaf/20 text-leaf'
-              : 'bg-destructive/10 border-destructive/20 text-destructive'
-          }`}
-        >
+        <p role={message.type === 'error' ? 'alert' : 'status'} className={`-mt-3 px-2 text-sm font-medium ${message.type === 'success' ? 'text-leaf' : 'text-destructive'}`}>
           {message.text}
-        </div>
-      )}
-
-      {configured && webhookUrl && (
-        <div className="space-y-2">
-          <label className="text-sm font-bold text-foreground/80">
-            {t.healthWebhookUrlLabel}
-          </label>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <code className="flex-1 text-sm p-3 rounded-xl bg-secondary border border-border break-all text-foreground">
-              {webhookUrl}
-            </code>
-            <button
-              type="button"
-              onClick={copyUrl}
-              className="px-4 h-auto min-h-12 rounded-xl bg-primary/10 text-primary font-bold text-sm hover:bg-primary/20 shrink-0"
-            >
-              {t.healthWebhookCopy}
-            </button>
-          </div>
-          {secretPrefix && (
-            <p className="text-sm text-muted-foreground">
-              {t.healthWebhookSecretHint}: {secretPrefix}
-            </p>
-          )}
-        </div>
-      )}
-
-      {configured && !webhookUrl && (
-        <p className="text-sm text-muted-foreground">
-          {language === 'es'
-            ? `Tu reloj ya está conectado${secretPrefix ? ` (token ${secretPrefix})` : ''}. Por seguridad, la URL completa solo se muestra al crearla. Si necesitas copiarla otra vez, genera una nueva y pégala en HC Webhook.`
-            : `Your watch is already connected${secretPrefix ? ` (token ${secretPrefix})` : ''}. For security, the full URL is only shown when it is created. If you need to copy it again, generate a new one and paste it in HC Webhook.`}
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={generating}
-          onClick={handleGenerate}
-          className="px-6 h-11 rounded-xl bg-primary text-primary-foreground font-bold text-sm hover:bg-primary/90 disabled:opacity-50"
-        >
-          {configured ? t.healthWebhookRotate : t.healthWebhookGenerate}
-        </button>
-      </div>
+      {configured && webhookUrl && (
+        <div className="flex flex-col gap-2.5">
+          <span className="text-sm font-bold text-foreground">{t.healthWebhookUrlLabel}</span>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <code className="flex-1 text-sm px-5 py-3.5 rounded-3xl bg-secondary break-all text-foreground select-all">
+              {webhookUrl}
+            </code>
+            <button type="button" onClick={() => void copyUrl()} className={`${btnSoft} shrink-0`}>
+              <Icon name="content_copy" size={18} />
+              {t.healthWebhookCopy}
+            </button>
+          </div>
+        </div>
+      )}
 
-      <ol className="text-sm text-muted-foreground space-y-2 list-decimal pl-4">
-        <li>{t.healthWebhookStep1}</li>
-        <li>{t.healthWebhookStep2}</li>
-        <li>{t.healthWebhookStep3}</li>
-        <li>{t.healthWebhookStep4}</li>
+      {configured && !loading && (
+        <p className="-mt-2 px-2 text-sm text-muted-foreground">
+          {webhookUrl
+            ? (es ? 'Si creas una URL nueva, la anterior deja de funcionar.' : 'If you create a new URL, the old one stops working.')
+            : (es
+              ? 'Por seguridad, la URL completa solo se muestra al crearla. Si necesitas copiarla otra vez, crea una nueva (la anterior deja de funcionar) y pégala en HC Webhook.'
+              : 'For security, the full URL is only shown when it is created. If you need to copy it again, create a new one (the old one stops working) and paste it in HC Webhook.')}
+        </p>
+      )}
+
+      <ol className="list-none flex flex-col gap-4 sm:gap-5 pt-1">
+        {steps.map((step, i) => (
+          <li key={i} className="flex items-center gap-4 text-foreground">
+            <span aria-hidden="true" className="size-10 shrink-0 rounded-full bg-foreground text-background font-bold flex items-center justify-center">{i + 1}</span>
+            <span className="text-sm sm:text-base">{step}</span>
+          </li>
+        ))}
       </ol>
     </div>
   );
