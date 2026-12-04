@@ -1,67 +1,29 @@
+import type React from 'react';
 import { Icon } from '@/components/ui/Icon';
+import { landingContent } from './landingContent';
 import s from './HowItWorks.module.css';
+import { stagger } from './useReveal';
 
 const bars = [36, 56, 100, 48, 70, 40, 48];
 
 export function HowItWorks({ language }: { language: 'es' | 'en' }) {
-  const es = language === 'es';
-  const copy = es
-    ? {
-        eyebrow: 'Cómo funciona',
-        title: 'Tres pasos, a tu ritmo.',
-        steps: [
-          {
-            num: '01',
-            title: 'Registra cómo te sientes',
-            desc: 'Síntomas, ánimo, energía y descanso en menos de un minuto al día.',
-          },
-          {
-            num: '02',
-            title: 'Reconoce tus patrones',
-            desc: 'Ve tus registros junto a tu ciclo, tu medicación y tus rutinas.',
-          },
-          {
-            num: '03',
-            title: 'Llévalo a tu consulta',
-            desc: 'Elige qué secciones incluir y descarga tu informe en PDF.',
-          },
-        ],
-        energy: 'Energía 7/10',
-        mood: 'Ánimo · Tranquila',
-        pdf: 'Mi resumen de salud.pdf',
-      }
-    : {
-        eyebrow: 'How it works',
-        title: 'Three steps, at your pace.',
-        steps: [
-          {
-            num: '01',
-            title: 'Log how you feel',
-            desc: 'Symptoms, mood, energy, and rest in less than a minute a day.',
-          },
-          {
-            num: '02',
-            title: 'Spot your patterns',
-            desc: 'See your logs alongside your cycle, medication, and routines.',
-          },
-          {
-            num: '03',
-            title: 'Bring it to your visit',
-            desc: 'Choose which sections to include and download your PDF summary.',
-          },
-        ],
-        energy: 'Energy 7/10',
-        mood: 'Mood · Calm',
-        pdf: 'My health summary.pdf',
-      };
+  const c = landingContent[language].steps;
+  const copy = {
+    eyebrow: c.eyebrow,
+    title: c.title,
+    steps: c.items.map((item, i) => ({ num: `0${i + 1}`, ...item })),
+    energy: c.pills.energy,
+    mood: c.pills.mood,
+    pdf: c.pills.pdf,
+  };
 
   return (
     <section id="how-it-works" className={s.band} aria-labelledby="how-it-works-title">
       <div className={s.inner}>
-        <p className={s.eyebrow}>{copy.eyebrow}</p>
-        <h2 id="how-it-works-title" className={s.title}>{copy.title}</h2>
+        <p className={s.eyebrow} data-reveal>{copy.eyebrow}</p>
+        <h2 id="how-it-works-title" className={s.title} data-reveal style={stagger(1)}>{copy.title}</h2>
         <div className={s.grid}>
-          <article className={s.card}>
+          <article className={s.card} data-reveal="scale" style={stagger(0 * 1.5 + 1)}>
             <div>
               <span className={s.num}>{copy.steps[0].num}</span>
               <h3>{copy.steps[0].title}</h3>
@@ -73,20 +35,23 @@ export function HowItWorks({ language }: { language: 'es' | 'en' }) {
             </div>
           </article>
 
-          <article className={s.card}>
+          <article className={s.card} data-reveal="scale" style={stagger(1 * 1.5 + 1)}>
             <div>
               <span className={s.num}>{copy.steps[1].num}</span>
               <h3>{copy.steps[1].title}</h3>
               <p>{copy.steps[1].desc}</p>
             </div>
-            <div className={s.bars} aria-hidden="true">
+            <div className={s.barsWrap}>
+              <span className={s.barsLabel}>{c.pills.week}</span>
+              <div className={s.bars} aria-hidden="true">
               {bars.map((height, i) => (
-                <span key={i} className={i === 2 ? s.barActive : s.bar} style={{ height: `${height}%` }} />
+                <span key={i} className={i === 2 ? s.barActive : s.bar} style={{ height: `${height}%`, '--b': i } as React.CSSProperties} />
               ))}
+              </div>
             </div>
           </article>
 
-          <article className={s.card}>
+          <article className={s.card} data-reveal="scale" style={stagger(2 * 1.5 + 1)}>
             <div>
               <span className={s.num}>{copy.steps[2].num}</span>
               <h3>{copy.steps[2].title}</h3>

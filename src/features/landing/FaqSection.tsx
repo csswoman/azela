@@ -1,25 +1,26 @@
 import Link from 'next/link';
-import { Icon } from '@/components/ui/Icon';
 import { landingContent } from './landingContent';
+import { Icon } from '@/components/ui/Icon';
 import s from './FaqSection.module.css';
+import { stagger } from './useReveal';
 
 export function FaqSection({ language }: { language: 'es' | 'en' }) {
-  const es = language === 'es';
   const t = landingContent[language];
 
   return (
     <section id="faq" className={s.section} aria-labelledby="faq-title">
       <div className={s.left}>
-        <h2 id="faq-title">{t.faq.title}</h2>
-        <div className={s.helpCard}>
-          <h3>{es ? '¿Te queda alguna duda?' : 'Still have questions?'}</h3>
+        <h2 id="faq-title" data-reveal>{t.faq.title}</h2>
+        <div className={s.helpCard} data-reveal="scale" style={stagger(1)}>
+          <span className={s.helpIcon} aria-hidden="true"><Icon name="info" size={20} /></span>
+          <h3>{t.faq.help}</h3>
           <p>{t.disclaimer}</p>
           <div className={s.actions}>
             <Link href="/dashboard" className={s.primaryBtn}>
-              {es ? 'Explorar sin cuenta' : 'Explore without account'}
+              {t.explore}<Icon name="arrow_forward" size={16} />
             </Link>
             <Link href="/privacy#contacto" className={s.secondaryBtn}>
-              {es ? 'Escríbenos' : 'Contact us'}
+              {t.faq.contact}
             </Link>
           </div>
         </div>
@@ -27,13 +28,10 @@ export function FaqSection({ language }: { language: 'es' | 'en' }) {
 
       <div className={s.list}>
         {t.faq.items.map((item, i) => (
-          <details key={item.q} open={i === 0}>
+          <details key={item.q} open={i === 0} data-reveal style={stagger(i * 0.6)}>
             <summary>
               <span>{item.q}</span>
-              <span className={s.plusIcon} aria-hidden="true">
-                <Icon name="add" size={20} className={s.iconClosed} />
-                <Icon name="remove" size={20} className={s.iconOpen} />
-              </span>
+              <span className={s.plusIcon} aria-hidden="true" />
             </summary>
             <p>{item.a}</p>
           </details>

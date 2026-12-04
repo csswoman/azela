@@ -6,7 +6,6 @@
   grid-template-columns: 0.78fr 1.22fr;
   gap: 64px;
   align-items: start;
-  border-top: 1px solid var(--border);
 }
 
 .left h2 {
@@ -18,10 +17,36 @@
 }
 
 .helpCard {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   margin-top: 28px;
   padding: 28px;
-  border-radius: 20px;
+  border-radius: 28px 28px 28px 64px;
   background: var(--blush);
+}
+
+.helpCard::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -60px;
+  right: -60px;
+  width: 180px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, light-dark(#ffdcc7, #593b33), transparent 70%);
+}
+
+.helpIcon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--primary);
 }
 
 .helpCard h3 {
@@ -50,6 +75,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
+  transition: background-color 0.2s, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   min-height: 44px;
   padding: 10px 20px;
   border-radius: 999px;
@@ -62,8 +89,17 @@
   color: #fff;
 }
 
+.primaryBtn svg {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .primaryBtn:hover {
   background: #8f1645;
+  transform: translateY(-2px);
+}
+
+.primaryBtn:hover svg {
+  transform: translateX(3px);
 }
 
 .secondaryBtn {
@@ -75,8 +111,37 @@
   background: var(--surface);
 }
 
+.list {
+  display: grid;
+  gap: 10px;
+  /* Lets ::details-content transition to height: auto where supported. */
+  interpolate-size: allow-keywords;
+}
+
+/* Soft cards instead of rule lines; the open one takes the blush tint. */
 .list details {
-  border-bottom: 1px solid var(--border);
+  padding-inline: 24px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+  transition: background-color 0.3s;
+}
+
+.list details:hover {
+  background: var(--card);
+}
+
+.list details[open] {
+  background: var(--blush);
+}
+
+.list details::details-content {
+  block-size: 0;
+  overflow-y: clip;
+  transition: block-size 0.45s cubic-bezier(0.16, 1, 0.3, 1), content-visibility 0.45s allow-discrete;
+}
+
+.list details[open]::details-content {
+  block-size: auto;
 }
 
 .list summary {
@@ -85,41 +150,89 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding-block: 22px;
+  padding-block: 20px;
   font-size: 17px;
   font-weight: 600;
   color: var(--foreground);
   cursor: pointer;
+  transition: color 0.2s;
+}
+
+.list summary:hover,
+.list details[open] summary {
+  color: var(--primary);
 }
 
 .list summary::-webkit-details-marker {
   display: none;
 }
 
+/* Plus drawn with two bars; the vertical one folds away when the item opens. */
 .plusIcon {
-  color: var(--primary);
-  display: inline-flex;
+  position: relative;
   flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--blush);
+  color: var(--primary);
+  transition: background-color 0.3s, color 0.3s, rotate 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.iconOpen {
-  display: none;
+.plusIcon::before,
+.plusIcon::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 2px;
+  margin: -1px 0 0 -7px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: rotate 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s;
 }
 
-.list details[open] .iconClosed {
-  display: none;
+.plusIcon::after {
+  rotate: 90deg;
 }
 
-.list details[open] .iconOpen {
-  display: inline-block;
+.list summary:hover .plusIcon {
+  background: var(--blossom-soft);
+}
+
+.list details[open] summary:hover .plusIcon,
+.list details[open] .plusIcon {
+  background: var(--primary);
+  color: var(--background);
+  rotate: 180deg;
+}
+
+.list details[open] .plusIcon::after {
+  rotate: 0deg;
+  opacity: 0;
 }
 
 .list details p {
-  margin: 0 0 22px;
+  margin: -4px 56px 22px 0;
   font-size: 15px;
   line-height: 1.7;
   color: var(--muted-foreground);
   max-width: 680px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .list details::details-content,
+  .plusIcon::before,
+  .plusIcon::after {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .plusIcon {
+    border: 1px solid CanvasText;
+  }
 }
 
 @media (max-width: 1050px) {
@@ -140,6 +253,18 @@
   .section {
     width: calc(100% - 40px);
     padding-block: 56px;
+  }
+
+  .list details {
+    padding-inline: 18px;
+  }
+
+  .list summary {
+    font-size: 16px;
+  }
+
+  .list details p {
+    margin-right: 0;
   }
 }
 

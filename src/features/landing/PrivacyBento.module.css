@@ -21,16 +21,39 @@
 }
 
 .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
   color: var(--foreground);
   font-size: 14px;
   font-weight: 550;
-  text-decoration: underline;
-  text-underline-offset: 4px;
   flex-shrink: 0;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.link svg {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .link:hover {
-  color: var(--primary);
+  background: var(--foreground);
+  border-color: var(--foreground);
+  color: var(--background);
+}
+
+.link:hover svg {
+  transform: translateX(4px);
+}
+
+/* Both cut-outs end in straight right and bottom edges: let them meet the panel corner. */
+.photoImg {
+  object-fit: contain;
+  object-position: right bottom;
+  padding: 20px 0 0;
 }
 
 .rowTop,
@@ -42,22 +65,26 @@
 
 .rowTop {
   margin-top: 40px;
-  grid-template-columns: 1fr 1.25fr 0.85fr;
+  grid-template-columns: 0.95fr 1.2fr 1fr;
 }
 
 .rowBottom {
-  grid-template-columns: 0.85fr 1.35fr 1.1fr;
+  grid-template-columns: 0.8fr 1.5fr 1fr;
 }
 
 .photoOne {
-  background: var(--blush);
-  border-radius: 16px 16px 16px 64px;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 30% 20%, var(--peach), transparent 70%), var(--blush);
+  border-radius: 28px 28px 28px 64px;
   min-height: 290px;
 }
 
 .photoTwo {
-  background: var(--surface);
-  border-radius: 16px 16px 16px 64px;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 70% 20%, light-dark(#ede4f4, #34283d), transparent 70%), var(--surface);
+  border-radius: 28px 28px 64px 28px;
   min-height: 260px;
 }
 
@@ -65,11 +92,25 @@
 .offlineCard,
 .controlCard,
 .reportCard {
-  border-radius: 20px;
+  border-radius: 28px;
   padding: 26px;
   position: relative;
   overflow: hidden;
   min-width: 0;
+  transition: box-shadow 0.4s, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.shareCard:hover,
+.offlineCard:hover,
+.controlCard:hover,
+.reportCard:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 26px 44px -30px light-dark(#690c3059, #000000b3);
+}
+
+.shareCard,
+.reportCard {
+  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
 }
 
 .shareCard {
@@ -137,6 +178,11 @@
   font-weight: 500;
   cursor: pointer;
   text-align: left;
+  transition: background-color 0.2s;
+}
+
+.toggleRow:hover {
+  background: color-mix(in srgb, var(--blush) 70%, var(--surface));
 }
 
 .switchTrack {
@@ -161,32 +207,51 @@
   height: 16px;
   border-radius: 50%;
   background: #fff;
-  transition: transform 0.2s;
+  box-shadow: 0 1px 3px #0000002e;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .switchTrack[data-on='true'] .switchThumb {
   transform: translateX(14px);
 }
 
+/* Deep plum in both schemes, lit from the top-right corner instead of a flat fill. */
 .offlineCard {
-  background: light-dark(#690c30, #4b293b);
+  background:
+    radial-gradient(circle at 100% 0%, light-dark(#ce235e80, #ffa6c629), transparent 55%),
+    linear-gradient(160deg, light-dark(#7d1238, #4a2539), light-dark(#5a0a28, #2c1c27));
   color: #fff;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 20px;
+  gap: 22px;
+  border: 1px solid light-dark(transparent, #ffffff14);
 }
 
-.offlineCard::after {
-  content: '';
-  position: absolute;
-  top: -28px;
-  right: -28px;
-  width: 108px;
-  height: 108px;
+.offlineTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.offlineIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  border: 14px solid rgba(255, 255, 255, 0.08);
-  pointer-events: none;
+  background: #ffffff1f;
+  color: #fff;
+}
+
+.offlineBadge {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #ffc4a126;
+  color: #ffd6bd;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
 }
 
 .offlineCard h3 {
@@ -200,29 +265,91 @@
   margin-top: 8px;
   font-size: 13.5px;
   line-height: 1.55;
-  color: rgba(255, 255, 255, 0.82);
+  color: #ffffffcc;
 }
 
 .offlineRows {
+  list-style: none;
+  margin: auto 0 0;
+  padding: 0;
   display: grid;
   gap: 8px;
 }
 
-.offlineRows > div {
+.offlineRows li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.1);
-  font-size: 11.5px;
-  color: rgba(255, 255, 255, 0.86);
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #ffffff12;
+  border: 1px solid #ffffff14;
 }
 
-.offlineRows strong {
+.rowIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ffffff1a;
   color: #fff;
-  font-weight: 600;
+}
+
+.rowText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.rowText strong {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #fff;
+}
+
+.rowText span {
+  font-size: 11px;
+  color: #ffffffa6;
+}
+
+/* Status chip: sage when synced, peach (pinging a few times) while still on the device. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #b7c98f2e;
+  color: #d9e7b8;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.status[data-state='pending'] {
+  background: #ffc4a12e;
+  color: #ffd6bd;
+}
+
+.dot {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
 }
 
 .controlCard {
@@ -268,108 +395,244 @@
 .reportCard {
   background: var(--card);
   display: grid;
-  grid-template-columns: 1.25fr 0.75fr;
-  gap: 20px;
-  align-items: center;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 24px;
+  align-items: stretch;
 }
 
+/* Section toggles: a 2×2 grid of check chips with a soft tint, not solid fills. */
 .chips {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  /* One column in the narrow desktop slot, two when the card spans wider. */
+  grid-template-columns: repeat(auto-fill, minmax(min(168px, 100%), 1fr));
   gap: 8px;
   margin-top: 18px;
 }
 
-.chip,
-.chipActive {
-  display: inline-flex;
+.chip {
+  display: flex;
   align-items: center;
-  min-height: 44px;
-  padding: 8px 16px;
-  border-radius: 999px;
+  gap: 9px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--muted-foreground);
   font: inherit;
   font-size: 12.5px;
-  font-weight: 550;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
   cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, transform 0.2s;
 }
 
-.chip {
-  background: transparent;
-  border: 1px solid var(--border);
+.chip:hover {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
   color: var(--foreground);
 }
 
-.chipActive {
+.chip[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+  border-color: color-mix(in srgb, var(--primary) 42%, transparent);
+  color: var(--foreground);
+}
+
+.chip:active {
+  transform: scale(0.97);
+}
+
+.chipCheck {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1.5px solid var(--border);
+  color: transparent;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.chip[aria-pressed='true'] .chipCheck {
   background: var(--primary);
-  border: 1px solid var(--primary);
+  border-color: var(--primary);
   color: var(--background);
 }
 
+/* Mini PDF page: a paper sheet with a folded corner, one row per chosen section. */
 .pdfPreview {
+  --paper: light-dark(#fffdfb, #3b2c36);
   position: relative;
-  overflow: hidden;
-  background: var(--surface);
-  border-radius: 14px;
-  padding: 18px 16px;
-  height: 100%;
-  min-height: 175px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  gap: 14px;
+  min-height: 200px;
+  padding: 18px 16px 14px;
+  border-radius: 14px 26px 14px 14px;
+  background: var(--paper);
+  border: 1px solid light-dark(#ecdde3, #ffffff14);
+  box-shadow: 0 18px 36px -24px light-dark(#690c3059, #000000b3);
 }
 
 .pdfPreview::after {
   content: '';
   position: absolute;
-  top: -18px;
-  right: -18px;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--blush);
+  top: -1px;
+  right: -1px;
+  width: 26px;
+  height: 26px;
+  border-radius: 0 26px 0 8px;
+  background: linear-gradient(225deg, var(--card) 50%, light-dark(#f0dfe6, #574250) 50%);
+}
+
+.pdfHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 18px;
+}
+
+.pdfBadge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primary) 16%, var(--paper));
+  color: var(--primary);
 }
 
 .pdfLines {
   display: grid;
-  gap: 6px;
+  flex: 1;
+  gap: 5px;
 }
 
 .pdfLineAccent {
-  width: 56%;
+  width: 70%;
   height: 6px;
   border-radius: 999px;
   background: var(--primary);
 }
 
 .pdfLineMuted {
-  width: 78%;
-  height: 5px;
+  width: 92%;
+  height: 4px;
   border-radius: 999px;
   background: var(--border);
 }
 
-.pdfBars {
+.pdfRows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+/* grid-template-rows 1fr → 0fr animates the row height without measuring it. */
+.pdfRows li {
+  --tone: var(--primary);
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s;
+}
+
+.pdfRows li[data-tone='leaf'] { --tone: var(--leaf); }
+.pdfRows li[data-tone='peach'] { --tone: var(--luteal); }
+.pdfRows li[data-tone='lilac'] { --tone: light-dark(#6b4a8f, #cdb6ec); }
+
+.pdfRows li[data-off] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.pdfRows li > div {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.pdfRows li > div::before {
+  content: '';
+  display: block;
+  height: 8px;
+}
+
+.pdfRowLabel {
   display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  height: 52px;
+  align-items: center;
+  gap: 5px;
+  color: var(--foreground);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.2;
 }
 
-.pdfBars span {
-  flex: 1;
-  border-radius: 4px;
-  background: var(--blush);
+.pdfRowLabel span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.pdfBars .pdfBarActive {
-  background: var(--primary);
+.pdfRowLabel svg {
+  flex: none;
+  color: var(--tone);
+}
+
+.pdfSkeleton {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone) 35%, var(--paper));
+}
+
+.pdfEmpty {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted-foreground);
 }
 
 .pdfCaption {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--foreground);
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--muted-foreground);
   text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pdfCaption {
+    animation: caption 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .offlineCard[data-revealed] .status[data-state='pending'] .dot::after {
+    animation: ping 1.6s cubic-bezier(0, 0, 0.2, 1) 0.8s 4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shareCard:hover,
+  .offlineCard:hover,
+  .controlCard:hover,
+  .reportCard:hover {
+    transform: none;
+  }
+}
+
+@keyframes caption {
+  from { opacity: 0; translate: 0 4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes ping {
+  75%, 100% { scale: 2.6; opacity: 0; }
 }
 
 @media (max-width: 1050px) {
@@ -411,6 +674,10 @@
 
   .rowTop {
     margin-top: 28px;
+  }
+
+  .pdfPreview {
+    min-height: 0;
   }
 }
 

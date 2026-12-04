@@ -17,6 +17,7 @@
   --bud: light-dark(#8f1645, #ffa6c6);
   --luteal: light-dark(#974026, #ffc4a1);
   --cta-gradient: linear-gradient(115deg, #ce235e, #8f1645);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
   position: relative;
   background: var(--background);
   color: var(--foreground);
@@ -27,48 +28,90 @@
 .landing[data-appearance='dark'] { color-scheme: dark; }
 .landing ::selection { background: var(--primary); color: var(--background); }
 .landing * { box-sizing: border-box; }
-.landing h1,.landing h2,.landing h3,.landing h4,.landing p { margin: 0; }
-.landing h1,.landing h2,.landing h3,.landing h4 { color: var(--foreground); }
-.landing h1,.landing h2 { letter-spacing: -.035em; text-wrap: balance; font-weight: 600; }
-.landing h2 { font-size: clamp(1.85rem, 1.25rem + 1.7vw, 2.8rem); line-height: 1.14; }
-.landing p { color: var(--muted-foreground); line-height: 1.75; text-wrap: pretty; }
-.landing a { text-decoration: none; }
+/* :where() keeps these element defaults below utility classes, so the app demos keep their Tailwind styles. */
+:where(.landing) :is(h1, h2, h3, h4, p) { margin: 0; }
+:where(.landing) :is(h1, h2, h3, h4) { color: var(--foreground); }
+:where(.landing) :is(h1, h2) { letter-spacing: -.035em; text-wrap: balance; font-weight: 600; }
+:where(.landing) h2 { font-size: clamp(1.85rem, 1.25rem + 1.7vw, 2.8rem); line-height: 1.14; }
+:where(.landing) p { color: var(--muted-foreground); line-height: 1.75; text-wrap: pretty; }
+:where(.landing) a { text-decoration: none; }
+/* App screens inside the landing use the product palette (src/styles/globals.css), not the campaign one. */
+.landing :global(.app-surface) {
+  --background: var(--color-background-body);
+  --foreground: var(--color-text-primary);
+  --muted-foreground: var(--color-text-secondary);
+  --primary: var(--color-accent);
+  --card: var(--color-background-card);
+  --surface: var(--color-background-muted);
+  --border: var(--color-border);
+  --blossom: var(--vino-light);
+  --blossom-soft: var(--rosa-soft);
+  --blush: var(--rosa-soft);
+  --peach: var(--durazno-soft);
+  --leaf: var(--verde-dark);
+  --leaf-soft: var(--verde-soft);
+  --sage: var(--verde);
+  --bud: var(--vino);
+  color: var(--foreground);
+  font-family: var(--font-family-body);
+  line-height: 1.5;
+  text-align: left;
+}
+.landing :global(.app-surface) :is(h2, h3) { text-wrap: balance; }
 .landing a:focus-visible,.landing button:focus-visible,.landing summary:focus-visible,.landing input:focus-visible { outline: 3px solid var(--primary); outline-offset: 5px; }
 .landing section[id] { scroll-margin-top: 100px; }
 .container { width: min(1248px, calc(100% - 96px)); margin-inline: auto; }
 .skip { position: fixed; top: 12px; left: 12px; transform: translateY(-180%); z-index: 100; padding: 12px 20px; background: var(--card); color: var(--foreground); }
 .skip:focus { transform: none; }
-.header { position: absolute; inset: 0 0 auto; z-index: 30; background: transparent; border: 0; }
-.headerInner { width: min(1360px, calc(100% - 96px)); min-height: 100px; margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.header { position: fixed; inset: 0 0 auto; z-index: 30; background: transparent; border: 0; transition: background-color .35s, box-shadow .35s, backdrop-filter .35s; }
+/* Transparent over the hero, frosted once the page scrolls (or the mobile menu opens). */
+.header[data-scrolled='true'] { background: color-mix(in srgb, var(--background) 80%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 70%, transparent), 0 12px 32px -24px light-dark(#690c3040, #00000080); }
+.headerInner { width: min(1360px, calc(100% - 96px)); min-height: 100px; margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 24px; transition: min-height .35s var(--ease-out); }
+.header[data-scrolled='true'] .headerInner { min-height: 72px; }
 .brand { min-height: 44px; display: inline-flex; gap: 9px; align-items: center; font-size: 26px; font-weight: 650; letter-spacing: -.04em; color: var(--foreground); }
-.brand svg { width: 40px; height: 40px; flex-shrink: 0; }
+.brand img { width: 40px; height: 40px; }
 .desktopNav,.controls { display: flex; align-items: center; gap: 28px; }
 .desktopNav a,.login { font-size: 14px; font-weight: 550; color: var(--foreground); padding-block: 12px; }
+/* Underline grows from the left on hover and stays for the current section. */
+.desktopNav a { background: linear-gradient(currentColor, currentColor) 0 calc(100% - 6px) / 0 2px no-repeat; transition: background-size .35s var(--ease-out), color .2s; }
 .desktopNav a:hover,.footer a:hover { color: var(--primary); }
-.desktopNav a[aria-current='location'] { color: var(--primary); text-decoration: underline; text-underline-offset: 8px; text-decoration-thickness: 2px; }
+.desktopNav a:hover,.desktopNav a[aria-current='location'] { background-size: 100% 2px; }
+.desktopNav a[aria-current='location'] { color: var(--primary); }
 .controls { gap: 6px; }
-.controls button { display: inline-flex; justify-content: center; align-items: center; height: 44px; min-width: 44px; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--card) 48%, transparent); color: var(--foreground); font-size: 13px; font-weight: 650; cursor: pointer; }
+.controls button { display: inline-flex; justify-content: center; align-items: center; height: 44px; min-width: 44px; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--card) 48%, transparent); color: var(--foreground); font-size: 13px; font-weight: 650; cursor: pointer; transition: background-color .2s, transform .2s var(--ease-out); }
 .controls button:hover { background: var(--surface); }
-.login { margin-left: 12px; }
+.controls button:active { transform: scale(.92); }
+.login { margin-left: 12px; padding-inline: 18px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--foreground) 22%, transparent); transition: background-color .2s, border-color .2s, color .2s; }
+.login:hover { background: var(--foreground); border-color: var(--foreground); color: var(--background); }
 .controls .menuButton { display: none; margin-left: 4px; }
-.mobileNav { display: none; background: var(--card); border-bottom: 1px solid var(--border); }
+.mobileNav { display: none; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
-.primary,.secondary { min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 13px; border-radius: 999px; padding: 12px 26px; font-size: 14px; font-weight: 600; line-height: 1.4; transition: background .2s, transform .2s; }
-.primary { background: var(--cta-gradient); color: #fff; }
-.primary:hover { background: #8f1645; transform: translateY(-2px); }
-.secondary { color: var(--foreground); background: color-mix(in srgb, var(--card) 78%, transparent); border: 0; }
-.secondary:hover { background: var(--surface); }
+.primary,.secondary { min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 13px; border-radius: 999px; padding: 12px 26px; font-size: 14px; font-weight: 600; line-height: 1.4; transition: background .2s, transform .3s var(--ease-out), box-shadow .3s; }
+.primary svg,.secondary svg { transition: transform .3s var(--ease-out); }
+.primary { background: var(--cta-gradient); color: #fff; box-shadow: 0 12px 28px -14px #a21b50b3; }
+.primary:hover { background: #8f1645; transform: translateY(-2px); box-shadow: 0 18px 36px -16px #a21b50cc; }
+.primary:hover svg:last-child,.secondary:hover svg:last-child { transform: translateX(4px); }
+.primary:active,.secondary:active { transform: translateY(0) scale(.98); }
+.secondary { color: var(--foreground); background: color-mix(in srgb, var(--card) 78%, transparent); border: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent); }
+.secondary:hover { background: var(--surface); transform: translateY(-2px); }
 .final { position: relative; isolation: isolate; overflow: clip; text-align: center; padding-block: 110px; background: radial-gradient(ellipse at 80% 50%, light-dark(#ffd3bb, #603b40), transparent 65%), light-dark(#efdeed, #362737); }
 .final > .container { position: relative; z-index: 1; }
 .final h2 { font-size: clamp(2.3rem, 4.5vw, 4.5rem); max-width: 670px; margin: auto; }
 .final p { margin: 20px auto 0; max-width: 560px; }
 .final .actions { justify-content: center; }
 .final .finalBloom { width: 450px; top: -30%; left: -180px; opacity: .3; }
+.final::after { content: ''; position: absolute; z-index: -1; inset: auto -10% -40% auto; width: 520px; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, light-dark(#ffffffa6, #ffffff14), transparent 65%); pointer-events: none; }
+.finalLogo { display: block; margin: 0 auto 22px; filter: drop-shadow(0 10px 20px light-dark(#a21b5033, #00000066)); }
+/* Full-length standing figures: size by section height so heads never clip. */
+.finalPhoto { position: absolute; bottom: 0; z-index: 0; width: auto; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent); mask-image: linear-gradient(to bottom, #000 80%, transparent); }
+.finalPhotoLeft { left: max(2%, calc((100% - 1380px) / 2)); height: min(92%, 580px); }
+.finalPhotoRight { right: max(3%, calc((100% - 1320px) / 2)); height: min(86%, 540px); }
 .footer { display: flex; gap: 48px; justify-content: space-between; align-items: center; padding-block: 35px; }
 .footer p { font-size: 12px; max-width: 420px; }
 .footer > div { display: flex; gap: 24px; }
 .footer > div a { color: var(--muted-foreground); font-size: 13px; padding-block: 14px; }
 @media (min-width: 901px) { .header .mobileNav { display: none; } }
+@media (max-width: 1150px) { .finalPhoto { display: none; } }
 @media (max-width: 1050px) {
   .headerInner { width: calc(100% - 64px); }
   .desktopNav { gap: 17px; }
@@ -79,13 +122,15 @@
   .desktopNav { display: none; }
   .controls .menuButton { display: inline-flex; }
   .mobileNav { display: grid; padding: 12px 32px 20px; }
-  .mobileNav a { min-height: 44px; display: flex; align-items: center; color: var(--foreground); }
+  .mobileNav a { min-height: 48px; display: flex; align-items: center; color: var(--foreground); font-weight: 550; border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent); }
+  .mobileNav a:last-child { border-bottom: 0; color: var(--primary); }
 }
 @media (max-width: 760px) {
   .container,.headerInner { width: calc(100% - 40px); }
   .headerInner { min-height: 82px; gap: 12px; }
+  .header[data-scrolled='true'] .headerInner { min-height: 64px; }
   .brand { font-size: 21px; }
-  .brand svg { width: 32px; height: 32px; }
+  .brand img { width: 32px; height: 32px; }
   .controls .login { display: none; }
   .controls { gap: 4px; }
   .final { padding-block: 75px; }
@@ -96,11 +141,33 @@
   .container,.headerInner { width: calc(100% - 32px); }
   .actions { flex-direction: column; }
   .brand { gap: 5px; font-size: 19px; }
-  .brand svg { width: 26px; height: 26px; }
+  .brand img { width: 28px; height: 28px; }
 }
+
+/* ---------- Scroll reveal (see useReveal.ts) ----------
+ * Hidden only after the hook arms the root, so SSR/no-JS/reduced-motion show content.
+ * Reveals use the `translate`/`scale` properties so hover effects can keep `transform`. */
+@media (prefers-reduced-motion: no-preference) {
+  .landing[data-motion='on'] [data-reveal]:not([data-revealed]) { opacity: 0; }
+  .landing [data-revealed] { animation: reveal-up .9s var(--ease-out) calc(var(--i, 0) * 90ms) both; }
+  .landing [data-revealed][data-reveal='scale'] { animation-name: reveal-scale; }
+  .landing [data-revealed][data-reveal='left'] { animation-name: reveal-left; }
+  .landing [data-revealed][data-reveal='right'] { animation-name: reveal-right; }
+  .landing [data-revealed][data-reveal='rise'] { animation-name: reveal-rise; animation-duration: 1.2s; }
+  .landing [data-revealed][data-reveal='fade'] { animation-name: reveal-fade; }
+}
+@keyframes reveal-up { from { opacity: 0; translate: 0 32px; } to { opacity: 1; translate: 0 0; } }
+@keyframes reveal-scale { from { opacity: 0; scale: .94; translate: 0 18px; } to { opacity: 1; scale: 1; translate: 0 0; } }
+@keyframes reveal-left { from { opacity: 0; translate: -44px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes reveal-right { from { opacity: 0; translate: 44px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes reveal-rise { from { opacity: 0; translate: 0 90px; } to { opacity: 1; translate: 0 0; } }
+@keyframes reveal-fade { from { opacity: 0; } to { opacity: 1; } }
+@media print { .landing [data-reveal] { opacity: 1 !important; animation: none !important; } }
+
 @media (prefers-reduced-motion: reduce) {
   .landing * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-property: color, background-color, border-color, opacity !important; scroll-behavior: auto !important; }
-  .primary:hover { transform: none; }
+  .primary:hover,.secondary:hover { transform: none; }
+  .primary:hover svg:last-child,.secondary:hover svg:last-child { transform: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   :global(html):has(.landing) { scroll-behavior: smooth; }

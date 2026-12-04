@@ -1,6 +1,36 @@
 .band {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
   background: var(--surface);
   padding-block: 88px;
+}
+
+/* Soft airbrush light behind the cards, echoing the hero atmosphere. */
+.band::before,
+.band::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(10px);
+}
+
+.band::before {
+  width: 520px;
+  aspect-ratio: 1;
+  top: -220px;
+  right: -140px;
+  background: radial-gradient(circle, light-dark(#f9c1d68c, #68374f80), transparent 68%);
+}
+
+.band::after {
+  width: 420px;
+  aspect-ratio: 1;
+  bottom: -200px;
+  left: -120px;
+  background: radial-gradient(circle, light-dark(#ffdcc7a6, #593b3380), transparent 68%);
 }
 
 .inner {
@@ -9,12 +39,23 @@
 }
 
 .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   color: var(--primary);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   line-height: 1.4;
+}
+
+.eyebrow::before {
+  content: '';
+  width: 28px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
 }
 
 .title {
@@ -34,26 +75,48 @@
 }
 
 .card {
+  position: relative;
   background: var(--card);
-  border-radius: 20px;
+  border-radius: 28px;
   padding: 28px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 28px;
   min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.45s, border-color 0.3s;
 }
 
+.card:hover {
+  transform: translateY(-6px);
+  border-color: var(--blossom-soft);
+  box-shadow: 0 28px 48px -32px light-dark(#690c3066, #000000b3);
+}
+
+/* Step number as a badge; it fills with colour on hover. */
 .num {
-  display: block;
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--blush);
   color: var(--primary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.3s, color 0.3s;
+}
+
+.card:hover .num {
+  background: var(--primary);
+  color: var(--background);
 }
 
 .card h3 {
-  margin-top: 10px;
+  margin-top: 18px;
   font-size: 20px;
   font-weight: 650;
   letter-spacing: -0.02em;
@@ -95,6 +158,18 @@
   color: var(--foreground);
 }
 
+.barsWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.barsLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
 .bars {
   display: flex;
   align-items: flex-end;
@@ -107,6 +182,7 @@
   flex: 1;
   border-radius: 6px;
   min-height: 14px;
+  transform-origin: bottom;
 }
 
 .bar {
@@ -134,6 +210,40 @@
   flex-shrink: 0;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  /* Mini chart grows, pills pop, once the card has been revealed. */
+  .card[data-revealed] .bar,
+  .card[data-revealed] .barActive {
+    animation: grow 0.8s cubic-bezier(0.16, 1, 0.3, 1) calc(0.45s + var(--b, 0) * 70ms) both;
+  }
+
+  .card[data-revealed] .energyPill,
+  .card[data-revealed] .moodPill,
+  .card[data-revealed] .pdfPill {
+    animation: pop 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both;
+  }
+
+  .card[data-revealed] .moodPill {
+    animation-delay: 0.65s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card:hover {
+    transform: none;
+  }
+}
+
+@keyframes grow {
+  from { scale: 1 0; }
+  to { scale: 1 1; }
+}
+
+@keyframes pop {
+  from { opacity: 0; scale: 0.8; }
+  to { opacity: 1; scale: 1; }
+}
+
 @media (max-width: 1050px) {
   .inner {
     width: calc(100% - 64px);
@@ -158,10 +268,23 @@
 
   .grid {
     margin-top: 28px;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(272px, 82%);
+    gap: 14px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 6px;
+    scrollbar-width: none;
+  }
+
+  .grid::-webkit-scrollbar {
+    display: none;
   }
 
   .card {
     padding: 24px;
+    scroll-snap-align: start;
   }
 }
 

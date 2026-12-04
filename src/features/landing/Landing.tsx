@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useTheme } from '@/lib/theme';
 import { Icon } from '@/components/ui/Icon';
-import { Flower } from '@/components/ui/Flower';
+import { Logo } from '@/components/ui/Logo';
 import { landingContent } from './landingContent';
 import styles from './Landing.module.css';
 import { ProductExplorer } from './ProductExplorer';
@@ -14,8 +15,10 @@ import { HowItWorks } from './HowItWorks';
 import { PrivacyBento } from './PrivacyBento';
 import { FaqSection } from './FaqSection';
 import { AirbrushBloom } from './AirbrushBloom';
+import { BodiesBand } from './BodiesBand';
+import { useReveal, stagger } from './useReveal';
 
-const anchors = ['pmos', 'nutrition', 'movement', 'care'];
+const anchors = ['pmos', 'cycle', 'nutrition', 'movement', 'care'];
 
 export default function Landing() {
   const { language, setLanguage } = useLanguage();
@@ -23,7 +26,18 @@ export default function Landing() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('pmos');
   const [explorerVisible, setExplorerVisible] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const t = landingContent[language];
+
+  useReveal(rootRef);
+
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 24);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
 
   useEffect(() => {
     const lang = new URLSearchParams(window.location.search).get('lang');
@@ -73,12 +87,12 @@ export default function Landing() {
   );
 
   return (
-    <div className={styles.landing} id="top" data-appearance={theme}>
-      <a href="#main-content" className={styles.skip}>{language === 'es' ? 'Ir al contenido' : 'Skip to content'}</a>
-      <header className={styles.header}>
+    <div ref={rootRef} className={styles.landing} id="top" data-appearance={theme}>
+      <a href="#main-content" className={styles.skip}>{t.skip}</a>
+      <header className={styles.header} data-scrolled={scrolled || menuOpen}>
         <div className={styles.headerInner}>
           <Link href="/" className={styles.brand} aria-label="Azela">
-            <Flower petal="var(--blossom-soft)" center="var(--sun)" outline="var(--blossom)" className="size-8" />Azela
+            <Logo size={40} priority />Azela
           </Link>
           <nav className={styles.desktopNav} aria-label={t.menu}>
             {t.nav.map((label, i) => <a key={label} href={`#${anchors[i]}`} onClick={e => { e.preventDefault(); selectAnchor(anchors[i]); }} aria-current={explorerVisible && activeSection === anchors[i] ? 'location' : undefined}>{label}</a>)}
@@ -99,6 +113,8 @@ export default function Landing() {
       <main id="main-content">
         <EditorialHero language={language} />
 
+        <BodiesBand language={language} />
+
         <ProductExplorer language={language} onFeatureChange={feature => setActiveSection(feature === 'habits' ? 'care' : anchors.includes(feature) ? feature : 'pmos')} />
 
         <HowItWorks language={language} />
@@ -106,9 +122,19 @@ export default function Landing() {
         <PrivacyBento language={language} />
 
         <FaqSection language={language} />
-        <section className={styles.final}><AirbrushBloom className={styles.finalBloom} /><div className={styles.container}><h2>{t.final.title}</h2><p>{t.final.body}</p><div className={styles.actions}>{action('/register', t.start, true)}{action('/dashboard', t.explore)}</div></div></section>
+        <section className={styles.final}>
+          <AirbrushBloom className={styles.finalBloom} />
+          <Image src="/landing/final-yoga.webp" alt="" width={600} height={1349} sizes="260px" className={`${styles.finalPhoto} ${styles.finalPhotoLeft}`} data-reveal="rise" style={stagger(1)} />
+          <Image src="/landing/final-stretch.webp" alt="" width={440} height={1137} sizes="210px" className={`${styles.finalPhoto} ${styles.finalPhotoRight}`} data-reveal="rise" style={stagger(3)} />
+          <div className={styles.container}>
+            <div data-reveal="scale"><Logo size={56} className={styles.finalLogo} /></div>
+            <h2 data-reveal style={stagger(1)}>{t.final.title}</h2>
+            <p data-reveal style={stagger(2)}>{t.final.body}</p>
+            <div className={styles.actions} data-reveal style={stagger(3)}>{action('/register', t.start, true)}{action('/dashboard', t.explore)}</div>
+          </div>
+        </section>
       </main>
-      <footer className={`${styles.container} ${styles.footer}`}><a href="#top" className={styles.brand}><Flower petal="var(--blossom-soft)" center="var(--sun)" outline="var(--blossom)" className="size-7" />Azela</a><p>{t.disclaimer}</p><div><Link href="/privacy">{t.privacyLabel}</Link><Link href="/terms">{t.terms}</Link></div></footer>
+      <footer className={`${styles.container} ${styles.footer}`}><a href="#top" className={styles.brand}><Logo size={32} />Azela</a><p>{t.disclaimer}</p><div><Link href="/privacy">{t.privacyLabel}</Link><Link href="/terms">{t.terms}</Link></div></footer>
     </div>
   );
 }

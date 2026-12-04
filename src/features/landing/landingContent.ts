@@ -1,569 +1,392 @@
+/**
+ * Public landing copy. Claims follow PRODUCT.md: "SOMP" in Spanish, "PMOS" in English (never PCOS), no diagnosis,
+ * no promised logging time, estimates labelled as estimates, sharing always explicit.
+ */
+export type ShowcaseFeature = 'pmos' | 'cycle' | 'nutrition' | 'movement' | 'care' | 'habits' | 'report' | 'partner';
+
+interface FeatureCopy {
+  tab: string;
+  title: string;
+  body: string;
+  points: string[];
+  cta: string;
+  alt: string;
+  /** Short fact pinned over the photo. */
+  badge: string;
+}
+
 const es = {
-  "editorial": {
-  "cycleLabel": "Tu ciclo",
-  "dashboardTitle": "Todo lo que sientes. Un lugar para entenderlo.",
-  "dashboardBody": "Un vistazo a tu día: tu registro de síntomas, energía, comidas y movimiento. Tú decides por dónde empezar.",
-  "dashboardPoints": [
-    "Registra cómo te sientes, incluso con ciclos irregulares",
-    "Revisa tus síntomas junto a tus rutinas",
-    "Prepara tus consultas con tus propios registros"
-  ],
-  "everydayTitle": "Cuidarte también pasa aquí.",
-  "everydayBody": "Entre lo que estudias, lo que trabajas y lo que compartes. Tus hábitos tienen que encontrar su lugar en tu vida, a tu ritmo.",
-  "workAlt": "Una mujer adulta estudia con su cuaderno y ordenador en casa.",
-  "restAlt": "Una mujer adulta de cabello plateado descansa con un libro junto a una ventana.",
-  "workTitle": "Un espacio para tus días llenos.",
-  "restTitle": "Y para los que piden una pausa.",
-  "kitchenAlt": "Tres mujeres adultas de distintas edades y tonos de piel preparan una comida juntas en casa.",
-  "photoNote": "Imagen editorial creada con IA; no representa a usuarias ni testimonios."
-},
-  "nav": [
-    "PMOS",
-    "Nutrición",
-    "Movimiento",
-    "Piel y hábitos"
-  ],
-  "login": "Iniciar sesión",
-  "start": "Crear mi cuenta",
-  "explore": "Explorar sin cuenta",
-  "theme": "Cambiar tema",
-  "language": "Switch to English",
-  "menu": "Menú",
-  "hero": {
-    "title": "Tu ciclo,",
-    "accent": "en sincronía.",
-    "body": "Registra tu ciclo, reconoce tus cambios y encuentra espacio para cuidarte. Alimentación, movimiento y hábitos para tu día a día, con y sin PMOS.",
-    "note": "Desde tu navegador · Sin descargar una app",
-    "sample": "Vista de ejemplo",
-    "today": "Mi día con CycleSync",
-    "meal": "Algo rico para hoy",
-    "recipe": "Salmón al horno con espárragos",
-    "movement": "Un espacio para moverte",
-    "workout": "Fuerza a tu ritmo",
-    "duration": "En casa o en el gimnasio",
-    "log": "Mi registro de hoy",
-    "energy": "Energía",
-    "mood": "Ánimo",
-    "moodValue": "Tranquila",
-    "footer": "Tu registro da contexto a tus próximos días.",
-    "medical": "Mi seguimiento de salud",
-    "medicalDetail": "Síntomas, medicación y análisis",
-    "secondary": "Ver cómo funciona",
-    "symptomTitle": "Lo que siento hoy",
-    "symptoms": [
-      {
-        "name": "Acné",
-        "value": "Leve"
-      },
-      {
-        "name": "Antojos",
-        "value": "Moderados"
-      },
-      {
-        "name": "Cansancio",
-        "value": "Leve"
-      }
-    ]
-  },
-  "intro": "El PMOS no se vive igual todos los días.",
-  "introAccent": "Ni de la misma forma en cada persona.",
-  "introBody": "Cambios en la piel, cansancio, antojos o ciclos irregulares: a veces cuesta recordar qué pasó y cuándo. Tener tus registros y tus rutinas juntos te ayuda a llegar a cada consulta con una historia más clara.",
-  "nutrition": {
-    "title": "Menos «¿qué cocino?». Más disfrutar tu comida.",
-    "body": "Haz espacio para la alimentación en tu día a día con PMOS. Encuentra recetas con ingredientes que conoces, guarda tus favoritas y organiza tus comidas y tu lista de compras desde un mismo plan.",
-    "points": [
-      "Recetas para variar tu menú",
-      "Planificador semanal de comidas",
-      "Lista de compras a partir de tu plan"
+  nav: ['SOMP', 'Ciclo', 'Nutrición', 'Movimiento', 'Piel y hábitos'],
+  login: 'Iniciar sesión',
+  start: 'Crear mi cuenta',
+  explore: 'Explorar sin cuenta',
+  theme: 'Cambiar tema',
+  language: 'Switch to English',
+  menu: 'Menú',
+  skip: 'Ir al contenido',
+  sample: 'Vista de ejemplo',
+  photoNote: 'Imágenes ilustrativas: no representan a usuarias reales ni testimonios.',
+  hero: {
+    eyebrow: 'Acompañamiento diario de SOMP, en español',
+    title: 'Tu SOMP,',
+    accent: 'un día a la vez.',
+    body: 'Registra síntomas, piel, ánimo y medicación en un mismo lugar. Mira cómo cambian junto a tu ciclo y tus rutinas, y llega a tu consulta con un informe que tú eliges.',
+    secondary: 'Ver la app por dentro',
+    note: 'Desde tu navegador · Sin descargar nada · El registro diario funciona sin conexión',
+    benefits: [
+      { icon: 'monitor_heart', label: 'Síntomas y piel' },
+      { icon: 'calendar_month', label: 'Ciclo como contexto' },
+      { icon: 'description', label: 'Informe para tu consulta' },
     ],
-    "cta": "Explorar las recetas",
-    "caption": "Ideas de la biblioteca de recetas de CycleSync",
-    "recipes": [
-      "Salmón al horno con espárragos",
-      "Panqueques de avena y plátano",
-      "Causa limeña"
-    ]
+    card: {
+      title: 'Hoy',
+      date: 'Jueves · día 18 del ciclo',
+      symptoms: 'Síntomas y piel',
+      symptomChips: [
+        { label: 'Fatiga', level: 'leve', intensity: 1 },
+        { label: 'Piel', level: 'estable', intensity: 0 },
+      ],
+      meds: 'Medicación',
+      medsValue: '1 de 2',
+      doses: [
+        { label: 'Mañana', done: true, status: 'tomada' },
+        { label: 'Noche', done: false, status: 'pendiente' },
+      ],
+      energy: 'Energía',
+      energyLabel: 'Energía: 6 de 10',
+      synced: 'Guardado en tu dispositivo',
+    },
+    pause: 'Pausar movimiento',
+    play: 'Activar movimiento',
   },
-  "movement": {
-    "title": "Hay días para dar más. Y días para ir despacio.",
-    "body": "Incorpora el ejercicio a tu día a día con PMOS sin perder de vista cómo te sientes. Explora rutinas para casa o gimnasio, registra tus entrenamientos y revisa tu progreso según tu energía, preferencias y experiencia.",
-    "points": [
-      "Rutinas y videos guiados",
-      "Diario de entrenamiento y progreso",
-      "Sugerencias con tu ciclo como contexto"
+  bodies: {
+    eyebrow: 'Para ti, como llegues',
+    title: 'Con diagnóstico o buscando respuestas. Con ciclos regulares o no.',
+    body: 'Azela empieza por cómo te sientes, no por una fecha. Síntomas, energía y piel van primero; el ciclo suma contexto cuando hay datos suficientes, y si varía mucho, la app te lo dice en lugar de adivinar.',
+    profilesLabel: '¿Dónde estás hoy?',
+    profiles: [
+      { icon: 'pmos', title: 'Con diagnóstico de SOMP', desc: 'Registra síntomas y tomas de medicación, y lleva un resumen claro a tu consulta.' },
+      { icon: 'search', title: 'Buscando respuestas', desc: 'Anota lo que notas sin necesitar un diagnóstico. Con el tiempo, tus patrones se hacen visibles.' },
+      { icon: 'event_upcoming', title: 'Ciclos irregulares', desc: 'Cada estimación muestra su nivel de confianza y el rango real de tus ciclos.' },
+      { icon: 'favorite', title: 'Sin SOMP', desc: 'Úsala igual para tu ciclo, tus comidas y tus rutinas de movimiento.' },
     ],
-    "cta": "Encontrar una rutina",
-    "sample": "El movimiento también se adapta a ti",
-    "options": [
-      {
-        "icon": "fitness_center",
-        "title": "Fuerza",
-        "desc": "Construye tu rutina, a tu nivel."
-      },
-      {
-        "icon": "self_improvement",
-        "title": "Movilidad",
-        "desc": "Haz espacio para un ritmo más suave."
-      },
-      {
-        "icon": "directions_walk",
-        "title": "Actividad diaria",
-        "desc": "Lleva un registro de tu movimiento."
-      }
+    points: [
+      { icon: 'language', title: 'En español desde el inicio' },
+      { icon: 'wifi_off', title: 'Funciona sin conexión' },
+      { icon: 'lock', title: 'Tú decides qué compartes' },
     ],
-    "note": "Escucha cómo te sientes. Una fase estimada no define tu energía."
+    alts: {
+      sport: 'Mujer joven con ropa deportiva rosa y azul, sentada con auriculares al cuello.',
+      lilac: 'Mujer con vitiligo y ropa deportiva lila y amarilla, en cuclillas.',
+      mint: 'Mujer pelirroja con top celeste y shorts verdes, sentada.',
+      rose: 'Mujer rubia con sudadera rosa, sentada y sonriendo.',
+      coral: 'Mujer de cabello rizado con conjunto deportivo coral, sentada en el suelo.',
+    },
   },
-  "tracking": {
-    "title": "Tu ciclo es contexto. Lo que sientes importa.",
-    "body": "No necesitas un ciclo regular para empezar a conocerte. Registra síntomas, ánimo, energía y descanso; revisa tus registros junto a los cambios de medicación y rutinas para llevar tus observaciones a consulta.",
-    "cta": "Conocer el registro diario",
-    "chips": [
-      "Energía",
-      "Sueño",
-      "Ánimo",
-      "Sangrado",
-      "Antojos",
-      "Piel"
-    ]
+  explorer: {
+    title: 'Así se ve Azela por dentro.',
+    body: 'Las mismas pantallas que usarás cada día, con datos de ejemplo. Toca, marca y cambia: nada se guarda.',
+    tabs: 'Explorar funciones',
+    prev: 'Función anterior',
+    next: 'Siguiente función',
+    disclosure: 'Prueba los controles: son ejemplos y no guardan datos.',
+    features: {
+      pmos: {
+        tab: 'SOMP',
+        title: 'Tus síntomas, con su intensidad.',
+        body: 'Desde la pantalla de hoy registras cómo te sientes y marcas tus tomas de medicación. Los síntomas se agrupan y tienen intensidad; lo que no marcas no cuenta como cero.',
+        points: ['Síntomas, piel, ánimo, energía y sueño', 'Tomas de medicación del día', 'Si no hay red, se guarda y se sincroniza después'],
+        cta: 'Explorar el kit SOMP',
+        alt: 'Mujer de cabello rubio ondulado, sentada con las piernas cruzadas, mirando su teléfono.',
+        badge: 'Registro diario sin conexión',
+      },
+      cycle: {
+        tab: 'Ciclo',
+        title: 'Tu ciclo como contexto, no como regla.',
+        body: 'Mira en qué fase podrías estar, cuándo podría llegar tu próxima regla y con qué confianza se estima. Si tus ciclos varían mucho, la app lo dice en lugar de adivinar.',
+        points: ['Estimaciones con nivel de confianza', 'El rango real de tus ciclos', 'Ideas de comida y movimiento por fase'],
+        cta: 'Empezar mi registro',
+        alt: 'Mujer de cabello afro con sudadera rosa y una manta, abrazando sus rodillas con los ojos cerrados.',
+        badge: 'Estimación con confianza',
+      },
+      nutrition: {
+        tab: 'Nutrición',
+        title: 'Menos «¿qué cocino?». Más comida que disfrutas.',
+        body: 'Recetas con ingredientes que conoces, un planificador semanal y tu lista de compras. Analiza una comida por foto, texto o código de barras y consulta su impacto glucémico estimado.',
+        points: ['Recetas latinoamericanas y de todo el mundo', 'Planificador semanal y lista de compras', 'Impacto glucémico estimado, no medido'],
+        cta: 'Ver las recetas',
+        alt: 'Mujer pelirroja sonriendo mientras come un bol de avena con fruta.',
+        badge: 'Un menú distinto cada día',
+      },
+      movement: {
+        tab: 'Movimiento',
+        title: 'Hay días para dar más. Y días para ir despacio.',
+        body: 'Cuéntale a la app cómo está tu energía y elige entre fuerza, movilidad o cardio. Registra tus sesiones y revisa tu semana a tu ritmo.',
+        points: ['Modo del día según tu energía', 'Rutinas y videos guiados', 'Diario de entrenamiento y resumen semanal'],
+        cta: 'Encontrar una rutina',
+        alt: 'Mujer de cabello corto con top coral y pantalón lila, sentada en el suelo haciendo un estiramiento.',
+        badge: 'Rutinas en casa y en el gimnasio',
+      },
+      care: {
+        tab: 'Piel',
+        title: 'Tu piel también forma parte de tu historia.',
+        body: 'Registra acné, irritación y otros cambios por zona. Organiza tus rutinas de mañana y noche, y anota cuándo empiezas o dejas un producto.',
+        points: ['Cambios de piel por zona e intensidad', 'Rutinas de mañana y noche', 'Productos con fecha de inicio y fin'],
+        cta: 'Explorar el cuidado de la piel',
+        alt: 'Mujer de cabello rosa aplicándose crema en la mejilla, con el frasco en la otra mano.',
+        badge: 'Rutinas de mañana y noche',
+      },
+      habits: {
+        tab: 'Hábitos',
+        title: 'Hábitos que puedas hacer tuyos.',
+        body: 'Agua, descanso, una pausa o una meta propia. Ve tu día de un vistazo y ajusta cada meta a tu ritmo.',
+        points: ['Agua, sueño y mindfulness', 'Hábitos con tus propias metas', 'Progreso del día y de la semana'],
+        cta: 'Empezar mis hábitos',
+        alt: 'Mujer con chaqueta granate y toalla al hombro, sosteniendo una botella de agua después de entrenar.',
+        badge: 'Metas a tu ritmo',
+      },
+      report: {
+        tab: 'Consulta',
+        title: 'Llega a tu consulta con tu historia a mano.',
+        body: 'Guarda observaciones y preguntas para tu próxima cita y genera un PDF con las secciones que elijas. Los promedios indican cuántos registros los respaldan.',
+        points: ['Observaciones y preguntas para la cita', 'Secciones del PDF a tu elección', 'Promedios con el número de registros'],
+        cta: 'Preparar mi consulta',
+        alt: 'Mujer con lentes y suéter granate, sentada en el suelo escribiendo en un cuaderno.',
+        badge: 'Un PDF con lo que tú elijas',
+      },
+      partner: {
+        tab: 'Pareja',
+        title: 'Comparte lo que quieras, solo con quien quieras.',
+        body: 'Invita a tu pareja por correo o con un código. Tú decides qué ve: una tarjeta de 24 horas, tus periodos desde una fecha o fechas puntuales. Todo empieza apagado.',
+        points: ['Invitación por correo (7 días) o por código (24 horas)', 'Permisos separados, todos apagados al empezar', 'Puedes desvincular cuando quieras'],
+        cta: 'Crear mi cuenta',
+        alt: 'Dos mujeres sonrientes sentadas juntas, recargadas una en la otra.',
+        badge: 'Todo empieza apagado',
+      },
+    } satisfies Record<ShowcaseFeature, FeatureCopy>,
   },
-  "pmos": {
-    "title": "Un acompañamiento pensado alrededor del PMOS.",
-    "body": "Empieza por lo que sientes. Tu ciclo, tus registros de salud y tus hábitos se reúnen para que puedas revisar lo que cambia y decidir qué conversar con tu profesional.",
-    "points": [
-      {
-        "title": "Tus síntomas tienen su lugar",
-        "desc": "Registra intensidad, energía, ánimo y cambios en la piel. Elige los síntomas que quieres seguir."
-      },
-      {
-        "title": "También cuando tu ciclo es irregular",
-        "desc": "Puedes registrar tu día sin saber en qué fase estás. Las estimaciones del ciclo son solo una parte del contexto."
-      },
-      {
-        "title": "Apoyo en lo cotidiano",
-        "desc": "Organiza recetas, ejercicio, medicación y cuidado personal junto a tu seguimiento de salud."
-      }
+  steps: {
+    eyebrow: 'Cómo funciona',
+    title: 'Tres pasos, a tu ritmo.',
+    items: [
+      { title: 'Registra lo que sientes', desc: 'Síntomas con su intensidad, piel, ánimo, energía, sueño y tomas. Solo lo que quieras seguir.' },
+      { title: 'Revisa tus cambios', desc: 'Resumen semanal, tendencias y un antes y después de cada cambio de medicación o rutina.' },
+      { title: 'Llévalo a tu consulta', desc: 'Guarda observaciones y preguntas, y descarga un PDF con las secciones que elijas.' },
     ],
-    "cta": "Explorar las herramientas de PMOS"
+    pills: { energy: 'Energía 7/10', mood: 'Ánimo · Tranquila', week: 'Esta semana', pdf: 'Mi resumen de salud.pdf' },
   },
-  "privacy": {
-    "title": "Tu historia de salud es tuya, y decides qué compartes.",
-    "items": [
-      {
-        "icon": "wifi_off",
-        "title": "Registros sin conexión",
-        "desc": "Continúa tu registro diario sin red. Se sincroniza cuando vuelve la conexión."
-      },
-      {
-        "icon": "lock",
-        "title": "Comparte con intención",
-        "desc": "Elige qué incluir en tu PDF y qué permisos dar si compartes con tu pareja."
-      },
-      {
-        "icon": "download",
-        "title": "Conserva el control",
-        "desc": "Exporta tus datos o elimina tu cuenta desde los ajustes."
-      }
+  privacy: {
+    title: 'Tu historia de salud es tuya, y decides qué compartes.',
+    link: 'Conocer la política de privacidad',
+  },
+  faq: {
+    title: 'Antes de empezar',
+    help: '¿Te queda alguna duda?',
+    contact: 'Escríbenos',
+    items: [
+      { q: '¿Necesito tener SOMP para usar Azela?', a: 'Azela está pensada principalmente para acompañar el día a día con SOMP, con diagnóstico o mientras buscas respuestas con tu profesional. También puedes usar el registro del ciclo, la nutrición, las rutinas y los hábitos sin tener SOMP.' },
+      { q: '¿Y si mi ciclo es irregular?', a: 'Puedes registrar cómo te sientes sin depender de una fecha de regla ni de una fase. Las fases son estimaciones, muestran su nivel de confianza y no confirman que hayas ovulado.' },
+      { q: '¿Azela me da un diagnóstico?', a: 'No. Azela ofrece registro y sugerencias de bienestar. Las recetas y rutinas no son un tratamiento, y lo que observes en tus datos no demuestra causas ni la eficacia de un tratamiento. Habla siempre con tu profesional.' },
+      { q: '¿Qué puedo llevar a mi consulta?', a: 'Observaciones, preguntas y un informe PDF con las secciones que elijas. El historial médico y el chequeo de salud mental empiezan desactivados. Tú descargas y revisas el PDF: no se envía automáticamente a nadie. Las fotos de piel y cuerpo quedan fuera del informe.' },
+      { q: '¿Funciona sin conexión?', a: 'El registro diario se guarda en tu dispositivo y se sincroniza cuando vuelve la red. Algunas funciones, como las fotos, el asistente o editar rutinas y productos, necesitan conexión.' },
+      { q: '¿Tengo que instalar una app?', a: 'No. Azela funciona desde el navegador del móvil o del ordenador, y puedes añadirla a tu pantalla de inicio. Una versión móvil llegará más adelante.' },
+      { q: '¿Puedo explorar antes de crear una cuenta?', a: 'Sí. Entra sin cuenta para conocer las herramientas con datos de ejemplo. Crea una cuenta cuando quieras guardar tus registros y sincronizarlos entre dispositivos.' },
     ],
-    "link": "Conocer la política de privacidad"
   },
-  "faq": {
-    "title": "Antes de empezar",
-    "items": [
-      {
-        "q": "¿Necesito tener PMOS para usar CycleSync?",
-        "a": "CycleSync está pensada principalmente para acompañar el día a día con PMOS, con diagnóstico o mientras buscas respuestas con tu profesional. También puedes usar el registro del ciclo, la nutrición, las rutinas y los hábitos sin tener PMOS."
-      },
-      {
-        "q": "¿Y si mi ciclo es irregular?",
-        "a": "Puedes registrar cómo te sientes sin depender de una fecha de periodo o una fase. Las fases son estimaciones y no confirman que hayas ovulado."
-      },
-      {
-        "q": "¿Las recetas y rutinas son un tratamiento?",
-        "a": "No. Son herramientas de organización y bienestar. No sustituyen un plan individual con tu profesional de salud ni indican cambios de medicación."
-      },
-      {
-        "q": "¿Qué puedo llevar a mi consulta?",
-        "a": "Puedes preparar preguntas y generar un informe PDF con las secciones que elijas de tu registro. Descárgalo y revísalo antes de compartirlo: no se envía automáticamente al profesional. Las fotos de piel y cuerpo quedan fuera del PDF."
-      },
-      {
-        "q": "¿Puedo explorar antes de crear una cuenta?",
-        "a": "Sí. Puedes entrar sin cuenta para conocer las herramientas. Crea una cuenta cuando quieras guardar tus registros y sincronizarlos entre dispositivos."
-      },
-      {
-        "q": "¿Tengo que instalar una app?",
-        "a": "No. CycleSync funciona desde el navegador del móvil o del ordenador. También puedes añadirla a tu pantalla de inicio. Algunas funciones, como las fotos y el asistente, necesitan conexión."
-      }
-    ]
+  final: {
+    title: 'Empieza por cómo te sientes hoy.',
+    body: 'Crea tu cuenta para guardar tu registro, o recorre la app con datos de ejemplo antes de decidir.',
   },
-  "final": {
-    "title": "Acompaña tu PMOS, un día a la vez.",
-    "body": "Empieza por cómo te sientes. Suma tu registro médico, una receta, movimiento o un hábito a tu ritmo."
-  },
-  "disclaimer": "CycleSync ofrece registro y sugerencias de bienestar. No diagnostica ni sustituye la consulta médica.",
-  "privacyLabel": "Privacidad",
-  "terms": "Términos",
-  "care": {
-    "title": "Tu piel también forma parte de tu historia.",
-    "body": "Lleva un registro de acné, irritación y otros cambios de la piel. Anota zonas, intensidad y observaciones junto a tu rutina de skin care, si decides incluirla.",
-    "points": [
-      "Rutinas de mañana y noche, con tus pasos en orden",
-      "Productos y fechas de inicio y fin",
-      "Historial de piel y registros antes y después de un cambio"
-    ],
-    "cta": "Explorar el cuidado de la piel",
-    "note": "Cuidado personal opcional. Los cambios registrados no prueban la eficacia de un producto o tratamiento."
-  },
-  "habits": {
-    "title": "Hábitos que puedas hacer tuyos.",
-    "body": "Agua, descanso, una pausa o una meta personal. Elige qué quieres cuidar, registra tus avances y construye una rutina que encaje contigo mientras acompañas tu PMOS.",
-    "points": [
-      "Seguimiento de hidratación, sueño y mindfulness",
-      "Hábitos personalizados con tus propias metas",
-      "Progreso diario y rutinas de cuidado personal"
-    ],
-    "cta": "Empezar mis hábitos",
-    "note": "Tú decides qué registrar. No necesitas completar todo para empezar."
-  },
-  "steps": {
-    "title": "Lo que registras hoy te ayuda a contar tu historia mañana.",
-    "items": [
-      {
-        "title": "Registra tu día",
-        "desc": "Síntomas, energía, descanso o medicación. Empieza por lo que sea importante para ti."
-      },
-      {
-        "title": "Revisa tus cambios",
-        "desc": "Consulta tu historial y compara registros a lo largo del tiempo, junto a tus rutinas y hábitos."
-      },
-      {
-        "title": "Prepara tu consulta",
-        "desc": "Anota preguntas y elige qué incluir en un informe que puedas revisar y compartir."
-      }
-    ]
-  },
-  "cycle": {
-    "title": "Tu energía de hoy pesa más que tu fase.",
-    "body": "Cambia de fase y mira cómo se mueven las ideas de comida y movimiento. Luego cuenta cómo está tu energía: lo que sientes pesa más que una fase estimada.",
-    "points": [
-      "Ideas de comida y movimiento para cada fase",
-      "Tu energía de hoy ajusta la sugerencia",
-      "Sin un ciclo regular también puedes registrar"
-    ],
-    "cta": "Empezar mi registro"
-  },
-  "partner": {
-    "title": "Comparte lo que quieras, solo con quien quieras.",
-    "body": "Invita a tu pareja por correo o con un código. Tú decides qué ve: una tarjeta de 24 horas, tus periodos desde una fecha o fechas puntuales. Todo empieza apagado.",
-    "points": [
-      "Invitación por correo (7 días) o por código (24 horas)",
-      "Permisos separados, todos apagados al empezar",
-      "Puedes desvincular cuando quieras"
-    ],
-    "cta": "Crear mi cuenta"
-  },
-  "report": {
-    "title": "Que tu próxima consulta empiece con tu historia a mano.",
-    "body": "Síntomas que se repiten, cambios de medicación, resultados de análisis y preguntas que no quieres olvidar. Reúne lo que has registrado y elige las secciones de tu informe PDF antes de compartirlo.",
-    "points": [
-      "Historial de síntomas, medicación y análisis",
-      "Preguntas y próximas citas en un mismo lugar",
-      "Informe descargable con las secciones que elijas"
-    ],
-    "cta": "Empezar mi registro de salud",
-    "preview": "Mi próxima consulta",
-    "sample": "Ejemplo de preparación",
-    "rows": [
-      "Revisar mis síntomas recientes",
-      "Llevar mis resultados de laboratorio",
-      "Anotar mis preguntas",
-      "Elegir las secciones de mi informe"
-    ],
-    "note": "Tú revisas y compartes el PDF. No se envía automáticamente a tu profesional."
-  }
+  disclaimer: 'Azela ofrece registro y sugerencias de bienestar. No diagnostica ni sustituye la consulta médica.',
+  privacyLabel: 'Privacidad',
+  terms: 'Términos',
 };
 
 const en: typeof es = {
-  "editorial": {
-  "cycleLabel": "Your cycle",
-  "dashboardTitle": "Everything you feel. One place to understand it.",
-  "dashboardBody": "A glimpse of your day: symptoms, energy, meals and movement. You choose where to begin.",
-  "dashboardPoints": [
-    "Log how you feel, even with irregular cycles",
-    "Review your symptoms alongside your routines",
-    "Prepare for appointments with your own records"
-  ],
-  "everydayTitle": "Self-care happens here, too.",
-  "everydayBody": "Between studying, working and spending time together. Your habits should find their place in your life, at your own pace.",
-  "workAlt": "An adult woman studies with a notebook and laptop at home.",
-  "restAlt": "An adult woman with silver hair rests with a book by a window.",
-  "workTitle": "Room for your busy days.",
-  "restTitle": "And for the ones that call for a pause.",
-  "kitchenAlt": "Three adult women of different ages and skin tones prepare a meal together at home.",
-  "photoNote": "AI-created editorial image; does not depict users or testimonials."
-},
-  "nav": [
-    "PMOS",
-    "Nutrition",
-    "Movement",
-    "Skin & habits"
-  ],
-  "login": "Log in",
-  "start": "Create my account",
-  "explore": "Explore without an account",
-  "theme": "Change theme",
-  "language": "Cambiar a español",
-  "menu": "Menu",
-  "hero": {
-    "title": "Your cycle,",
-    "accent": "in sync.",
-    "body": "Track your cycle, notice your changes and make room for yourself. Food, movement and everyday habits, with or without PMOS.",
-    "note": "In your browser · No app download needed",
-    "sample": "Example preview",
-    "today": "My day with CycleSync",
-    "meal": "Something good for today",
-    "recipe": "Baked salmon with asparagus",
-    "movement": "Make time to move",
-    "workout": "Strength at your pace",
-    "duration": "At home or at the gym",
-    "log": "My daily check-in",
-    "energy": "Energy",
-    "mood": "Mood",
-    "moodValue": "Calm",
-    "footer": "Your check-ins add context to the days ahead.",
-    "medical": "My health records",
-    "medicalDetail": "Symptoms, medication and lab results",
-    "secondary": "See how it works",
-    "symptomTitle": "How I feel today",
-    "symptoms": [
-      {
-        "name": "Acne",
-        "value": "Mild"
-      },
-      {
-        "name": "Cravings",
-        "value": "Moderate"
-      },
-      {
-        "name": "Tiredness",
-        "value": "Mild"
-      }
-    ]
-  },
-  "intro": "PMOS can feel different from day to day.",
-  "introAccent": "And from one person to the next.",
-  "introBody": "Skin changes, tiredness, cravings or irregular cycles: remembering what happened and when can be difficult. Keeping records and routines together helps you bring a clearer story to each appointment.",
-  "nutrition": {
-    "title": "Less wondering what to cook. More enjoying your food.",
-    "body": "Make room for nutrition in daily life with PMOS. Find recipes with familiar ingredients, save your favorites and organize meals and groceries from the same plan.",
-    "points": [
-      "Recipes to bring variety to your meals",
-      "Weekly meal planner",
-      "Grocery list from your plan"
+  nav: ['PMOS', 'Cycle', 'Nutrition', 'Movement', 'Skin & habits'],
+  login: 'Log in',
+  start: 'Create my account',
+  explore: 'Explore without an account',
+  theme: 'Change theme',
+  language: 'Cambiar a español',
+  menu: 'Menu',
+  skip: 'Skip to content',
+  sample: 'Sample view',
+  photoNote: 'Illustrative images: they do not depict real users or testimonials.',
+  hero: {
+    eyebrow: 'Everyday PMOS companion, built in Spanish',
+    title: 'Your PMOS,',
+    accent: 'one day at a time.',
+    body: 'Log symptoms, skin, mood and medication in one place. See how they change alongside your cycle and routines, and arrive at your appointment with a report you choose.',
+    secondary: 'See the app inside',
+    note: 'In your browser · Nothing to download · Daily logging works offline',
+    benefits: [
+      { icon: 'monitor_heart', label: 'Symptoms & skin' },
+      { icon: 'calendar_month', label: 'Cycle as context' },
+      { icon: 'description', label: 'Appointment report' },
     ],
-    "cta": "Explore the recipes",
-    "caption": "Ideas from the CycleSync recipe library",
-    "recipes": [
-      "Baked salmon with asparagus",
-      "Oat and banana pancakes",
-      "Peruvian causa"
-    ]
+    card: {
+      title: 'Today',
+      date: 'Thursday · cycle day 18',
+      symptoms: 'Symptoms & skin',
+      symptomChips: [
+        { label: 'Fatigue', level: 'mild', intensity: 1 },
+        { label: 'Skin', level: 'stable', intensity: 0 },
+      ],
+      meds: 'Medication',
+      medsValue: '1 of 2',
+      doses: [
+        { label: 'Morning', done: true, status: 'taken' },
+        { label: 'Night', done: false, status: 'pending' },
+      ],
+      energy: 'Energy',
+      energyLabel: 'Energy: 6 of 10',
+      synced: 'Saved on this device',
+    },
+    pause: 'Pause motion',
+    play: 'Play motion',
   },
-  "movement": {
-    "title": "Some days, do more. Other days, take it slowly.",
-    "body": "Make movement part of daily life with PMOS while keeping how you feel in mind. Explore workouts for home or the gym, log your training and review progress with your energy, preferences and experience as context.",
-    "points": [
-      "Workouts and guided videos",
-      "Training journal and progress",
-      "Suggestions with your cycle as context"
+  bodies: {
+    eyebrow: 'For you, wherever you start',
+    title: 'Diagnosed or still looking for answers. Regular cycles or not.',
+    body: 'Azela starts with how you feel, not with a date. Symptoms, energy and skin come first; your cycle adds context once there is enough data, and if it varies a lot, the app tells you instead of guessing.',
+    profilesLabel: 'Where are you today?',
+    profiles: [
+      { icon: 'pmos', title: 'Diagnosed with PMOS', desc: 'Log symptoms and medication doses, and bring a clear summary to your appointment.' },
+      { icon: 'search', title: 'Looking for answers', desc: 'Note what you notice without needing a diagnosis. Over time, your patterns become visible.' },
+      { icon: 'event_upcoming', title: 'Irregular cycles', desc: 'Every estimate shows its confidence level and the real range of your cycles.' },
+      { icon: 'favorite', title: 'No PMOS', desc: 'Use it anyway for your cycle, your meals and your movement routines.' },
     ],
-    "cta": "Find a workout",
-    "sample": "Movement can meet you where you are",
-    "options": [
-      {
-        "icon": "fitness_center",
-        "title": "Strength",
-        "desc": "Build a routine at your level."
-      },
-      {
-        "icon": "self_improvement",
-        "title": "Mobility",
-        "desc": "Make room for a gentler pace."
-      },
-      {
-        "icon": "directions_walk",
-        "title": "Daily activity",
-        "desc": "Keep a record of your movement."
-      }
+    points: [
+      { icon: 'language', title: 'Spanish from day one' },
+      { icon: 'wifi_off', title: 'Works offline' },
+      { icon: 'lock', title: 'You choose what to share' },
     ],
-    "note": "Listen to how you feel. An estimated phase does not define your energy."
+    alts: {
+      sport: 'Young woman in pink and blue sportswear, sitting with headphones around her neck.',
+      lilac: 'Woman with vitiligo in lilac and yellow sportswear, crouching.',
+      mint: 'Red-haired woman in a light blue top and green shorts, sitting.',
+      rose: 'Blonde woman in a pink sweatshirt, sitting and smiling.',
+      coral: 'Woman with curly hair in a coral sports set, sitting on the floor.',
+    },
   },
-  "tracking": {
-    "title": "Your cycle is context. How you feel matters.",
-    "body": "You do not need a regular cycle to start understanding yourself. Log symptoms, mood, energy and sleep; review your records alongside medication and routine changes to bring observations to your appointment.",
-    "cta": "Explore daily tracking",
-    "chips": [
-      "Energy",
-      "Sleep",
-      "Mood",
-      "Bleeding",
-      "Cravings",
-      "Skin"
-    ]
+  explorer: {
+    title: 'This is what Azela looks like inside.',
+    body: 'The same screens you will use every day, filled with sample data. Tap, check and change things: nothing is saved.',
+    tabs: 'Explore features',
+    prev: 'Previous feature',
+    next: 'Next feature',
+    disclosure: 'Try the controls: these examples do not save data.',
+    features: {
+      pmos: {
+        tab: 'PMOS',
+        title: 'Your symptoms, with their intensity.',
+        body: 'From the today screen you log how you feel and check off your medication doses. Symptoms are grouped and rated by intensity; anything you leave blank does not count as zero.',
+        points: ['Symptoms, skin, mood, energy and sleep', 'Today’s medication doses', 'No signal? It saves and syncs later'],
+        cta: 'Explore the PMOS kit',
+        alt: 'Woman with wavy blonde hair sitting cross-legged, looking at her phone.',
+        badge: 'Daily log works offline',
+      },
+      cycle: {
+        tab: 'Cycle',
+        title: 'Your cycle as context, not a rule.',
+        body: 'See which phase you might be in, when your next period could arrive and how confident the estimate is. If your cycles vary a lot, the app says so instead of guessing.',
+        points: ['Estimates with a confidence level', 'The real range of your cycles', 'Food and movement ideas by phase'],
+        cta: 'Start my log',
+        alt: 'Woman with afro hair in a pink sweatshirt and a blanket, hugging her knees with her eyes closed.',
+        badge: 'Estimates with confidence',
+      },
+      nutrition: {
+        tab: 'Nutrition',
+        title: 'Less “what should I cook?”. More food you enjoy.',
+        body: 'Recipes with ingredients you know, a weekly planner and your shopping list. Analyze a meal by photo, text or barcode and check its estimated glycemic impact.',
+        points: ['Latin American and global recipes', 'Weekly planner and shopping list', 'Estimated glycemic impact, not measured'],
+        cta: 'Browse recipes',
+        alt: 'Red-haired woman smiling as she eats a bowl of oats with fruit.',
+        badge: 'A different menu every day',
+      },
+      movement: {
+        tab: 'Movement',
+        title: 'Some days are for pushing. Others are for slowing down.',
+        body: 'Tell the app how your energy is and choose strength, mobility or cardio. Log your sessions and review your week at your own pace.',
+        points: ['Daily mode based on your energy', 'Guided routines and videos', 'Training log and weekly summary'],
+        cta: 'Find a routine',
+        alt: 'Woman with short hair in a coral top and lilac pants, sitting on the floor in a stretch.',
+        badge: 'Home and gym routines',
+      },
+      care: {
+        tab: 'Skin',
+        title: 'Your skin is part of your story, too.',
+        body: 'Log acne, irritation and other changes by area. Organize your morning and evening routines, and note when you start or stop a product.',
+        points: ['Skin changes by area and intensity', 'Morning and evening routines', 'Products with start and end dates'],
+        cta: 'Explore skin care',
+        alt: 'Woman with pink hair applying cream to her cheek, holding the jar in her other hand.',
+        badge: 'Morning and evening routines',
+      },
+      habits: {
+        tab: 'Habits',
+        title: 'Habits you can make your own.',
+        body: 'Water, rest, a pause or a goal of your own. See your day at a glance and set each goal at your own pace.',
+        points: ['Water, sleep and mindfulness', 'Habits with your own goals', 'Daily and weekly progress'],
+        cta: 'Start my habits',
+        alt: 'Woman in a burgundy jacket with a towel over her shoulder, holding a water bottle after a workout.',
+        badge: 'Goals at your pace',
+      },
+      report: {
+        tab: 'Appointment',
+        title: 'Arrive at your appointment with your story at hand.',
+        body: 'Save observations and questions for your next visit and create a PDF with the sections you choose. Averages show how many entries back them up.',
+        points: ['Observations and questions for the visit', 'PDF sections of your choice', 'Averages with the number of entries'],
+        cta: 'Prepare my appointment',
+        alt: 'Woman with glasses and a burgundy sweater, sitting on the floor writing in a notebook.',
+        badge: 'A PDF with what you choose',
+      },
+      partner: {
+        tab: 'Partner',
+        title: 'Share what you want, only with whom you want.',
+        body: 'Invite your partner by email or with a code. You decide what they see: a 24-hour card, your periods from a chosen date or specific dates. Everything starts off.',
+        points: ['Email invite (7 days) or code (24 hours)', 'Separate permissions, all off at the start', 'Unlink whenever you want'],
+        cta: 'Create my account',
+        alt: 'Two smiling women sitting together, leaning on each other.',
+        badge: 'Everything starts off',
+      },
+    },
   },
-  "pmos": {
-    "title": "Everyday support built around PMOS.",
-    "body": "Start with how you feel. Your cycle, health records and habits come together so you can review changes and decide what to discuss with your healthcare professional.",
-    "points": [
-      {
-        "title": "Room for your symptoms",
-        "desc": "Log severity, energy, mood and skin changes. Choose the symptoms you want to follow."
-      },
-      {
-        "title": "Including with irregular cycles",
-        "desc": "Track your day without knowing your phase. Cycle estimates are only one part of the context."
-      },
-      {
-        "title": "Support for everyday life",
-        "desc": "Organize recipes, movement, medication and self-care alongside your health records."
-      }
+  steps: {
+    eyebrow: 'How it works',
+    title: 'Three steps, at your pace.',
+    items: [
+      { title: 'Log how you feel', desc: 'Symptoms with intensity, skin, mood, energy, sleep and doses. Only what you want to follow.' },
+      { title: 'Review your changes', desc: 'Weekly summary, trends and a before-and-after for each medication or routine change.' },
+      { title: 'Bring it to your visit', desc: 'Save observations and questions, and download a PDF with the sections you choose.' },
     ],
-    "cta": "Explore PMOS tools"
+    pills: { energy: 'Energy 7/10', mood: 'Mood · Calm', week: 'This week', pdf: 'My health summary.pdf' },
   },
-  "privacy": {
-    "title": "Your health story is yours, and you decide what to share.",
-    "items": [
-      {
-        "icon": "wifi_off",
-        "title": "Offline check-ins",
-        "desc": "Keep logging without a connection. Records sync when you are back online."
-      },
-      {
-        "icon": "lock",
-        "title": "Share with intention",
-        "desc": "Choose what goes into your PDF and which permissions to give your partner."
-      },
-      {
-        "icon": "download",
-        "title": "Stay in control",
-        "desc": "Export your data or delete your account from settings."
-      }
+  privacy: {
+    title: 'Your health story is yours, and you decide what to share.',
+    link: 'Read the privacy policy',
+  },
+  faq: {
+    title: 'Before you start',
+    help: 'Still have questions?',
+    contact: 'Contact us',
+    items: [
+      { q: 'Do I need PMOS to use Azela?', a: 'Azela is designed mainly to support everyday life with PMOS, whether you are diagnosed or still looking for answers with your clinician. You can also use cycle tracking, nutrition, routines and habits without PMOS.' },
+      { q: 'What if my cycle is irregular?', a: 'You can log how you feel without depending on a period date or a phase. Phases are estimates, show their confidence level and do not confirm ovulation.' },
+      { q: 'Does Azela diagnose me?', a: 'No. Azela offers tracking and wellbeing suggestions. Recipes and routines are not treatment, and what you notice in your data does not prove causes or treatment effectiveness. Always talk to your clinician.' },
+      { q: 'What can I bring to my appointment?', a: 'Observations, questions and a PDF report with the sections you choose. Medical history and the mental-health check start switched off. You download and review the PDF: it is never sent automatically. Skin and body photos stay out of the report.' },
+      { q: 'Does it work offline?', a: 'Your daily log is saved on your device and syncs when you are back online. Some features, such as photos, the assistant or editing routines and products, need a connection.' },
+      { q: 'Do I need to install an app?', a: 'No. Azela works in your phone or computer browser, and you can add it to your home screen. A mobile app will come later.' },
+      { q: 'Can I explore before creating an account?', a: 'Yes. Explore the tools with sample data without an account. Create one when you want to save your logs and sync them across devices.' },
     ],
-    "link": "Read the privacy policy"
   },
-  "faq": {
-    "title": "Before you get started",
-    "items": [
-      {
-        "q": "Do I need PMOS to use CycleSync?",
-        "a": "CycleSync is primarily designed to support everyday life with PMOS, with a diagnosis or while seeking answers with your healthcare professional. Cycle tracking, nutrition, workouts and habits are also useful without PMOS."
-      },
-      {
-        "q": "What if my cycle is irregular?",
-        "a": "You can log how you feel without depending on a period date or phase. Phases are estimates and do not confirm ovulation."
-      },
-      {
-        "q": "Are recipes and workouts a treatment?",
-        "a": "No. They are tools for organization and wellbeing. They do not replace an individual care plan or recommend medication changes."
-      },
-      {
-        "q": "What can I bring to my appointment?",
-        "a": "Prepare questions and generate a PDF report with your chosen sections. Download and review it before sharing: it is not automatically sent to your healthcare professional. Skin and body photos are excluded from the PDF."
-      },
-      {
-        "q": "Can I explore before creating an account?",
-        "a": "Yes. Explore the tools without an account. Create one when you want to save records and sync them across devices."
-      },
-      {
-        "q": "Do I have to install an app?",
-        "a": "No. CycleSync works in your mobile or desktop browser. You can also add it to your home screen. Some features, including photos and the assistant, need a connection."
-      }
-    ]
+  final: {
+    title: 'Start with how you feel today.',
+    body: 'Create your account to keep your log, or walk through the app with sample data before you decide.',
   },
-  "final": {
-    "title": "Support your life with PMOS, one day at a time.",
-    "body": "Start with how you feel. Add health records, a recipe, movement or a habit at your own pace."
-  },
-  "disclaimer": "CycleSync offers tracking and wellbeing suggestions. It does not diagnose or replace medical advice.",
-  "privacyLabel": "Privacy",
-  "terms": "Terms",
-  "care": {
-    "title": "Your skin is part of your health story too.",
-    "body": "Track acne, irritation and other skin changes. Record areas, severity and observations alongside your skin-care routine, if you choose to include it.",
-    "points": [
-      "Morning and evening routines, with your steps in order",
-      "Products with start and end dates",
-      "Skin history and records before and after a change"
-    ],
-    "cta": "Explore skin tracking",
-    "note": "Self-care is optional. Recorded changes do not prove that a product or treatment works."
-  },
-  "habits": {
-    "title": "Habits you can make your own.",
-    "body": "Water, rest, a mindful pause or a personal goal. Choose what matters, log your progress and build a routine that fits your life with PMOS.",
-    "points": [
-      "Water, sleep and mindfulness tracking",
-      "Custom habits with your own goals",
-      "Daily progress and self-care routines"
-    ],
-    "cta": "Start my habits",
-    "note": "You choose what to track. You do not have to do everything to get started."
-  },
-  "steps": {
-    "title": "What you log today helps you tell your story tomorrow.",
-    "items": [
-      {
-        "title": "Log your day",
-        "desc": "Symptoms, energy, rest or medication. Start with what matters to you."
-      },
-      {
-        "title": "Look back at changes",
-        "desc": "Review your history and compare records over time alongside your routines and habits."
-      },
-      {
-        "title": "Prepare for your appointment",
-        "desc": "Write down questions and choose what goes into a report you can review and share."
-      }
-    ]
-  },
-  "cycle": {
-    "title": "Your energy today weighs more than your phase.",
-    "body": "Switch phase and watch the food and movement ideas change. Then say how your energy is: what you feel weighs more than an estimated phase.",
-    "points": [
-      "Food and movement ideas for each phase",
-      "Your energy today adjusts the suggestion",
-      "You can log even without a regular cycle"
-    ],
-    "cta": "Start my log"
-  },
-  "partner": {
-    "title": "Share what you want, only with who you want.",
-    "body": "Invite your partner by email or with a code. You decide what they see: a 24-hour card, your periods from a date, or specific dates. Everything starts off.",
-    "points": [
-      "Invitation by email (7 days) or code (24 hours)",
-      "Separate permissions, all off by default",
-      "Unlink whenever you want"
-    ],
-    "cta": "Create my account"
-  },
-  "report": {
-    "title": "Bring your health story to your next appointment.",
-    "body": "Recurring symptoms, medication changes, lab results and questions you do not want to forget. Gather what you have logged and choose the sections of your PDF report before sharing.",
-    "points": [
-      "A history of symptoms, medication and lab results",
-      "Questions and upcoming appointments in one place",
-      "A downloadable report with your chosen sections"
-    ],
-    "cta": "Start my health record",
-    "preview": "My next appointment",
-    "sample": "Example preparation",
-    "rows": [
-      "Review my recent symptoms",
-      "Bring my laboratory results",
-      "Write down my questions",
-      "Choose sections for my report"
-    ],
-    "note": "You review and share the PDF. It is not automatically sent to your healthcare professional."
-  }
+  disclaimer: 'Azela offers tracking and wellbeing suggestions. It does not diagnose or replace medical care.',
+  privacyLabel: 'Privacy',
+  terms: 'Terms',
 };
 
 export const landingContent = { es, en };

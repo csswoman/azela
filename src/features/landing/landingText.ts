@@ -118,11 +118,11 @@ export interface LandingText {
 
 const es: LandingText = {
   tips: {
-    pmos: 'PMOS es el síndrome metabólico ovárico poliquístico. Azela registra tus síntomas y datos y da sugerencias. No diagnostica.',
+    pmos: 'SOMP es el síndrome ovárico metabólico poliendocrino. Azela registra tus síntomas y datos y da sugerencias. No diagnostica.',
     phases: {
       menstrual: 'Empieza el primer día de sangrado y suele durar de 3 a 7 días.',
       follicular: 'Va del primer día del periodo hasta la ovulación. Suben los estrógenos y suele haber más energía.',
-      ovulation: 'Se libera un óvulo hacia la mitad del ciclo y dura 1 o 2 días. Con PMOS puede ser irregular, así que la fecha es una estimación.',
+      ovulation: 'Se libera un óvulo hacia la mitad del ciclo y dura 1 o 2 días. Con SOMP puede ser irregular, así que la fecha es una estimación.',
       luteal: 'Va de la ovulación al siguiente periodo, unos 12 a 14 días. Sube la progesterona y pueden aparecer antojos y cansancio.',
     },
     points: {
@@ -135,11 +135,11 @@ const es: LandingText = {
     },
     more: 'Más información',
   },
-  nav: { features: 'Funciones', pmos: 'PMOS', privacy: 'Privacidad', login: 'Iniciar sesión', signUp: 'Crear cuenta', menu: 'Menú' },
+  nav: { features: 'Funciones', pmos: 'SOMP', privacy: 'Privacidad', login: 'Iniciar sesión', signUp: 'Crear cuenta', menu: 'Menú' },
   toggleLanguage: 'Switch to English',
   toggleTheme: 'Cambiar tema claro u oscuro',
   hero: {
-    eyebrow: 'Acompañamiento diario para PMOS en español',
+    eyebrow: 'Acompañamiento diario para SOMP en español',
     title: 'Tu ciclo, tus síntomas y tus rutinas,',
     titleAccent: 'en sincronía.',
     subtitle:
@@ -195,9 +195,9 @@ const es: LandingText = {
     },
   },
   symptomChips: {
-    label: 'PMOS en la vida real',
+    label: 'SOMP en la vida real',
     title: 'Tu experiencia no se reduce a un calendario',
-    subtitle: 'El síndrome metabólico ovárico poliquístico afecta todo tu cuerpo. Azela acompaña lo que de verdad sientes:',
+    subtitle: 'El síndrome ovárico metabólico poliendocrino afecta todo tu cuerpo. Azela acompaña lo que de verdad sientes:',
     chips: [
       'Resistencia a la insulina',
       'Fatiga crónica y caídas de energía',
@@ -243,7 +243,7 @@ const es: LandingText = {
       },
       {
         id: 'pmos',
-        label: 'PMOS & Síntomas',
+        label: 'SOMP & Síntomas',
         icon: 'pmos',
         headline: 'Manejo integral de raíz metabólica y hormonal',
         desc: 'Puntuación objetiva de 24 síntomas específicos para entender tu progreso y evaluar qué rutinas te generan alivio real.',
@@ -253,7 +253,7 @@ const es: LandingText = {
           'Registro de salud de la piel y cuidado personal sin sesgos',
         ],
         preview: {
-          badge: 'Marcadores PMOS',
+          badge: 'Marcadores SOMP',
           title: 'Tendencia de Síntomas · Últimos 28 días',
           metrics: [
             { label: 'Antojos dulce', value: '-35%', icon: 'trending_down' },
@@ -270,7 +270,7 @@ const es: LandingText = {
         headline: 'Comidas que cuidan tu curva de glucosa y saciedad',
         desc: 'Más de 160 recetas creadas para estabilizar picos de azúcar, reducir inflamación y adaptarse a tu disponibilidad de energía.',
         bulletPoints: [
-          'Filtros por impacto glucémico y compatibilidad PMOS',
+          'Filtros por impacto glucémico y compatibilidad SOMP',
           'Planificador semanal automático con lista de compras',
           'Ideas prácticas con ingredientes locales y familiares',
         ],
@@ -348,21 +348,21 @@ const es: LandingText = {
     ],
   },
   pmos: {
-    title: 'Hecha desde PMOS, no adaptada a él.',
+    title: 'Hecha desde SOMP, no adaptada a él.',
     body:
-      'Azela parte de PMOS: síntomas, análisis, medicación y consejos por fase en un mismo lugar, para llevar un registro claro a tu consulta.',
+      'Azela parte de SOMP: síntomas, análisis, medicación y consejos por fase en un mismo lugar, para llevar un registro claro a tu consulta.',
     points: [
       { title: 'Síntomas con escala', desc: 'Puntuación de síntomas, incluido el exceso de vello (hirsutismo) con la escala Ferriman-Gallwey.' },
       { title: 'Análisis desde una foto', desc: 'Sube una foto o PDF de tus resultados y se leen con sus rangos de referencia.' },
       { title: 'Métricas que importan', desc: 'Glucosa, insulina, peso, cintura y presión arterial, con su evolución.' },
       { title: 'Fotos de progreso privadas', desc: 'Guardadas en almacenamiento privado y nunca enviadas a la IA.' },
     ],
-    cta: 'Ver la sección PMOS',
+    cta: 'Ver la sección SOMP',
   },
   steps: {
     title: 'Empieza en tres pasos',
     items: [
-      { title: 'Cuéntanos de tu ciclo', desc: 'Duración, último periodo y si tienes PMOS. Toma un par de minutos.' },
+      { title: 'Cuéntanos de tu ciclo', desc: 'Duración, último periodo y si tienes SOMP. Toma un par de minutos.' },
       { title: 'Registra cada día', desc: 'Un check-in rápido de ánimo, energía, síntomas, comidas y rutinas.' },
       { title: 'Mira cómo florece', desc: 'Tendencias, patrones por fase y un reporte listo para tu consulta.' },
     ],
@@ -392,15 +392,15 @@ const es: LandingText = {
   },
   faq: {
     title: 'Preguntas frecuentes',
-    subtitle: 'Respuestas directas sobre PMOS, privacidad y funcionamiento diario.',
+    subtitle: 'Respuestas directas sobre SOMP, privacidad y funcionamiento diario.',
     items: [
       {
         q: '¿Me sirve si mis ciclos son totalmente irregulares o anovulatorios?',
         a: 'Sí. A diferencia de las calculadoras tradicionales que asumen 28 días perfectos, Azela prioriza cómo te sientes hoy (energía, síntomas y medicación). Si no hay datos suficientes de ciclo, el sistema asume incertidumbre y no fuerza predicciones irreales.',
       },
       {
-        q: '¿Qué es PMOS y por qué no le llaman PCOS?',
-        a: 'PMOS hace referencia al Síndrome Metabólico Ovárico Poliquístico. La app está pensada considerando la raíz metabólica (resistencia a la insulina, fatiga, perfil hormonal) y no únicamente la fertilidad o el aspecto ovárico.',
+        q: '¿Qué es SOMP y por qué ya no le llaman SOP?',
+        a: 'SOMP hace referencia al Síndrome Ovárico Metabólico Poliendocrino. La app está pensada considerando la raíz metabólica (resistencia a la insulina, fatiga, perfil hormonal) y no únicamente la fertilidad o el aspecto ovárico.',
       },
       {
         q: '¿Mis datos de salud están protegidos y seguros?',
@@ -438,7 +438,7 @@ const es: LandingText = {
 
 const en: LandingText = {
   tips: {
-    pmos: 'PMOS is polycystic ovarian metabolic syndrome. Azela records your symptoms and data and gives suggestions. It does not diagnose.',
+    pmos: 'PMOS is polyendocrine metabolic ovarian syndrome. Azela records your symptoms and data and gives suggestions. It does not diagnose.',
     phases: {
       menstrual: 'Starts on the first day of bleeding and usually lasts 3 to 7 days.',
       follicular: 'Runs from the first day of your period to ovulation. Estrogen rises and energy is often higher.',
@@ -517,7 +517,7 @@ const en: LandingText = {
   symptomChips: {
     label: 'Real PMOS Experience',
     title: 'Your journey is more than just a calendar',
-    subtitle: 'Polycystic ovarian metabolic syndrome affects your whole body. Azela supports what you actually feel:',
+    subtitle: 'Polyendocrine metabolic ovarian syndrome affects your whole body. Azela supports what you actually feel:',
     chips: [
       'Insulin resistance',
       'Chronic fatigue & energy crashes',
@@ -720,7 +720,7 @@ const en: LandingText = {
       },
       {
         q: 'What is PMOS and why is it not called PCOS?',
-        a: 'PMOS stands for Polycystic Metabolic Ovarian Syndrome. The app addresses the metabolic foundation (insulin resistance, energy dips, hormonal balance) instead of focusing solely on fertility or ovarian symptoms.',
+        a: 'PMOS stands for Polyendocrine Metabolic Ovarian Syndrome. The app addresses the metabolic foundation (insulin resistance, energy dips, hormonal balance) instead of focusing solely on fertility or ovarian symptoms.',
       },
       {
         q: 'Are my health records private and secure?',

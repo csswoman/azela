@@ -113,11 +113,11 @@ The frontmatter owns the standard hierarchy. The dashboard heading uses `clamp(2
 
 ## Layout
 
-The content container caps at 1248px with 48px side gutters. The overlaid absolute header caps at 1360px with a 100px minimum height; it is not sticky in the final cascade. Desktop hero copy occupies at most 52%, with artwork starting at 43%; the hero is at least `max(760px, 94svh)` tall and uses 150px top / 90px bottom inner padding.
+The content container caps at 1248px with 48px side gutters. The fixed header caps at 1360px with a 100px minimum height; it is transparent over the hero and, once the page scrolls (or the mobile menu opens), becomes a frosted `--background` bar 72px tall (64px at 760px). Desktop hero copy occupies at most 52%, with the video panel starting at 40%; the hero is at least `max(760px, 94svh)` tall and uses 150px top / 90px bottom inner padding.
 
-At 1050px, the header gutters become 32px, the hero becomes `max(740px, 90svh)`, copy widens to 55%, artwork starts at 45%, and the display size becomes `clamp(3.25rem, 6vw, 5rem)`. At 900px, desktop navigation yields to the real mobile menu button and conditional menu.
+At 1050px, the header gutters become 32px, the hero becomes `max(740px, 90svh)`, copy widens to 55%, the video panel starts at 36%, and the display size becomes `clamp(3.25rem, 6vw, 5rem)`. At 900px, desktop navigation yields to the real mobile menu button and conditional menu.
 
-At 760px, use a single-column editorial sequence with 20px gutters and an 82px header. Hero copy comes before a 430px artwork region; title size becomes `clamp(3rem, 10vw, 4.5rem)`, paragraph size 17px, and hero inner top padding 120px. Dashboard, features, stories, moments, privacy and FAQ stack. Main feature padding becomes 60px and the closing band 75px. At 390px, gutters become 16px, hero title 2.95rem, inner top padding 108px, artwork 370px, and action links stack vertically.
+At 760px, use a single-column editorial sequence with 20px gutters and an 82px header. Hero copy comes before the video band; title size becomes `clamp(3rem, 10vw, 4.5rem)`, paragraph size 17px, and hero inner top padding 120px. Dashboard, features, stories, moments, privacy and FAQ stack. Main feature padding becomes 60px and the closing band 75px. At 390px, gutters become 16px, hero title 2.95rem, inner top padding 108px, and action links stack vertically.
 
 Stories pair a `.65fr / 1.35fr` text/photo split. Everyday moments use a `1.2fr / 1fr` grid with the second image offset 70px; remove that offset on mobile. These are editorial images, not product UI screenshots.
 
@@ -137,14 +137,19 @@ Keep navigation as anchors, route actions as links, and state changes as native 
 
 ### Editorial hero and motion
 
-The hero renders a full-bleed ambient background video (`hero-home.webm` primary, `hero-home.mp4` fallback, and `hero-poster.webp` poster) with `autoPlay`, `loop`, `muted`, `playsInline`, and `preload="auto"`. A directional scrim ensures foreground text contrast in both light and dark appearances (sideways on desktop, top-down on mobile `<= 760px`). The hero pause button pauses both CSS animations and video playback; `prefers-reduced-motion: reduce` pauses the video, hides the motion control, and falls back to the static poster/surface.
+The hero renders the `hero-women` ambient video (`hero-women.webm` primary, `hero-women.mp4` fallback, `hero-women-poster.webp` poster and error fallback): a 9s seamless crossfade loop, no audio track, `muted`, `loop`, `playsInline`, `preload="auto"`. On desktop it is a right-side panel starting at 40% of the hero (36% at `<= 1050px`) whose left edge feathers into the sky with a mask, so the group's faces never sit under the headline; a light top/bottom scrim keeps the header legible. At `<= 760px` the hero becomes a column: copy first, then a `clamp(340px, 52vw + 180px, 520px)` video band with a feathered top edge. Playback is driven from script (no `autoPlay`): it runs only while the hero is on screen and the tab is visible, and stays on the poster when paused or under `prefers-reduced-motion: reduce`. The pause button stops both CSS animations and the video.
 
 ### Page sections below the hero
 
+- **BodiesBand** (`#for-you`): headline + intro, a five-portrait lineup on a soft stage, four audience profile cards ("¿Dónde estás hoy?": PMOS diagnosis, looking for answers, irregular cycles, no PMOS) with tinted top accents, and a quiet trust line plus the photo disclosure. Keep the fuller-figured portraits (lilac, rose) at positions 2 and 4, mirrored around the centre, so they never sit side by side and both remain when mobile hides the outer pair.
 - **ProductExplorer**: text-only tab bar with `--blush` active pill and subtle bottom border; stage pairing a `72%` flat-color visual block (`--wash`) with a `40%` overlapping interactive preview card (`min-width: 250px`), stacking below `900px`.
 - **HowItWorks**: `--surface` band with three `--card` step cards (`01` energy/mood pills, `02` pattern bar mini-chart, `03` PDF summary chip).
 - **PrivacyBento**: two-row bento grid combining flat-color editorial placeholders (`64px` corner accent), interactive partner permission switches (`role="switch"`), offline logging summary (`offline-card`), non-interactive account control rows, and selectable PDF report section chips.
 - **FaqSection**: two-column layout with help card (`Explorar sin cuenta` and `Escríbenos` linking to `/privacy#contacto`) on the left and native `<details>` items with `+`/`-` indicators on the right.
+
+### Scroll reveal
+
+Sections below the hero enter once with `useReveal` (one IntersectionObserver plus a MutationObserver for re-keyed nodes). Elements opt in with `data-reveal` (`up` default, `scale`, `left`, `right`, `rise`, `fade`) and `stagger(i)` (90ms steps). Content is hidden only after the hook sets `data-motion="on"` on the landing root, so SSR, no-JS, print and `prefers-reduced-motion: reduce` always show everything. Reveals animate the `translate`/`scale` properties so hover lifts can keep using `transform`. Secondary motion follows the reveal: HowItWorks bars grow, pills pop, the offline sync dot pings four times, FAQ items expand via `::details-content` where supported. Continuous motion stays inside the hero, where the pause control stops it.
 
 ### Interactive examples
 
