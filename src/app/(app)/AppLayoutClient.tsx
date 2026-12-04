@@ -102,7 +102,7 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
       <Sidebar />
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col h-full relative z-10 overflow-clip min-w-0">
+      <main className="flex-1 flex flex-col h-full relative z-10 overflow-clip min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         {/* Page Content */}
         <div className="flex-1 overflow-hidden relative">{children}</div>
       </main>
@@ -142,7 +142,7 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
       <button
         onClick={() => (isGuest ? setSignupPromptOpen(true) : toggleAssistant())}
         aria-label={language === 'es' ? 'Abrir asistente' : 'Toggle assistant'}
-        className={`fixed bottom-24 right-3 md:bottom-6 md:right-6 z-40 flex items-center justify-center w-12 h-12 md:w-16 md:h-16 rounded-full shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 group ${
+        className={`fixed bottom-20 right-3 md:bottom-6 md:right-6 z-40 flex items-center justify-center w-11 h-11 md:w-16 md:h-16 rounded-full shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 group ${
           isAssistantOpen
             ? 'bg-secondary text-foreground rotate-90 shadow-secondary/30'
             : 'bg-primary text-primary-foreground shadow-primary/35 hover:shadow-primary/50'

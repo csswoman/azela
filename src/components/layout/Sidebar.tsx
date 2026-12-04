@@ -10,10 +10,10 @@ import { useAppStore } from '@/stores/appStore';
 import { isGuestRoute } from '@/lib/guestAccess';
 import { useOnboardingAnswers, usePmosToolsVisible, useProfileLoaded } from '@/hooks/useOnboardingAnswers';
 import { Icon } from '@/components/ui/Icon';
-import { Flower } from '@/components/ui/Flower';
+import { Logo } from '@/components/ui/Logo';
 
 const GOAL_SHORT_LABEL = {
-  es: { performance: 'Rendimiento', pmos: 'PMOS', fertility: 'Fertilidad', wellness: 'Bienestar' },
+  es: { performance: 'Rendimiento', pmos: 'SOMP', fertility: 'Fertilidad', wellness: 'Bienestar' },
   en: { performance: 'Performance', pmos: 'PMOS', fertility: 'Fertility', wellness: 'Wellness' },
 } as const;
 
@@ -175,13 +175,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
       {!isCollapsed ? (
         <div className="flex items-center justify-between px-2 pb-4 border-b border-border/40 flex-shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <Flower
-              petal="var(--blossom-soft)"
-              center="var(--sun)"
-              outline="var(--blossom)"
-              rotate={15}
-              className="size-10 drop-shadow-sm shrink-0"
-            />
+            <Logo size={40} priority />
             <div className="flex flex-col min-w-0">
               <span className="text-foreground text-xl font-bold tracking-tight truncate">Azela</span>
               <p className="text-muted-foreground text-xs font-normal truncate">
@@ -214,13 +208,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2.5 pb-3 border-b border-border/40 flex-shrink-0">
-          <Flower
-            petal="var(--blossom-soft)"
-            center="var(--sun)"
-            outline="var(--blossom)"
-            rotate={15}
-            className="size-9 drop-shadow-sm"
-          />
+          <Logo size={36} alt="Azela" />
           <button
             type="button"
             onClick={toggleSidebarCollapsed}

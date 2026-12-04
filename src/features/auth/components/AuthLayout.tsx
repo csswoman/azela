@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
-import { Flower } from '@/components/ui/Flower';
+import { Logo } from '@/components/ui/Logo';
 
 interface AuthLayoutProps {
   children: React.ReactNode;
@@ -33,13 +33,7 @@ const AuthLayout: React.FC<AuthLayoutProps> = ({
       <header className="w-full border-b border-border bg-background/80 backdrop-blur z-10 sticky top-0">
         <div className="px-4 md:px-10 py-3 flex items-center justify-between max-w-7xl mx-auto">
           <div className="flex items-center gap-2 shrink-0">
-            <Flower
-              petal="var(--blossom-soft)"
-              center="var(--sun)"
-              outline="var(--blossom)"
-              rotate={15}
-              className="size-9 drop-shadow-sm"
-            />
+            <Logo size={36} priority />
             <h2 className="text-lg font-bold leading-tight tracking-tight">Azela</h2>
           </div>
           <div className="flex gap-2 items-center">

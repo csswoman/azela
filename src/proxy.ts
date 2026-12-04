@@ -9,7 +9,10 @@ export async function proxy(request: NextRequest) {
   if (
     pathname === '/' ||
     ['/api', '/terms', '/privacy', '/auth/callback', '/serwist', '/~offline', '/_next'].some((route) => matchesRoute(pathname, route)) ||
-    pathname === '/manifest.json' || pathname.startsWith('/favicon')
+    pathname === '/manifest.json' || pathname.startsWith('/favicon') ||
+    // SEO + social share card must be reachable by crawlers without a session.
+    pathname === '/robots.txt' || pathname === '/sitemap.xml' ||
+    pathname.startsWith('/opengraph-image') || pathname.startsWith('/twitter-image')
   ) return NextResponse.next();
 
   let response = NextResponse.next({ request });

@@ -1,11 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Flower } from '@/components/ui/Flower';
+import { OPEN_GRAPH_BASE, TWITTER_BASE } from '@/lib/site';
+import { Logo } from '@/components/ui/Logo';
 import { Icon } from '@/components/ui/Icon';
 
+const description = 'Condiciones de uso, responsabilidades y derechos en Azela.';
+
 export const metadata: Metadata = {
-  title: 'Términos del Servicio | Azela',
-  description: 'Condiciones de uso, responsabilidades y derechos en Azela.',
+  title: 'Términos del servicio',
+  description,
+  alternates: { canonical: '/terms' },
+  openGraph: { ...OPEN_GRAPH_BASE, title: 'Términos del servicio · Azela', description, url: '/terms' },
+  twitter: { ...TWITTER_BASE, title: 'Términos del servicio · Azela', description },
 };
 
 interface TermSection {
@@ -31,7 +37,7 @@ export default function TermsPage() {
       <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-8">
           <Link href="/" className="group flex items-center gap-2.5 text-foreground no-underline">
-            <Flower petal="var(--blossom-soft)" center="var(--sun)" outline="var(--blossom)" rotate={15} className="size-8 transition-transform group-hover:rotate-45" />
+            <Logo size={32} className="transition-transform group-hover:rotate-45" />
             <span className="text-base font-semibold tracking-tight">Azela</span>
           </Link>
 
@@ -154,7 +160,7 @@ export default function TermsPage() {
               </h2>
               <div className="space-y-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
                 <p className="m-0">
-                  Azela es una aplicación de bienestar diseñada para facilitar el registro de ciclo menstrual, síntomas asociados a PMOS,
+                  Azela es una aplicación de bienestar diseñada para facilitar el registro de ciclo menstrual, síntomas asociados a SOMP,
                   hábitos de nutrición glucémica, rutinas de entrenamiento físico y preparación de resúmenes para consultas médicas.
                 </p>
                 <div className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5">
@@ -278,7 +284,7 @@ export default function TermsPage() {
 
       {/* Footer */}
       <footer className="mt-12 border-t border-border/60 bg-surface/30 py-6 text-center text-xs text-muted-foreground sm:text-sm">
-        <p className="m-0">Azela · Salud integral y sincronía para PMOS y tu ciclo</p>
+        <p className="m-0">Azela · Salud integral y sincronía para SOMP y tu ciclo</p>
       </footer>
     </div>
   );
