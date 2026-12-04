@@ -54,7 +54,7 @@ const es = {
   symptomPhaseTitle: (name: string, phase: string) => `${name}: aparece sobre todo en la fase ${phase}`,
   symptomPhaseBody: (pct: number) => `${pct} % de los días que lo registraste. Saberlo te ayuda a anticiparte.`,
   cyclesInsightTitle: (n: number, total: number) => `${n} de tus últimos ${total} ciclos salieron del rango de 21 a 35 días`,
-  cyclesInsightBody: (longest: number) => `El más largo duró ${longest} días. Con PMOS es frecuente; llévalo a tu próxima consulta.`,
+  cyclesInsightBody: (longest: number) => `El más largo duró ${longest} días. Con SOMP es frecuente; llévalo a tu próxima consulta.`,
 
   tipTitle: 'Para tener en cuenta en esta fase',
   tipFoot: 'Tendencias generales: tu cuerpo puede variar.',
@@ -81,7 +81,7 @@ const es = {
   daysUnit: 'días',
   cycleStatus: { short: (min: number) => `Menos de ${min} días`, typical: (min: number, max: number) => `De ${min} a ${max} días`, long: (_min: number, max: number) => `Más de ${max} días` },
   usualRange: 'Rango habitual',
-  cyclesNote: 'Con PMOS es común que los ciclos duren más de 35 días o cambien mucho de uno a otro. Llevar este registro te ayuda a explicárselo a tu médica.',
+  cyclesNote: 'Con SOMP es común que los ciclos duren más de 35 días o cambien mucho de uno a otro. Llevar este registro te ayuda a explicárselo a tu médica.',
   cyclesNoteRegular: 'Tus últimos ciclos están dentro del rango habitual de 21 a 35 días.',
   cyclesNone: 'Registra al menos dos periodos para ver la duración de tus ciclos.',
   cycleStart: 'Inicio',

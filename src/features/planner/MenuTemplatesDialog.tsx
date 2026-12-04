@@ -182,7 +182,7 @@ const MenuTemplatesDialog: React.FC<Props> = ({
                                         className="w-full min-h-11 rounded-full border border-border bg-card px-4 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                                     />
                                 </label>
-                                <button type="submit" disabled={saving || busy || !name.trim()} className={`${btn} min-h-11 bg-vino text-primary-foreground hover:opacity-90`}>
+                                <button type="submit" disabled={saving || busy || !name.trim()} className={`${btn} min-h-11 bg-primary text-primary-foreground hover:bg-primary-hover`}>
                                     <Icon name="bookmark_add" size={17} />
                                     {saving ? tx.saving : tx.save}
                                 </button>
@@ -225,7 +225,7 @@ const MenuTemplatesDialog: React.FC<Props> = ({
                                                         <span className="text-xs text-muted-foreground">{tx.meals(t.meals.length)}</span>
                                                     </span>
                                                 </button>
-                                                <button type="button" disabled={busy} onClick={() => apply(t)} className={`${btn} bg-vino text-primary-foreground hover:opacity-90`}>
+                                                <button type="button" disabled={busy} onClick={() => apply(t)} className={`${btn} bg-primary text-primary-foreground hover:bg-primary-hover`}>
                                                     <Icon name="calendar" size={16} />
                                                     {tx.apply}
                                                 </button>

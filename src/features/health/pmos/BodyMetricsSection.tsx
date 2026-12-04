@@ -28,7 +28,7 @@ const T = {
     glucoseHigh: 'Por encima del rango típico', glucoseOk: 'Dentro del rango típico', glucoseLow: 'Por debajo del rango típico',
     whrHigh: `Por encima de ${WHR_RISK_THRESHOLD}, el umbral de la OMS`, whrOk: `Umbral de la OMS: ${WHR_RISK_THRESHOLD}`,
     bpCat: { normal: 'Dentro del rango típico', elevated: 'Elevada', stage1: 'Alta (etapa 1)', stage2: 'Alta (etapa 2)' },
-    bpNote: 'Con PMOS se recomienda medir la presión al menos una vez al año. Si sale alta en varias mediciones, coméntalo con tu médica.',
+    bpNote: 'Con SOMP se recomienda medir la presión al menos una vez al año. Si sale alta en varias mediciones, coméntalo con tu médica.',
     entries: 'Registros', del: 'Eliminar', trend: 'Evolución',
     meal: 'Comida', mealNone: 'Sin indicar', mealFree: 'Otra comida (escribir)', mealText: 'Nombre de la comida', mealSlot: 'Tipo de comida',
     slots: { breakfast: 'Desayuno', lunch: 'Almuerzo', snack: 'Snack', dinner: 'Cena' } as Record<MealSlot, string>,

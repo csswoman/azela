@@ -85,7 +85,7 @@ export const BodyProgress: React.FC<BodyProgressProps> = ({ data, showPmos }) =>
           </h1>
           <p className="text-base text-muted-foreground text-pretty">
             {showPmos
-              ? (isEn ? 'With PMOS, your waist often tells a clearer story than the scale' : 'Con PMOS, la cintura suele contar una historia más clara que la báscula')
+              ? (isEn ? 'With PMOS, your waist often tells a clearer story than the scale' : 'Con SOMP, la cintura suele contar una historia más clara que la báscula')
               : (isEn ? 'Your measurements tell part of the story the scale leaves out' : 'Tus medidas cuentan lo que la báscula no muestra')}
           </p>
         </div>

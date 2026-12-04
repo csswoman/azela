@@ -21,7 +21,7 @@ export const PMOSHeader: React.FC<{ lang: Lang; subtitle: string; showLogCta: bo
     <header className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
       <div className="flex flex-col gap-1 min-w-0">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-foreground text-3xl sm:text-4xl font-semibold tracking-tight">{es ? 'Kit de PMOS' : 'PMOS kit'}</h1>
+          <h1 className="text-foreground text-3xl sm:text-4xl font-semibold tracking-tight">{es ? 'Kit de SOMP' : 'PMOS kit'}</h1>
           {cycleInfo && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-verde-soft text-verde-ink px-3 py-1 text-sm font-semibold">
               <Icon name="eco" size={16} />

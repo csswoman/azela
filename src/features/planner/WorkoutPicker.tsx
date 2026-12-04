@@ -134,9 +134,9 @@ const CATEGORY_ORDER: { id: Category; icon: string }[] = [
 const DURATION_ORDER: Duration[] = ['all', 'short', 'mid', 'long', 'xl'];
 
 const INTENSITY_CLS: Record<VideoIntensity, string> = {
-    low: 'bg-leaf/90',
-    medium: 'bg-sun/90',
-    high: 'bg-bud/90',
+    low: 'bg-black/75',
+    medium: 'bg-black/75',
+    high: 'bg-black/75',
 };
 
 const CATEGORY_ICON: Record<VideoCategory, string> = {
@@ -405,7 +405,7 @@ const WorkoutPicker: React.FC<PickerProps> = ({ isEs = true, videos, routines = 
                                                                     onClick={() => setOpenProgram(openProgram === p.id ? null : p.id)}
                                                                     className="w-full min-h-14 px-3 py-2 flex items-center gap-3 text-left cursor-pointer rounded-2xl hover:bg-muted/40 transition-colors"
                                                                 >
-                                                                    <span className="size-10 rounded-xl bg-blush text-primary flex items-center justify-center shrink-0">
+                                                                    <span className="size-10 rounded-xl bg-rosa-soft text-vino flex items-center justify-center shrink-0">
                                                                         <Glyph name="fitness_center" className="text-xl" />
                                                                     </span>
                                                                     <span className="min-w-0 flex-1 flex flex-col">
@@ -473,7 +473,7 @@ const WorkoutPicker: React.FC<PickerProps> = ({ isEs = true, videos, routines = 
                                                                 selected ? 'border-primary ring-2 ring-primary/40' : 'border-border hover:border-primary/40'
                                                             }`}
                                                         >
-                                                            <span className="size-11 rounded-xl bg-blush text-primary flex items-center justify-center shrink-0">
+                                                            <span className="size-11 rounded-xl bg-rosa-soft text-vino flex items-center justify-center shrink-0">
                                                                 <Glyph name="fitness_center" className="text-2xl" />
                                                             </span>
                                                             <span className="min-w-0 flex flex-col gap-0.5">

@@ -154,7 +154,7 @@ export const BodyEvolutionCard: React.FC<BodyEvolutionCardProps> = ({ isEn, seri
                     </button>
                     {linked ? (
                       // The same row holds glucose or blood pressure: it is deleted from the PMOS kit, not here.
-                      <span className="px-2 text-xs" title={isEn ? 'Includes glucose or BP: delete it in the PMOS kit' : 'Incluye glucosa o presión: se elimina desde el Kit de PMOS'}>
+                      <span className="px-2 text-xs" title={isEn ? 'Includes glucose or BP: delete it in the PMOS kit' : 'Incluye glucosa o presión: se elimina desde el Kit de SOMP'}>
                         {isEn ? 'With glucose/BP' : 'Con glucosa/presión'}
                       </span>
                     ) : (
@@ -179,7 +179,7 @@ export const BodyEvolutionCard: React.FC<BodyEvolutionCardProps> = ({ isEn, seri
           {showPmos
             ? (isEn
                 ? 'This data is shared with the measurements section of the PMOS Toolkit. Your energy, cycle and glucose count as much as the scale.'
-                : 'Estos datos se comparten con la sección de medidas del Kit de PMOS. Tu energía, tu ciclo y tu glucosa cuentan tanto como la báscula.')
+                : 'Estos datos se comparten con la sección de medidas del Kit de SOMP. Tu energía, tu ciclo y tu glucosa cuentan tanto como la báscula.')
             : (isEn
                 ? 'Your energy, your cycle and how you feel count as much as the scale.'
                 : 'Tu energía, tu ciclo y cómo te sientes cuentan tanto como la báscula.')}

@@ -168,7 +168,7 @@ const es: DashboardText = {
   anyDay: 'en cualquier momento',
   expectedBetween: (from, to) => `Esperada entre el ${from} y el ${to}`,
   lateTitle: 'Tu regla va con retraso',
-  lateBody: 'Con PMOS suele significar que la ovulación llegó más tarde de lo habitual o no ocurrió en este ciclo. La cuenta sigue hasta que registres tu próxima regla.',
+  lateBody: 'Con SOMP suele significar que la ovulación llegó más tarde de lo habitual o no ocurrió en este ciclo. La cuenta sigue hasta que registres tu próxima regla.',
   overdueDay: (d) => `Día ${d} · esperando tu regla`,
   ovulationUnsure: 'puede haberse retrasado',
   noPeriod90: 'Han pasado más de 90 días desde tu última regla registrada. Las guías recomiendan revisar pausas tan largas con tu médica.',
@@ -181,7 +181,7 @@ const es: DashboardText = {
   fertileNow: 'Estás en tu ventana fértil estimada.',
   fertileTip: 'Tus probabilidades son mayores los dos días antes de la ovulación y el día de la ovulación.',
   hormonalNote: 'Usas anticoncepción hormonal, así que las fechas de ovulación son solo una referencia.',
-  irregularNote: 'Tus ciclos varían bastante, así que estas fechas tienen un margen amplio. Con PMOS la ovulación puede retrasarse o no ocurrir; las señales del cuerpo (moco cervical, temperatura basal) dicen más que el calendario, y las tiras de LH pueden dar falsos positivos.',
+  irregularNote: 'Tus ciclos varían bastante, así que estas fechas tienen un margen amplio. Con SOMP la ovulación puede retrasarse o no ocurrir; las señales del cuerpo (moco cervical, temperatura basal) dicen más que el calendario, y las tiras de LH pueden dar falsos positivos.',
   irregularShort: 'Ciclos irregulares: margen amplio',
   hormonalShort: 'Anticoncepción hormonal',
   estimateInfo: 'Cómo se estiman estas fechas',
@@ -209,7 +209,7 @@ const es: DashboardText = {
   workoutCta: 'Ver rutinas',
   foodCta: 'Ver ideas de comidas',
   lowActivityNote: 'Mantén sesiones cortas y sube poco a poco.',
-  pmosNote: 'Con PMOS importa más la constancia semanal. Ajusta según cómo te sientas.',
+  pmosNote: 'Con SOMP importa más la constancia semanal. Ajusta según cómo te sientas.',
   disclaimer: 'Azela ofrece registro y sugerencias. No diagnostica ni sustituye la consulta médica.',
   phases: {
     Menstrual: {

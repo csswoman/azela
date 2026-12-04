@@ -24,7 +24,7 @@ export const DoctorReportCard: React.FC<{ lang: Lang; data: PMOSOverviewData | n
   const es = lang === 'es';
   const { cycleInfo } = useCycleInfo();
   const [sections, setSections] = useState<ReportSections>({ ...DEFAULT_REPORT_SECTIONS, habits: false });
-  const { loading, generating, error, generate } = useMedicalReport({ lang, defaultPatient: es ? 'Paciente' : 'Patient', overview: data, cycleInfo, focus: showPmos ? 'PMOS' : null });
+  const { loading, generating, error, generate } = useMedicalReport({ lang, defaultPatient: es ? 'Paciente' : 'Patient', overview: data, cycleInfo, focus: showPmos ? (es ? 'SOMP' : 'PMOS') : null });
   const on = (keys: ReportSection[]) => keys.every((k) => sections[k]);
   const toggle = (keys: ReportSection[], v: boolean) => setSections((prev) => ({ ...prev, ...Object.fromEntries(keys.map((k) => [k, v])) }));
   const any = Object.values(sections).some(Boolean);

@@ -106,10 +106,10 @@ export const CycleStatusCard: React.FC<{ lang: Lang; data: PMOSOverviewData }> =
   const scale = Math.max(45, ...lengths);
 
   const warning = !gap || gap.expected || gap.level === 'ok' ? null : {
-    long: es ? 'Tu ciclo ya es más largo de 35 días. Es común con PMOS; si buscas embarazo o no es tu patrón habitual, coméntalo.' : 'Your cycle is now longer than 35 days. Common with PMOS; mention it if you are trying to conceive or it is unusual for you.',
+    long: es ? 'Tu ciclo ya es más largo de 35 días. Es común con SOMP; si buscas embarazo o no es tu patrón habitual, coméntalo.' : 'Your cycle is now longer than 35 days. Common with PMOS; mention it if you are trying to conceive or it is unusual for you.',
     very_long: es ? 'Más de 60 días sin regla. Considera una prueba de embarazo si aplica y anota cualquier manchado.' : 'More than 60 days without a period. Consider a pregnancy test if it applies and log any spotting.',
     alert: es
-      ? 'Más de 90 días sin regla. Con PMOS, pasar mucho tiempo sin sangrar puede engrosar el endometrio. Pide una consulta: tu médica puede indicarte cómo provocar una regla o proteger el endometrio.'
+      ? 'Más de 90 días sin regla. Con SOMP, pasar mucho tiempo sin sangrar puede engrosar el endometrio. Pide una consulta: tu médica puede indicarte cómo provocar una regla o proteger el endometrio.'
       : 'More than 90 days without a period. With PMOS, long gaps without bleeding can thicken the uterine lining. Book an appointment: your doctor can induce a bleed or protect the lining.',
   }[gap.level];
   const expectedNote = gap?.expected ? (data.hormonal
@@ -219,7 +219,7 @@ export const ScreeningCard: React.FC<{ lang: Lang; data: PMOSOverviewData; onOpe
 
   return (
     <Panel icon="science" title={es ? 'Controles recomendados' : 'Recommended check-ups'}
-      subtitle={es ? 'Según la guía internacional de PMOS de 2023. Tu médica decide la frecuencia.' : 'Based on the 2023 international PMOS guideline. Your doctor sets the frequency.'}>
+      subtitle={es ? 'Según la guía internacional de SOMP de 2023. Tu médica decide la frecuencia.' : 'Based on the 2023 international PMOS guideline. Your doctor sets the frequency.'}>
       <ul className="flex flex-col gap-3">
         {plan.map((p) => {
           const txt = SCREEN_TEXT[p.key];

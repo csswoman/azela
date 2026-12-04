@@ -56,7 +56,7 @@ export const TargetsWhyCard: React.FC<TargetsWhyCardProps> = ({ targets, plan, w
         <>
           <p>
             {L('El músculo es el principal lugar donde tu cuerpo usa la glucosa, así que cuidarlo ayuda ', 'Muscle is where your body uses most of its glucose, so protecting it helps ')}
-            {showPmos ? L('con la resistencia a la insulina del PMOS.', 'with PMOS insulin resistance.') : L('a mantener estable tu glucosa.', 'keep blood sugar steady.')}
+            {showPmos ? L('con la resistencia a la insulina del SOMP.', 'with PMOS insulin resistance.') : L('a mantener estable tu glucosa.', 'keep blood sugar steady.')}
           </p>
           <WhyStats items={[
             { value: L('1,8 – 2,2 g/kg', '1.8 – 2.2 g/kg'), label: L('Repara el músculo.', 'Repairs muscle.') },

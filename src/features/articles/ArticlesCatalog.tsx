@@ -183,7 +183,7 @@ export default function ArticlesCatalog() {
               </span>
               {activeArticle.targetAudience === 'pmos' && (
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-leaf/20 text-leaf">
-                  PMOS / SOP
+                  SOMP / SOP
                 </span>
               )}
               <span className="inline-flex items-center gap-1">

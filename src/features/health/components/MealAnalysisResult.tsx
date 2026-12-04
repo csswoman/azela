@@ -74,7 +74,7 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({
 
   const balance = result.macroBalance ?? result.macros;
   const tone = score ? scoreTone(score.value) : null;
-  const scoreLabel = pmos ? (isEs ? 'Puntaje PMOS' : 'PMOS score') : (isEs ? 'Equilibrio' : 'Balance score');
+  const scoreLabel = pmos ? (isEs ? 'Puntaje SOMP' : 'PMOS score') : (isEs ? 'Equilibrio' : 'Balance score');
 
   // Share of calories from each macro (4/4/9 kcal per gram), for the split bar.
   const displayedMacros = hideNumbers ? balance : macros;
@@ -152,7 +152,7 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({
                   <p>
                     {pmos
                       ? (isEs
-                          ? 'De 0 a 10, qué tan bien ayuda este plato a mantener estable la glucosa y la insulina, algo clave con PMOS. 7 o más es bueno, 4 a 6 es regular y menos de 4 conviene mejorarlo.'
+                          ? 'De 0 a 10, qué tan bien ayuda este plato a mantener estable la glucosa y la insulina, algo clave con SOMP. 7 o más es bueno, 4 a 6 es regular y menos de 4 conviene mejorarlo.'
                           : 'From 0 to 10, how well this plate keeps blood sugar and insulin steady, which matters with PCOS. 7 or more is good, 4 to 6 is fair, below 4 is worth improving.')
                       : (isEs
                           ? 'De 0 a 10, qué tan equilibrado es este plato para mantener estable la glucosa. 7 o más es bueno, 4 a 6 es regular y menos de 4 conviene mejorarlo.'

@@ -52,7 +52,7 @@ export const SummaryStats: React.FC<{
     : { cls: 'text-muted-foreground', text: forecast.confidence === 'low' ? (es ? 'Confianza baja: pocas reglas registradas' : 'Low confidence: few periods logged') : (es ? 'Basado en tus ciclos recientes' : 'Based on your recent cycles') };
 
   const forecastHelp = es
-    ? 'Con PMOS los ciclos de 28 días casi nunca aplican, así que estimamos un rango con tus propios ciclos. Con al menos 3 reglas registradas el rango se basa en ti.'
+    ? 'Con SOMP los ciclos de 28 días casi nunca aplican, así que estimamos un rango con tus propios ciclos. Con al menos 3 reglas registradas el rango se basa en ti.'
     : 'With PMOS the 28-day assumption rarely holds, so we estimate a range from your own cycles. With at least 3 logged periods the range is based on you.';
 
   return (

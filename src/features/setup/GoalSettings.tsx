@@ -10,21 +10,21 @@ import { Segmented } from './components/SettingsComponents';
 /** Icon, tile colour and short "focus" label per goal (also used by the profile card). */
 export const GOAL_META: Record<Goal, { icon: string; tile: string; focus: { es: string; en: string } }> = {
     performance: { icon: 'fitness_center', tile: 'bg-rosa', focus: { es: 'Entrenamiento', en: 'Training' } },
-    pmos: { icon: 'plant', tile: 'bg-verde', focus: { es: 'PMOS', en: 'PCOS' } },
+    pmos: { icon: 'plant', tile: 'bg-verde', focus: { es: 'SOMP', en: 'PCOS' } },
     fertility: { icon: 'baby', tile: 'bg-lila', focus: { es: 'Embarazo', en: 'Conception' } },
     wellness: { icon: 'calendar_month', tile: 'bg-durazno', focus: { es: 'Mi ciclo', en: 'My cycle' } },
 };
 
 const COPY = {
     es: {
-        goal: 'Tu objetivo', diagnosis: '¿Te diagnosticaron PMOS?', tools: 'Herramientas de PMOS',
-        toolsHint: 'El Kit de PMOS en el menú y los consejos sobre resistencia a la insulina',
+        goal: 'Tu objetivo', diagnosis: '¿Te diagnosticaron SOMP?', tools: 'Herramientas de SOMP',
+        toolsHint: 'El Kit de SOMP en el menú y los consejos sobre resistencia a la insulina',
         prefs: { auto: 'Automático', show: 'Mostrar', hide: 'Ocultar' } as Record<PmosToolsPref, string>,
         auto: (on: boolean) => `Según tu perfil: ${on ? 'se muestran' : 'se ocultan'}`,
         saved: 'Guardado', error: 'No se pudo guardar. Inténtalo de nuevo.',
         goals: {
             performance: ['Entrenar según mi ciclo', 'Más intensidad cuando tienes energía y recuperación cuando baja.'],
-            pmos: ['Manejar mi PMOS', 'Equilibrio hormonal, sensibilidad a la insulina y alivio de síntomas con constancia de bajo impacto.'],
+            pmos: ['Manejar mi SOMP', 'Equilibrio hormonal, sensibilidad a la insulina y alivio de síntomas con constancia de bajo impacto.'],
             fertility: ['Buscar un embarazo', 'Sigue tu ventana fértil y tu ovulación para buscar el embarazo.'],
             wellness: ['Entender mi ciclo', 'Regular o irregular: conoce tu patrón, registra síntomas y siéntete con más control.'],
         } as Record<Goal, [string, string]>,

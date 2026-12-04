@@ -251,8 +251,9 @@ const PhaseList: React.FC<{
     todayBadge: string;
     daysRange: (a: number, b: number) => string;
     onSelect: (phase: PhaseName) => void;
-}> = ({ segments, names, current, selected, todayBadge, daysRange, onSelect }) => (
-    <div className="grid grid-cols-2 gap-2 sm:gap-2.5 md:flex md:flex-col md:gap-2">
+    stacked?: boolean;
+}> = ({ segments, names, current, selected, todayBadge, daysRange, onSelect, stacked }) => (
+    <div className={stacked ? 'grid grid-cols-1 sm:grid-cols-2 gap-2' : 'grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 @[520px]:flex @[520px]:flex-col @[520px]:gap-2'}>
         {segments.map((sg, i) => {
             const active = sg.phase === selected;
             const isCurrent = sg.phase === current;
@@ -276,7 +277,7 @@ const PhaseList: React.FC<{
                     >
                         <Icon name={meta.icon} size={16} />
                     </span>
-                    <span className="min-w-0 flex-1 flex flex-col md:flex-row md:items-center md:justify-between md:gap-2">
+                    <span className={`min-w-0 flex-1 flex flex-col ${stacked ? '' : 'md:flex-row md:items-center md:justify-between md:gap-2'}`}>
                         <span className="truncate text-[13px] sm:text-sm font-semibold leading-tight text-foreground">{names[i]}</span>
                         <span className="text-[11px] sm:text-xs text-muted-foreground leading-tight tabular-nums whitespace-nowrap">
                             {daysRange(sg.from, sg.to)}
@@ -304,9 +305,11 @@ interface SummaryProps {
     confidence: React.ReactNode; children?: React.ReactNode;
     previewPhase?: PhaseName | null;
     onPreviewPhase?: (phase: PhaseName | null) => void;
+    /** Arc above a 2x2 phase grid at every width, for narrow containers such as the landing demo. */
+    stacked?: boolean;
 }
 /** The home hero: phase header, next period badge, cycle arc, phase selector, and today's focus bar. */
-const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLength, periodLength, ovulationDay, phase, tone, possible, periodText, confidence, children, previewPhase, onPreviewPhase }) => {
+export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLength, periodLength, ovulationDay, phase, tone, possible, periodText, confidence, children, previewPhase, onPreviewPhase, stacked }) => {
     const c = COPY[lang];
     const text = dashboardText[lang];
     const [localSelected, setLocalSelected] = React.useState<PhaseName | null>(null);
@@ -324,7 +327,7 @@ const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLength, per
     );
 
     return (
-        <section data-phase={tone} className="bg-card rounded-[28px] p-4 sm:p-6 flex flex-col gap-4 sm:gap-5">
+        <section data-phase={tone} className="@container bg-card rounded-[28px] p-4 sm:p-6 flex flex-col gap-4 sm:gap-5">
             <div className="flex items-start justify-between gap-3 sm:gap-4">
                 <div className="min-w-0 flex-1 flex flex-col gap-1">
                     <span className="text-xs sm:text-sm font-medium text-muted-foreground">{c.yourCycle}</span>
@@ -342,7 +345,7 @@ const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLength, per
                 </div>
             </div>
 
-            <div className="flex-1 grid grid-cols-1 md:grid-cols-[1.05fr_1fr] gap-4 sm:gap-5 md:gap-6 items-center">
+            <div className={`flex-1 grid grid-cols-1 gap-4 items-center ${stacked ? '' : '@[520px]:grid-cols-[minmax(210px,1.05fr)_1fr] sm:gap-5 @[520px]:gap-6'}`}>
                 <CycleArc
                     day={cycleDay}
                     length={cycleLength}
@@ -358,6 +361,7 @@ const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLength, per
                     todayBadge={c.todayBadge}
                     daysRange={c.daysRange}
                     onSelect={(p) => setSelectedPhase(p === phase ? null : p)}
+                    stacked={stacked}
                 />
             </div>
 

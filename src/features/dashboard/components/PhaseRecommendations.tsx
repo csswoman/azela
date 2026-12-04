@@ -47,7 +47,7 @@ const WeekGoals: React.FC<{ lang: 'es' | 'en'; note?: string }> = ({ lang, note 
     const c = COPY[lang];
     return (
         <div className="rounded-2xl bg-muted px-4 py-3.5 flex flex-col gap-3">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <GoalRing icon="schedule" label={c.weekMin} value={week.minutes} goal={WEEKLY_MINUTES_GOAL} unit="min" color="var(--verde)" />
                 <GoalRing icon="fitness_center" label={c.weekStrength} value={week.strengthDays} goal={STRENGTH_DAYS_GOAL} unit={c.days} color="var(--verde)" />
             </div>

@@ -180,7 +180,7 @@ export default function ExportReport() {
   const [sections, setSections] = useState<ReportSections>({ ...DEFAULT_REPORT_SECTIONS });
   const selected = useMemo(() => effectiveReportSections(sections, showPmos), [sections, showPmos]);
   const { data: reportData, loading, generating, error: generationError, generate, preview } = useMedicalReport({
-    lang, defaultPatient: tx.defaultPatient, overview, cycleInfo, focus: showPmos ? 'PMOS' : null,
+    lang, defaultPatient: tx.defaultPatient, overview, cycleInfo, focus: showPmos ? (lang === 'es' ? 'SOMP' : 'PMOS') : null,
   });
   const [range, setRange] = useState<ReportRange>(30);
   const ranged = reportData ? sliceToRange(reportData, range) : null;

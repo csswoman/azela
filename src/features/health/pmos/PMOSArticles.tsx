@@ -32,7 +32,7 @@ export const PMOSArticles: React.FC<{ lang: Lang }> = ({ lang }) => {
     <section aria-labelledby="pmos-articles-title" className="flex flex-col gap-4">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="pmos-articles-title" className="text-foreground text-xl font-semibold tracking-tight">{es ? 'Lecturas sobre PMOS' : 'Reading on PMOS'}</h2>
+          <h2 id="pmos-articles-title" className="text-foreground text-xl font-semibold tracking-tight">{es ? 'Lecturas sobre SOMP' : 'Reading on PMOS'}</h2>
           <p className="text-sm text-muted-foreground">{es ? 'Guías y estudios para entender tu ciclo' : 'Guides and studies to understand your cycle'}</p>
         </div>
         <button type="button" onClick={() => router.push('/articles')}

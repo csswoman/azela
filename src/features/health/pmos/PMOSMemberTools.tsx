@@ -109,7 +109,7 @@ const MemberContent: React.FC<{ lang: Lang }> = ({ lang }) => {
         <PMOSHeader lang={lang} subtitle={es ? current.subEs : current.subEn} showLogCta />
       </div>
       <div className="-mx-4 sm:mx-0 px-4 sm:px-0 overflow-x-auto scrollbar-hide">
-        <div role="tablist" aria-label={es ? 'Secciones de PMOS' : 'PMOS sections'} onKeyDown={onTabKey}
+        <div role="tablist" aria-label={es ? 'Secciones de SOMP' : 'PMOS sections'} onKeyDown={onTabKey}
           className="inline-flex gap-1 rounded-full bg-card p-1.5">
           {TABS.map((t) => (
             <button key={t.id} id={`pmos-tab-${t.id}`} role="tab" type="button" aria-selected={tab === t.id}

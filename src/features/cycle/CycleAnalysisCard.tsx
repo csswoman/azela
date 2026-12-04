@@ -34,7 +34,7 @@ const copy = {
         aboutPeriodBody: [`Una regla dura normalmente entre ${NORMAL_PERIOD_MIN} y ${NORMAL_PERIOD_MAX} días.`],
         notEnough: 'Registra al menos dos reglas para ver tus ciclos.',
         flagsTitle: 'Para comentar en tu consulta',
-        flagsBody: 'Son patrones de tu registro según guías sobre ciclo menstrual (PMOS 2023 y FIGO). No son un diagnóstico.',
+        flagsBody: 'Son patrones de tu registro según guías sobre ciclo menstrual (SOMP 2023 y FIGO). No son un diagnóstico.',
         addQuestions: 'Añadir a mis preguntas', adding: 'Añadiendo…', added: 'Añadido a tus preguntas',
         addError: 'No se pudieron guardar las preguntas.',
         flags: {

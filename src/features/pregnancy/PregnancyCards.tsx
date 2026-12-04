@@ -135,7 +135,7 @@ export const FertilityWindowCard: React.FC<{ overview: CycleOverview; lang: Lang
         <p className="text-sm text-muted-foreground">
           {es ? 'Según: ' : 'Based on: '}{state.reasons.map((r) => REASON[r][lang]).join(', ')}.
           {state.reasons.length === 1 && state.reasons[0] === 'lh_positive' && (es
-            ? ' Con PMOS una LH positiva sola puede ser un falso positivo.'
+            ? ' Con SOMP una LH positiva sola puede ser un falso positivo.'
             : ' With PMOS a positive LH alone can be a false positive.')}
         </p>
       )}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import type { MealSlot } from '@/lib/planner/week';
@@ -23,6 +23,7 @@ interface Props {
     subtitle: string;
     isToday: boolean;
     workout?: WorkoutEntry;
+    workoutPicker?: React.ReactNode;
     slots: DayDetailSlot[];
     showProtein: boolean;
     totalProtein: number | null;
@@ -32,7 +33,7 @@ interface Props {
     onChange: (slot: MealSlot) => void;
     onToggle: (meal: MealEntry) => void;
     onToggleWorkout?: (workout: WorkoutEntry) => void;
-    onAddGlucose?: (meal: MealEntry) => void;
+    onSaveGlucose?: (meal: MealEntry, value: string, interval: 1 | 2 | null) => Promise<string | null>;
     onClose: () => void;
 }
 
@@ -51,6 +52,12 @@ const T = {
         markDone: 'Marcar como hecho',
         total: 'Total del día',
         glucose: 'Glucosa (1 h / 2 h)',
+        glucoseValue: 'mg/dL',
+        oneHour: '1 h después',
+        twoHours: '2 h después',
+        save: 'Guardar',
+        cancel: 'Cancelar',
+        glucoseSaved: 'Glucosa guardada',
     },
     en: {
         close: 'Close',
@@ -66,15 +73,27 @@ const T = {
         markDone: 'Mark as done',
         total: 'Day total',
         glucose: 'Glucose (1h / 2h)',
+        glucoseValue: 'mg/dL',
+        oneHour: '1h after',
+        twoHours: '2h after',
+        save: 'Save',
+        cancel: 'Cancel',
+        glucoseSaved: 'Glucose saved',
     },
 };
 
 /** Full view of one planner day: complete titles, ingredients and a way into each recipe. */
 const DayDetailDialog: React.FC<Props> = ({
-    isEs, title, subtitle, isToday, workout, slots, showProtein, totalProtein, busy, canGlucose,
-    onViewRecipe, onChange, onToggle, onToggleWorkout, onAddGlucose, onClose,
+    isEs, title, subtitle, isToday, workout, workoutPicker, slots, showProtein, totalProtein, busy, canGlucose,
+    onViewRecipe, onChange, onToggle, onToggleWorkout, onSaveGlucose, onClose,
 }) => {
     const tx = T[isEs ? 'es' : 'en'];
+    const [glucoseFor, setGlucoseFor] = useState<string | null>(null);
+    const [glucoseValue, setGlucoseValue] = useState('');
+    const [glucoseInterval, setGlucoseInterval] = useState<1 | 2 | null>(null);
+    const [glucoseError, setGlucoseError] = useState<string | null>(null);
+    const [glucoseSavedId, setGlucoseSavedId] = useState<string | null>(null);
+    const [savingGlucose, setSavingGlucose] = useState(false);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -86,6 +105,22 @@ const DayDetailDialog: React.FC<Props> = ({
             document.body.style.overflow = prev;
         };
     }, [onClose]);
+
+    const submitGlucose = async (meal: MealEntry) => {
+        if (!onSaveGlucose || savingGlucose) return;
+        setSavingGlucose(true);
+        const err = await onSaveGlucose(meal, glucoseValue, glucoseInterval);
+        setSavingGlucose(false);
+        if (err) {
+            setGlucoseError(err);
+        } else {
+            setGlucoseFor(null);
+            setGlucoseError(null);
+            setGlucoseValue('');
+            setGlucoseInterval(null);
+            setGlucoseSavedId(meal.id);
+        }
+    };
 
     return createPortal(
         <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4" onClick={onClose}>
@@ -100,7 +135,7 @@ const DayDetailDialog: React.FC<Props> = ({
                     <div className="min-w-0 flex flex-col gap-1">
                         <span className="flex items-center gap-2">
                             <h2 id="day-detail-title" className="text-xl sm:text-2xl font-semibold text-foreground capitalize leading-tight">{title}</h2>
-                            {isToday && <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-vino text-primary-foreground">{tx.today}</span>}
+                            {isToday && <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-primary text-primary-foreground">{tx.today}</span>}
                         </span>
                         <p className="text-sm text-muted-foreground tabular-nums">
                             {subtitle}
@@ -121,7 +156,7 @@ const DayDetailDialog: React.FC<Props> = ({
 
                 <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col gap-3">
                     <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 ${workout && workout.kind !== 'rest' && workout.done ? 'bg-verde-soft-alt' : 'bg-muted'}`}>
-                        <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                             <span className="size-10 grid place-items-center rounded-full bg-card text-lila-ink shrink-0">
                                 <Icon name="fitness_center" size={18} />
                             </span>
@@ -133,19 +168,22 @@ const DayDetailDialog: React.FC<Props> = ({
                                 </span>
                             </span>
                         </div>
-                        {workout && workout.kind !== 'rest' && onToggleWorkout && (
-                            <button
-                                type="button"
-                                role="checkbox"
-                                aria-checked={workout.done}
-                                disabled={busy}
-                                onClick={() => onToggleWorkout(workout)}
-                                className={`inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer ${workout.done ? 'bg-verde text-card' : 'bg-card text-foreground hover:bg-verde-soft-alt'}`}
-                            >
-                                <Icon name="check" size={16} weight="bold" />
-                                {workout.done ? tx.done : tx.markDone}
-                            </button>
-                        )}
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {workoutPicker}
+                            {workout && workout.kind !== 'rest' && onToggleWorkout && (
+                                <button
+                                    type="button"
+                                    role="checkbox"
+                                    aria-checked={workout.done}
+                                    disabled={busy}
+                                    onClick={() => onToggleWorkout(workout)}
+                                    className={`inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer ${workout.done ? 'bg-verde text-card' : 'bg-card text-foreground hover:bg-verde-soft-alt'}`}
+                                >
+                                    <Icon name="check" size={16} weight="bold" />
+                                    {workout.done ? tx.done : tx.markDone}
+                                </button>
+                            )}
+                        </div>
                     </div>
 
                     <ul className="flex flex-col gap-3">
@@ -180,7 +218,7 @@ const DayDetailDialog: React.FC<Props> = ({
                                                     <button
                                                         type="button"
                                                         onClick={() => onViewRecipe(meal)}
-                                                        className="inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full bg-vino text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                                                        className="inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
                                                     >
                                                         <Icon name="menu_book" size={16} />
                                                         {tx.view}
@@ -205,10 +243,15 @@ const DayDetailDialog: React.FC<Props> = ({
                                                     <Icon name="check" size={16} weight="bold" />
                                                     {meal.done ? tx.done : tx.markDone}
                                                 </button>
-                                                {meal.done && canGlucose && onAddGlucose && (
+                                                {meal.done && canGlucose && onSaveGlucose && (
                                                     <button
                                                         type="button"
-                                                        onClick={() => onAddGlucose(meal)}
+                                                        aria-expanded={glucoseFor === meal.id}
+                                                        onClick={() => {
+                                                            setGlucoseFor((cur) => (cur === meal.id ? null : meal.id));
+                                                            setGlucoseError(null);
+                                                            setGlucoseSavedId(null);
+                                                        }}
                                                         className="inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full bg-card text-sm font-semibold text-vino hover:bg-rosa-soft transition-colors cursor-pointer"
                                                     >
                                                         <Icon name="glucose" size={16} />
@@ -216,6 +259,47 @@ const DayDetailDialog: React.FC<Props> = ({
                                                     </button>
                                                 )}
                                             </div>
+                                            {glucoseSavedId === meal.id && (
+                                                <p role="status" className="text-xs font-medium text-verde-ink pt-1">{tx.glucoseSaved}</p>
+                                            )}
+                                            {glucoseFor === meal.id && meal.done && canGlucose && onSaveGlucose && (
+                                                <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-card p-2.5 border border-border">
+                                                    <input
+                                                        inputMode="decimal"
+                                                        value={glucoseValue}
+                                                        onChange={(e) => setGlucoseValue(e.target.value)}
+                                                        placeholder={tx.glucoseValue}
+                                                        aria-label={tx.glucoseValue}
+                                                        className="w-24 min-h-10 rounded-lg border border-border bg-background px-2.5 text-sm text-foreground"
+                                                    />
+                                                    <select
+                                                        value={glucoseInterval ?? ''}
+                                                        onChange={(e) => setGlucoseInterval(e.target.value === '' ? null : (Number(e.target.value) as 1 | 2))}
+                                                        aria-label={tx.glucose}
+                                                        className="min-h-10 rounded-lg border border-border bg-background px-2.5 text-sm text-foreground"
+                                                    >
+                                                        <option value="">—</option>
+                                                        <option value="1">{tx.oneHour}</option>
+                                                        <option value="2">{tx.twoHours}</option>
+                                                    </select>
+                                                    <button
+                                                        type="button"
+                                                        disabled={savingGlucose}
+                                                        onClick={() => submitGlucose(meal)}
+                                                        className="min-h-10 px-4 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary-hover cursor-pointer disabled:opacity-60"
+                                                    >
+                                                        {tx.save}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setGlucoseFor(null)}
+                                                        className="min-h-10 px-3 text-sm text-muted-foreground hover:text-foreground cursor-pointer"
+                                                    >
+                                                        {tx.cancel}
+                                                    </button>
+                                                    {glucoseError && <p className="w-full text-xs text-destructive">{glucoseError}</p>}
+                                                </div>
+                                            )}
                                         </>
                                     ) : (
                                         <button

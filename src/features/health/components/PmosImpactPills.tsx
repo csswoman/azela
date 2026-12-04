@@ -42,8 +42,8 @@ export function PmosImpactPills({ isEs, variant = 'compact', ...input }: PmosImp
     return (
       <section className="flex flex-col gap-3">
         <h4 className="flex items-center gap-1.5 text-base font-semibold text-foreground">
-          {isEs ? 'Perfil nutricional PMOS' : 'PMOS nutrition profile'}
-          <InfoTooltip label={isEs ? 'Qué es el perfil PMOS' : 'What the PMOS profile is'}><p>{note}</p></InfoTooltip>
+          {isEs ? 'Perfil nutricional SOMP' : 'PMOS nutrition profile'}
+          <InfoTooltip label={isEs ? 'Qué es el perfil SOMP' : 'What the PMOS profile is'}><p>{note}</p></InfoTooltip>
         </h4>
         <ul className="grid gap-3 sm:grid-cols-3">
           {areas.map(({ icon, title, state, copy: [es, en, whyEs, whyEn] }) => (
@@ -63,7 +63,7 @@ export function PmosImpactPills({ isEs, variant = 'compact', ...input }: PmosImp
 
   return (
     <section className="flex flex-col gap-2">
-      <h4 className="font-semibold">{isEs ? 'Perfil nutricional PMOS' : 'PMOS nutrition profile'}</h4>
+      <h4 className="font-semibold">{isEs ? 'Perfil nutricional SOMP' : 'PMOS nutrition profile'}</h4>
       <ul className="grid gap-2 sm:grid-cols-3">
         {areas.map(({ icon, title, copy: [es, en, whyEs, whyEn] }) => (
           <li key={icon} className="rounded-xl border border-border bg-card p-3">

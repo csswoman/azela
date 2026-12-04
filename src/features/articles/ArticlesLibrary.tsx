@@ -53,7 +53,7 @@ const DEFAULT_FEATURE = { id: 'ciclo-y-entrenamiento', es: 'Para empezar', en: '
 
 const READING_PATHS = {
   pmos: {
-    es: 'Entiende tu ciclo con PMOS',
+    es: 'Entiende tu ciclo con SOMP',
     en: 'Understand your cycle with PMOS',
     ids: ['fases-del-ciclo-guia-completa', 'mapa-cuatro-fases', 'resistencia-insulina-motor-sop', 'la-masa-muscular-importa-pmos'],
   },
@@ -170,7 +170,7 @@ export default function ArticlesLibrary({ read, saved, onToggleSaved, onSelect, 
         </h1>
         <p className="text-sm sm:text-base text-muted-foreground leading-relaxed text-pretty">
           {isEs
-            ? 'Artículos para entender tu ciclo, entrenar y comer a tu ritmo, con ciclo regular o con PMOS'
+            ? 'Artículos para entender tu ciclo, entrenar y comer a tu ritmo, con ciclo regular o con SOMP'
             : 'Articles to understand your cycle, train and eat at your pace, with a regular cycle or with PMOS'}
         </p>
       </header>

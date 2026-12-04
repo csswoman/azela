@@ -12,7 +12,7 @@ import { dashboardText } from '../dashboardText';
 
 const COPY = {
     es: {
-        region: 'Estado diario de PMOS',
+        region: 'Estado diario de SOMP',
         symptomsTitle: 'Síntomas y piel hoy',
         guestSymptoms: 'Fatiga leve · piel estable',
         noSymptoms: 'Sin molestias en los síntomas evaluados',
@@ -23,7 +23,7 @@ const COPY = {
         allTaken: 'Todas las tomas de hoy listas',
         sampleMeds: 'Ejemplo: 1 de 2 tomas hechas',
         medError: 'No se pudo guardar la toma.',
-        pmosKit: 'Kit PMOS',
+        pmosKit: 'Kit SOMP',
     },
     en: {
         region: 'Daily PMOS status',

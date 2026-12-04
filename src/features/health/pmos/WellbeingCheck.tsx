@@ -44,7 +44,7 @@ const T = {
     history: 'Tus últimos meses', historyHelp: `Ánimo (PHQ-2) y ansiedad (GAD-2) van de 0 a 6. Con ${SCREEN_CUTOFF} o más conviene hablarlo con una profesional. No es un diagnóstico.`,
     mood: 'Ánimo', anxiety: 'Ansiedad', of6: 'de 6', threshold: `${SCREEN_CUTOFF} · conviene hablarlo`, firstCheck: 'Tu primer chequeo aparecerá aquí.',
     food: 'Tu relación con la comida', foodMeta: 'Opcional · cada 3 meses · 5 preguntas',
-    foodIntro: 'Comer de forma desordenada es más común con PMOS y vale la pena mirarlo con calma.',
+    foodIntro: 'Comer de forma desordenada es más común con SOMP y vale la pena mirarlo con calma.',
     answer: 'Responder', notNow: 'Ahora no', foodSave: 'Guardar respuestas', foodPending: 'Se guardará junto con tu chequeo de este mes.', foodSaved: 'Respuestas guardadas.',
     scoffQ: {
       sick: '¿Te provocas el vómito porque te sientes mal por haber comido de más?',
