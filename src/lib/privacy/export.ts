@@ -5,7 +5,7 @@ export const EXPORT_TABLES = [
   'hirsutism_scores', 'lab_results', 'meal_analyses', 'meal_plan_entries', 'meal_plan_templates', 'medication_dose_changes',
   'medication_logs', 'medication_side_effects', 'medications', 'pantry_items', 'partner_connections', 'partner_email_invitations', 'partner_shared_dates', 'pcos_symptoms',
   'periods', 'pmos_diagnosis', 'pmos_metrics', 'pregnancies', 'progress_photos', 'recipes', 'routines',
-  'self_care_entries', 'skin_care_zones', 'user_food_preferences', 'user_recipes', 'wellbeing_checks', 'workout_logs', 'workout_plan_entries',
+  'self_care_entries', 'skin_care_zones', 'user_food_preferences', 'user_recipes', 'visit_observations', 'wellbeing_checks', 'workout_logs', 'workout_plan_entries',
 ] as const;
 
 export interface UserDataExport {

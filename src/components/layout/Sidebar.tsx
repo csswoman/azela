@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { signOutAndClearDevice } from '@/lib/signOut';
 import { useLanguage } from '@/i18n/LanguageContext';
@@ -43,67 +44,34 @@ interface NavItemProps {
 
 const NavItem: React.FC<NavItemProps> = ({ href, label, icon, locked, onClose, collapsed }) => {
   const pathname = usePathname();
-  const router = useRouter();
   const setSignupPromptOpen = useAppStore((s) => s.setSignupPromptOpen);
   const isActive = pathname === href || pathname.startsWith(href + '/');
-
-  const handleClick = () => {
-    if (locked) {
-      setSignupPromptOpen(true);
-      onClose?.();
-      return;
-    }
-    router.push(href);
-    onClose?.();
-  };
-
-  if (collapsed) {
-    return (
-      <button
-        type="button"
-        onClick={handleClick}
-        title={label}
-        aria-label={label}
-        className={`nav-item relative flex items-center justify-center size-11 mx-auto rounded-full cursor-pointer group transition-all ${
-          isActive ? '' : 'text-muted-foreground hover:text-foreground'
-        } ${locked ? 'opacity-60' : ''}`}
-        aria-current={isActive ? 'page' : undefined}
-        aria-haspopup={locked ? 'dialog' : undefined}
-      >
-        <Icon
-          name={icon}
-          size={20}
-          weight={isActive ? 'bold' : 'regular'}
-          className={isActive ? 'text-primary-foreground' : 'text-muted-foreground group-hover:text-foreground transition-colors'}
-        />
-        {locked && (
-          <span className="absolute top-1 right-1 size-3.5 rounded-full bg-card border border-border flex items-center justify-center">
-            <Icon name="lock" size={9} className="text-muted-foreground" />
-          </span>
-        )}
-      </button>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={handleClick}
-      className={`nav-item w-full text-left flex items-center gap-3 px-4 py-2.5 rounded-full cursor-pointer group ${
-        isActive ? '' : 'text-muted-foreground hover:text-foreground'
-      } ${locked ? 'opacity-60' : ''}`}
-      aria-current={isActive ? 'page' : undefined}
-      aria-disabled={locked || undefined}
-    >
+  const className = `nav-item relative flex items-center gap-3 rounded-full cursor-pointer group transition-colors ${
+    collapsed ? 'justify-center size-11 mx-auto' : 'w-full text-left px-4 py-2.5'
+  } ${isActive ? '' : 'text-muted-foreground hover:text-foreground'} ${locked ? 'opacity-60' : ''}`;
+  const content = (
+    <>
       <Icon
         name={icon}
         size={20}
         weight={isActive ? 'bold' : 'regular'}
-        className={isActive ? 'text-primary-foreground' : 'text-muted-foreground group-hover:text-foreground transition-colors'}
+        className={isActive ? 'text-primary-foreground' : 'text-muted-foreground group-hover:text-foreground'}
       />
-      <span className={`text-sm flex-1 ${isActive ? 'font-bold' : 'font-medium'}`}>{label}</span>
-      {locked && <Icon name="lock" size={16} className="text-muted-foreground" />}
+      {!collapsed && <span className={`text-sm flex-1 ${isActive ? 'font-bold' : 'font-medium'}`}>{label}</span>}
+      {locked && <Icon name="lock" size={collapsed ? 10 : 16} className={collapsed ? 'absolute top-1 right-1' : ''} />}
+    </>
+  );
+
+  return locked ? (
+    <button type="button" onClick={() => { setSignupPromptOpen(true); onClose?.(); }}
+      className={className} aria-label={label} title={collapsed ? label : undefined} aria-haspopup="dialog">
+      {content}
     </button>
+  ) : (
+    <Link href={href} onNavigate={onClose} className={className} aria-current={isActive ? 'page' : undefined}
+      aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined}>
+      {content}
+    </Link>
   );
 };
 
@@ -182,7 +150,11 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
     {
       label: t.navHealth,
       items: [
-        ...(showPmos ? [{ href: '/pmos', label: t.pmosToolkit, icon: 'spa' }] : []),
+        ...(showPmos ? [
+          { href: '/pmos', label: t.pmosToolkit, icon: 'spa' },
+          { href: '/log#log-card-meds', label: language === 'es' ? 'Medicación' : 'Medication', icon: 'medication' },
+        ] : []),
+        { href: '/visit', label: language === 'es' ? 'Mi consulta' : 'My visit', icon: 'event' },
         { href: '/progress', label: t.myProgress, icon: 'show_chart' },
         { href: '/skincare', label: t.skincare, icon: 'skincare' },
         { href: '/articles', label: t.articles, icon: 'menu_book' },
@@ -263,6 +235,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
 
       {/* Nav Menu with independent scroll */}
       <nav
+        aria-label={language === 'es' ? 'Navegación principal' : 'Main navigation'}
         className={`flex-1 overflow-y-auto min-h-0 flex flex-col gap-1 pt-3 pb-8 scrollbar-hide my-1 ${
           isCollapsed ? 'px-0 items-center' : 'pr-1'
         } [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]`}

@@ -63,7 +63,7 @@ export const WeightCard: React.FC<WeightCardProps> = ({
   return (
     <section aria-labelledby="weight-title" className="bg-card rounded-3xl p-5 sm:p-7 flex flex-col gap-4 min-w-0">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="weight-title" className="text-foreground text-xl font-semibold tracking-tight">{t('Tu peso', 'Your weight')}</h2>
+        <h2 id="weight-title" className="text-foreground text-lg sm:text-xl font-semibold tracking-tight">{t('Tu peso', 'Your weight')}</h2>
         <InfoTooltip label={t('Para qué sirve tu peso', 'What your weight is for')}>
           {t(
             'Tu peso y tu estatura calculan la proteína, el agua y la energía. Con más peso usamos un peso de referencia para que las metas sean realistas.',
@@ -87,7 +87,7 @@ export const WeightCard: React.FC<WeightCardProps> = ({
               inputMode="decimal"
               value={weightKg || ''}
               onChange={(e) => { const v = parseFloat(e.target.value); if (!isNaN(v)) onWeightChange(v); }}
-              className="w-24 min-w-0 text-right text-4xl font-semibold tracking-tight text-foreground tabular-nums bg-transparent rounded-lg focus:outline-none focus:ring-2 focus:ring-primary [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              className="w-24 min-w-0 text-right text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] text-foreground tabular-nums bg-transparent rounded-lg focus:outline-none focus:ring-2 focus:ring-primary [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
             <span className="text-base text-muted-foreground">kg</span>
           </label>

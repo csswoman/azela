@@ -89,6 +89,20 @@ describe('patterns pipeline', () => {
     expect(stats.find((s) => s.key === 'Energy Crash After Meals')?.days).toBe(1);
   });
 
+  it('counts explicit zeros in the observation denominator and ignores unrecorded days', () => {
+    const base = { acne: 0, fatigue: 0, hirsutism: 0, hair_loss: 0, mood_swings: 0, bloating: 0 };
+    const rated = [
+      { ...base, date: '2026-11-01', symptom_scores: { cramps: 2 as const } },
+      { ...base, date: '2026-11-02', symptom_scores: { cramps: 0 as const } },
+      { ...base, date: '2026-11-03', symptom_scores: {} },
+    ];
+    const legacy = [log('2026-11-02', { symptoms: ['Mild Cramps'] }), log('2026-11-04', { symptoms: ['Mild Cramps'] })];
+
+    expect(symptomStats(rated, days, legacy)).toMatchObject([
+      { key: 'cramps', days: 2, evaluatedDays: 3, bySeverity: { 0: 1, 1: 0, 2: 1, 3: 0 } },
+    ]);
+  });
+
   it('flags cycles outside 21-35 days only when two or more do', () => {
     const one = cycleBars([{ start: '2026-01-01', length: 30 }, { start: '2026-02-01', length: 50 }]);
     expect(buildInsights(avgs, [], one).some((i) => i.kind === 'cycles')).toBe(false);

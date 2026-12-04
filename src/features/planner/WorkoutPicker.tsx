@@ -20,28 +20,123 @@ const workoutIcon = (entry: WorkoutEntry, video?: WorkoutVideo): string => {
 type Category = VideoCategory | 'all' | 'routines' | 'programs';
 type Duration = 'all' | 'short' | 'mid' | 'long' | 'xl';
 
-const CATEGORIES: { id: Category; label: string; icon: string }[] = [
-    { id: 'all', label: 'Todos', icon: 'grid_view' },
-    { id: 'programs', label: 'Programas', icon: 'event_note' },
-    { id: 'routines', label: 'Mis rutinas', icon: 'checklist' },
-    { id: 'dance', label: 'Baile', icon: 'music_note' },
-    { id: 'gym', label: 'Fuerza', icon: 'fitness_center' },
-    { id: 'yoga', label: 'Yoga', icon: 'self_improvement' },
-    { id: 'pilates', label: 'Pilates', icon: 'accessibility_new' },
+const DURATION_TESTS: Record<Duration, (min: number) => boolean> = {
+    all: () => true,
+    short: (m) => m <= 10,
+    mid: (m) => m > 10 && m <= 20,
+    long: (m) => m > 20 && m <= 30,
+    xl: (m) => m > 30,
+};
+
+const T = {
+    es: {
+        chooseTrigger: 'Elegir entreno',
+        changeLabel: (title: string) => `Cambiar entrenamiento: ${title}`,
+        chooseLabel: 'Elegir entrenamiento',
+        modalTitle: 'Elegir entrenamiento',
+        close: 'Cerrar',
+        searchLabel: 'Buscar entrenamiento',
+        searchPlaceholder: 'Buscar por nombre o canal',
+        durationLabel: 'Duración',
+        typeLabel: 'Tipo',
+        categories: {
+            all: 'Todos',
+            programs: 'Programas',
+            routines: 'Mis rutinas',
+            dance: 'Baile',
+            gym: 'Fuerza',
+            yoga: 'Yoga',
+            pilates: 'Pilates',
+        } as Record<Category, string>,
+        durations: {
+            all: 'Cualquier duración',
+            short: 'Hasta 10 min',
+            mid: '10–20 min',
+            long: '20–30 min',
+            xl: 'Más de 30 min',
+        } as Record<Duration, string>,
+        intensity: { low: 'Suave', medium: 'Moderada', high: 'Alta' } as Record<VideoIntensity, string>,
+        noVideo: 'Sin vídeo:',
+        restDay: 'Día de descanso',
+        gymStrength: 'Gimnasio / Fuerza',
+        removeWorkout: 'Quitar entreno',
+        programsAria: 'Programas',
+        noProgramsMatch: 'Ningún programa coincide con la búsqueda.',
+        home: 'En casa',
+        gym: 'Gimnasio',
+        weeks: (n: number) => `${n} semanas`,
+        routinesCount: (n: number) => `${n} ${n === 1 ? 'rutina' : 'rutinas'}`,
+        exercisesCount: (n: number) => `${n} ${n === 1 ? 'ejercicio' : 'ejercicios'}`,
+        noRoutinesYet: 'Aún no tienes rutinas guardadas. Créalas en la página de Rutinas.',
+        myRoutines: 'Mis rutinas',
+        noRoutinesMatch: 'Ninguna rutina coincide con la búsqueda.',
+        videosCount: (n: number) => `${n} ${n === 1 ? 'vídeo' : 'vídeos'}`,
+        noVideosMatch: 'Ningún vídeo coincide. Prueba otra duración o quita el filtro de tipo.',
+        showMore: 'Ver más',
+    },
+    en: {
+        chooseTrigger: 'Choose workout',
+        changeLabel: (title: string) => `Change workout: ${title}`,
+        chooseLabel: 'Choose workout',
+        modalTitle: 'Choose workout',
+        close: 'Close',
+        searchLabel: 'Search workout',
+        searchPlaceholder: 'Search by name or channel',
+        durationLabel: 'Duration',
+        typeLabel: 'Type',
+        categories: {
+            all: 'All',
+            programs: 'Programs',
+            routines: 'My routines',
+            dance: 'Dance',
+            gym: 'Strength',
+            yoga: 'Yoga',
+            pilates: 'Pilates',
+        } as Record<Category, string>,
+        durations: {
+            all: 'Any duration',
+            short: 'Up to 10 min',
+            mid: '10–20 min',
+            long: '20–30 min',
+            xl: 'Over 30 min',
+        } as Record<Duration, string>,
+        intensity: { low: 'Light', medium: 'Moderate', high: 'High' } as Record<VideoIntensity, string>,
+        noVideo: 'No video:',
+        restDay: 'Rest day',
+        gymStrength: 'Gym / Strength',
+        removeWorkout: 'Remove workout',
+        programsAria: 'Programs',
+        noProgramsMatch: 'No programs match your search.',
+        home: 'At home',
+        gym: 'Gym',
+        weeks: (n: number) => `${n} weeks`,
+        routinesCount: (n: number) => `${n} ${n === 1 ? 'routine' : 'routines'}`,
+        exercisesCount: (n: number) => `${n} ${n === 1 ? 'exercise' : 'exercises'}`,
+        noRoutinesYet: 'You have no saved routines yet. Create them on the Routines page.',
+        myRoutines: 'My routines',
+        noRoutinesMatch: 'No routines match your search.',
+        videosCount: (n: number) => `${n} ${n === 1 ? 'video' : 'videos'}`,
+        noVideosMatch: 'No videos match. Try another duration or clear the type filter.',
+        showMore: 'Show more',
+    },
+};
+
+const CATEGORY_ORDER: { id: Category; icon: string }[] = [
+    { id: 'all', icon: 'grid_view' },
+    { id: 'programs', icon: 'event_note' },
+    { id: 'routines', icon: 'checklist' },
+    { id: 'dance', icon: 'music_note' },
+    { id: 'gym', icon: 'fitness_center' },
+    { id: 'yoga', icon: 'self_improvement' },
+    { id: 'pilates', icon: 'accessibility_new' },
 ];
 
-const DURATIONS: { id: Duration; label: string; test: (min: number) => boolean }[] = [
-    { id: 'all', label: 'Cualquier duración', test: () => true },
-    { id: 'short', label: 'Hasta 10 min', test: (m) => m <= 10 },
-    { id: 'mid', label: '10–20 min', test: (m) => m > 10 && m <= 20 },
-    { id: 'long', label: '20–30 min', test: (m) => m > 20 && m <= 30 },
-    { id: 'xl', label: 'Más de 30 min', test: (m) => m > 30 },
-];
+const DURATION_ORDER: Duration[] = ['all', 'short', 'mid', 'long', 'xl'];
 
-const INTENSITY: Record<VideoIntensity, { label: string; cls: string }> = {
-    low: { label: 'Suave', cls: 'bg-leaf/90' },
-    medium: { label: 'Moderada', cls: 'bg-sun/90' },
-    high: { label: 'Alta', cls: 'bg-bud/90' },
+const INTENSITY_CLS: Record<VideoIntensity, string> = {
+    low: 'bg-leaf/90',
+    medium: 'bg-sun/90',
+    high: 'bg-bud/90',
 };
 
 const CATEGORY_ICON: Record<VideoCategory, string> = {
@@ -61,6 +156,7 @@ export const Glyph: React.FC<{ name: string; className?: string }> = ({ name, cl
 );
 
 interface PickerProps {
+    isEs?: boolean;
     videos: WorkoutVideo[];
     /** The user's saved routines (Routines page). */
     routines?: Routine[];
@@ -76,17 +172,18 @@ export const Chip: React.FC<{ active: boolean; onClick: () => void; children: Re
         type="button"
         aria-pressed={active}
         onClick={onClick}
-        className={`inline-flex items-center gap-1.5 min-h-10 px-3 rounded-full border text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
+        className={`inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
             active
-                ? 'bg-primary text-primary-foreground border-primary'
-                : 'bg-background text-muted-foreground border-border hover:text-foreground hover:border-primary/40'
+                ? 'bg-rosa-soft text-vino border-[1.5px] border-rosa dark:text-[#F7A8C2]'
+                : 'bg-background text-muted-foreground border border-border hover:text-foreground hover:border-rosa/50'
         }`}
     >
         {children}
     </button>
 );
 
-const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, phase, disabled, onChange }) => {
+const WorkoutPicker: React.FC<PickerProps> = ({ isEs = true, videos, routines = [], entry, phase, disabled, onChange }) => {
+    const tx = T[isEs ? 'es' : 'en'];
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState<Category>('all');
@@ -112,7 +209,7 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
     }, [routines, query]);
     const results = useMemo(() => {
         const q = fold(query.trim());
-        const test = DURATIONS.find((d) => d.id === duration)?.test ?? (() => true);
+        const test = DURATION_TESTS[duration];
         return videos
             .filter((v) => (category === 'all' || v.category === category) && test(v.durationMinutes))
             .filter((v) => !q || fold(`${v.title} ${v.channelName}`).includes(q))
@@ -149,8 +246,8 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
     const minutes = selectedVideo?.durationMinutes ?? entry?.durationMinutes ?? null;
     const triggerBody = entry ? (
         <>
-            <span className={`size-10 rounded-lg flex items-center justify-center shrink-0 ${entry.kind === 'rest' ? 'bg-leaf-soft text-leaf' : 'bg-lila-soft text-lila-ink'}`}>
-                <Icon name={workoutIcon(entry, selectedVideo)} size={20} weight="bold" />
+            <span className={`size-9 xl:hidden 2xl:flex rounded-lg flex items-center justify-center shrink-0 ${entry.kind === 'rest' ? 'bg-leaf-soft text-leaf' : 'bg-lila-soft text-lila-ink'}`}>
+                <Icon name={workoutIcon(entry, selectedVideo)} size={18} weight="bold" />
             </span>
             <span className="min-w-0 flex flex-col text-left">
                 <span className="text-sm font-semibold leading-tight line-clamp-2 break-words text-foreground">
@@ -160,9 +257,9 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
             </span>
         </>
     ) : (
-        <span className="flex items-center justify-center gap-2 w-full text-sm text-muted-foreground group-hover:text-primary">
+        <span className="flex items-center justify-center gap-1.5 w-full text-sm text-muted-foreground group-hover:text-primary">
             <Icon name="add" size={16} />
-            Elegir entreno
+            <span>{tx.chooseTrigger}</span>
         </span>
     );
 
@@ -174,8 +271,8 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
                 disabled={disabled}
                 onClick={() => setOpen(true)}
                 aria-haspopup="dialog"
-                aria-label={entry ? `Cambiar entrenamiento: ${entry.title}` : 'Elegir entrenamiento'}
-                className={`group min-w-0 flex items-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60 ${
+                aria-label={entry ? tx.changeLabel(entry.title) : tx.chooseLabel}
+                className={`group min-w-0 flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60 ${
                     entry
                         ? 'flex-1 min-h-12 rounded-lg'
                         : 'w-full min-h-[4.75rem] p-2 rounded-lg border border-dashed border-border-empty dark:border-muted-foreground/30 hover:border-primary/50 hover:bg-primary/5'
@@ -186,7 +283,7 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
 
             {open && (
                 <div
-                    className="fixed inset-0 z-[55] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4"
+                    className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4"
                     onClick={close}
                 >
                     <div
@@ -194,49 +291,58 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
                         aria-modal="true"
                         aria-labelledby="workout-picker-title"
                         onClick={(e) => e.stopPropagation()}
-                        className="w-full sm:max-w-4xl h-[92vh] sm:h-auto sm:max-h-[88vh] bg-card border border-border rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+                        className="w-full sm:max-w-4xl h-[92vh] sm:h-auto sm:max-h-[88vh] bg-card border border-border rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden"
                     >
                         <header className="flex flex-col gap-3 p-4 sm:p-5 border-b border-border">
                             <div className="flex items-center justify-between gap-3">
                                 <h2 id="workout-picker-title" className="text-lg font-semibold text-foreground text-balance">
-                                    Elegir entrenamiento
+                                    {tx.modalTitle}
                                 </h2>
                                 <button
                                     type="button"
                                     onClick={close}
-                                    aria-label="Cerrar"
+                                    aria-label={tx.close}
                                     className="size-10 -mr-2 flex items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
                                 >
                                     <Glyph name="close" className="text-xl" />
                                 </button>
                             </div>
 
-                            <label className="relative block">
-                                <span className="sr-only">Buscar entrenamiento</span>
-                                <Glyph name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-xl text-muted-foreground pointer-events-none" />
-                                <input
-                                    ref={searchRef}
-                                    type="search"
-                                    value={query}
-                                    onChange={(e) => setQuery(e.target.value)}
-                                    placeholder="Buscar por nombre o canal"
-                                    className="w-full min-h-11 rounded-xl border border-border bg-background pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary/40"
-                                />
-                            </label>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                                <label className="relative block flex-1">
+                                    <span className="sr-only">{tx.searchLabel}</span>
+                                    <Glyph name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-xl text-muted-foreground pointer-events-none" />
+                                    <input
+                                        ref={searchRef}
+                                        type="search"
+                                        value={query}
+                                        onChange={(e) => setQuery(e.target.value)}
+                                        placeholder={tx.searchPlaceholder}
+                                        className="w-full min-h-11 rounded-xl border border-border bg-background pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                    />
+                                </label>
+                                {showVideos && (
+                                    <label className="flex items-center gap-2 shrink-0">
+                                        <span className="sr-only">{tx.durationLabel}</span>
+                                        <select
+                                            aria-label={tx.durationLabel}
+                                            value={duration}
+                                            onChange={(e) => setDuration(e.target.value as Duration)}
+                                            className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                        >
+                                            {DURATION_ORDER.map((d) => (
+                                                <option key={d} value={d}>{tx.durations[d]}</option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                )}
+                            </div>
 
-                            <div className="flex gap-2 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 pb-0.5 scrollbar-hide" role="group" aria-label="Tipo">
-                                {CATEGORIES.map((c) => (
+                            <div className="flex gap-2 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 pb-0.5 scrollbar-hide" role="group" aria-label={tx.typeLabel}>
+                                {CATEGORY_ORDER.map((c) => (
                                     <Chip key={c.id} active={category === c.id} onClick={() => setCategory(c.id)}>
                                         <Glyph name={c.icon} className="text-lg" />
-                                        {c.label}
-                                    </Chip>
-                                ))}
-                            </div>
-                            <div hidden={!showVideos} className="flex gap-2 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 pb-0.5 scrollbar-hide" role="group" aria-label="Duración">
-                                {DURATIONS.map((d) => (
-                                    <Chip key={d.id} active={duration === d.id} onClick={() => setDuration(d.id)}>
-                                        {d.id !== 'all' && <Glyph name="schedule" className="text-lg" />}
-                                        {d.label}
+                                        {tx.categories[c.id]}
                                     </Chip>
                                 ))}
                             </div>
@@ -244,26 +350,26 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
 
                         <div className="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col gap-4">
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-sm text-muted-foreground mr-1">Sin vídeo:</span>
+                                <span className="text-sm text-muted-foreground mr-1">{tx.noVideo}</span>
                                 <button
                                     type="button"
                                     onClick={() => choose('rest')}
                                     className={`inline-flex items-center gap-1.5 min-h-10 px-3 rounded-xl border text-sm font-medium cursor-pointer transition-colors ${
-                                        entry?.kind === 'rest' ? 'border-primary bg-primary/10 text-primary' : 'border-border text-foreground hover:border-primary/40'
+                                        entry?.kind === 'rest' ? 'border-rosa bg-rosa-soft text-vino' : 'border-border text-foreground hover:border-primary/40'
                                     }`}
                                 >
                                     <Glyph name="bedtime" className="text-lg" />
-                                    Día de descanso
+                                    {tx.restDay}
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => choose('gym')}
                                     className={`inline-flex items-center gap-1.5 min-h-10 px-3 rounded-xl border text-sm font-medium cursor-pointer transition-colors ${
-                                        entry?.kind === 'gym' ? 'border-primary bg-primary/10 text-primary' : 'border-border text-foreground hover:border-primary/40'
+                                        entry?.kind === 'gym' ? 'border-rosa bg-rosa-soft text-vino' : 'border-border text-foreground hover:border-primary/40'
                                     }`}
                                 >
                                     <Glyph name="fitness_center" className="text-lg" />
-                                    Gimnasio / Fuerza
+                                    {tx.gymStrength}
                                 </button>
                                 {entry && (
                                     <button
@@ -272,22 +378,22 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
                                         className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-xl text-sm font-medium text-muted-foreground hover:text-destructive cursor-pointer transition-colors"
                                     >
                                         <Glyph name="delete" className="text-lg" />
-                                        Quitar entreno
+                                        {tx.removeWorkout}
                                     </button>
                                 )}
                             </div>
 
                             {showPrograms && (
-                                <section className="flex flex-col gap-4" aria-label="Programas">
+                                <section className="flex flex-col gap-4" aria-label={tx.programsAria}>
                                     {programResults.length === 0 && (
-                                        <p className="text-sm text-muted-foreground">Ningún programa coincide con la búsqueda.</p>
+                                        <p className="text-sm text-muted-foreground">{tx.noProgramsMatch}</p>
                                     )}
                                     {(['home', 'gym'] as const).map((cat) => {
                                         const list = programResults.filter((p) => p.category === cat);
                                         if (list.length === 0) return null;
                                         return (
                                             <div key={cat} className="flex flex-col gap-2">
-                                                <h3 className="text-sm font-semibold text-foreground">{cat === 'home' ? 'En casa' : 'Gimnasio'}</h3>
+                                                <h3 className="text-sm font-semibold text-foreground">{cat === 'home' ? tx.home : tx.gym}</h3>
                                                 <ul className="flex flex-col gap-2">
                                                     {list.map((p) => {
                                                         const expanded = openProgram === p.id || !!query.trim();
@@ -305,7 +411,7 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
                                                                     <span className="min-w-0 flex-1 flex flex-col">
                                                                         <span className="text-sm font-medium text-foreground leading-snug">{p.name}</span>
                                                                         <span className="text-xs text-muted-foreground capitalize">
-                                                                            {p.difficulty} · {p.durationWeeks} semanas · {p.routines.length} {p.routines.length === 1 ? 'rutina' : 'rutinas'}
+                                                                            {p.difficulty} · {tx.weeks(p.durationWeeks)} · {tx.routinesCount(p.routines.length)}
                                                                         </span>
                                                                     </span>
                                                                     <Glyph name={expanded ? 'expand_less' : 'expand_more'} className="text-xl text-muted-foreground" />
@@ -327,7 +433,7 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
                                                                                     >
                                                                                         <span className="text-sm font-medium text-foreground leading-snug">{r.label}</span>
                                                                                         <span className="text-xs text-muted-foreground tabular-nums">
-                                                                                            {r.minutes ? `${r.minutes} min · ` : ''}{r.exerciseCount} ejercicios
+                                                                                            {r.minutes ? `${r.minutes} min · ` : ''}{tx.exercisesCount(r.exerciseCount)}
                                                                                         </span>
                                                                                     </button>
                                                                                 </li>
@@ -345,13 +451,13 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
                                 </section>
                             )}
                             {noRoutinesYet && (
-                                <p className="text-sm text-muted-foreground text-pretty">Aún no tienes rutinas guardadas. Créalas en la página de Rutinas.</p>
+                                <p className="text-sm text-muted-foreground text-pretty">{tx.noRoutinesYet}</p>
                             )}
                             {showRoutines && (
-                                <section className="flex flex-col gap-2" aria-label="Mis rutinas">
-                                    <h3 className="text-sm font-semibold text-foreground">Mis rutinas</h3>
+                                <section className="flex flex-col gap-2" aria-label={tx.myRoutines}>
+                                    <h3 className="text-sm font-semibold text-foreground">{tx.myRoutines}</h3>
                                     {routineResults.length === 0 ? (
-                                        <p className="text-sm text-muted-foreground">Ninguna rutina coincide con la búsqueda.</p>
+                                        <p className="text-sm text-muted-foreground">{tx.noRoutinesMatch}</p>
                                     ) : (
                                         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                                             {routineResults.map((r) => {
@@ -373,7 +479,7 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
                                                             <span className="min-w-0 flex flex-col gap-0.5">
                                                                 <span className="text-sm font-medium text-foreground leading-snug line-clamp-2">{r.name}</span>
                                                                 <span className="text-xs text-muted-foreground">
-                                                                    {count} {count === 1 ? 'ejercicio' : 'ejercicios'}
+                                                                    {tx.exercisesCount(count)}
                                                                 </span>
                                                             </span>
                                                         </button>
@@ -387,21 +493,20 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
                             {showVideos && (
                                 <>
                             <p className="text-sm text-muted-foreground" aria-live="polite">
-                                {results.length} {results.length === 1 ? 'vídeo' : 'vídeos'}
+                                {tx.videosCount(results.length)}
                             </p>
 
                             {results.length === 0 ? (
                                 <div className="flex flex-col items-center gap-2 py-12 text-center">
                                     <Glyph name="search_off" className="text-4xl text-muted-foreground/60" />
                                     <p className="text-sm text-muted-foreground text-pretty max-w-xs">
-                                        Ningún vídeo coincide. Prueba otra duración o quita el filtro de tipo.
+                                        {tx.noVideosMatch}
                                     </p>
                                 </div>
                             ) : (
                                 <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                                     {results.slice(0, visible).map((v) => {
                                         const selected = entry?.kind === 'video' && entry.videoId === v.id;
-                                        const intensity = INTENSITY[v.intensity];
                                         return (
                                             <li key={v.id}>
                                                 <button
@@ -420,8 +525,8 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
                                                             loading="lazy"
                                                             className="absolute inset-0 size-full object-cover group-hover:scale-105 transition-transform duration-300"
                                                         />
-                                                        <span className={`absolute top-2 left-2 px-2 py-0.5 rounded-md text-xs font-semibold text-white ${intensity.cls}`}>
-                                                            {intensity.label}
+                                                        <span className={`absolute top-2 left-2 px-2 py-0.5 rounded-md text-xs font-semibold text-white ${INTENSITY_CLS[v.intensity]}`}>
+                                                            {tx.intensity[v.intensity]}
                                                         </span>
                                                         <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/75 text-white text-xs font-medium tabular-nums">
                                                             <Glyph name="schedule" className="text-sm" />
@@ -448,7 +553,7 @@ const WorkoutPicker: React.FC<PickerProps> = ({ videos, routines = [], entry, ph
                                     onClick={() => setVisible((n) => n + PAGE)}
                                     className="self-center min-h-10 px-4 rounded-xl border border-border text-sm font-medium text-foreground hover:border-primary/40 cursor-pointer transition-colors"
                                 >
-                                    Ver más
+                                    {tx.showMore}
                                 </button>
                             )}
                                 </>

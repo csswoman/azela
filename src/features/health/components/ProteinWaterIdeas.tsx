@@ -154,8 +154,10 @@ function formatWaterMomentLabel(label: string, isEn: boolean): string {
 const FoodThumb: React.FC<{ food: FoodItem; className?: string }> = ({ food, className = 'size-12' }) => {
   const [failed, setFailed] = useState(false);
   return (
-    <div className={`${className} shrink-0 rounded-xl overflow-hidden garden-wash wash-leaf`}>
-      {!failed && (
+    <div className={`${className} shrink-0 rounded-xl overflow-hidden garden-wash wash-leaf bg-leaf-soft flex items-center justify-center`}>
+      {failed ? (
+        <Icon name="restaurant" size={20} className="text-leaf" />
+      ) : (
         <img src={getFoodImageUrl(food)} alt="" loading="lazy" onError={() => setFailed(true)} className="w-full h-full object-cover" />
       )}
     </div>

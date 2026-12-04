@@ -306,14 +306,17 @@ const PHASE_NAMES: Record<string, { es: string; en: string }> = {
     Luteal: { es: 'Fase Lútea', en: 'Luteal Phase' },
 };
 
-const QUICK_PANTRY_SUGGESTIONS = ['Avena', 'Huevos', 'Arroz integral', 'Espinacas', 'Semillas de chía', 'Aceite de oliva'];
+const QUICK_PANTRY_SUGGESTIONS = {
+    es: ['Avena', 'Huevos', 'Arroz integral', 'Espinacas', 'Semillas de chía', 'Aceite de oliva'],
+    en: ['Oatmeal', 'Eggs', 'Brown rice', 'Spinach', 'Chia seeds', 'Olive oil'],
+};
 
-// Day label | workout | 4 meal slots. Only applies from lg up; below that each day stacks.
-const ROW_COLS = 'lg:grid-cols-[8.5rem_repeat(5,minmax(0,1fr))]';
+// Day label | workout | 4 meal slots. Only applies from xl up; below that each day stacks.
+const ROW_COLS = 'xl:grid-cols-[7.5rem_repeat(5,minmax(0,1fr))]';
 
 /** Rounded cell that holds one planned item; turns green once it is done. */
 const cellClass = (done: boolean) =>
-    `group relative flex items-center gap-2 pl-1 pr-0.5 py-1.5 rounded-lg min-h-[4.75rem] transition-colors ${done ? 'bg-verde-soft-alt' : 'bg-muted'}`;
+    `group relative flex items-center gap-1.5 pl-1 pr-0.5 py-1.5 rounded-lg min-h-[4.75rem] transition-colors ${done ? 'bg-verde-soft-alt' : 'bg-muted'}`;
 const emptyCellClass =
     'w-full min-h-[4.75rem] px-2 rounded-lg border border-dashed border-border-empty dark:border-muted-foreground/30 hover:border-primary/50 hover:bg-primary/5 text-sm text-muted-foreground hover:text-primary flex items-center justify-center gap-2 transition-colors cursor-pointer';
 const pillClass =
@@ -368,10 +371,10 @@ const FoodThumb: React.FC<{ name: string }> = ({ name }) => {
             src={url}
             alt=""
             loading="lazy"
-            className="size-8 rounded-full object-cover shrink-0 bg-muted ring-1 ring-border/60 shadow-2xs dark:brightness-90"
+            className="size-8 rounded-full object-cover shrink-0 bg-muted ring-1 ring-border/60 dark:brightness-90"
         />
     ) : (
-        <span className="size-8 rounded-full shrink-0 bg-leaf-soft text-leaf flex items-center justify-center ring-1 ring-border/40 shadow-2xs">
+        <span className="size-8 rounded-full shrink-0 bg-leaf-soft text-leaf flex items-center justify-center ring-1 ring-border/40">
             <Icon name="plant" size={16} />
         </span>
     );
@@ -942,7 +945,14 @@ const WeeklyPlanner: React.FC = () => {
                 <header className="flex flex-col gap-1">
                     <div className="flex items-center gap-3 flex-wrap">
                         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground text-wrap-balance">{tx.title}</h1>
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-verde-soft-alt text-verde-ink text-xs sm:text-sm font-semibold shrink-0">
+                        <span
+                            data-phase={cycleInfo && !cycleInfo.paused && phaseReliable ? cycleInfo.phase.toLowerCase() : undefined}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-semibold shrink-0 ${
+                                cycleInfo && !cycleInfo.paused && phaseReliable
+                                    ? 'bg-phase-soft text-phase'
+                                    : 'bg-muted text-muted-foreground'
+                            }`}
+                        >
                             <Icon name="eco" size={14} />
                             <span>{cycleInfo?.paused ? tx.pregnancy : phaseLabel}</span>
                             {cycleInfo?.cycleDay && !cycleInfo.paused ? <span>· {tx.dayN(cycleInfo.cycleDay)}</span> : null}
@@ -953,12 +963,12 @@ const WeeklyPlanner: React.FC = () => {
 
                 {/* TOOLBAR + WEEK SUMMARY */}
                 <div className="relative z-20 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] gap-4">
-                    <div className="rounded-card bg-card shadow-xs dark:shadow-none dark:ring-1 dark:ring-border p-3 sm:p-4 flex flex-wrap items-center gap-2 sm:gap-3">
+                    <div className="rounded-card bg-card p-3 sm:p-4 flex flex-wrap items-center gap-2 sm:gap-3">
                         <div className="flex items-center gap-1 rounded-full bg-muted p-1 max-sm:flex-1 min-w-0">
                             <button
                                 type="button"
                                 onClick={() => setWeekStart(addDays(weekStart, -7))}
-                                className="grid size-10 place-items-center rounded-full bg-card dark:bg-white/10 shadow-xs text-foreground hover:text-vino transition-colors cursor-pointer shrink-0"
+                                className="grid size-10 place-items-center rounded-full bg-card dark:bg-white/10 text-foreground hover:text-vino transition-colors cursor-pointer shrink-0"
                                 aria-label={tx.prevWeek}
                                 title={tx.prevWeek}
                             >
@@ -971,7 +981,7 @@ const WeeklyPlanner: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={() => setWeekStart(addDays(weekStart, 7))}
-                                className="grid size-10 place-items-center rounded-full bg-card dark:bg-white/10 shadow-xs text-foreground hover:text-vino transition-colors cursor-pointer shrink-0"
+                                className="grid size-10 place-items-center rounded-full bg-card dark:bg-white/10 text-foreground hover:text-vino transition-colors cursor-pointer shrink-0"
                                 aria-label={tx.nextWeek}
                                 title={tx.nextWeek}
                             >
@@ -987,29 +997,29 @@ const WeeklyPlanner: React.FC = () => {
                             {tx.today}
                         </button>
 
-                        <div className="flex items-center gap-2 sm:ml-auto max-sm:w-full">
-                            <button type="button" disabled={busy} onClick={planFromRecipes} className={`${pillClass} max-sm:flex-1`}>
+                        <div className="flex flex-wrap items-center gap-2 sm:ml-auto max-sm:w-full">
+                            <button type="button" disabled={busy} onClick={planFromRecipes} className={pillClass}>
                                 <Icon name="menu_book" size={18} />
-                                {recipesBusy ? tx.fromRecipesBusy : tx.fromRecipes}
+                                <span>{recipesBusy ? tx.fromRecipesBusy : tx.fromRecipes}</span>
                             </button>
 
-                            <div className="relative max-sm:flex-1" onKeyDown={(e) => e.key === 'Escape' && setGenMenuOpen(false)}>
+                            <div className="relative" onKeyDown={(e) => e.key === 'Escape' && setGenMenuOpen(false)}>
                                 <button
                                     type="button"
                                     disabled={busy}
                                     aria-haspopup="menu"
                                     aria-expanded={genMenuOpen}
                                     onClick={() => setGenMenuOpen((o) => !o)}
-                                    className="inline-flex w-full items-center justify-center gap-2 min-h-11 px-5 rounded-full bg-vino text-primary-foreground text-sm font-semibold whitespace-nowrap shadow-sm hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
+                                    className="inline-flex items-center justify-center gap-2 min-h-11 px-4 sm:px-5 rounded-full bg-vino text-primary-foreground text-sm font-semibold whitespace-nowrap hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
                                 >
                                     <Icon name="auto_awesome" size={18} />
-                                    {aiBusy ? tx.generating : tx.generateAi}
+                                    <span>{aiBusy ? tx.generating : tx.generateAi}</span>
                                 </button>
                                 {aiBusy && <span role="status" className="sr-only">{tx.generating}</span>}
                                 {genMenuOpen && (
                                     <>
                                         <div className="fixed inset-0 z-30" aria-hidden="true" onClick={() => setGenMenuOpen(false)} />
-                                        <div role="menu" className="absolute right-0 top-full mt-1.5 z-40 min-w-60 rounded-2xl border border-border bg-card dark:bg-popover p-1.5 shadow-[var(--shadow-med)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex flex-col">
+                                        <div role="menu" className="absolute right-0 top-full mt-1.5 z-40 min-w-60 rounded-2xl border border-border bg-card dark:bg-popover p-1.5 flex flex-col">
                                             <button type="button" role="menuitem" disabled={emptyCount === 0} className={menuItemClass} onClick={() => { setGenMenuOpen(false); completeWeek(); }}>
                                                 <Icon name="add_circle" size={16} className="text-vino" />
                                                 {tx.generateEmpty}
@@ -1039,7 +1049,7 @@ const WeeklyPlanner: React.FC = () => {
                                 {aiMenuOpen && (
                                     <>
                                         <div className="fixed inset-0 z-30" aria-hidden="true" onClick={() => setAiMenuOpen(false)} />
-                                        <div role="menu" className="absolute right-0 top-full mt-1.5 z-40 min-w-56 rounded-2xl border border-border bg-card dark:bg-popover p-1.5 shadow-[var(--shadow-med)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex flex-col">
+                                        <div role="menu" className="absolute right-0 top-full mt-1.5 z-40 min-w-56 rounded-2xl border border-border bg-card dark:bg-popover p-1.5 flex flex-col">
                                             <button type="button" role="menuitem" className={menuItemClass} onClick={() => { setAiMenuOpen(false); openMenus(); }}>
                                                 <Icon name="bookmark" size={16} />
                                                 {tx.savedMenus}
@@ -1066,7 +1076,7 @@ const WeeklyPlanner: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className={`rounded-card bg-card shadow-xs dark:shadow-none dark:ring-1 dark:ring-border px-5 py-4 sm:px-6 grid gap-5 items-center ${showProtein ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                    <div className={`rounded-card bg-card px-5 py-4 sm:px-6 grid gap-5 items-center ${showProtein ? 'grid-cols-2' : 'grid-cols-1'}`}>
                         <div className="flex flex-col gap-1.5 min-w-0">
                             <span className="text-sm text-muted-foreground">{tx.doneThisWeek}</span>
                             <span className="flex items-baseline gap-1 text-foreground">
@@ -1148,19 +1158,19 @@ const WeeklyPlanner: React.FC = () => {
                     </div>
                 )}
 
-                {/* WEEK AGENDA: one row per day on wide screens, one block per day on small ones */}
-                <div className="relative rounded-card bg-card shadow-xs dark:shadow-none dark:ring-1 dark:ring-border p-3 sm:p-4 lg:p-5">
+                {/* WEEK AGENDA: one row per day on wide screens, one block per day on smaller ones */}
+                <div className="relative rounded-card bg-card p-3 sm:p-4 lg:p-5">
                     <button
                         type="button"
                         onClick={() => setOpenDays(allOpen ? new Set() : new Set(days))}
-                        className="lg:hidden inline-flex items-center gap-1.5 min-h-10 px-2 mb-1 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                        className="xl:hidden inline-flex items-center gap-1.5 min-h-10 px-2 mb-1 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
                     >
                         <Icon name={allOpen ? 'expand_less' : 'expand_more'} size={18} />
                         {allOpen ? tx.collapseAll : tx.expandAll}
                     </button>
-                    <div ref={scrollRef} onScroll={updateMore} aria-busy={busy} className="lg:overflow-x-auto lg:-m-1 lg:p-1">
-                        <div className="flex flex-col gap-2.5 lg:gap-2 lg:min-w-[64rem]">
-                            <div className={`hidden lg:grid ${ROW_COLS} gap-2.5 px-3 pb-2`}>
+                    <div ref={scrollRef} onScroll={updateMore} aria-busy={busy}>
+                        <div className="flex flex-col gap-2.5 xl:gap-2">
+                            <div className={`hidden xl:grid ${ROW_COLS} gap-2 px-3 pb-2`}>
                                 <span />
                                 {columns.map((c) => (
                                     <span key={c.key} className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-foreground/80">
@@ -1186,12 +1196,12 @@ const WeeklyPlanner: React.FC = () => {
                                         key={date}
                                         aria-label={toneName ? `${dayNameShort(date)}, ${toneName}` : dayNameShort(date)}
                                         data-phase={tone ?? undefined}
-                                        className={`group/day relative grid grid-cols-1 ${ROW_COLS} gap-2.5 items-stretch rounded-xl p-2.5 lg:px-3 lg:py-2 transition-opacity ${
+                                        className={`group/day relative grid grid-cols-1 ${ROW_COLS} gap-2 items-stretch rounded-xl p-2.5 xl:px-3 xl:py-2 transition-opacity ${
                                             workingDate === date ? 'opacity-60' : ''
-                                        } ${isToday ? 'ring-2 ring-rosa/70 bg-rosa-soft/40' : 'max-lg:ring-1 max-lg:ring-border'}`}
+                                        } ${isToday ? 'ring-2 ring-rosa/70 bg-rosa-soft/40' : 'max-xl:ring-1 max-xl:ring-border'}`}
                                     >
                                         {/* DAY LABEL */}
-                                        <div className="relative flex lg:flex-col items-center lg:items-start justify-between lg:justify-center gap-x-2 gap-y-1 min-w-0">
+                                        <div className="relative flex xl:flex-col items-center xl:items-start justify-between xl:justify-center gap-x-2 gap-y-1 min-w-0">
                                             <div className="flex flex-col min-w-0 pl-1">
                                                 <span className="flex items-center gap-2">
                                                     <span className="text-base font-semibold text-foreground capitalize leading-tight">{dayNameShort(date)}</span>
@@ -1214,14 +1224,14 @@ const WeeklyPlanner: React.FC = () => {
                                                     <span className="text-sm font-semibold text-vino tabular-nums">~{protein} g {tx.proteinShort}</span>
                                                 )}
                                             </div>
-                                            <div className="flex items-center gap-0.5 lg:-ml-1.5">
+                                            <div className="flex items-center gap-0.5 xl:-ml-1.5">
                                                 {dayMeals.length > 0 && (
-                                                    <div className={`${open ? 'flex' : 'max-lg:hidden flex'} relative z-10 items-center gap-0.5 lg:[@media(hover:hover)]:opacity-0 lg:group-hover/day:opacity-100 lg:group-focus-within/day:opacity-100 transition-opacity`}>
-                                                        <button type="button" disabled={busy} title={tx.copyDay} aria-label={tx.copyDay} onClick={() => copyDayNext(date)} className="grid size-9 place-items-center rounded-full text-muted-foreground hover:text-primary hover:bg-muted cursor-pointer">
-                                                            <Icon name="content_copy" size={15} />
+                                                    <div className={`${open ? 'flex' : 'max-xl:hidden flex'} relative z-10 items-center gap-0.5 xl:[@media(hover:hover)]:opacity-0 xl:group-hover/day:opacity-100 xl:group-focus-within/day:opacity-100 transition-opacity`}>
+                                                        <button type="button" disabled={busy} title={tx.copyDay} aria-label={tx.copyDay} onClick={() => copyDayNext(date)} className="grid size-10 place-items-center rounded-full text-muted-foreground hover:text-primary hover:bg-muted cursor-pointer">
+                                                            <Icon name="content_copy" size={16} />
                                                         </button>
-                                                        <button type="button" disabled={busy} title={`${tx.clearDay} (${dayMeals.length})`} aria-label={`${tx.clearDay} (${dayMeals.length})`} onClick={() => clearDay(date)} className="grid size-9 place-items-center rounded-full text-muted-foreground hover:text-destructive hover:bg-muted cursor-pointer">
-                                                            <Icon name="delete" size={15} />
+                                                        <button type="button" disabled={busy} title={`${tx.clearDay} (${dayMeals.length})`} aria-label={`${tx.clearDay} (${dayMeals.length})`} onClick={() => clearDay(date)} className="grid size-10 place-items-center rounded-full text-muted-foreground hover:text-destructive hover:bg-muted cursor-pointer">
+                                                            <Icon name="delete" size={16} />
                                                         </button>
                                                     </div>
                                                 )}
@@ -1231,9 +1241,9 @@ const WeeklyPlanner: React.FC = () => {
                                                         title={tx.viewDay(dayNameShort(date))}
                                                         aria-label={tx.viewDay(dayNameShort(date))}
                                                         onClick={() => setDayView(date)}
-                                                        className="relative z-10 grid size-9 place-items-center rounded-full text-muted-foreground hover:text-primary hover:bg-muted cursor-pointer"
+                                                        className="relative z-10 grid size-10 place-items-center rounded-full text-muted-foreground hover:text-primary hover:bg-muted cursor-pointer"
                                                     >
-                                                        <Icon name="open_in_full" size={15} />
+                                                        <Icon name="open_in_full" size={16} />
                                                     </button>
                                                 )}
                                                 <button
@@ -1241,7 +1251,7 @@ const WeeklyPlanner: React.FC = () => {
                                                     aria-expanded={open}
                                                     aria-label={open ? tx.hideDay(dayNameShort(date)) : tx.showDay(dayNameShort(date))}
                                                     onClick={() => toggleDay(date)}
-                                                    className="lg:hidden grid size-10 -mr-1 place-items-center rounded-full text-muted-foreground cursor-pointer after:absolute after:inset-0 after:content-['']"
+                                                    className="xl:hidden grid size-10 -mr-1 place-items-center rounded-full text-muted-foreground cursor-pointer after:absolute after:inset-0 after:content-['']"
                                                 >
                                                     <Icon name={open ? 'expand_less' : 'expand_more'} size={20} />
                                                 </button>
@@ -1249,7 +1259,7 @@ const WeeklyPlanner: React.FC = () => {
                                         </div>
 
                                         {!open && dayMeals.length > 0 && (
-                                            <ul className="lg:hidden -mt-1 pl-1 flex flex-col gap-0.5 text-sm text-muted-foreground">
+                                            <ul className="xl:hidden -mt-1 pl-1 flex flex-col gap-0.5 text-sm text-muted-foreground">
                                                 {MEAL_SLOTS.map((slot) => {
                                                     const m = mealAt(date, slot);
                                                     return m ? (
@@ -1263,8 +1273,8 @@ const WeeklyPlanner: React.FC = () => {
                                         )}
 
                                         {/* WORKOUT */}
-                                        <div className={`flex flex-col gap-1.5 min-w-0 ${open ? '' : 'max-lg:hidden'}`}>
-                                            <span className="flex lg:sr-only items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                        <div className={`flex flex-col gap-1.5 min-w-0 ${open ? '' : 'max-xl:hidden'}`}>
+                                            <span className="flex xl:sr-only items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                                 <Icon name="fitness_center" size={14} className="text-lila-ink" />
                                                 {tx.workout}
                                             </span>
@@ -1276,6 +1286,7 @@ const WeeklyPlanner: React.FC = () => {
                                                         <span className="w-1.5 shrink-0" />
                                                     )}
                                                     <WorkoutPicker
+                                                        isEs={isEs}
                                                         videos={videos}
                                                         routines={routines}
                                                         entry={w}
@@ -1289,13 +1300,14 @@ const WeeklyPlanner: React.FC = () => {
                                                         aria-label={tx.removeWorkout}
                                                         title={tx.removeWorkout}
                                                         onClick={() => changeWorkout(date, '')}
-                                                        className="grid size-9 place-items-center rounded-full text-muted-foreground hover:text-destructive transition-colors cursor-pointer shrink-0 self-center"
+                                                        className="grid size-10 place-items-center rounded-full text-muted-foreground hover:text-destructive transition-colors cursor-pointer shrink-0 self-center"
                                                     >
                                                         <Icon name="close" size={15} />
                                                     </button>
                                                 </div>
                                             ) : (
                                                 <WorkoutPicker
+                                                    isEs={isEs}
                                                     videos={videos}
                                                     routines={routines}
                                                     entry={undefined}
@@ -1314,14 +1326,14 @@ const WeeklyPlanner: React.FC = () => {
                                             const grams = m ? mealProtein.get(m.id) : undefined;
 
                                             return (
-                                                <div key={slot} className={`flex flex-col gap-1.5 min-w-0 ${open ? '' : 'max-lg:hidden'}`}>
-                                                    <span className={`flex lg:sr-only items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground ${!m && !isEditing ? 'max-lg:hidden' : ''}`}>
+                                                <div key={slot} className={`flex flex-col gap-1.5 min-w-0 ${open ? '' : 'max-xl:hidden'}`}>
+                                                    <span className={`flex xl:sr-only items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground ${!m && !isEditing ? 'max-xl:hidden' : ''}`}>
                                                         <Icon name={tx.slotIcons[slot]} size={14} className="text-vino" />
                                                         {tx.slots[slot]}
                                                     </span>
 
                                                     {isEditing ? (
-                                                        <div className="flex flex-col gap-1.5 p-2 rounded-lg bg-background border border-primary/50 shadow-xs">
+                                                        <div className="flex flex-col gap-1.5 p-2 rounded-lg bg-background border border-primary/50">
                                                             <input
                                                                 className={inputClass}
                                                                 autoFocus
@@ -1354,7 +1366,7 @@ const WeeklyPlanner: React.FC = () => {
                                                                 <button
                                                                     type="button"
                                                                     onClick={submitMeal}
-                                                                    className="min-h-10 px-4 text-sm font-semibold bg-vino text-primary-foreground rounded-full hover:opacity-90 transition-opacity cursor-pointer shadow-xs"
+                                                                    className="min-h-10 px-4 text-sm font-semibold bg-vino text-primary-foreground rounded-full hover:opacity-90 transition-opacity cursor-pointer"
                                                                 >
                                                                     {tx.save}
                                                                 </button>
@@ -1377,12 +1389,12 @@ const WeeklyPlanner: React.FC = () => {
                                                                             src={image}
                                                                             alt=""
                                                                             loading="lazy"
-                                                                            className="size-11 rounded-full object-cover shrink-0 bg-card shadow-xs dark:brightness-90 dark:ring-1 dark:ring-white/10"
+                                                                            className="size-10 xl:hidden 2xl:block rounded-full object-cover shrink-0 bg-card dark:brightness-90 dark:ring-1 dark:ring-white/10"
                                                                             onError={() => setBrokenImages((prev) => new Set(prev).add(image))}
                                                                         />
                                                                     ) : (
-                                                                        <span className="size-11 rounded-full shrink-0 bg-card flex items-center justify-center text-muted-foreground/70 shadow-xs">
-                                                                            <Icon name={tx.slotIcons[slot]} size={20} />
+                                                                        <span className="size-10 xl:hidden 2xl:flex rounded-full shrink-0 bg-card flex items-center justify-center text-muted-foreground/70">
+                                                                            <Icon name={tx.slotIcons[slot]} size={18} />
                                                                         </span>
                                                                     )}
                                                                     <span className="min-w-0 flex flex-col">
@@ -1394,30 +1406,30 @@ const WeeklyPlanner: React.FC = () => {
                                                                         )}
                                                                     </span>
                                                                 </button>
-                                                                <div className="flex flex-col items-center justify-center shrink-0">
+                                                                <div className="flex flex-col items-center justify-center shrink-0 xl:absolute xl:right-1 xl:top-1 xl:flex-row xl:rounded-full xl:bg-card/90 xl:opacity-0 xl:group-hover:opacity-100 xl:group-focus-within:opacity-100 transition-opacity">
                                                                     {canAddGlucoseFromMeal(m.done, mealCols) && (
                                                                         <button
                                                                             type="button"
                                                                             aria-label={tx.addGlucose}
                                                                             title={tx.addGlucose}
-                                                                            className="grid size-9 place-items-center rounded-full text-muted-foreground hover:text-primary transition-colors cursor-pointer"
+                                                                            className="grid size-10 place-items-center rounded-full text-muted-foreground hover:text-primary transition-colors cursor-pointer"
                                                                             onClick={() => {
                                                                                 setGlucoseFor(glucoseFor === m.id ? null : m.id);
                                                                                 setGlucoseError(null);
                                                                                 setGlucoseDraft({ value: '', interval: null });
                                                                             }}
                                                                         >
-                                                                            <Icon name="glucose" size={15} />
+                                                                            <Icon name="glucose" size={16} />
                                                                         </button>
                                                                     )}
                                                                     <button
                                                                         type="button"
                                                                         aria-label={tx.deleteMeal}
                                                                         title={tx.deleteMeal}
-                                                                        className="grid size-9 place-items-center rounded-full text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                                                                        className="grid size-10 place-items-center rounded-full text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
                                                                         onClick={() => removeMeal(m)}
                                                                     >
-                                                                        <Icon name="close" size={15} />
+                                                                        <Icon name="close" size={16} />
                                                                     </button>
                                                                 </div>
                                                             </div>
@@ -1455,7 +1467,7 @@ const WeeklyPlanner: React.FC = () => {
                                                     ) : (
                                                         <button type="button" className={emptyCellClass} onClick={() => setPicking({ date, slot })}>
                                                             <Icon name="add" size={16} />
-                                                            <span><span className="lg:hidden">{tx.slots[slot]} · </span>{tx.addMealPrompt}</span>
+                                                            <span><span className="xl:hidden">{tx.slots[slot]} · </span>{tx.addMealPrompt}</span>
                                                         </button>
                                                     )}
                                                 </div>
@@ -1470,6 +1482,7 @@ const WeeklyPlanner: React.FC = () => {
                 </div>
 
                 <MealPicker
+                    isEs={isEs}
                     target={
                         picking
                             ? {
@@ -1549,6 +1562,15 @@ const WeeklyPlanner: React.FC = () => {
                                 setPicking({ date, slot });
                             }}
                             onToggle={(m) => toggle('meal', m)}
+                            onToggleWorkout={(wk) => toggle('workout', wk)}
+                            canGlucose={canAddGlucoseFromMeal(true, mealCols)}
+                            onAddGlucose={(m) => {
+                                setDayView(null);
+                                setOpenDays((prev) => new Set(prev).add(date));
+                                setGlucoseFor(m.id);
+                                setGlucoseError(null);
+                                setGlucoseDraft({ value: '', interval: null });
+                            }}
                             onClose={() => setDayView(null)}
                         />
                     );
@@ -1631,7 +1653,7 @@ const WeeklyPlanner: React.FC = () => {
                 {/* BOTTOM SECTION: SHOPPING LIST + PANTRY */}
                 <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] gap-4 items-start">
                     {/* SHOPPING LIST */}
-                    <section aria-labelledby="grocery-title" className="rounded-card bg-card shadow-xs dark:shadow-none dark:ring-1 dark:ring-border p-4 sm:p-6 flex flex-col gap-4">
+                    <section aria-labelledby="grocery-title" className="rounded-card bg-card p-4 sm:p-6 flex flex-col gap-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0">
                                 <h2 id="grocery-title" className="text-lg font-bold text-foreground leading-tight">{tx.grocery}</h2>
@@ -1717,9 +1739,9 @@ const WeeklyPlanner: React.FC = () => {
                                         {pages > 1 && (
                                             <nav
                                                 aria-label={tx.pageNav(departmentLabels[department])}
-                                                className="mt-2 pt-2 border-t border-border/70 flex items-center justify-between gap-2 min-w-0"
+                                                className="mt-2 pt-2 border-t border-border/70 flex flex-wrap items-center justify-between gap-2 min-w-0"
                                             >
-                                                <span className="min-w-0 truncate whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+                                                <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
                                                     {tx.pageRange(page * GROCERY_PAGE_SIZE + 1, Math.min((page + 1) * GROCERY_PAGE_SIZE, list.length), list.length)}
                                                 </span>
                                                 <div className="flex items-center gap-1 shrink-0">
@@ -1730,7 +1752,7 @@ const WeeklyPlanner: React.FC = () => {
                                                         aria-label={tx.prevPage}
                                                         title={tx.prevPage}
                                                         onClick={() => goToPage(department, page - 1)}
-                                                        className="grid size-9 place-items-center rounded-full bg-card dark:bg-white/10 text-foreground hover:text-vino transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+                                                        className="grid size-10 place-items-center rounded-full bg-card dark:bg-white/10 text-foreground hover:text-vino transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                                                     >
                                                         <Icon name="chevron_left" size={16} weight="bold" />
                                                     </button>
@@ -1744,7 +1766,7 @@ const WeeklyPlanner: React.FC = () => {
                                                         aria-label={tx.nextPage}
                                                         title={tx.nextPage}
                                                         onClick={() => goToPage(department, page + 1)}
-                                                        className="grid size-9 place-items-center rounded-full bg-card dark:bg-white/10 text-foreground hover:text-vino transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+                                                        className="grid size-10 place-items-center rounded-full bg-card dark:bg-white/10 text-foreground hover:text-vino transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                                                     >
                                                         <Icon name="chevron_right" size={16} weight="bold" />
                                                     </button>
@@ -1786,7 +1808,7 @@ const WeeklyPlanner: React.FC = () => {
 
                     <div className="flex flex-col gap-4">
                         {/* PANTRY */}
-                        <section aria-labelledby="pantry-title" className="rounded-card bg-card shadow-xs dark:shadow-none dark:ring-1 dark:ring-border p-5 sm:p-6 flex flex-col gap-4">
+                        <section aria-labelledby="pantry-title" className="rounded-card bg-card p-5 sm:p-6 flex flex-col gap-4">
                             <div className="flex items-center justify-between gap-2">
                                 <h2 id="pantry-title" className="text-lg font-bold text-foreground">{tx.pantry}</h2>
                                 <span className="text-xs font-semibold tabular-nums text-foreground bg-muted px-3 py-1.5 rounded-full">{tx.pantryCount(pantry.length)}</span>
@@ -1818,10 +1840,10 @@ const WeeklyPlanner: React.FC = () => {
                                         <span key={p.id} className="inline-flex items-center gap-2 rounded-full bg-agua-soft pl-1 pr-1 min-h-10 text-sm font-medium text-foreground">
                                             <FoodThumb name={p.name} />
                                             <span>{p.name}</span>
-                                            <button
+                                                <button
                                                 type="button"
                                                 aria-label={tx.removeItem(p.name)}
-                                                className="grid size-8 place-items-center rounded-full text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                                                className="grid size-10 place-items-center rounded-full text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
                                                 onClick={() =>
                                                     removePantryItem(p.id)
                                                         .then(() => setPantry((prev) => prev.filter((x) => x.id !== p.id)))
@@ -1842,7 +1864,7 @@ const WeeklyPlanner: React.FC = () => {
                             )}
 
                             {(() => {
-                                const suggestions = QUICK_PANTRY_SUGGESTIONS.filter((s) => !pantry.some((p) => p.name.toLowerCase() === s.toLowerCase()));
+                                const suggestions = QUICK_PANTRY_SUGGESTIONS[isEs ? 'es' : 'en'].filter((s) => !pantry.some((p) => p.name.toLowerCase() === s.toLowerCase()));
                                 return suggestions.length > 0 ? (
                                     <div className="flex flex-col gap-2.5">
                                         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{tx.pantryQuickSuggestions}</span>
@@ -1866,17 +1888,17 @@ const WeeklyPlanner: React.FC = () => {
 
                         {/* EMPTY SLOTS → AI */}
                         {!loading && emptyCount > 0 && (
-                            <section aria-labelledby="gaps-title" className="rounded-card bg-foreground text-background dark:bg-[#3B1E2D] dark:text-foreground dark:ring-1 dark:ring-rosa/25 p-5 sm:p-6 flex flex-col gap-3 shadow-sm dark:shadow-none">
-                                <h2 id="gaps-title" className="flex items-center gap-2 text-lg font-bold">
-                                    <Icon name="auto_awesome" size={20} className="text-rosa-light" />
+                            <section aria-labelledby="gaps-title" className="rounded-card bg-rosa-soft text-foreground border border-rosa/25 p-5 sm:p-6 flex flex-col gap-3">
+                                <h2 id="gaps-title" className="flex items-center gap-2 text-lg font-bold text-vino">
+                                    <Icon name="auto_awesome" size={20} className="text-rosa" />
                                     {tx.gapsTitle}
                                 </h2>
-                                <p className="text-sm leading-relaxed opacity-85 text-wrap-pretty">{tx.gapsBody(emptyCount)}</p>
+                                <p className="text-sm leading-relaxed text-foreground/85 text-wrap-pretty">{tx.gapsBody(emptyCount)}</p>
                                 <button
                                     type="button"
                                     disabled={busy}
                                     onClick={completeWeek}
-                                    className="mt-1 w-full min-h-12 rounded-full bg-card text-vino dark:bg-vino dark:text-primary-foreground text-sm sm:text-base font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
+                                    className="mt-1 w-full min-h-12 rounded-full bg-vino text-primary-foreground text-sm sm:text-base font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
                                 >
                                     {aiBusy ? tx.generating : tx.completeWeek}
                                 </button>

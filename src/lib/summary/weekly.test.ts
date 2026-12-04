@@ -45,6 +45,13 @@ describe('buildWeeklySummary', () => {
     expect(s.avgEnergy).toBe(6.3);
   });
 
+  it('shows counts without comparing energy against a single prior entry', () => {
+    const logs = [log('2026-04-13', 10, null), log('2026-04-24', 3, null), log('2026-04-25', 0, 7)];
+    const s = buildWeeklySummary({ logs, endDate: end, language: 'en', phaseOf: () => 'Follicular' });
+    expect(s).toMatchObject({ avgEnergy: 1.5, avgSleep: 7, energyCount: 2, previousEnergyCount: 1, sleepCount: 1 });
+    expect(s.insights).toEqual([]);
+  });
+
   it('lists repeated symptoms and plan adherence', () => {
     const logs = [log('2026-04-24', 5, 7, ['Cramps']), log('2026-04-25', 5, 7, ['cramps', 'acne'])];
     const s = buildWeeklySummary({

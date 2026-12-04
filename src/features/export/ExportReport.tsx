@@ -37,7 +37,7 @@ const TEXT = {
       labs: { label: 'Análisis, HOMA-IR, andrógenos libres y presión', short: 'Análisis' },
       hirsutism: { label: 'Escala de vello (mFG)', short: 'Escala de vello (mFG)' },
       habits: { label: 'Cumplimiento de hábitos', short: 'Cumplimiento de hábitos' },
-      questions: { label: 'Tus preguntas pendientes', short: 'Tus preguntas pendientes' },
+      questions: { label: 'Preguntas y observaciones seleccionadas', short: 'Preguntas y observaciones seleccionadas' },
       history: { label: 'Historial médico', short: 'Historial médico' },
     } as Record<ReportSection, { label: string; short: string }>,
     count: {
@@ -48,7 +48,7 @@ const TEXT = {
       results: (n: number) => plural(n, 'resultado', 'resultados'),
       scores: (n: number) => plural(n, 'puntuación', 'puntuaciones'),
       habits: (n: number) => plural(n, 'hábito', 'hábitos'),
-      questions: (n: number) => plural(n, 'pregunta', 'preguntas'),
+      questions: (n: number) => plural(n, 'elemento', 'elementos'),
     },
     historyDetail: 'Diagnóstico y eventos',
     noData: 'Sin datos: no se incluirá',
@@ -95,7 +95,7 @@ const TEXT = {
       labs: { label: 'Labs, HOMA-IR, free androgens and blood pressure', short: 'Labs' },
       hirsutism: { label: 'Hair growth score (mFG)', short: 'Hair growth score (mFG)' },
       habits: { label: 'Habit completion', short: 'Habit completion' },
-      questions: { label: 'Your pending questions', short: 'Your pending questions' },
+      questions: { label: 'Questions and selected observations', short: 'Questions and selected observations' },
       history: { label: 'Medical history', short: 'Medical history' },
     } as Record<ReportSection, { label: string; short: string }>,
     count: {
@@ -106,7 +106,7 @@ const TEXT = {
       results: (n: number) => plural(n, 'result', 'results'),
       scores: (n: number) => plural(n, 'score', 'scores'),
       habits: (n: number) => plural(n, 'habit', 'habits'),
-      questions: (n: number) => plural(n, 'question', 'questions'),
+      questions: (n: number) => plural(n, 'item', 'items'),
     },
     historyDetail: 'Diagnosis and events',
     noData: 'No data: will not be included',
@@ -157,11 +157,12 @@ function useExtraCounts() {
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { if (live) setCounts({ questions: 0, wellbeing: 0 }); return; }
-      const [q, w] = await Promise.all([
+      const [q, w, observations] = await Promise.all([
         supabase.from('doctor_questions').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('done', false),
         supabase.from('wellbeing_checks').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
+        supabase.from('visit_observations').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('include_in_report', true),
       ]);
-      if (live) setCounts({ questions: q.error ? 0 : q.count ?? 0, wellbeing: w.error ? 0 : w.count ?? 0 });
+      if (live) setCounts({ questions: (q.count ?? 0) + (observations.count ?? 0), wellbeing: w.error ? 0 : w.count ?? 0 });
     })();
     return () => { live = false; };
   }, []);
@@ -268,7 +269,7 @@ export default function ExportReport() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 pb-32">
           <header className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex flex-col gap-1">
-              <h1 className="text-foreground text-3xl md:text-4xl font-semibold leading-tight tracking-tight text-balance">{tx.previewTitle}</h1>
+              <h1 className="text-foreground text-2xl sm:text-[32px] font-semibold leading-tight tracking-[-0.025em] text-balance">{tx.previewTitle}</h1>
               <p className="text-muted-foreground text-base">{tx.previewSubtitle}</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -307,7 +308,7 @@ export default function ExportReport() {
     <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 pb-32">
         <header className="flex flex-col gap-1">
-          <h1 className="text-foreground text-3xl md:text-4xl font-semibold leading-tight tracking-tight text-balance">{tx.title}</h1>
+          <h1 className="text-foreground text-2xl sm:text-[32px] font-semibold leading-tight tracking-[-0.025em] text-balance">{tx.title}</h1>
           <p className="text-muted-foreground text-base">{tx.subtitle}</p>
         </header>
 
@@ -315,7 +316,7 @@ export default function ExportReport() {
           {statCards.map((s) => (
             <div key={s.label} className="bg-card rounded-3xl px-5 sm:px-6 py-5 flex flex-col gap-1 min-w-0">
               <dt className="text-muted-foreground text-sm leading-snug">{s.label}</dt>
-              <dd className="text-foreground text-4xl font-semibold tabular-nums leading-tight">{isLoading ? '–' : s.value}</dd>
+              <dd className="text-foreground text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] tabular-nums leading-tight">{isLoading ? '–' : s.value}</dd>
             </div>
           ))}
         </dl>

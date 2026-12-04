@@ -1,6 +1,6 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { View, CyclePhase } from '@/types';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
@@ -69,7 +69,6 @@ const GUEST_CHECKIN_COPY = {
 } as const;
 
 const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
-    const router = useRouter();
     const { language } = useLanguage();
     const lang = language === 'es' ? 'es' : 'en';
     const text = dashboardText[lang];
@@ -134,14 +133,21 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                         </div>
                         <p className="text-muted-foreground text-sm first-letter:uppercase">{[firstName ? text.greeting(firstName) : '', today, isGuest ? text.sample : ''].filter(Boolean).join(' · ')}</p>
                     </div>
-                    <button
-                        type="button"
-                        onClick={() => (isGuest ? setGuestCheckinOpen((v) => !v) : router.push('/log'))}
-                        className="w-full sm:w-auto justify-center inline-flex items-center gap-2 min-h-11 px-4 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 cursor-pointer transition-colors shrink-0"
-                    >
-                        <Icon name="edit_calendar" size={18} />
-                        {logLabel}
-                    </button>
+                    {isGuest ? (
+                        <button type="button" onClick={() => setGuestCheckinOpen((value) => !value)}
+                          className="w-full sm:w-auto justify-center inline-flex items-center gap-2 min-h-11 px-4 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90">
+                            <Icon name="edit_calendar" size={18} /> {logLabel}
+                        </button>
+                    ) : (
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                            <Link href="/trends#weekly-summary" className="min-h-11 inline-flex items-center gap-2 px-2 text-sm font-semibold text-foreground hover:underline">
+                                <Icon name="insights" size={18} /> {lang === 'es' ? 'Resumen semanal' : 'Weekly summary'}
+                            </Link>
+                            <Link href="/log" className="order-first sm:order-last w-full sm:w-auto justify-center inline-flex items-center gap-2 min-h-11 px-4 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90">
+                                <Icon name="edit_calendar" size={18} /> {logLabel}
+                            </Link>
+                        </div>
+                    )}
                 </header>
                 {isGuest && guestCheckinOpen && (
                     <section aria-label={gc.title} className="bg-card rounded-[28px] p-5 sm:p-6 flex flex-col gap-4 border border-border">

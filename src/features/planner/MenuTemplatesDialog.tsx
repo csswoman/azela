@@ -133,13 +133,13 @@ const MenuTemplatesDialog: React.FC<Props> = ({
     const btn = 'inline-flex items-center justify-center gap-1.5 min-h-10 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none';
 
     return createPortal(
-        <div className="fixed inset-0 z-[55] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4" onClick={onClose}>
+        <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4" onClick={onClose}>
             <div
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="menu-templates-title"
                 onClick={(e) => e.stopPropagation()}
-                className="w-full sm:max-w-4xl max-h-[92dvh] bg-card border border-border rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+                className="w-full sm:max-w-4xl max-h-[92dvh] bg-card border border-border rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden"
             >
                 <header className="flex items-center justify-between gap-3 p-4 sm:p-6 border-b border-border">
                     <h2 id="menu-templates-title" className="text-xl font-semibold text-foreground">{tx.title}</h2>

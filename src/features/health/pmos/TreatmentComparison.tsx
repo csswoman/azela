@@ -1,12 +1,12 @@
 'use client';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useId, useState } from 'react';
 import Link from 'next/link';
 import { AccountScope } from '@/components/AccountScope';
 import { Icon } from '@/components/ui/Icon';
-import { supabase } from '@/lib/supabase';
+import { useTreatmentAnchors } from '@/hooks/useTreatmentAnchors';
 import { usePMOSSymptoms } from '@/hooks/usePMOSSymptoms';
 import { toISODate } from '@/lib/cycle/cycleEngine';
-import { compareTreatment, validDate, TREATMENTS_CHANGED_EVENT, type TreatmentAnchor } from '@/lib/pmos/treatmentComparison';
+import { compareTreatment, type TreatmentAnchor } from '@/lib/pmos/treatmentComparison';
 import { symptomLabel } from '@/lib/pmos/symptomCatalog';
 
 const DAYS = 28;
@@ -22,35 +22,17 @@ const Bar = ({ label, value, n, after }: { label: string; value: number | null; 
   </div>
 );
 
-function Comparison({ userId, lang }: { userId: string | null; lang: 'es' | 'en' }) {
+export function TreatmentComparisonPanel({ lang, data, initialAnchor }: {
+  lang: 'es' | 'en';
+  data: ReturnType<typeof useTreatmentAnchors>;
+  initialAnchor?: string;
+}) {
+  const { anchors, loading, error } = data;
+  const heading = useId();
   const es = lang === 'es';
   const { entries, loading: symptomsLoading, error: symptomError } = usePMOSSymptoms();
-  const [anchors, setAnchors] = useState<TreatmentAnchor[]>([]);
-  const [selected, setSelected] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const load = useCallback(async () => {
-    if (!userId) { setLoading(false); return; }
-    setLoading(true); setError(false);
-    try {
-      const [meds, changes, care] = await Promise.all([
-        supabase.from('medications').select('id,name,start_date,active').eq('user_id', userId),
-        supabase.from('medication_dose_changes').select('id,medication_id,date,dose').eq('user_id', userId),
-        supabase.from('self_care_entries').select('id,title,kind,entry_date,end_date').eq('user_id', userId),
-      ]);
-      if (meds.error || changes.error || care.error) { setError(true); setAnchors([]); return; }
-      const names = new Map((meds.data ?? []).map((m) => [m.id, m.name]));
-      const next: TreatmentAnchor[] = [
-        ...(meds.data ?? []).filter((m) => m.start_date && validDate(m.start_date)).map((m) => ({ id: `med:${m.id}`, sourceId: `med:${m.id}`, kind: 'medication' as const, label: m.name, date: m.start_date })),
-        ...(changes.data ?? []).filter((c) => validDate(c.date) && names.has(c.medication_id)).map((c) => ({ id: `dose:${c.id}`, sourceId: `med:${c.medication_id}`, kind: 'dose' as const, label: `${names.get(c.medication_id)} · ${c.dose}`, date: c.date })),
-        ...(care.data ?? []).filter((c) => c.entry_date && validDate(c.entry_date)).map((c) => ({ id: `care:${c.id}`, sourceId: `care:${c.id}`, kind: 'care' as const, label: c.title, date: c.entry_date, endDate: c.end_date })),
-      ];
-      next.sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
-      setAnchors(next); setSelected((previous) => next.some((a) => a.id === previous) ? previous : next[0]?.id ?? '');
-    } catch { setError(true); setAnchors([]); }
-    finally { setLoading(false); }
-  }, [userId]);
-  useEffect(() => { void load(); const listener = () => { void load(); }; window.addEventListener(TREATMENTS_CHANGED_EVENT, listener); return () => window.removeEventListener(TREATMENTS_CHANGED_EVENT, listener); }, [load]);
+  const [requested, setRequested] = useState(initialAnchor ?? '');
+  const selected = anchors.some((anchor) => anchor.id === requested) ? requested : anchors[0]?.id ?? '';
   const today = toISODate(new Date());
   const anchor = anchors.find((a) => a.id === selected);
   const comparison = anchor ? compareTreatment(entries, anchor, anchors, today, DAYS) : null;
@@ -58,17 +40,16 @@ function Comparison({ userId, lang }: { userId: string | null; lang: 'es' | 'en'
   const short = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(es ? 'es-MX' : 'en-US', { day: 'numeric', month: 'short' }).replace('.', '');
   const kindIcon = (a: TreatmentAnchor) => a.kind === 'care' ? 'drop' : 'medication';
   const kind = (a: TreatmentAnchor) => a.kind === 'care' ? (es ? 'Cuidado de piel' : 'Skin care') : a.kind === 'dose' ? (es ? 'Cambio de dosis' : 'Dose change') : (es ? 'Inicio de medicación' : 'Medication start');
-  if (!userId) return null;
   const shown = anchors.slice(0, MAX_CHIPS);
 
   return (
-    <section aria-labelledby="treatment-compare-title" className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-4">
+    <section aria-labelledby={heading} className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-4">
       <div>
-        <h2 id="treatment-compare-title" className="text-foreground text-xl font-semibold tracking-tight">{es ? 'Antes y después de un cambio' : 'Before and after a change'}</h2>
+        <h2 id={heading} className="text-foreground text-xl font-semibold tracking-tight">{es ? 'Antes y después de un cambio' : 'Before and after a change'}</h2>
         <p className="text-sm text-muted-foreground">{es ? `Promedio de tus síntomas ${DAYS / 7} semanas antes y ${DAYS / 7} semanas después` : `Average of your symptoms ${DAYS / 7} weeks before and ${DAYS / 7} weeks after`}</p>
       </div>
       {(error || symptomError) && <p role="alert" className="text-sm text-destructive">{es ? 'No pudimos cargar todos los datos. Revisa tu conexión.' : 'Could not load all data. Check your connection.'}</p>}
-      {loading || symptomsLoading ? <p role="status" className="text-sm text-muted-foreground">{es ? 'Cargando comparación…' : 'Loading comparison…'}</p> : !anchors.length ? (
+      {loading || symptomsLoading ? <p role="status" className="text-sm text-muted-foreground">{es ? 'Cargando comparación…' : 'Loading comparison…'}</p> : error || symptomError ? null : !anchors.length ? (
         <div className="flex flex-col gap-2 text-sm text-muted-foreground rounded-2xl bg-secondary p-4">
           <p>{es ? 'Añade una fecha de inicio a tu medicación, producto o rutina para comparar tus registros.' : 'Add a start date to a medication, product or routine to compare records.'}</p>
           <Link href="/medications" className="self-start inline-flex min-h-10 items-center font-semibold text-vino hover:underline">{es ? 'Ver mi medicación' : 'View medication'}</Link>
@@ -77,13 +58,13 @@ function Comparison({ userId, lang }: { userId: string | null; lang: 'es' | 'en'
         <>
           <div className="flex flex-wrap gap-2" role="group" aria-label={es ? 'Cambio registrado' : 'Recorded change'}>
             {shown.map((a) => (
-              <button key={a.id} type="button" aria-pressed={a.id === selected} onClick={() => setSelected(a.id)} title={kind(a)}
+              <button key={a.id} type="button" aria-pressed={a.id === selected} onClick={() => setRequested(a.id)} title={kind(a)}
                 className={`inline-flex items-center gap-1.5 min-h-11 px-4 rounded-full text-sm font-semibold border transition-colors ${a.id === selected ? 'bg-rosa-soft border-primary/50 text-vino' : 'bg-card border-border text-foreground hover:border-primary/40'}`}>
                 <Icon name={kindIcon(a)} size={16} /> {a.label} · {es ? 'desde' : 'from'} {short(a.date)}
               </button>
             ))}
             {anchors.length > MAX_CHIPS && (
-              <select value={shown.some((a) => a.id === selected) ? '' : selected} onChange={(e) => e.target.value && setSelected(e.target.value)}
+              <select value={shown.some((a) => a.id === selected) ? '' : selected} onChange={(e) => e.target.value && setRequested(e.target.value)}
                 aria-label={es ? 'Más cambios' : 'More changes'} className="min-h-11 rounded-full border border-border bg-card px-4 text-sm text-foreground">
                 <option value="">{es ? 'Más…' : 'More…'}</option>
                 {anchors.slice(MAX_CHIPS).map((a) => <option key={a.id} value={a.id}>{a.label} · {short(a.date)}</option>)}
@@ -124,5 +105,10 @@ function Comparison({ userId, lang }: { userId: string | null; lang: 'es' | 'en'
 }
 
 export default function TreatmentComparison({ lang, revision }: { lang: 'es' | 'en'; revision?: string }) {
-  return <AccountScope>{(userId) => <Comparison key={`${userId}:${revision ?? ''}`} userId={userId} lang={lang} />}</AccountScope>;
+  return <AccountScope>{(userId) => userId ? <AccountComparison key={revision} userId={userId} lang={lang} /> : null}</AccountScope>;
+}
+
+function AccountComparison({ userId, lang }: { userId: string; lang: 'es' | 'en' }) {
+  const data = useTreatmentAnchors(userId);
+  return <TreatmentComparisonPanel lang={lang} data={data} />;
 }

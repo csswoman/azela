@@ -25,7 +25,7 @@ import { RecipeCard } from './components/RecipeCard';
 import { RecipesTab } from './components/RecipesTab';
 import { RecipeDetailModal } from './components/RecipeDetailModal';
 import { RecipeForm } from './components/RecipeForm';
-import { PlateBuilder, type PlateSummary } from './components/PlateBuilder';
+import { PlateBuilder } from './components/PlateBuilder';
 import { MealAnalysisResult } from './components/MealAnalysisResult';
 import { BarcodeScannerModal } from './components/BarcodeScannerModal';
 import { TodayTargetsCard, type DayIntake } from './components/TodayTargetsCard';
@@ -35,6 +35,7 @@ import { useHabits } from '@/hooks/useHabits';
 import { FoodPreferencesPanel } from './components/FoodPreferencesPanel';
 import { FoodSyncNotice } from './components/FoodSyncNotice';
 import { Icon } from '@/components/ui/Icon';
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { calculateNutritionTargets, buildProteinMealPlan, type MealsPerDay } from '@/lib/nutrition/targets';
 import { ProteinMealPlanCard } from './components/ProteinMealPlanCard';
 import { ProteinWaterIdeas } from './components/ProteinWaterIdeas';
@@ -225,12 +226,11 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     () => buildProteinMealPlan(nutritionTargets, mealsPerDay, firstMealTime),
     [nutritionTargets, mealsPerDay, firstMealTime]
   );
-  // What today already holds: meals analyzed and saved today plus the plate being built.
-  const [plateSummary, setPlateSummary] = useState<PlateSummary>({ protein: 0, fat: 0, calories: 0 });
+  // What today already holds: meals analyzed and logged today (same source as RecipesTab).
   const dayIntake = useMemo<DayIntake>(() => {
     const today = todayLocal();
     const mid = (r: { min: number; max: number } | null | undefined) => (r ? (r.min + r.max) / 2 : 0);
-    const logged = savedAnalyses.items
+    return savedAnalyses.items
       .filter((a) => {
         const d = new Date(a.created_at);
         const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -241,12 +241,19 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
         fat: acc.fat + mid(a.result?.macros?.fat),
         calories: acc.calories + mid(a.result?.calories),
       }), { protein: 0, fat: 0, calories: 0 });
-    return {
-      protein: logged.protein + plateSummary.protein,
-      fat: logged.fat + plateSummary.fat,
-      calories: logged.calories + plateSummary.calories,
+  }, [savedAnalyses.items]);
+
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+
+  useEffect(() => {
+    if (!showGenerator) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowGenerator(false);
     };
-  }, [savedAnalyses.items, plateSummary]);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showGenerator]);
 
   // Water glasses come from the built-in water habit, so Today and Habits stay in sync.
   const habits = useHabits();
@@ -433,14 +440,27 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const heroText = hideNumbers
     ? (isEs ? 'Platos, recetas y hábitos para cuidar tu energía y tu glucosa' : 'Plates, recipes and habits to care for your energy and blood sugar')
     : (isEs ? 'Proteína, agua y platos para cuidar tu músculo, tu energía y tu glucosa' : 'Protein, water and plates to care for your muscle, energy and blood sugar');
+
+  if (!mounted) {
+    return (
+      <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
+        <div className="flex flex-col w-full max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 gap-4 sm:gap-8 pb-32">
+          <div className="h-10 w-48 rounded-2xl bg-card animate-pulse" />
+          <div className="h-14 w-full rounded-full bg-card animate-pulse" />
+          <div className="h-64 w-full rounded-3xl bg-card animate-pulse" />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
-      <div className="flex flex-col items-center w-full max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 gap-4 sm:gap-8 pb-32">
+      <div className="flex flex-col items-center w-full max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 gap-4 sm:gap-8 pb-36">
 
         {/* Header */}
         <header className="w-full flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="text-3xl sm:text-4xl font-semibold leading-tight tracking-tight text-foreground text-balance">
+            <h1 className="text-2xl sm:text-[32px] font-semibold leading-tight tracking-[-0.025em] text-foreground text-balance">
               {isEs ? 'Alimentación' : 'Nutrition'}
             </h1>
             <p data-phase={phaseKey} className="inline-flex items-center gap-1.5 px-3.5 min-h-9 rounded-full bg-phase-soft text-phase text-sm font-semibold">
@@ -451,8 +471,17 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                   ? `Fase ${phaseDisplay.toLowerCase()}${cycleInfo ? `, día ${cycleInfo.cycleDay}` : ''}`
                   : `${phase} phase${cycleInfo ? `, day ${cycleInfo.cycleDay}` : ''}`}
             </p>
+            {!cycleInfo?.paused && !phaseReliable && (
+              <InfoTooltip label={isEs ? 'Por qué no se muestra la fase' : 'Why phase is undetermined'}>
+                <p>
+                  {isEs
+                    ? 'Registra al menos 2 periodos en Historial de periodos para estimar tu fase del ciclo.'
+                    : 'Log at least 2 periods in Period history so we can estimate your cycle phase.'}
+                </p>
+              </InfoTooltip>
+            )}
           </div>
-          <p className="text-muted-foreground text-base text-pretty">{heroText}</p>
+          <p className="text-muted-foreground text-sm sm:text-base text-pretty">{heroText}</p>
           {isGuest && (
             <p className="inline-flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><Icon name="visibility" size={16} />{t.guestPreviewTitle}.</span>
@@ -462,7 +491,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
         </header>
 
         {/* Tab Switcher */}
-        <div role="tablist" aria-label={isEs ? 'Secciones de nutrición' : 'Nutrition sections'} className="w-full flex gap-1 bg-card p-1.5 rounded-full overflow-x-auto scrollbar-hide sm:overflow-visible">
+        <div role="tablist" aria-label={isEs ? 'Secciones de nutrición' : 'Nutrition sections'} className="w-full grid grid-cols-4 sm:flex gap-1 bg-card p-1 sm:p-1.5 rounded-3xl sm:rounded-full">
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -470,23 +499,20 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               id={`nutrition-tab-${tab.id}`}
               aria-selected={shownTab === tab.id}
               aria-controls={`nutrition-panel-${tab.id}`}
-              onClick={(e) => {
-                // Scroll only the tab strip: scrollIntoView also shifts overflow-hidden ancestors (the app shell/sidebar).
-                const btn = e.currentTarget, strip = btn.parentElement;
-                if (strip) strip.scrollTo({ left: btn.offsetLeft - (strip.clientWidth - btn.offsetWidth) / 2, behavior: 'smooth' });
+              onClick={() => {
                 if (isLocked(tab.id)) promptSignup();
                 else setActiveTab(tab.id);
               }}
               aria-disabled={isLocked(tab.id) || undefined}
-              className={`flex-none sm:flex-1 min-h-12 sm:min-h-14 flex items-center justify-center gap-2 px-5 rounded-full text-base transition-colors whitespace-nowrap ${
+              className={`sm:flex-1 min-h-11 sm:min-h-12 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 px-1 sm:px-4 py-1.5 sm:py-0 rounded-2xl sm:rounded-full text-[11px] sm:text-[15px] leading-tight transition-colors text-center cursor-pointer ${
                 shownTab === tab.id
                   ? 'bg-foreground text-background font-semibold'
                   : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
               }`}
             >
-              <Icon name={tab.icon} size={20} weight={shownTab === tab.id ? 'bold' : 'regular'} />
-              <span>{tab.label}</span>
-              {isLocked(tab.id) && <Icon name="lock" size={14} className="opacity-70" />}
+              <Icon name={tab.icon} size={18} weight={shownTab === tab.id ? 'bold' : 'regular'} className="shrink-0" />
+              <span className="truncate max-w-full">{tab.label}</span>
+              {isLocked(tab.id) && <Icon name="lock" size={12} className="opacity-70 shrink-0" />}
             </button>
           ))}
         </div>
@@ -531,9 +557,31 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               weightKg={userWeightKg}
               heightCm={userHeightCm}
               mealPlan={mealPlan}
+              avoidNames={entriesToNames(avoid, isEs ? 'es' : 'en')}
               language={language}
               onOpenTastes={showTastes}
-              onTotalsChange={setPlateSummary}
+              onLogToToday={isGuest || !savedAnalyses.available ? undefined : async (p) => {
+                const ok = await savedAnalyses.save({
+                  thumbnail: null,
+                  raw: '',
+                  result: {
+                    name: p.label,
+                    summary: '',
+                    foods: [],
+                    calories: { min: Math.round(p.calories), max: Math.round(p.calories) },
+                    macros: {
+                      protein: { min: Math.round(p.protein), max: Math.round(p.protein) },
+                      carbs: { min: Math.round(p.carbs), max: Math.round(p.carbs) },
+                      fat: { min: Math.round(p.fat), max: Math.round(p.fat) },
+                    },
+                    micronutrients: [],
+                    score: null,
+                    protein: null,
+                    suggestions: [],
+                  },
+                });
+                return Boolean(ok);
+              }}
               onSaveAsRecipe={isGuest ? undefined : async (recipe) => {
                 await library.addCustom(recipe);
               }}
@@ -546,7 +594,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
           <div role="tabpanel" id="nutrition-panel-tastes" aria-labelledby="nutrition-tab-tastes" className="w-full flex flex-col gap-4 sm:gap-6">
           <FoodSyncNotice language={language} unsynced={foodPrefs.unsynced} conflict={foodPrefs.conflict} onResolve={foodPrefs.resolveConflict} />
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,30rem)] gap-4 sm:gap-6 items-start">
-          <div className="flex flex-col gap-4 sm:gap-6 min-w-0">
+          <div className="flex flex-col gap-4 sm:gap-6 min-w-0 lg:sticky lg:top-6">
             {mealPlanCard}
             {ideasCard}
           </div>
@@ -1069,6 +1117,17 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
 const Nutrition: React.FC = () => {
   const userId = useAppStore((s) => s.user?.id ?? null);
   const authReady = useAppStore((s) => s.authReady);
-  return authReady ? <NutritionInner key={userId ?? 'guest'} userId={userId} /> : null;
+  if (!authReady) {
+    return (
+      <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
+        <div className="flex flex-col w-full max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 gap-4 sm:gap-8 pb-36">
+          <div className="h-10 w-48 rounded-2xl bg-card animate-pulse" />
+          <div className="h-14 w-full rounded-full bg-card animate-pulse" />
+          <div className="h-64 w-full rounded-3xl bg-card animate-pulse" />
+        </div>
+      </div>
+    );
+  }
+  return <NutritionInner key={userId ?? 'guest'} userId={userId} />;
 };
 export default Nutrition;

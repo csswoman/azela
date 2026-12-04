@@ -34,8 +34,10 @@ export interface FlowValue {
   pain?: number | null;
 }
 const chip = (active: boolean) =>
-  `min-h-11 sm:min-h-10 px-4 rounded-full text-sm font-semibold border transition-colors cursor-pointer ${
-    active ? 'bg-primary text-primary-foreground border-primary' : 'bg-secondary/50 text-foreground border-transparent hover:bg-secondary'
+  `min-h-11 sm:min-h-10 px-4 rounded-full text-sm border-[1.5px] transition-colors cursor-pointer ${
+    active
+      ? 'bg-rosa-soft border-rosa text-vino font-semibold'
+      : 'bg-muted border-transparent text-foreground font-medium hover:bg-segmented'
   }`;
 /** Flow, clots and pain for one day. Used by the body-signs form and the calendar quick editor. */
 export const FlowFields: React.FC<{ lang: Lang; value: FlowValue; onChange: (patch: FlowValue) => void }> = ({ lang, value, onChange }) => {
@@ -83,9 +85,9 @@ export const FlowFields: React.FC<{ lang: Lang; value: FlowValue; onChange: (pat
         )}
       </div>
       {heavy && (
-        <p className="text-sm text-muted-foreground bg-sun/10 rounded-2xl px-4 py-3">
+        <p className="text-sm text-durazno-ink bg-durazno-soft rounded-2xl px-4 py-3">
           {c.iron}{' '}
-          <Link href="/nutrition?tab=tastes" className="font-bold text-primary hover:underline">{c.ironLink}</Link>
+          <Link href="/nutrition?tab=tastes" className="font-semibold text-vino underline">{c.ironLink}</Link>
         </p>
       )}
     </div>

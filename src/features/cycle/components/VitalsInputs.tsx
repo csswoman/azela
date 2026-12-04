@@ -8,7 +8,7 @@ interface VitalsInputsProps {
   sleepHours: number;
   energyRecorded?: boolean;
   sleepRecorded?: boolean;
-  onSleepHoursChange: (hours: number) => void;
+  onSleepHoursChange: (hours: number | null) => void;
   sleepQuality: SleepQuality | null;
   onSleepQualityChange: (quality: SleepQuality | null) => void;
   stress: number | null;
@@ -27,6 +27,7 @@ const T = {
     less: 'Menos horas de sueño',
     more: 'Más horas de sueño',
     confirmSleep: 'Confirmar horas de sueño',
+    clearSleep: 'Quitar horas de sueño',
     quality: { restless: 'Inquieto', solid: 'Normal', deep: 'Profundo' },
     stress: 'Estrés',
     stressLevels: [
@@ -45,6 +46,7 @@ const T = {
     less: 'Fewer sleep hours',
     more: 'More sleep hours',
     confirmSleep: 'Confirm sleep hours',
+    clearSleep: 'Clear sleep hours',
     quality: { restless: 'Restless', solid: 'Normal', deep: 'Deep' },
     stress: 'Stress',
     stressLevels: [
@@ -138,10 +140,13 @@ export const VitalsInputs: React.FC<VitalsInputsProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onSleepHoursChange(sleepHours)}
-                aria-label={`${t.confirmSleep}: ${sleepLabel} ${t.hrs}`}
-                className={`min-w-[64px] min-h-10 px-2 rounded-full text-center text-sm font-semibold tabular-nums transition-colors cursor-pointer hover:bg-muted ${
-                  sleepRecorded ? 'text-foreground' : 'text-muted-foreground'
+                onClick={() => onSleepHoursChange(sleepRecorded ? null : sleepHours)}
+                aria-label={`${sleepRecorded ? t.clearSleep : t.confirmSleep}: ${sleepLabel} ${t.hrs}`}
+                aria-pressed={sleepRecorded}
+                className={`min-w-[64px] min-h-10 px-3 rounded-full text-center text-sm font-semibold tabular-nums border-[1.5px] transition-colors cursor-pointer ${
+                  sleepRecorded
+                    ? 'bg-rosa-soft border-rosa text-vino'
+                    : 'bg-muted/50 border-dashed border-border-separator text-muted-foreground hover:bg-muted'
                 }`}
               >
                 {sleepLabel} {t.hrs}
@@ -154,6 +159,16 @@ export const VitalsInputs: React.FC<VitalsInputsProps> = ({
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
               </button>
+              {sleepRecorded && (
+                <button
+                  type="button"
+                  onClick={() => onSleepHoursChange(null)}
+                  aria-label={t.clearSleep}
+                  className="size-10 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+                </button>
+              )}
             </div>
           </div>
 

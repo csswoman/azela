@@ -175,7 +175,7 @@ const Login: React.FC<LoginProps> = ({ onLogin, onSignUp, onUnconfirmedEmail, on
                   className="w-full bg-secondary border border-border rounded-xl h-12 pl-10 pr-4 text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 transition-colors font-body"
                   id="email"
                   name="email"
-                  placeholder="nombre@correo.com"
+                  placeholder={language === 'es' ? 'nombre@correo.com' : 'name@email.com'}
                   type="email"
                   autoComplete="email"
                   value={email}

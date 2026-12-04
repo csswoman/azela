@@ -5,7 +5,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useCycleInfo } from '@/hooks/useCycleInfo';
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
 import { useMedicalReport } from '@/features/export/useMedicalReport';
-import { DEFAULT_REPORT_SECTIONS, type ReportSection, type ReportSections } from '@/lib/reports/sections';
+import { DEFAULT_REPORT_SECTIONS, effectiveReportSections, type ReportSection, type ReportSections } from '@/lib/reports/sections';
 import { Panel, Switch, primaryBtn, type Lang } from './ui';
 
 /** Each switch turns on one or more report sections. */
@@ -14,17 +14,17 @@ const GROUPS: { id: string; es: string; en: string; keys: ReportSection[] }[] = 
   { id: 'symptoms', es: 'Síntomas del último mes', en: "Last month's symptoms", keys: ['symptoms', 'daily', 'hirsutism'] },
   { id: 'labs', es: 'Análisis y medidas', en: 'Labs and measurements', keys: ['labs'] },
   { id: 'meds', es: 'Medicación y adherencia', en: 'Medication and adherence', keys: ['medications'] },
-  { id: 'questions', es: 'Mis preguntas', en: 'My questions', keys: ['questions'] },
+  { id: 'questions', es: 'Preguntas y observaciones seleccionadas', en: 'Questions and selected observations', keys: ['questions'] },
   { id: 'history', es: 'Historial médico', en: 'Medical history', keys: ['history'] },
   { id: 'wellbeing', es: 'Bienestar (ánimo, ansiedad y sueño)', en: 'Wellbeing (mood, anxiety and sleep)', keys: ['wellbeing'] },
 ];
 
 /** PDF for the doctor, generated on the device with the sections the user switches on. */
-export const DoctorReportCard: React.FC<{ lang: Lang; data: PMOSOverviewData | null }> = ({ lang, data }) => {
+export const DoctorReportCard: React.FC<{ lang: Lang; data: PMOSOverviewData | null; showPmos?: boolean; pendingObservation?: boolean }> = ({ lang, data, showPmos = true, pendingObservation = false }) => {
   const es = lang === 'es';
   const { cycleInfo } = useCycleInfo();
   const [sections, setSections] = useState<ReportSections>({ ...DEFAULT_REPORT_SECTIONS, habits: false });
-  const { loading, generating, error, generate } = useMedicalReport({ lang, defaultPatient: es ? 'Paciente' : 'Patient', overview: data, cycleInfo, focus: 'PMOS' });
+  const { loading, generating, error, generate } = useMedicalReport({ lang, defaultPatient: es ? 'Paciente' : 'Patient', overview: data, cycleInfo, focus: showPmos ? 'PMOS' : null });
   const on = (keys: ReportSection[]) => keys.every((k) => sections[k]);
   const toggle = (keys: ReportSection[], v: boolean) => setSections((prev) => ({ ...prev, ...Object.fromEntries(keys.map((k) => [k, v])) }));
   const any = Object.values(sections).some(Boolean);
@@ -42,13 +42,13 @@ export const DoctorReportCard: React.FC<{ lang: Lang; data: PMOSOverviewData | n
       </ul>
       {!any && <p role="status" className="text-sm text-muted-foreground">{es ? 'Activa al menos una sección.' : 'Turn on at least one section.'}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{es ? 'No pudimos generar el PDF. Vuelve a intentarlo.' : 'We could not generate the PDF. Please try again.'}</p>}
-      <button type="button" onClick={() => generate(sections)} disabled={loading || generating || !any} className={`${primaryBtn} w-full min-h-14 text-base`}>
+      <button type="button" onClick={() => generate(effectiveReportSections(sections, showPmos))} disabled={loading || generating || pendingObservation || !any} className={`${primaryBtn} w-full min-h-14 text-base`}>
         <Icon name={generating ? 'progress_activity' : 'download'} size={20} className={generating ? 'animate-spin' : ''} />
         {generating ? (es ? 'Generando…' : 'Generating…') : (es ? 'Generar PDF' : 'Generate PDF')}
       </button>
       <p className="text-sm text-muted-foreground text-pretty">
         {es ? 'El PDF se descarga en tu dispositivo. Nunca se envía automáticamente; tú decides con quién compartirlo. ' : 'The PDF downloads to your device. It is never sent automatically; you decide who to share it with. '}
-        <Link href="/export" className="font-semibold text-vino hover:underline">{es ? 'Más opciones' : 'More options'}</Link>
+        {!pendingObservation && <Link href="/export" className="font-semibold text-vino hover:underline">{es ? 'Más opciones' : 'More options'}</Link>}
       </p>
     </Panel>
   );

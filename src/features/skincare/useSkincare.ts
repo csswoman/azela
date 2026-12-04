@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { TREATMENTS_CHANGED_EVENT } from '@/lib/pmos/treatmentComparison';
+import { toISODate } from '@/lib/cycle/cycleEngine';
 import { parseProduct, type RoutineTime, type SkinProduct, type SkinZone, ZONE_KEYS } from '@/lib/skincare/skincare';
 
 const COLUMNS = 'id,title,details,category,concentration,routine_times,zones,entry_date,end_date,paused_at,morning_position,evening_position';
@@ -19,6 +20,7 @@ export function useSkincare(userId: string | null) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const seq = useRef(0);
+  const seedingRef = useRef(false);
 
   const load = useCallback(async () => {
     const token = ++seq.current;
@@ -38,6 +40,76 @@ export function useSkincare(userId: string | null) {
   }, [userId]);
 
   useEffect(() => { void load(); return () => { seq.current++; }; }, [load]);
+
+  const seedDefaultBasics = useCallback(async (lang: 'es' | 'en' = 'es') => {
+    if (!userId || seedingRef.current) return false;
+    seedingRef.current = true;
+    const today = toISODate(new Date());
+    const es = lang === 'es';
+    const basics = [
+      {
+        user_id: userId,
+        kind: 'product' as const,
+        title: es ? 'Limpiador facial' : 'Facial cleanser',
+        details: '',
+        category: 'cleanser' as const,
+        concentration: '',
+        routine_times: ['morning', 'evening'] as RoutineTime[],
+        zones: ['face'] as SkinZone[],
+        entry_date: today,
+        end_date: null,
+        morning_position: 0,
+        evening_position: 0,
+      },
+      {
+        user_id: userId,
+        kind: 'product' as const,
+        title: es ? 'Hidratante' : 'Moisturizer',
+        details: '',
+        category: 'hydration' as const,
+        concentration: '',
+        routine_times: ['morning', 'evening'] as RoutineTime[],
+        zones: ['face'] as SkinZone[],
+        entry_date: today,
+        end_date: null,
+        morning_position: 1,
+        evening_position: 1,
+      },
+      {
+        user_id: userId,
+        kind: 'product' as const,
+        title: es ? 'Protector solar' : 'Sunscreen',
+        details: '',
+        category: 'sunscreen' as const,
+        concentration: '',
+        routine_times: ['morning'] as RoutineTime[],
+        zones: ['face'] as SkinZone[],
+        entry_date: today,
+        end_date: null,
+        morning_position: 2,
+        evening_position: null,
+      },
+    ];
+    try {
+      const { error: e } = await supabase.from('self_care_entries').insert(basics);
+      if (e) { setError(true); return false; }
+      try { window.localStorage.setItem(`azela_skin_basics_seeded_${userId}`, '1'); } catch { /* ignore */ }
+      await load();
+      window.dispatchEvent(new Event(TREATMENTS_CHANGED_EVENT));
+      return true;
+    } finally {
+      seedingRef.current = false;
+    }
+  }, [userId, load]);
+
+  useEffect(() => {
+    if (!userId || loading || error || products.length > 0 || seedingRef.current) return;
+    try {
+      if (window.localStorage.getItem(`azela_skin_basics_seeded_${userId}`)) return;
+    } catch { /* ignore */ }
+    const docLang = typeof document !== 'undefined' && document.documentElement.lang?.startsWith('en') ? 'en' : 'es';
+    void seedDefaultBasics(docLang);
+  }, [userId, loading, error, products.length, seedDefaultBasics]);
 
   /** Runs a write, reloads, and tells the before/after comparison that anchors changed. */
   const write = useCallback(async (run: () => PromiseLike<{ error: unknown }>) => {
@@ -89,5 +161,5 @@ export function useSkincare(userId: string | null) {
     if (e) { setError(true); await load(); }
   }, [userId, zones, load]);
 
-  return { products, zones, notes, loading, error, reload: load, saveProduct, patchProduct, deleteProduct, setPositions, toggleZone };
+  return { products, zones, notes, loading, error, reload: load, saveProduct, patchProduct, deleteProduct, setPositions, toggleZone, seedDefaultBasics };
 }

@@ -27,19 +27,53 @@ interface Props {
     showProtein: boolean;
     totalProtein: number | null;
     busy: boolean;
+    canGlucose?: boolean;
     onViewRecipe: (meal: MealEntry) => void;
     onChange: (slot: MealSlot) => void;
     onToggle: (meal: MealEntry) => void;
+    onToggleWorkout?: (workout: WorkoutEntry) => void;
+    onAddGlucose?: (meal: MealEntry) => void;
     onClose: () => void;
 }
 
 const T = {
-    es: { close: 'Cerrar', today: 'Hoy', workout: 'Entreno', noWorkout: 'Sin entreno', view: 'Ver receta', change: 'Cambiar', add: 'Añadir', protein: 'proteína', noRecipe: 'Plato sin receta guardada', done: 'Hecho', markDone: 'Marcar como hecho', total: 'Total del día' },
-    en: { close: 'Close', today: 'Today', workout: 'Workout', noWorkout: 'No workout', view: 'View recipe', change: 'Change', add: 'Add', protein: 'protein', noRecipe: 'Dish without a saved recipe', done: 'Done', markDone: 'Mark as done', total: 'Day total' },
+    es: {
+        close: 'Cerrar',
+        today: 'Hoy',
+        workout: 'Entreno',
+        noWorkout: 'Sin entreno',
+        view: 'Ver receta',
+        change: 'Cambiar',
+        add: 'Añadir',
+        protein: 'proteína',
+        noRecipe: 'Plato sin receta guardada',
+        done: 'Hecho',
+        markDone: 'Marcar como hecho',
+        total: 'Total del día',
+        glucose: 'Glucosa (1 h / 2 h)',
+    },
+    en: {
+        close: 'Close',
+        today: 'Today',
+        workout: 'Workout',
+        noWorkout: 'No workout',
+        view: 'View recipe',
+        change: 'Change',
+        add: 'Add',
+        protein: 'protein',
+        noRecipe: 'Dish without a saved recipe',
+        done: 'Done',
+        markDone: 'Mark as done',
+        total: 'Day total',
+        glucose: 'Glucose (1h / 2h)',
+    },
 };
 
 /** Full view of one planner day: complete titles, ingredients and a way into each recipe. */
-const DayDetailDialog: React.FC<Props> = ({ isEs, title, subtitle, isToday, workout, slots, showProtein, totalProtein, busy, onViewRecipe, onChange, onToggle, onClose }) => {
+const DayDetailDialog: React.FC<Props> = ({
+    isEs, title, subtitle, isToday, workout, slots, showProtein, totalProtein, busy, canGlucose,
+    onViewRecipe, onChange, onToggle, onToggleWorkout, onAddGlucose, onClose,
+}) => {
     const tx = T[isEs ? 'es' : 'en'];
 
     useEffect(() => {
@@ -54,13 +88,13 @@ const DayDetailDialog: React.FC<Props> = ({ isEs, title, subtitle, isToday, work
     }, [onClose]);
 
     return createPortal(
-        <div className="fixed inset-0 z-[55] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4" onClick={onClose}>
+        <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4" onClick={onClose}>
             <div
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="day-detail-title"
                 onClick={(e) => e.stopPropagation()}
-                className="w-full sm:max-w-3xl max-h-[92dvh] bg-card border border-border rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+                className="w-full sm:max-w-3xl max-h-[92dvh] bg-card border border-border rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden"
             >
                 <header className="flex items-start justify-between gap-3 p-4 sm:p-6 border-b border-border">
                     <div className="min-w-0 flex flex-col gap-1">
@@ -86,18 +120,32 @@ const DayDetailDialog: React.FC<Props> = ({ isEs, title, subtitle, isToday, work
                 </header>
 
                 <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col gap-3">
-                    <div className="flex items-center gap-3 rounded-2xl bg-muted px-4 py-3">
-                        <span className="size-10 grid place-items-center rounded-full bg-card text-lila-ink shrink-0">
-                            <Icon name="fitness_center" size={18} />
-                        </span>
-                        <span className="min-w-0 flex flex-col">
-                            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{tx.workout}</span>
-                            <span className="text-sm font-semibold text-foreground text-pretty">
-                                {workout ? workout.title : tx.noWorkout}
-                                {workout?.durationMinutes ? <span className="font-normal text-muted-foreground"> · {workout.durationMinutes} min</span> : null}
+                    <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 ${workout && workout.kind !== 'rest' && workout.done ? 'bg-verde-soft-alt' : 'bg-muted'}`}>
+                        <div className="flex items-center gap-3 min-w-0">
+                            <span className="size-10 grid place-items-center rounded-full bg-card text-lila-ink shrink-0">
+                                <Icon name="fitness_center" size={18} />
                             </span>
-                        </span>
-                        {workout?.done && <Icon name="check_circle" size={20} className="ml-auto text-verde shrink-0" />}
+                            <span className="min-w-0 flex flex-col">
+                                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{tx.workout}</span>
+                                <span className="text-sm font-semibold text-foreground text-pretty">
+                                    {workout ? workout.title : tx.noWorkout}
+                                    {workout?.durationMinutes ? <span className="font-normal text-muted-foreground"> · {workout.durationMinutes} min</span> : null}
+                                </span>
+                            </span>
+                        </div>
+                        {workout && workout.kind !== 'rest' && onToggleWorkout && (
+                            <button
+                                type="button"
+                                role="checkbox"
+                                aria-checked={workout.done}
+                                disabled={busy}
+                                onClick={() => onToggleWorkout(workout)}
+                                className={`inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer ${workout.done ? 'bg-verde text-card' : 'bg-card text-foreground hover:bg-verde-soft-alt'}`}
+                            >
+                                <Icon name="check" size={16} weight="bold" />
+                                {workout.done ? tx.done : tx.markDone}
+                            </button>
+                        )}
                     </div>
 
                     <ul className="flex flex-col gap-3">
@@ -108,7 +156,7 @@ const DayDetailDialog: React.FC<Props> = ({ isEs, title, subtitle, isToday, work
                             >
                                 {meal && image ? (
                                     // eslint-disable-next-line @next/next/no-img-element
-                                    <img src={image} alt="" loading="lazy" className="size-16 sm:size-20 rounded-xl object-cover shrink-0 bg-card shadow-xs dark:brightness-90" />
+                                    <img src={image} alt="" loading="lazy" className="size-16 sm:size-20 rounded-xl object-cover shrink-0 bg-card dark:brightness-90" />
                                 ) : (
                                     <span className="size-16 sm:size-20 rounded-xl shrink-0 bg-card grid place-items-center text-muted-foreground/70">
                                         <Icon name={icon} size={24} />
@@ -157,6 +205,16 @@ const DayDetailDialog: React.FC<Props> = ({ isEs, title, subtitle, isToday, work
                                                     <Icon name="check" size={16} weight="bold" />
                                                     {meal.done ? tx.done : tx.markDone}
                                                 </button>
+                                                {meal.done && canGlucose && onAddGlucose && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => onAddGlucose(meal)}
+                                                        className="inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full bg-card text-sm font-semibold text-vino hover:bg-rosa-soft transition-colors cursor-pointer"
+                                                    >
+                                                        <Icon name="glucose" size={16} />
+                                                        {tx.glucose}
+                                                    </button>
+                                                )}
                                             </div>
                                         </>
                                     ) : (

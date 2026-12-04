@@ -1,6 +1,6 @@
 'use client';
 import { useRecordsRevision } from '@/hooks/useRecordsRevision';
-import { readDailyLogs, readWorkoutDates } from '@/lib/sync/readRecords';
+import { readDailyLogs, readPMOSSymptoms, readWorkoutDates } from '@/lib/sync/readRecords';
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
@@ -9,6 +9,7 @@ import { addDays, parseISODate, toISODate } from '@/lib/planner/week';
 import { buildWeeklySummary, type Adherence, type WeeklySummary } from '@/lib/summary/weekly';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 import { usesHormonalContraception, type OnboardingAnswers } from '@/features/setup/onboarding';
+import { legacySymptomKey, scoresFromEntry, symptomLabel } from '@/lib/pmos/symptomCatalog';
 import type { CycleConfig, Period } from '@/types';
 
 /** Summary of the last 7 days built from the user's own logs. null while loading or when signed out. */
@@ -16,6 +17,7 @@ export function useWeeklySummary(language: 'en' | 'es') {
   const recordsRevision = useRecordsRevision();
   const [summary, setSummary] = useState<WeeklySummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [partial, setPartial] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -29,7 +31,7 @@ export function useWeeklySummary(language: 'en' | 'es') {
         const from = addDays(endDate, -13);
         const weekStart = addDays(endDate, -6);
 
-        const [cfgRes, periodsRes, logsRes, mealsRes, workoutsRes, moveLogsRes, movePlanRes] = await Promise.all([
+        const [cfgRes, periodsRes, logsRes, mealsRes, workoutsRes, moveLogsRes, movePlanRes, symptomsRes] = await Promise.all([
           supabase.from('cycle_config').select('*').eq('user_id', userId).maybeSingle(),
           supabase.from('periods').select('*').eq('user_id', userId).order('start_date', { ascending: false }).limit(30),
           // '*' so the check-in columns come along once their migration is applied.
@@ -38,6 +40,7 @@ export function useWeeklySummary(language: 'en' | 'es') {
           supabase.from('workout_plan_entries').select('done, kind').eq('user_id', userId).gte('plan_date', weekStart).lte('plan_date', endDate),
           readWorkoutDates(userId, from, endDate),
           supabase.from('workout_plan_entries').select('plan_date, kind').eq('user_id', userId).eq('done', true).gte('plan_date', from).lte('plan_date', endDate),
+          readPMOSSymptoms(userId, from, endDate),
         ]);
 
         const config: CycleConfig = (cfgRes.data as CycleConfig | null) ?? {
@@ -67,15 +70,29 @@ export function useWeeklySummary(language: 'en' | 'es') {
         const answers = ((cfgRes.data as any)?.onboarding_answers ?? {}) as OnboardingAnswers;
         const phaseReliable = !!(periods.length || config.last_period_start) && !phaseIsUnreliable({ ...nowInfo, hormonal: usesHormonalContraception(answers) });
 
+        const logs = new Map(logsRes.data.map((log) => [log.date.slice(0, 10), log]));
+        const ratings = new Map(symptomsRes.data.map((row) => [row.date.slice(0, 10), scoresFromEntry(row)]));
+        const dates = new Set([...logs.keys(), ...ratings.keys()]);
         const result = buildWeeklySummary({
-          logs: (logsRes.data ?? []).map((l: any) => ({
-            date: String(l.date).slice(0, 10),
-            energy: l.energy_level ?? null,
-            sleepHours: l.sleep_hours != null ? Number(l.sleep_hours) : null,
-            symptoms: l.symptoms ?? [],
-            cravings: l.cravings ?? [],
-            healthSleepOnly: l.health_sleep_only === true,
-          })),
+          logs: [...dates].flatMap((date) => {
+            const log = logs.get(date);
+            const scores = ratings.get(date) ?? {};
+            const rated = Object.entries(scores);
+            if (!log && !rated.length) return [];
+            const present = new Set((log?.symptoms ?? []).map(legacySymptomKey));
+            for (const [key, score] of rated) {
+              if (score > 0) present.add(key);
+              else present.delete(key);
+            }
+            return [{
+              date,
+              energy: log?.energy_level ?? null,
+              sleepHours: log?.sleep_hours != null ? Number(log.sleep_hours) : null,
+              symptoms: [...present].map((key) => symptomLabel(key, language)),
+              hasCravings: scores.cravings !== 0 && (present.has('cravings') || (log?.cravings?.length ?? 0) > 0),
+              healthSleepOnly: log?.health_sleep_only === true && rated.length === 0,
+            }];
+          }),
           moveDates: Array.from(moveDates),
           phaseReliable,
           endDate,
@@ -83,7 +100,10 @@ export function useWeeklySummary(language: 'en' | 'es') {
           adherence,
           language,
         });
-        if (!cancelled) setSummary(result);
+        if (!cancelled) {
+          setSummary(result);
+          setPartial(!!(logsRes.error || symptomsRes.error));
+        }
       } catch (err) {
         console.error('Weekly summary error:', err);
       } finally {
@@ -95,5 +115,5 @@ export function useWeeklySummary(language: 'en' | 'es') {
     };
   }, [language, recordsRevision]);
 
-  return { summary, loading };
+  return { summary, loading, partial };
 }

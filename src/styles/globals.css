@@ -215,7 +215,7 @@ html[data-theme='dark'] .phase-wash {
 .nav-item:hover {
   background-color: var(--segmented-bg);
 }
-html[data-theme='dark'] .nav-item:hover {
+html[data-theme='dark'] .nav-item:not([aria-current='page']):hover {
   background-color: color-mix(in srgb, var(--foreground) 7%, transparent);
 }
 .nav-item[aria-current='page'] {

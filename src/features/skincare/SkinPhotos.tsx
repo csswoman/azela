@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { useAppStore } from '@/stores/appStore';
@@ -71,15 +72,15 @@ function PhotoViewer({ lang, photos, owner, products, onClose, onDelete }: {
     else if (photos.length === 1) onClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm" onClick={onClose}>
+  const viewer = (
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} onClick={(e) => e.stopPropagation()}
         className="w-full max-w-4xl max-h-[94dvh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] border border-border bg-card p-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 id={`${id}-title`} className="text-lg sm:text-xl font-semibold text-foreground">{photos.length > 1 ? (es ? 'Comparar fotos' : 'Compare photos') : (es ? 'Foto privada' : 'Private photo')}</h2>
           <button type="button" onClick={onClose} aria-label={es ? 'Cerrar y ocultar' : 'Close and hide'} className="size-11 -mr-1 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted"><Icon name="close" size={20} /></button>
         </div>
-        <div className={`grid gap-3 sm:gap-5 ${photos.length > 1 ? 'grid-cols-2' : 'grid-cols-1 max-w-md mx-auto'}`}>
+        <div className={`grid gap-4 sm:gap-5 ${photos.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 max-w-md mx-auto'}`}>
           {photos.map((p) => {
             const using = productsOnDate(products, p.date);
             return (
@@ -112,6 +113,7 @@ function PhotoViewer({ lang, photos, owner, products, onClose, onDelete }: {
       </div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(viewer, document.body) : viewer;
 }
 
 function UploadDialog({ lang, userId, onClose, onSaved }: { lang: Lang; userId: string; onClose: () => void; onSaved: () => void }) {
@@ -144,24 +146,27 @@ function UploadDialog({ lang, userId, onClose, onSaved }: { lang: Lang; userId: 
     finally { setBusy(false); }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm" onClick={() => !busy && onClose()}>
+  const dialog = (
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm" onClick={() => !busy && onClose()}>
       <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] border border-border bg-card p-5 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <h2 id={`${id}-title`} className="mb-1 text-xl font-semibold text-foreground">{es ? 'Subir foto privada' : 'Upload private photo'}</h2>
+        className="w-full max-w-md max-h-[92dvh] overflow-y-auto scrollbar-hide rounded-t-[28px] sm:rounded-[28px] border border-border bg-card p-5 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <h2 id={`${id}-title`} className="text-xl font-semibold text-foreground">{es ? 'Subir foto privada' : 'Upload private photo'}</h2>
+          <button type="button" disabled={busy} onClick={onClose} aria-label={es ? 'Cerrar' : 'Close'} className="size-11 -mr-2 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer disabled:opacity-50"><Icon name="close" size={20} /></button>
+        </div>
         <p className="mb-4 text-sm text-muted-foreground">{es ? 'Para comparar, usa una luz, postura, distancia y ángulo parecidos.' : 'For comparison, use similar light, posture, distance and angle.'}</p>
         <form onSubmit={submit}>
           <fieldset disabled={busy} className="flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor={`${id}-area`} className="text-sm text-foreground">{es ? 'Zona' : 'Area'}</label>
-                <select id={`${id}-area`} className={`${control} mt-1`} value={area} onChange={(e) => setArea(e.target.value as PhotoArea)}>
+                <select id={`${id}-area`} className={`${control} appearance-none mt-1`} value={area} onChange={(e) => setArea(e.target.value as PhotoArea)}>
                   {SKIN_PHOTO_AREAS.map((a) => <option key={a} value={a}>{PHOTO_AREAS[a][lang]}</option>)}
                 </select>
               </div>
               <div>
                 <label htmlFor={`${id}-view`} className="text-sm text-foreground">{es ? 'Ángulo' : 'Angle'}</label>
-                <select id={`${id}-view`} className={`${control} mt-1`} value={view} onChange={(e) => setView(e.target.value as PhotoView)}>
+                <select id={`${id}-view`} className={`${control} appearance-none mt-1`} value={view} onChange={(e) => setView(e.target.value as PhotoView)}>
                   {Object.entries(PHOTO_VIEWS).map(([k, l]) => <option key={k} value={k}>{l[lang]}</option>)}
                 </select>
               </div>
@@ -183,6 +188,7 @@ function UploadDialog({ lang, userId, onClose, onSaved }: { lang: Lang; userId: 
       </div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog;
 }
 
 export default function SkinPhotos({ lang, userId, products }: { lang: Lang; userId: string; products: SkinProduct[] }) {
@@ -249,7 +255,7 @@ export default function SkinPhotos({ lang, userId, products }: { lang: Lang; use
         : (es ? '2 fotos elegidas: la zona o el ángulo no coinciden.' : '2 photos picked: area or angle differ.');
 
   return (
-    <section className="rounded-[28px] bg-card border border-border p-5 sm:p-7 flex flex-col gap-4" aria-labelledby="skin-photos-title">
+    <section id="skin-photos" className="scroll-mt-6 rounded-[28px] bg-card border border-border p-5 sm:p-7 flex flex-col gap-4" aria-labelledby="skin-photos-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h3 id="skin-photos-title" className="text-lg sm:text-xl font-semibold text-foreground tracking-tight">{es ? 'Fotos y cambios' : 'Photos & changes'}</h3>
@@ -290,7 +296,7 @@ export default function SkinPhotos({ lang, userId, products }: { lang: Lang; use
         </div>
       ) : (
         <>
-          <ul className="grid grid-cols-2 gap-3">
+          <ul className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             {shown.map((p) => {
               const n = selected.indexOf(p.id);
               const on = n >= 0;
@@ -300,8 +306,8 @@ export default function SkinPhotos({ lang, userId, products }: { lang: Lang; use
                   <button type="button" aria-pressed={on} onClick={() => pick(p.id)}
                     aria-label={`${title(p, lang)}${sub ? `. ${sub}` : ''}. ${on ? (es ? 'Elegida para comparar' : 'Picked to compare') : (es ? 'Elegir para comparar' : 'Pick to compare')}`}
                     className={`w-full h-full flex flex-col gap-2.5 rounded-3xl border p-1.5 pb-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary ${on ? 'border-rosa bg-rosa-soft/50' : 'border-transparent bg-muted hover:bg-segmented'}`}>
-                    <span className="relative flex aspect-[16/10] w-full items-center justify-center rounded-[20px] bg-gradient-to-br from-durazno-soft via-rosa-soft to-durazno-soft">
-                      <Icon name="face" size={36} className="text-card drop-shadow-sm" />
+                    <span className="relative flex aspect-[16/10] w-full items-center justify-center rounded-[20px] bg-durazno-soft">
+                      <Icon name="face" size={36} className="text-durazno-ink/60" />
                       {on && <span className="absolute top-2.5 right-2.5 size-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">{n + 1}</span>}
                       {p.upload_status === 'pending' && <span className="absolute bottom-2 left-2 rounded-full bg-card px-2 py-0.5 text-xs text-muted-foreground">{es ? 'Carga por confirmar' : 'Upload unconfirmed'}</span>}
                     </span>
@@ -319,10 +325,10 @@ export default function SkinPhotos({ lang, userId, products }: { lang: Lang; use
               {showAll ? (es ? 'Ver solo las últimas' : 'Show only the latest') : (es ? `Ver todas (${filtered.length})` : `View all (${filtered.length})`)}
             </button>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-muted p-3 pl-5">
-            <p className="text-sm text-muted-foreground flex-1 min-w-[10rem]">{footer}</p>
-            <button type="button" disabled={picks.length === 0} onClick={() => setViewing(picks)}
-              className="cta-bloom inline-flex items-center gap-2 min-h-11 rounded-full px-5 text-sm font-bold disabled:opacity-50">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-muted p-3 sm:pl-5">
+            <p className="text-sm text-muted-foreground flex-1 min-w-[10rem] px-2 sm:px-0">{footer}</p>
+            <button type="button" disabled={picks.length === 0 || (picks.length === 2 && !comparable)} onClick={() => setViewing(picks)}
+              className="cta-bloom w-full sm:w-auto justify-center inline-flex items-center gap-2 min-h-11 rounded-full px-5 text-sm font-bold disabled:opacity-50 cursor-pointer">
               <Icon name={picks.length === 2 ? 'compare' : 'visibility'} size={18} />
               {picks.length === 2 ? (es ? 'Comparar' : 'Compare') : (es ? 'Ver foto' : 'View photo')}
             </button>

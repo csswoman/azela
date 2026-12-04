@@ -37,7 +37,7 @@ const Progress: React.FC = () => {
 const NumbersHidden: React.FC<{ isEn: boolean }> = ({ isEn }) => (
   <>
     <header className="flex flex-col gap-1">
-      <h1 className="text-3xl sm:text-4xl font-semibold leading-tight tracking-tight text-foreground">
+      <h1 className="text-2xl sm:text-[32px] font-semibold leading-tight tracking-[-0.025em] text-foreground">
         {isEn ? 'My progress' : 'Mi progreso'}
       </h1>
       <p className="text-base text-muted-foreground text-pretty">

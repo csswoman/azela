@@ -51,6 +51,10 @@ const PeriodHistory: React.FC = () => {
     const [configLength, setConfigLength] = useState<number | null>(null);
     const [selectedDays, setSelectedDays] = useState<string[]>([]);
     const [saving, setSaving] = useState(false);
+    const [loadingPeriods, setLoadingPeriods] = useState(true);
+    const [editingPeriod, setEditingPeriod] = useState<{ id: string; start: string; end: string } | null>(null);
+    const [savingEdit, setSavingEdit] = useState(false);
+    const [signFeedback, setSignFeedback] = useState<string | null>(null);
     const answers = useOnboardingAnswers();
 
     const [mobileTab, setMobileTab] = useState<'log' | 'history'>('log');
@@ -68,10 +72,17 @@ const PeriodHistory: React.FC = () => {
     const spottingDays = useMemo(() => signs.filter((s) => s.spotting).map((s) => s.date), [signs]);
     const sexDays = useMemo(() => signs.filter((s) => s.sexCount > 0).map((s) => s.date), [signs]);
 
-    const toggleMarker = (iso: string) => {
+    const toggleMarker = async (iso: string) => {
         const s = signFor(iso);
-        if (calendarMode === 'spotting') void saveSign({ ...s, spotting: !s.spotting });
-        else if (calendarMode === 'sex') void saveSign({ ...s, sexCount: s.sexCount > 0 ? 0 : 1, sexProtection: s.sexCount > 0 ? null : s.sexProtection });
+        let ok = false;
+        if (calendarMode === 'spotting') {
+            ok = await saveSign({ ...s, spotting: !s.spotting });
+            if (ok) setSignFeedback(es ? (!s.spotting ? 'Manchado guardado.' : 'Manchado quitado.') : (!s.spotting ? 'Spotting saved.' : 'Spotting removed.'));
+        } else if (calendarMode === 'sex') {
+            ok = await saveSign({ ...s, sexCount: s.sexCount > 0 ? 0 : 1, sexProtection: s.sexCount > 0 ? null : s.sexProtection });
+            if (ok) setSignFeedback(es ? (s.sexCount > 0 ? 'Registro quitado.' : 'Actividad guardada.') : (s.sexCount > 0 ? 'Entry removed.' : 'Activity saved.'));
+        }
+        if (ok) window.setTimeout(() => setSignFeedback(null), 2500);
     };
 
     useEffect(() => {
@@ -89,19 +100,23 @@ const PeriodHistory: React.FC = () => {
     }, [periods.length]);
 
     const fetchPeriods = async () => {
-        const { data: { session } } = await supabase.auth.getSession();
-        const user = session?.user;
-        if (!user) return;
-        const [periodsRes, configRes] = await Promise.all([
-            supabase.from('periods').select('*').eq('user_id', user.id).order('start_date', { ascending: false }),
-            supabase.from('cycle_config').select('cycle_length').eq('user_id', user.id).maybeSingle(),
-        ]);
-        if (periodsRes.error) {
-            console.error('Error fetching periods:', periodsRes.error);
-        } else if (periodsRes.data) {
-            setPeriods(periodsRes.data);
+        try {
+            const { data: { session } } = await supabase.auth.getSession();
+            const user = session?.user;
+            if (!user) return;
+            const [periodsRes, configRes] = await Promise.all([
+                supabase.from('periods').select('*').eq('user_id', user.id).order('start_date', { ascending: false }),
+                supabase.from('cycle_config').select('cycle_length').eq('user_id', user.id).maybeSingle(),
+            ]);
+            if (periodsRes.error) {
+                console.error('Error fetching periods:', periodsRes.error);
+            } else if (periodsRes.data) {
+                setPeriods(periodsRes.data);
+            }
+            if (!configRes.error) setConfigLength(configRes.data?.cycle_length ?? null);
+        } finally {
+            setLoadingPeriods(false);
         }
-        if (!configRes.error) setConfigLength(configRes.data?.cycle_length ?? null);
     };
 
     const { pregnancies } = usePregnancies();
@@ -201,10 +216,37 @@ const PeriodHistory: React.FC = () => {
             }
             setSelectedDays([]);
             await fetchPeriods();
-        } catch (error: any) {
-            setErrorMsg(error.message);
+        } catch {
+            setErrorMsg(es ? 'No se pudo guardar el periodo. Inténtalo de nuevo.' : 'Could not save the period. Please try again.');
         } finally {
             setSaving(false);
+        }
+    };
+
+    const handleSaveEditedPeriod = async () => {
+        if (!editingPeriod) return;
+        const { id, start, end } = editingPeriod;
+        if (!start || (end && end < start)) {
+            setErrorMsg(es ? 'La fecha de fin no puede ser anterior al inicio.' : 'End date cannot be before start date.');
+            return;
+        }
+        setSavingEdit(true);
+        try {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) return;
+            const { error } = await supabase
+                .from('periods')
+                .update({ start_date: start, end_date: end && end !== start ? end : null })
+                .eq('id', id)
+                .eq('user_id', session.user.id);
+            if (error) throw error;
+            setEditingPeriod(null);
+            window.dispatchEvent(new Event(CYCLE_CHANGED_EVENT));
+            await fetchPeriods();
+        } catch {
+            setErrorMsg(es ? 'No se pudieron actualizar las fechas. Inténtalo de nuevo.' : 'Could not update dates. Please try again.');
+        } finally {
+            setSavingEdit(false);
         }
     };
 
@@ -212,7 +254,7 @@ const PeriodHistory: React.FC = () => {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) return;
         const { error } = await supabase.rpc('save_period_history', { p_user_id: session.user.id, p_delete: period.id });
-        if (error) setErrorMsg(error.message);
+        if (error) setErrorMsg(es ? 'No se pudo eliminar el periodo. Inténtalo de nuevo.' : 'Could not delete the period. Please try again.');
         else window.dispatchEvent(new Event(CYCLE_CHANGED_EVENT));
         if (refresh) await fetchPeriods();
     };
@@ -331,7 +373,11 @@ const PeriodHistory: React.FC = () => {
         : { light: 'light', medium: 'medium', heavy: 'heavy', very_heavy: 'very heavy' };
 
     const statTiles = [
-        { label: es ? 'Promedio' : 'Average', value: stats.mean, tone: 'neutral' as const },
+        {
+            label: activeFilter === 'all' ? (es ? 'Promedio total' : 'All-time avg') : (es ? `Promedio ${activeFilter}` : `${activeFilter} avg`),
+            value: stats.mean,
+            tone: 'neutral' as const,
+        },
         { label: es ? 'Más corto' : 'Shortest', value: stats.min, tone: stats.min != null && outOfRange(stats.min) ? 'warn' as const : 'neutral' as const },
         { label: es ? 'Más largo' : 'Longest', value: stats.max, tone: stats.max != null && outOfRange(stats.max) ? 'warn' as const : 'neutral' as const },
         { label: es ? 'Regla media' : 'Avg. period', value: stats.period, tone: 'period' as const },
@@ -342,7 +388,7 @@ const PeriodHistory: React.FC = () => {
 
     return (
         <div className="flex-1 overflow-y-auto h-full scrollbar-hide">
-            <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 flex flex-col gap-5 sm:gap-6 pb-32">
+            <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 flex flex-col gap-5 sm:gap-6 pb-36">
                 <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
                     <div className="flex flex-col gap-1">
                         <h1 className="text-foreground text-[28px] sm:text-[34px] leading-tight font-semibold tracking-[-0.025em]">
@@ -372,7 +418,7 @@ const PeriodHistory: React.FC = () => {
                         </span>
                         {estimate.lengths.length > 0 && (
                             <span className="text-muted-foreground">
-                                · {es ? 'promedio' : 'average'} {estimate.cycleLength} {t.daysUnit}
+                                · {es ? 'promedio últimos 12:' : 'last 12 avg:'} {estimate.cycleLength} {t.daysUnit}
                             </span>
                         )}
                     </div>
@@ -380,7 +426,7 @@ const PeriodHistory: React.FC = () => {
 
                 {/* Estimates */}
                 {next && (
-                    <section className="max-lg:order-last bg-card rounded-card p-5 sm:p-7 flex flex-col gap-5">
+                    <section className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-5">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-1">
                                 <h2 className="text-foreground font-semibold text-xl tracking-tight">{es ? 'Tus estimaciones' : 'Your estimates'}</h2>
@@ -539,7 +585,12 @@ const PeriodHistory: React.FC = () => {
                             </p>
                             {signsError && calendarMode !== 'period' && (
                                 <p className="text-sm font-semibold text-destructive" role="alert">
-                                    {es ? 'No se pudo guardar. Falta aplicar la migración de la tabla cycle_signs.' : 'Could not save. The cycle_signs migration has not been applied.'}
+                                    {es ? 'No se pudo guardar el registro. Inténtalo de nuevo.' : 'Could not save this entry. Please try again.'}
+                                </p>
+                            )}
+                            {signFeedback && calendarMode !== 'period' && (
+                                <p className="text-xs font-semibold text-verde-ink" role="status" aria-live="polite">
+                                    {signFeedback}
                                 </p>
                             )}
 
@@ -558,6 +609,14 @@ const PeriodHistory: React.FC = () => {
                                 sexDays={sexDays}
                                 confirmedOvulationDays={Array.from(confirmedOvulations.values())}
                             />
+
+                            {calendarMode === 'period' && savedDays.length > 0 && !flowDay && (
+                                <p className="text-xs text-text-tertiary">
+                                    {es
+                                        ? 'Toca cualquier día rosa guardado para añadir intensidad de sangrado o dolor.'
+                                        : 'Tap any saved pink day to log bleeding intensity or pain.'}
+                                </p>
+                            )}
 
                             {calendarMode === 'period' && flowDay && (
                                 <FlowQuickEditor lang={locale} sign={signFor(flowDay)} onSave={saveSign} onClose={() => setFlowDay(null)} />
@@ -629,7 +688,13 @@ const PeriodHistory: React.FC = () => {
                             )}
                         </div>
 
-                        {periods.length === 0 ? (
+                        {loadingPeriods && rawPeriods.length === 0 ? (
+                            <div className="flex flex-col gap-3 py-2" aria-busy="true" aria-label={es ? 'Cargando periodos…' : 'Loading periods…'}>
+                                {[1, 2, 3].map((n) => (
+                                    <div key={n} className="h-14 rounded-2xl bg-secondary animate-pulse" />
+                                ))}
+                            </div>
+                        ) : periods.length === 0 ? (
                             <div className="rounded-3xl bg-secondary p-6 sm:p-8 text-center flex flex-col items-center gap-2">
                                 <h3 className="font-semibold text-foreground text-base">
                                     {es ? 'Empieza registrando tu última regla' : t.noPeriodsYet}
@@ -740,15 +805,72 @@ const PeriodHistory: React.FC = () => {
                                                                     </button>
                                                                 </div>
                                                             </div>
+                                                        ) : editingPeriod?.id === period.id ? (
+                                                            <div className="w-full flex flex-wrap items-end gap-2.5 pt-2 border-t border-border-separator">
+                                                                <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+                                                                    {es ? 'Inicio' : 'Start'}
+                                                                    <input
+                                                                        type="date"
+                                                                        value={editingPeriod.start}
+                                                                        max={toISODate(today)}
+                                                                        onChange={(e) => setEditingPeriod((ep) => ep ? { ...ep, start: e.target.value } : ep)}
+                                                                        className="min-h-10 rounded-full bg-card border border-border px-3 text-sm text-foreground"
+                                                                    />
+                                                                </label>
+                                                                <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+                                                                    {es ? 'Fin' : 'End'}
+                                                                    <input
+                                                                        type="date"
+                                                                        value={editingPeriod.end}
+                                                                        min={editingPeriod.start}
+                                                                        max={toISODate(today)}
+                                                                        onChange={(e) => setEditingPeriod((ep) => ep ? { ...ep, end: e.target.value } : ep)}
+                                                                        className="min-h-10 rounded-full bg-card border border-border px-3 text-sm text-foreground"
+                                                                    />
+                                                                </label>
+                                                                <div className="flex gap-1.5 ml-auto">
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setEditingPeriod(null)}
+                                                                        className="min-h-10 rounded-full bg-card px-4 text-sm font-semibold text-foreground hover:bg-border-separator cursor-pointer"
+                                                                    >
+                                                                        {es ? 'Cancelar' : 'Cancel'}
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={savingEdit}
+                                                                        onClick={() => void handleSaveEditedPeriod()}
+                                                                        className="min-h-10 rounded-full bg-primary hover:bg-primary-hover px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50 cursor-pointer"
+                                                                    >
+                                                                        {savingEdit ? (es ? 'Guardando…' : 'Saving…') : (es ? 'Guardar' : 'Save')}
+                                                                    </button>
+                                                                </div>
+                                                            </div>
                                                         ) : (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setConfirmId(period.id)}
-                                                                className="min-h-10 shrink-0 inline-flex items-center gap-1.5 rounded-full bg-card px-4 text-sm font-semibold text-muted-foreground hover:text-destructive transition-colors"
-                                                            >
-                                                                <Icon name="delete" size={16} />
-                                                                {t.deletePeriod}
-                                                            </button>
+                                                            <div className="flex shrink-0 flex-wrap items-center gap-2">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        setEditingPeriod({
+                                                                            id: period.id,
+                                                                            start: period.start_date.slice(0, 10),
+                                                                            end: (period.end_date ?? period.start_date).slice(0, 10),
+                                                                        })
+                                                                    }
+                                                                    className="min-h-10 shrink-0 inline-flex items-center gap-1.5 rounded-full bg-card px-4 text-sm font-semibold text-foreground hover:bg-border-separator transition-colors cursor-pointer"
+                                                                >
+                                                                    <Icon name="edit" size={16} />
+                                                                    {es ? 'Editar fechas' : 'Edit dates'}
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setConfirmId(period.id)}
+                                                                    className="min-h-10 shrink-0 inline-flex items-center gap-1.5 rounded-full bg-card px-4 text-sm font-semibold text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                                                                >
+                                                                    <Icon name="delete" size={16} />
+                                                                    {t.deletePeriod}
+                                                                </button>
+                                                            </div>
                                                         )}
                                                     </div>
                                                 )}

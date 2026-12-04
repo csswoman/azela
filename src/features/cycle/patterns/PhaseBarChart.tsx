@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { parseLocalDate } from '@/lib/cycle/cycleEngine';
-import { average, METRICS, type Metric, type PatternDay, type PhaseKey } from '@/lib/cycle/patterns';
+import { average, METRICS, PHASE_KEYS, type Metric, type PatternDay, type PhaseKey } from '@/lib/cycle/patterns';
 import { PhaseIcon } from './PhaseIcon';
 import { Segmented } from './Segmented';
 import { METRIC_ICON, PHASE_STYLE, phaseGradient } from './phaseStyle';
@@ -29,7 +29,12 @@ export const PhaseBarChart: React.FC<PhaseBarChartProps> = ({ tx, lang, days, ra
   useEffect(() => { setPicked(lastWithValue); }, [lastWithValue]);
 
   const mean = average(days.map((d) => d[metric]));
-  const pickedDay = days.find((d) => d.iso === picked) ?? null;
+  const pickedIndex = picked ? days.findIndex((d) => d.iso === picked) : -1;
+  const pickedDay = pickedIndex >= 0 ? days[pickedIndex] : null;
+  const stepPicked = (delta: -1 | 1) => {
+    const nextIdx = pickedIndex < 0 ? (delta < 0 ? days.length - 1 : 0) : Math.max(0, Math.min(days.length - 1, pickedIndex + delta));
+    setPicked(days[nextIdx].iso);
+  };
 
   const runs = days.reduce<{ phase: PhaseKey | null; len: number }[]>((acc, d) => {
     const last = acc[acc.length - 1];
@@ -38,10 +43,10 @@ export const PhaseBarChart: React.FC<PhaseBarChartProps> = ({ tx, lang, days, ra
   }, []);
 
   const pct = (v: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
-  const gap = range >= 90 ? 2 : range >= 30 ? 6 : 12;
+  const barsGapClass = range >= 90 ? 'gap-0.5' : range >= 30 ? 'gap-0.5 sm:gap-1.5' : 'gap-3';
 
   return (
-    <section className="bg-card rounded-[28px] p-5 sm:p-7 flex flex-col gap-5 min-w-0" aria-labelledby="patterns-chart-title">
+    <section className="bg-card rounded-[28px] p-5 sm:p-7 flex flex-col gap-5 min-w-0 h-full" aria-labelledby="patterns-chart-title">
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 id="patterns-chart-title" className="text-foreground text-xl font-semibold tracking-tight">{tx.chartTitle[metric]}</h2>
@@ -56,90 +61,125 @@ export const PhaseBarChart: React.FC<PhaseBarChartProps> = ({ tx, lang, days, ra
         />
       </div>
 
-      <div className="flex gap-1.5 min-w-0" aria-hidden="true">
-        {runs.map((run, i) => (
-          <div
-            key={i}
-            data-phase={run.phase ?? undefined}
-            style={{ flexGrow: run.len, flexBasis: 0 }}
-            className={`min-w-0 h-8 rounded-full flex items-center gap-1.5 px-3 text-sm font-semibold truncate ${run.phase ? 'bg-phase-soft' : ''}`}
-          >
-            {run.phase && run.len >= Math.max(3, range / 12) && (
-              <>
-                <Icon name={PHASE_STYLE[run.phase].icon} size={14} className="shrink-0" style={{ color: 'var(--phase)' }} />
-                <span className="truncate" style={{ color: 'var(--phase)' }}>{tx.phases[run.phase]}</span>
-              </>
-            )}
+      <div className={range >= 90 ? 'overflow-x-auto pb-2 sm:overflow-x-visible sm:pb-0' : ''}>
+        <div className={range >= 90 ? 'min-w-[40rem] sm:min-w-0 flex flex-col gap-3' : 'flex flex-col gap-3'}>
+          <div className="flex gap-1 min-w-0 pl-8" aria-hidden="true">
+            {runs.map((run, i) => (
+              <div
+                key={i}
+                data-phase={run.phase ?? undefined}
+                title={run.phase ? tx.phases[run.phase] : undefined}
+                style={{ flexGrow: run.len, flexBasis: 0 }}
+                className={`min-w-0 h-2.5 rounded-full ${run.phase ? 'bg-phase-soft' : ''}`}
+              />
+            ))}
           </div>
-        ))}
-      </div>
 
-      <div className="relative h-60 sm:h-72 pl-8" aria-hidden="true">
-        <div className="absolute left-0 top-0 bottom-0 w-6">
-          {TICKS[metric].map((t) => (
-            <span key={t} className="absolute right-0 translate-y-1/2 text-xs text-text-tertiary tabular-nums" style={{ bottom: pct(t) }}>{t}</span>
-          ))}
-        </div>
-        <div className="relative h-full">
-          {TICKS[metric].map((t) => (
-            <div key={t} className="absolute inset-x-0 border-t border-border-separator" style={{ bottom: pct(t) }} />
-          ))}
-          {mean !== null && (
-            <div className="absolute inset-x-0 border-t border-dashed border-rosa z-10 pointer-events-none" style={{ bottom: pct(mean) }}>
-              <span className="absolute right-0 -top-5 text-xs font-semibold text-vino bg-card/80 rounded px-1">{tx.mean} {fmtNumber(mean, lang)}</span>
+          <div className="relative h-60 sm:h-72 pl-8">
+            <div className="absolute left-0 top-0 bottom-0 w-6" aria-hidden="true">
+              {TICKS[metric].map((t) => (
+                <span key={t} className="absolute right-0 translate-y-1/2 text-xs text-text-tertiary tabular-nums" style={{ bottom: pct(t) }}>{t}</span>
+              ))}
             </div>
-          )}
-          <div className="absolute inset-0 flex items-end" style={{ gap }}>
-            {days.map((d) => {
-              const v = d[metric];
-              const active = d.iso === picked;
-              return (
-                <div
-                  key={d.iso}
-                  onClick={() => setPicked(d.iso)}
-                  onPointerEnter={(e) => { if (e.pointerType === 'mouse' && v !== null) setPicked(d.iso); }}
-                  className="flex-1 h-full flex items-end justify-center min-w-0 cursor-pointer"
-                >
-                  {v !== null ? (
-                    <div
-                      className={`w-full max-w-14 rounded-t-[10px] rounded-b-[4px] transition-[opacity,box-shadow] ${active ? 'ring-2 ring-foreground ring-offset-2 ring-offset-card' : ''} ${picked && !active ? 'opacity-80' : ''}`}
-                      style={{
-                        height: pct(Math.max(v, max * 0.04)),
-                        backgroundImage: d.phase ? phaseGradient(d.phase) : 'linear-gradient(var(--border-empty), var(--border-empty))',
-                      }}
-                    />
-                  ) : (
-                    <div className="w-full max-w-14 h-1.5 rounded-full bg-segmented" />
-                  )}
+            <div className="relative h-full">
+              {TICKS[metric].map((t) => (
+                <div key={t} className="absolute inset-x-0 border-t border-border-separator" style={{ bottom: pct(t) }} aria-hidden="true" />
+              ))}
+              {mean !== null && (
+                <div className="absolute inset-x-0 border-t border-dashed border-rosa z-10 pointer-events-none" style={{ bottom: pct(mean) }} aria-hidden="true">
+                  <span className="absolute right-0 -top-5 text-xs font-semibold text-vino bg-card/80 rounded px-1">{tx.mean} {fmtNumber(mean, lang)}</span>
                 </div>
-              );
-            })}
+              )}
+              <div className={`absolute inset-0 flex items-end ${barsGapClass}`}>
+                {days.map((d) => {
+                  const v = d[metric];
+                  const active = d.iso === picked;
+                  const dayLabel = dateFmt.format(parseLocalDate(d.iso));
+                  const phaseLabel = d.phase ? tx.phases[d.phase] : tx.noPhase;
+                  const valueLabel = v !== null ? fmtDayValue(metric, v, lang, tx) : `${tx.metrics[metric]}: ${tx.notLogged}`;
+                  return (
+                    <button
+                      key={d.iso}
+                      type="button"
+                      aria-pressed={active}
+                      aria-label={`${dayLabel} · ${phaseLabel} · ${valueLabel}`}
+                      onClick={() => setPicked((cur) => (cur === d.iso ? null : d.iso))}
+                      className="flex-1 h-full flex items-end justify-center min-w-0 cursor-pointer rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      {v !== null ? (
+                        <span
+                          className={`block w-full max-w-14 rounded-t-[10px] rounded-b-[4px] transition-[opacity,box-shadow] ${active ? 'ring-2 ring-foreground ring-offset-2 ring-offset-card' : ''} ${picked && !active ? 'opacity-80' : ''}`}
+                          style={{
+                            height: pct(Math.max(v, max * 0.04)),
+                            backgroundImage: d.phase ? phaseGradient(d.phase) : 'linear-gradient(var(--border-empty), var(--border-empty))',
+                          }}
+                        />
+                      ) : (
+                        <span className="block w-full max-w-14 h-1.5 rounded-full bg-segmented" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+          <div className="flex justify-between pl-8 -mt-1 text-xs text-muted-foreground" aria-hidden="true">
+            <span>{dateFmt.format(parseLocalDate(days[0].iso))}</span>
+            <span>{dateFmt.format(parseLocalDate(days[days.length - 1].iso))}</span>
           </div>
         </div>
       </div>
-      <div className="flex justify-between pl-8 -mt-2 text-xs text-muted-foreground" aria-hidden="true">
-        <span>{dateFmt.format(parseLocalDate(days[0].iso))}</span>
-        <span>{dateFmt.format(parseLocalDate(days[days.length - 1].iso))}</span>
-      </div>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 pl-8 text-xs text-muted-foreground" aria-hidden="true">
+        {PHASE_KEYS.map((p) => (
+          <li key={p} data-phase={p} className="inline-flex items-center gap-1.5">
+            <Icon name={PHASE_STYLE[p].icon} size={14} style={{ color: 'var(--phase)' }} />
+            <span>{tx.phases[p]}</span>
+          </li>
+        ))}
+      </ul>
 
-      <div className="rounded-2xl bg-secondary px-4 py-3 min-h-14 flex flex-wrap items-center justify-between gap-x-4 gap-y-1" aria-live="polite">
-        {pickedDay ? (
-          <>
+      <div className="mt-auto rounded-2xl bg-secondary px-4 py-3 min-h-14 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3" aria-live="polite">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          {pickedDay ? (
             <p className="flex items-center gap-3 text-sm sm:text-base text-foreground min-w-0">
               {pickedDay.phase && <PhaseIcon phase={pickedDay.phase} size={32} />}
-              <span>
+              <span className="min-w-0 text-pretty">
                 <strong className="font-semibold">{dateFmt.format(parseLocalDate(pickedDay.iso))}</strong>
                 {' · '}{pickedDay.phase ? tx.phases[pickedDay.phase] : tx.noPhase}
                 {pickedDay.cycleDay !== null && <>{' · '}{tx.cycleDay(pickedDay.cycleDay)}</>}
               </span>
             </p>
-            <p className="text-sm sm:text-base font-semibold text-foreground tabular-nums">
+          ) : (
+            <p className="text-sm text-muted-foreground">{tx.pickDay}</p>
+          )}
+        </div>
+        <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+          {pickedDay ? (
+            <p className="text-sm sm:text-base font-semibold text-foreground tabular-nums mr-1">
               {pickedDay[metric] !== null ? fmtDayValue(metric, pickedDay[metric] as number, lang, tx) : `${tx.metrics[metric]}: ${tx.notLogged}`}
             </p>
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">{tx.pickDay}</p>
-        )}
+          ) : <span />}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => stepPicked(-1)}
+              disabled={pickedIndex === 0}
+              aria-label={lang === 'es' ? 'Día anterior' : 'Previous day'}
+              className="size-10 rounded-full bg-card text-foreground inline-flex items-center justify-center disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Icon name="chevron_left" size={18} />
+            </button>
+            <button
+              type="button"
+              onClick={() => stepPicked(1)}
+              disabled={pickedIndex === days.length - 1}
+              aria-label={lang === 'es' ? 'Día siguiente' : 'Next day'}
+              className="size-10 rounded-full bg-card text-foreground inline-flex items-center justify-center disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Icon name="chevron_right" size={18} />
+            </button>
+          </div>
+        </div>
       </div>
 
       <table className="sr-only">

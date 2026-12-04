@@ -7,6 +7,7 @@ export interface SummaryLog {
   symptoms: string[];
   /** Quick check-in cravings ('sweet' | 'salty' | 'carbs'). */
   cravings?: string[];
+  hasCravings?: boolean;
   healthSleepOnly?: boolean;
 }
 
@@ -22,6 +23,9 @@ export interface WeeklySummary {
   loggedDays: number;
   avgEnergy: number | null;
   avgSleep: number | null;
+  energyCount: number;
+  previousEnergyCount: number;
+  sleepCount: number;
   insights: string[];
 }
 
@@ -65,14 +69,18 @@ export function buildWeeklySummary(params: {
   const insights: string[] = [];
 
   // 1. Energy vs previous week
-  const e1 = avg(nums(thisWeek.map((l) => l.energy)));
-  const e0 = avg(nums(prevWeek.map((l) => l.energy)));
-  if (e1 != null && e0 != null && Math.abs(e1 - e0) >= MIN_ENERGY_GAP) {
+  const currentEnergy = nums(thisWeek.map((l) => l.energy));
+  const previousEnergy = nums(prevWeek.map((l) => l.energy));
+  const sleep = nums(thisWeek.map((l) => l.sleepHours));
+  const e1 = avg(currentEnergy);
+  const e0 = avg(previousEnergy);
+  const sleepAvg = avg(sleep);
+  if (e1 != null && e0 != null && currentEnergy.length >= 2 && previousEnergy.length >= 2 && Math.abs(e1 - e0) >= MIN_ENERGY_GAP) {
     const up = e1 > e0;
     insights.push(
       es
-        ? `Tu energía promedio ${up ? 'subió' : 'bajó'} de ${r1(e0)} a ${r1(e1)} sobre 10 respecto a la semana anterior.`
-        : `Your average energy ${up ? 'rose' : 'dropped'} from ${r1(e0)} to ${r1(e1)} out of 10 compared with last week.`,
+        ? `Tu energía promedio ${up ? 'subió' : 'bajó'} de ${r1(e0)} (${previousEnergy.length} registros) a ${r1(e1)} sobre 10 (${currentEnergy.length} registros) respecto a la semana anterior.`
+        : `Your average energy ${up ? 'rose' : 'dropped'} from ${r1(e0)} (${previousEnergy.length} entries) to ${r1(e1)} out of 10 (${currentEnergy.length} entries) compared with last week.`,
     );
   }
 
@@ -87,11 +95,12 @@ export function buildWeeklySummary(params: {
     const rows = Array.from(byPhase.entries()).map(([p, v]) => ({ p, a: avg(v)!, n: v.length }));
     const low = rows.reduce((m, r) => (r.a < m.a ? r : m));
     const rest = avg(rows.filter((r) => r !== low).flatMap((r) => byPhase.get(r.p)!))!;
-    if (rest - low.a >= MIN_ENERGY_GAP) {
+    const restCount = rows.reduce((sum, row) => sum + (row === low ? 0 : row.n), 0);
+    if (low.n >= 2 && restCount >= 2 && rest - low.a >= MIN_ENERGY_GAP) {
       insights.push(
         es
-          ? `Tu energía fue más baja en la fase ${phaseName(low.p)} (${r1(low.a)}) que en el resto de la semana (${r1(rest)}).`
-          : `Your energy was lowest in the ${phaseName(low.p)} phase (${r1(low.a)}) versus the rest of the week (${r1(rest)}).`,
+          ? `Tu energía fue más baja en la fase ${phaseName(low.p)} (${r1(low.a)}, ${low.n} registros) que en el resto de la semana (${r1(rest)}, ${restCount} registros).`
+          : `Your energy was lowest in the ${phaseName(low.p)} phase (${r1(low.a)}, ${low.n} entries) versus the rest of the week (${r1(rest)}, ${restCount} entries).`,
       );
     }
   }
@@ -106,8 +115,8 @@ export function buildWeeklySummary(params: {
     if (es2 - es1 >= MIN_ENERGY_GAP) {
       insights.push(
         es
-          ? `Los días que dormiste menos de ${SHORT_SLEEP_HOURS} h tu energía fue ${r1(es1)}, frente a ${r1(es2)} cuando dormiste más. Coincidió con dormir menos.`
-          : `On days you slept under ${SHORT_SLEEP_HOURS} h your energy was ${r1(es1)}, versus ${r1(es2)} on longer nights. It coincided with sleeping less.`,
+          ? `Los días que dormiste menos de ${SHORT_SLEEP_HOURS} h tu energía fue ${r1(es1)} (${short.length} días), frente a ${r1(es2)} cuando dormiste más (${enough.length} días). Coincidió con dormir menos.`
+          : `On days you slept under ${SHORT_SLEEP_HOURS} h your energy was ${r1(es1)} (${short.length} days), versus ${r1(es2)} on longer nights (${enough.length} days). It coincided with sleeping less.`,
       );
     }
   }
@@ -122,7 +131,7 @@ export function buildWeeklySummary(params: {
   }
 
   // 5. Cravings: phase concentration and short sleep, over both weeks for enough days
-  const cravingDay = (l: SummaryLog) => (l.cravings?.length ?? 0) > 0 || l.symptoms.includes('Sugar Cravings');
+  const cravingDay = (l: SummaryLog) => l.hasCravings ?? ((l.cravings?.length ?? 0) > 0 || l.symptoms.includes('Sugar Cravings'));
   const twoWeeks = logs.filter((l) => l.date >= prevStart && l.date <= endDate);
   const cravingDays = twoWeeks.filter(cravingDay);
   if (phaseReliable && cravingDays.length >= 3) {
@@ -144,8 +153,8 @@ export function buildWeeklySummary(params: {
   if (shortNights.length >= 2 && longNights.length >= 2 && rate(shortNights) - rate(longNights) >= 30) {
     insights.push(
       es
-        ? `Tuviste antojos el ${rate(shortNights)}% de los días con menos de ${SHORT_SLEEP_HOURS} h de sueño, frente al ${rate(longNights)}% cuando dormiste más. Dormir poco sube los antojos: no es falta de voluntad.`
-        : `You had cravings on ${rate(shortNights)}% of days after under ${SHORT_SLEEP_HOURS} h of sleep, versus ${rate(longNights)}% after longer nights. Short sleep raises cravings: it isn't a lack of willpower.`,
+        ? `Tuviste antojos el ${rate(shortNights)}% de los días con menos de ${SHORT_SLEEP_HOURS} h de sueño (${shortNights.length} días), frente al ${rate(longNights)}% cuando dormiste más (${longNights.length} días). Ese patrón no es falta de voluntad.`
+        : `You had cravings on ${rate(shortNights)}% of days after under ${SHORT_SLEEP_HOURS} h of sleep (${shortNights.length} days), versus ${rate(longNights)}% after longer nights (${longNights.length} days). This pattern isn't a lack of willpower.`,
     );
   }
 
@@ -168,8 +177,8 @@ export function buildWeeklySummary(params: {
       if (a - b >= MIN_ENERGY_GAP) {
         insights.push(
           es
-            ? `El día después de moverte tu energía fue ${r1(a)} sobre 10, frente a ${r1(b)} los demás días.`
-            : `The day after moving, your energy was ${r1(a)} out of 10, versus ${r1(b)} on other days.`,
+            ? `El día después de moverte tu energía fue ${r1(a)} sobre 10 (${after.length} registros), frente a ${r1(b)} (${notAfter.length} registros) los demás días.`
+            : `The day after moving, your energy was ${r1(a)} out of 10 (${after.length} entries), versus ${r1(b)} (${notAfter.length} entries) on other days.`,
         );
       }
     }
@@ -186,7 +195,10 @@ export function buildWeeklySummary(params: {
   return {
     loggedDays: recordedThisWeek.length,
     avgEnergy: e1 != null ? r1(e1) : null,
-    avgSleep: avg(nums(thisWeek.map((l) => l.sleepHours))) != null ? r1(avg(nums(thisWeek.map((l) => l.sleepHours)))!) : null,
+    avgSleep: sleepAvg == null ? null : r1(sleepAvg),
+    energyCount: currentEnergy.length,
+    previousEnergyCount: previousEnergy.length,
+    sleepCount: sleep.length,
     insights,
   };
 }

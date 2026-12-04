@@ -76,7 +76,7 @@ const PremenstrualPatternCard: React.FC<{ periodStarts: string[]; lang: 'es' | '
           </div>
           <Link
             href="/log"
-            className="self-start inline-flex min-h-11 items-center rounded-full bg-vino px-5 text-sm font-semibold text-card transition-opacity hover:opacity-90"
+            className="self-start inline-flex min-h-11 items-center rounded-full bg-primary hover:bg-primary-hover px-5 text-sm font-semibold text-primary-foreground transition-colors"
           >
             {c.cta}
           </Link>

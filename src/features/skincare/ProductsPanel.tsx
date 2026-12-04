@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { toISODate } from '@/lib/cycle/cycleEngine';
@@ -66,16 +67,16 @@ function ProductDialog({ lang, product, onClose, onSave, onDelete }: {
 
   const chip = (on: boolean) => `inline-flex items-center gap-1.5 min-h-11 rounded-full border px-4 text-sm transition-colors ${on ? 'border-rosa bg-rosa-soft text-vino font-semibold' : 'border-border bg-card text-foreground hover:bg-muted'}`;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onClose}>
+  const dialog = (
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] border border-border bg-card p-5 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <div className="mb-5 flex items-center justify-between gap-3">
+        className="w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] border border-border bg-card">
+        <div className="flex items-center justify-between gap-3 px-5 sm:px-7 pt-5 pb-3 border-b border-border shrink-0">
           <h2 id={`${id}-title`} className="text-xl font-semibold text-foreground">{product ? (es ? 'Editar producto' : 'Edit product') : (es ? 'Añadir producto' : 'Add product')}</h2>
-          <button type="button" onClick={onClose} aria-label={es ? 'Cerrar' : 'Close'} className="size-11 -mr-2 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted"><Icon name="close" size={20} /></button>
+          <button type="button" onClick={onClose} aria-label={es ? 'Cerrar' : 'Close'} className="size-11 -mr-2 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted cursor-pointer"><Icon name="close" size={20} /></button>
         </div>
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <fieldset disabled={busy} className="flex flex-col gap-4">
+        <form onSubmit={submit} className="flex flex-col flex-1 min-h-0">
+          <fieldset disabled={busy} className="flex-1 overflow-y-auto scrollbar-hide px-5 sm:px-7 py-4 flex flex-col gap-4">
             <div className="grid grid-cols-1 min-[420px]:grid-cols-[minmax(0,1fr)_7rem] gap-3">
               <div>
                 <label htmlFor={`${id}-name`} className="text-sm text-foreground">{es ? 'Nombre' : 'Name'}</label>
@@ -88,7 +89,7 @@ function ProductDialog({ lang, product, onClose, onSave, onDelete }: {
             </div>
             <div>
               <label htmlFor={`${id}-cat`} className="text-sm text-foreground">{es ? 'Tipo' : 'Type'}</label>
-              <select id={`${id}-cat`} className={`${control} mt-1`} value={form.category} onChange={(e) => set('category', e.target.value as ProductCategory)}>
+              <select id={`${id}-cat`} className={`${control} appearance-none mt-1`} value={form.category} onChange={(e) => set('category', e.target.value as ProductCategory)}>
                 {CATEGORY_KEYS.map((c) => <option key={c} value={c}>{PRODUCT_CATEGORIES[c][lang]}</option>)}
               </select>
             </div>
@@ -128,24 +129,27 @@ function ProductDialog({ lang, product, onClose, onSave, onDelete }: {
               <textarea id={`${id}-notes`} rows={3} maxLength={2000} className={`${control} mt-1`} value={form.details} onChange={(e) => set('details', e.target.value)} />
             </div>
           </fieldset>
-          {failed && <p role="alert" className="text-sm text-destructive">{es ? 'No se pudo guardar. Comprueba tu conexión e inténtalo de nuevo.' : 'Could not save. Check your connection and try again.'}</p>}
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            {product && (confirmDelete ? (
-              <div className="flex items-center gap-2 mr-auto">
-                <span className="text-sm text-foreground">{es ? '¿Eliminar?' : 'Delete?'}</span>
-                <button type="button" disabled={busy} onClick={() => void remove()} className="min-h-11 rounded-full bg-destructive px-4 text-sm font-semibold text-destructive-foreground">{es ? 'Sí, eliminar' : 'Yes, delete'}</button>
-                <button type="button" onClick={() => setConfirmDelete(false)} className="min-h-11 px-3 text-sm">{es ? 'No' : 'No'}</button>
-              </div>
-            ) : (
-              <button type="button" onClick={() => setConfirmDelete(true)} className="mr-auto min-h-11 px-2 text-sm font-semibold text-destructive">{es ? 'Eliminar' : 'Delete'}</button>
-            ))}
-            <button type="button" onClick={onClose} className="ml-auto min-h-11 rounded-full border border-border px-5 text-sm font-semibold text-foreground hover:bg-muted">{es ? 'Cancelar' : 'Cancel'}</button>
-            <button type="submit" disabled={busy || !form.title.trim()} className="cta-bloom min-h-11 rounded-full px-5 text-sm font-bold disabled:opacity-50">{busy ? (es ? 'Guardando…' : 'Saving…') : (es ? 'Guardar' : 'Save')}</button>
+          <div className="shrink-0 border-t border-border bg-card px-5 sm:px-7 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
+            {failed && <p role="alert" className="text-sm text-destructive">{es ? 'No se pudo guardar. Comprueba tu conexión e inténtalo de nuevo.' : 'Could not save. Check your connection and try again.'}</p>}
+            <div className="flex flex-wrap items-center gap-3">
+              {product && (confirmDelete ? (
+                <div className="flex items-center gap-2 mr-auto">
+                  <span className="text-sm text-foreground">{es ? '¿Eliminar?' : 'Delete?'}</span>
+                  <button type="button" disabled={busy} onClick={() => void remove()} className="min-h-11 rounded-full bg-destructive px-4 text-sm font-semibold text-destructive-foreground">{es ? 'Sí, eliminar' : 'Yes, delete'}</button>
+                  <button type="button" onClick={() => setConfirmDelete(false)} className="min-h-11 px-3 text-sm">{es ? 'No' : 'No'}</button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setConfirmDelete(true)} className="mr-auto min-h-11 px-2 text-sm font-semibold text-destructive">{es ? 'Eliminar' : 'Delete'}</button>
+              ))}
+              <button type="button" onClick={onClose} className="ml-auto min-h-11 rounded-full border border-border px-5 text-sm font-semibold text-foreground hover:bg-muted cursor-pointer">{es ? 'Cancelar' : 'Cancel'}</button>
+              <button type="submit" disabled={busy || !form.title.trim()} className="cta-bloom min-h-11 rounded-full px-5 text-sm font-bold disabled:opacity-50 cursor-pointer">{busy ? (es ? 'Guardando…' : 'Saving…') : (es ? 'Guardar' : 'Save')}</button>
+            </div>
           </div>
         </form>
       </div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog;
 }
 
 /* ------------------------------------------------------------------ Panel */
@@ -154,6 +158,8 @@ export default function ProductsPanel({ lang, skin }: { lang: Lang; skin: Return
   const es = lang === 'es';
   const today = toISODate(new Date());
   const [editing, setEditing] = useState<SkinProduct | 'new' | null>(null);
+  const [confirmRowId, setConfirmRowId] = useState<string | null>(null);
+  const [deletingRowId, setDeletingRowId] = useState<string | null>(null);
   const order: Record<string, number> = { active: 0, upcoming: 1, paused: 2, ended: 3 };
   const list = [...skin.products].sort((a, b) => order[productStatus(a, today)] - order[productStatus(b, today)]);
 
@@ -189,9 +195,18 @@ export default function ProductsPanel({ lang, skin }: { lang: Lang; skin: Return
       {skin.loading ? (
         <div className="flex flex-col gap-2.5">{[0, 1, 2].map((i) => <div key={i} className="h-[76px] rounded-3xl bg-muted animate-pulse" />)}</div>
       ) : list.length === 0 ? (
-        <div className="rounded-3xl bg-muted px-5 py-6 text-sm text-muted-foreground">
-          <p className="font-semibold text-foreground">{es ? 'Todavía no hay productos' : 'No products yet'}</p>
-          <p className="mt-1">{es ? 'Añade tu limpiador, sérum o protector solar para armar tu rutina y contar los días de uso.' : 'Add your cleanser, serum or sunscreen to build your routine and count days of use.'}</p>
+        <div className="rounded-3xl bg-muted px-5 py-6 text-sm text-muted-foreground flex flex-col items-start gap-3">
+          <div>
+            <p className="font-semibold text-foreground">{es ? 'Todavía no hay productos' : 'No products yet'}</p>
+            <p className="mt-1">{es ? 'Añade tu limpiador, hidratante o protector solar para armar tu rutina y contar los días de uso.' : 'Add your cleanser, moisturizer or sunscreen to build your routine and count days of use.'}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void skin.seedDefaultBasics(lang)}
+            className="min-h-10 px-4 rounded-full bg-card border border-border text-sm font-semibold text-foreground hover:bg-segmented transition-colors cursor-pointer"
+          >
+            {es ? 'Añadir rutina básica (limpiador, hidratante, protector solar)' : 'Add basic routine (cleanser, moisturizer, sunscreen)'}
+          </button>
         </div>
       ) : (
         <ul className="flex flex-col gap-2.5">
@@ -199,12 +214,13 @@ export default function ProductsPanel({ lang, skin }: { lang: Lang; skin: Return
             const cat = PRODUCT_CATEGORIES[p.category];
             const s = productStatus(p, today);
             const paused = s === 'paused';
+            const confirmingDelete = confirmRowId === p.id;
             return (
-              <li key={p.id} className={`flex items-center gap-3 sm:gap-4 rounded-3xl bg-muted p-3 pr-3 sm:pr-4 ${s === 'ended' ? 'opacity-70' : ''}`}>
-                <span className={`size-12 shrink-0 rounded-2xl flex items-center justify-center ${paused || s === 'ended' ? 'bg-segmented text-muted-foreground' : cat.tone}`}>
+              <li key={p.id} className={`flex flex-wrap items-center gap-3 sm:gap-4 rounded-3xl bg-muted p-3.5 sm:p-3 sm:pr-4 ${s === 'ended' ? 'opacity-70' : ''}`}>
+                <span className={`size-11 sm:size-12 shrink-0 rounded-2xl flex items-center justify-center ${paused || s === 'ended' ? 'bg-segmented text-muted-foreground' : cat.tone}`}>
                   <Icon name={cat.icon} size={22} />
                 </span>
-                <button type="button" onClick={() => setEditing(p)} className="min-w-0 flex-1 text-left rounded-xl focus-visible:outline-2 focus-visible:outline-primary"
+                <button type="button" onClick={() => setEditing(p)} className="min-w-[150px] flex-1 text-left rounded-xl focus-visible:outline-2 focus-visible:outline-primary cursor-pointer"
                   aria-label={`${es ? 'Editar' : 'Edit'} ${p.title}`}>
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="text-[15px] sm:text-base font-semibold text-foreground">{p.title}</span>
@@ -212,14 +228,59 @@ export default function ProductsPanel({ lang, skin }: { lang: Lang; skin: Return
                   </span>
                   <span className="block text-sm text-muted-foreground">{meta(p)}</span>
                 </button>
-                <span className="shrink-0 text-sm font-semibold text-verde-ink tabular-nums">{status(p)}</span>
-                {s !== 'ended' && (
-                  <button type="button" onClick={() => void skin.patchProduct(p.id, { paused_at: paused ? null : today })}
-                    aria-label={paused ? (es ? `Reanudar ${p.title}` : `Resume ${p.title}`) : (es ? `Pausar ${p.title}` : `Pause ${p.title}`)}
-                    className="size-11 shrink-0 rounded-full bg-card flex items-center justify-center text-foreground hover:bg-segmented focus-visible:outline-2 focus-visible:outline-primary">
-                    <Icon name={paused ? 'play_arrow' : 'pause'} size={18} />
-                  </button>
-                )}
+                <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2.5 pt-2 sm:pt-0 border-t border-border/50 sm:border-t-0">
+                  <span className="shrink-0 text-sm font-semibold text-verde-ink tabular-nums">{status(p)}</span>
+                  {confirmingDelete ? (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={deletingRowId === p.id}
+                        onClick={async () => {
+                          setDeletingRowId(p.id);
+                          await skin.deleteProduct(p.id);
+                          setDeletingRowId(null);
+                          setConfirmRowId(null);
+                        }}
+                        className="min-h-10 px-3.5 rounded-full bg-destructive text-destructive-foreground text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        {deletingRowId === p.id ? (es ? 'Eliminando…' : 'Deleting…') : (es ? 'Eliminar' : 'Delete')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRowId(null)}
+                        className="min-h-10 px-3 rounded-full bg-card text-xs font-semibold text-foreground hover:bg-segmented cursor-pointer"
+                      >
+                        {es ? 'Cancelar' : 'Cancel'}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {s !== 'ended' && (
+                        <button type="button" onClick={() => void skin.patchProduct(p.id, { paused_at: paused ? null : today })}
+                          aria-label={paused ? (es ? `Reanudar ${p.title}` : `Resume ${p.title}`) : (es ? `Pausar ${p.title}` : `Pause ${p.title}`)}
+                          className="size-10 rounded-full bg-card flex items-center justify-center text-foreground hover:bg-segmented focus-visible:outline-2 focus-visible:outline-primary cursor-pointer">
+                          <Icon name={paused ? 'play_arrow' : 'pause'} size={18} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setEditing(p)}
+                        aria-label={`${es ? 'Editar' : 'Edit'} ${p.title}`}
+                        className="size-10 rounded-full bg-card flex items-center justify-center text-foreground hover:bg-segmented focus-visible:outline-2 focus-visible:outline-primary cursor-pointer"
+                      >
+                        <Icon name="edit" size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRowId(p.id)}
+                        aria-label={`${es ? 'Eliminar' : 'Delete'} ${p.title}`}
+                        className="size-10 rounded-full bg-card flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-segmented focus-visible:outline-2 focus-visible:outline-primary cursor-pointer"
+                      >
+                        <Icon name="delete" size={18} />
+                      </button>
+                    </div>
+                  )}
+                </div>
               </li>
             );
           })}

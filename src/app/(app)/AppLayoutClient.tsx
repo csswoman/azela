@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import Sidebar from '@/components/layout/Sidebar';
 import SmartAssistant from '@/features/assistant/SmartAssistant';
@@ -11,7 +12,6 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { useOfflineSync } from '@/hooks/useOfflineSync';
 import { useMedicationReminders } from '@/hooks/useMedicationReminders';
 import GuestSignupModal from '@/components/layout/GuestSignupModal';
-import { isGuestRoute } from '@/lib/guestAccess';
 import { Icon } from '@/components/ui/Icon';
 import PinLock from '@/components/layout/PinLock';
 import AiConsentDialog from '@/components/layout/AiConsentDialog';
@@ -75,10 +75,10 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
         { href: '/articles', label: t.articles, icon: 'menu_book' },
       ]
     : [
-        { href: '/dashboard', label: t.overview, icon: 'dashboard' },
-        { href: '/log', label: t.dailyLog, icon: 'edit_calendar' },
-        { href: '/skincare', label: t.habits, icon: 'check_circle' },
-        { href: '/nutrition', label: language === 'es' ? 'Comidas' : 'Meals', icon: 'restaurant' },
+        { href: '/dashboard', label: language === 'es' ? 'Hoy' : 'Today', icon: 'dashboard' },
+        { href: '/log', label: language === 'es' ? 'Registrar' : 'Log', icon: 'edit_calendar' },
+        { href: '/trends', label: language === 'es' ? 'Patrones' : 'Patterns', icon: 'trending_up' },
+        { href: '/planner', label: 'Plan', icon: 'calendar_month' },
       ];
 
   return (
@@ -110,32 +110,21 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
       <AiConsentDialog />
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-card/90 backdrop-blur-xl border-t border-border/60 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.25rem,env(safe-area-inset-left))] pr-[max(0.25rem,env(safe-area-inset-right))] flex justify-around items-center shadow-lg transition-colors">
+      <nav aria-label={language === 'es' ? 'Navegación móvil' : 'Mobile navigation'} className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-card/90 backdrop-blur-xl border-t border-border/60 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.25rem,env(safe-area-inset-left))] pr-[max(0.25rem,env(safe-area-inset-right))] flex justify-around items-center shadow-lg transition-colors">
         {bottomNavItems.map((item) => {
           const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
           return (
-            <button
+            <Link
               key={item.href}
-              onClick={() =>
-                isGuest && !isGuestRoute(item.href) ? setSignupPromptOpen(true) : router.push(item.href)
-              }
-              className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl min-h-12 transition-all ${
-                isGuest && !isGuestRoute(item.href) ? 'opacity-50' : ''
-              } ${
-
-                isActive
-                  ? 'text-blossom font-bold scale-105'
-                  : 'text-muted-foreground hover:text-foreground'
+              href={item.href}
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl min-h-12 transition-colors ${
+                isActive ? 'text-blossom font-bold' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <Icon
-                name={item.icon}
-                size={22}
-                weight={isActive ? 'bold' : 'regular'}
-                className={isActive ? 'text-blossom' : ''}
-              />
-              <span className="text-[11px] sm:text-xs leading-tight tracking-tight whitespace-nowrap truncate max-w-full">{item.label}</span>
-            </button>
+              <Icon name={item.icon} size={22} weight={isActive ? 'bold' : 'regular'} />
+              <span className="text-xs leading-tight tracking-tight whitespace-nowrap truncate max-w-full">{item.label}</span>
+            </Link>
           );
         })}
         <button
@@ -145,7 +134,7 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
           className="flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl min-h-12 transition-all text-muted-foreground hover:text-foreground"
         >
           <Icon name="menu" size={22} weight="regular" />
-          <span className="text-[11px] sm:text-xs leading-tight tracking-tight">{language === 'es' ? 'Menú' : 'Menu'}</span>
+          <span className="text-xs leading-tight tracking-tight">{language === 'es' ? 'Menú' : 'Menu'}</span>
         </button>
       </nav>
 
@@ -153,7 +142,7 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
       <button
         onClick={() => (isGuest ? setSignupPromptOpen(true) : toggleAssistant())}
         aria-label={language === 'es' ? 'Abrir asistente' : 'Toggle assistant'}
-        className={`fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-3 md:bottom-6 md:right-6 z-40 flex items-center justify-center w-12 h-12 md:w-16 md:h-16 rounded-full shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 group ${
+        className={`fixed bottom-24 right-3 md:bottom-6 md:right-6 z-40 flex items-center justify-center w-12 h-12 md:w-16 md:h-16 rounded-full shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 group ${
           isAssistantOpen
             ? 'bg-secondary text-foreground rotate-90 shadow-secondary/30'
             : 'bg-primary text-primary-foreground shadow-primary/35 hover:shadow-primary/50'

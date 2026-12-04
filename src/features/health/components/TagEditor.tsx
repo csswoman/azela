@@ -39,7 +39,7 @@ export const TagEditor: React.FC<TagEditorProps> = ({ tags, onChange, suggestion
             aria-label={isEn ? `Remove tag ${tag}` : `Eliminar etiqueta ${tag}`}
           >
             {tag}
-            <span className="material-symbols-outlined text-[14px]">close</span>
+            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">close</span>
           </button>
         ))}
       </div>
@@ -54,16 +54,16 @@ export const TagEditor: React.FC<TagEditorProps> = ({ tags, onChange, suggestion
             }
           }}
           maxLength={40}
-          className="flex-1 px-3 py-2 bg-background border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+          className="flex-1 px-4 py-2 bg-secondary border border-transparent rounded-2xl text-sm text-foreground placeholder:text-muted-foreground focus:border-rosa focus:bg-card focus:outline-none"
           placeholder={isEn ? 'Add a tag and press Enter...' : 'Añade una etiqueta y presiona Enter...'}
         />
         <button
           type="button"
           onClick={() => add(input)}
-          className="px-3 py-2 bg-secondary hover:bg-accent rounded-lg border border-border transition-colors"
+          className="px-3.5 py-2 bg-secondary hover:bg-accent rounded-2xl transition-colors cursor-pointer"
           aria-label={isEn ? 'Add tag' : 'Añadir etiqueta'}
         >
-          <span className="material-symbols-outlined text-foreground text-[18px]">add</span>
+          <span className="material-symbols-outlined text-foreground text-[18px]" aria-hidden="true">add</span>
         </button>
       </div>
       {suggestions.length > 0 && (

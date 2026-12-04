@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { parseLocalDate } from '@/lib/cycle/cycleEngine';
 import type { CycleSign } from '@/lib/cycle/fertilitySigns';
+import { Icon } from '@/components/ui/Icon';
 import { FlowFields, type FlowValue } from './FlowFields';
 type Lang = 'es' | 'en';
 /** Shortcut under the calendar: flow, clots and pain for a tapped bleeding day. */
@@ -25,17 +26,22 @@ export const FlowQuickEditor: React.FC<{
     if (ok) onClose(); else setStatus('error');
   };
   return (
-    <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 flex flex-col gap-3">
+    <div className="rounded-2xl border border-border bg-secondary p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-sm font-bold text-foreground capitalize">{label}</h4>
-        <button type="button" onClick={onClose} aria-label={es ? 'Cerrar' : 'Close'} className="text-muted-foreground hover:text-foreground">
-          <span className="material-symbols-outlined text-[18px]">close</span>
+        <h4 className="text-sm font-semibold text-foreground capitalize">{label}</h4>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={es ? 'Cerrar' : 'Close'}
+          className="size-10 -mr-2 rounded-full text-muted-foreground hover:text-foreground hover:bg-card flex items-center justify-center transition-colors cursor-pointer"
+        >
+          <Icon name="close" size={18} />
         </button>
       </div>
       <FlowFields lang={lang} value={draft} onChange={(patch) => { setDraft((d) => ({ ...d, ...patch })); setStatus('idle'); }} />
       {status === 'error' && <p className="text-xs font-semibold text-destructive" role="alert">{es ? 'No se pudo guardar.' : 'Could not save.'}</p>}
       <button type="button" onClick={save} disabled={status === 'saving'}
-        className="w-full bg-primary text-primary-foreground font-bold h-10 rounded-xl disabled:opacity-50">
+        className="w-full min-h-11 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer">
         {status === 'saving' ? (es ? 'Guardando...' : 'Saving...') : (es ? 'Guardar' : 'Save')}
       </button>
     </div>

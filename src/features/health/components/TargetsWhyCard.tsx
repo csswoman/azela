@@ -151,7 +151,7 @@ export const TargetsWhyCard: React.FC<TargetsWhyCardProps> = ({ targets, plan, w
   return (
     <section aria-labelledby="targets-why" className="bg-card rounded-3xl p-5 sm:p-8 flex flex-col gap-5">
       <div>
-        <h2 id="targets-why" className="text-foreground text-xl font-semibold tracking-tight text-balance">
+        <h2 id="targets-why" className="text-foreground text-lg sm:text-xl font-semibold tracking-tight text-balance">
           {L('Por qué estos objetivos', 'Why these targets')}
         </h2>
         <p className="text-sm text-muted-foreground mt-0.5">{L('Cómo calculamos cada número para ti', 'How we calculate each number for you')}</p>
@@ -164,7 +164,7 @@ export const TargetsWhyCard: React.FC<TargetsWhyCardProps> = ({ targets, plan, w
                 <Icon name={item.icon} size={22} weight="regular" className="text-leaf" />
               </span>
               <span className="flex-1 min-w-0">
-                <span className="block text-base sm:text-lg font-semibold text-foreground text-balance leading-snug">{item.title}</span>
+                <span className="block text-[15px] sm:text-base font-semibold text-foreground text-balance leading-snug">{item.title}</span>
                 <span className="block text-sm sm:text-base text-muted-foreground text-pretty">{item.answer}</span>
               </span>
               <Icon name="expand_more" size={20} weight="bold" className="text-muted-foreground shrink-0 transition-transform group-open:rotate-180" />

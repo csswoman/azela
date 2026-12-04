@@ -1,3 +1,4 @@
+import { observationFields, observationTableMissing, observationText, type VisitObservation } from '@/lib/pmos/visitObservations';
 import type { ReportSections } from '@/lib/reports/sections';
 import { supabase } from '@/lib/supabase';
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
@@ -36,7 +37,14 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
     if (error && sections?.[section]) throw new Error('Report section unavailable: ' + section);
     return error ? [] : ((d as T[]) ?? []);
   };
-  const [hirsutism, wellbeing, questions, bp, dxRows, eventRows, effectRows] = await Promise.all([
+  const includedObservations = async (): Promise<VisitObservation[]> => {
+    if (!uid || sections?.questions === false) return [];
+    const { data: observations, error } = await supabase.from('visit_observations').select(observationFields)
+      .eq('user_id', uid).eq('include_in_report', true).order('created_at');
+    if (error && !observationTableMissing(error)) throw new Error('Report observations unavailable');
+    return observations ?? [];
+  };
+  const [hirsutism, wellbeing, questions, bp, dxRows, eventRows, effectRows, observations] = await Promise.all([
     rows<{ date: string; total: number }>('hirsutism', supabase.from('hirsutism_scores').select('date,total').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(4)),
     includeWellbeing
       ? rows<WellbeingAnswers & { date: string }>('wellbeing', supabase.from('wellbeing_checks').select('*').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(1))
@@ -48,6 +56,7 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
     rows<{ date: string; kind: string; summary: string }>('history', supabase.from('health_events').select('date,kind,summary').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(10)),
     rows<{ medication_id: string; date: string; effect: string; severity: number }>('medications',
       supabase.from('medication_side_effects').select('medication_id,date,effect,severity').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(60)),
+    includedObservations(),
   ]);
 
   const today = data.today;
@@ -131,7 +140,10 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
     bloodPressure: bp[0] ? { value: `${bp[0].systolic}/${bp[0].diastolic}`, date: bp[0].date, category: BP_TEXT[lang][bloodPressureCategory(bp[0].systolic, bp[0].diastolic)] } : null,
     hirsutism: hirsutism.length ? { scores: [...hirsutism].reverse() } : null,
     wellbeing: w && ws ? { date: w.date, phq2: ws.phq2, gad2: ws.gad2, sleepSigns: ws.sleepSigns } : null,
-    questions: questions.map((q) => q.question),
+    questions: [
+      ...questions.map((q) => q.question),
+      ...observations.map((item) => [observationText(item, lang), item.question].filter(Boolean).join(' — ')),
+    ],
     diagnosis,
     sideEffects: sideEffects.length ? sideEffects : undefined,
   };

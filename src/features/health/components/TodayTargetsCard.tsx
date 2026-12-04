@@ -55,14 +55,16 @@ const Stat: React.FC<{
       <span className={`size-9 shrink-0 rounded-xl inline-flex items-center justify-center ${TONES[tone].tile}`}>
         <Icon name={icon} size={18} weight="regular" />
       </span>
-      <span className="text-base font-medium text-foreground min-w-0 text-balance leading-tight">{label}</span>
+      <span className="text-sm sm:text-[15px] font-medium text-foreground min-w-0 text-balance leading-tight">{label}</span>
       {info && <InfoTooltip label={label} className="shrink-0">{info}</InfoTooltip>}
-      {action && <span className="ml-auto shrink-0">{action}</span>}
     </div>
-    <p className="flex flex-wrap items-baseline gap-x-1.5">
-      <span className="text-4xl font-semibold text-foreground tracking-tight tabular-nums leading-none">{value}</span>
-      <span className="text-sm text-muted-foreground">{unit}</span>
-    </p>
+    <div className="flex items-center justify-between gap-2 min-h-11">
+      <p className="flex flex-wrap items-baseline gap-x-1.5 min-w-0">
+        <span className="text-[28px] sm:text-[32px] font-semibold text-foreground tracking-[-0.025em] tabular-nums leading-none">{value}</span>
+        <span className="text-sm text-muted-foreground">{unit}</span>
+      </p>
+      {action && <span className="shrink-0">{action}</span>}
+    </div>
     <div className="h-1.5 w-full rounded-full bg-card overflow-hidden" aria-hidden="true">
       <div className={`h-full rounded-full transition-[width] duration-300 ${TONES[tone].bar}`} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
     </div>
@@ -101,7 +103,7 @@ export const TodayTargetsCard: React.FC<TodayTargetsCardProps> = ({
           type="button"
           onClick={onRemoveWater}
           aria-label={t('Quitar un vaso de agua', 'Remove a glass of water')}
-          className="size-9 rounded-full text-muted-foreground hover:bg-card hover:text-foreground inline-flex items-center justify-center transition-colors"
+          className="size-10 rounded-full text-muted-foreground hover:bg-card hover:text-foreground inline-flex items-center justify-center transition-colors cursor-pointer"
         >
           <Icon name="remove" size={16} weight="bold" />
         </button>
@@ -121,7 +123,7 @@ export const TodayTargetsCard: React.FC<TodayTargetsCardProps> = ({
     <section aria-labelledby="today-targets" className="bg-card rounded-3xl p-5 sm:p-7 flex flex-col gap-5 min-w-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="today-targets" className="text-foreground text-xl font-semibold tracking-tight text-balance">
+          <h2 id="today-targets" className="text-foreground text-lg sm:text-xl font-semibold tracking-tight text-balance">
             {t('Tus objetivos de hoy', 'Your targets today')}
           </h2>
           <p className="text-sm text-muted-foreground text-pretty mt-0.5">

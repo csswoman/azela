@@ -17,7 +17,7 @@ export const AppointmentBanner: React.FC = () => {
   const n = daysUntil(next.date, today);
   const when = n === 0 ? (es ? 'hoy' : 'today') : n === 1 ? (es ? 'mañana' : 'tomorrow') : es ? `en ${n} días` : `in ${n} days`;
   return (
-    <Link href="/pmos?tab=visit" className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 hover:border-primary/60">
+    <Link href="/visit" className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 hover:border-primary/60">
       <Icon name="event" size={22} className="text-primary shrink-0" />
       <div className="flex-1 min-w-0">
         <p className="font-bold text-foreground">{es ? `Tu cita es ${when}` : `Your appointment is ${when}`}{next.time ? ` · ${next.time}` : ''}</p>

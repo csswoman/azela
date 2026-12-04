@@ -5,8 +5,8 @@ const anchor: TreatmentAnchor = { id: 'm', sourceId: 'm', kind: 'medication', la
 const row = (date: string, scores: Record<string, number>) => ({ date, symptom_scores: scores });
 
 describe('symptom recording semantics', () => {
-  it('keeps original records and distinguishes absent ratings from recorded zero', () => {
-    expect(scoresFromEntry({ acne: 2, fatigue: 0 })).toEqual({ acne: 2, fatigue: 0 });
+  it('keeps legacy positives and distinguishes default legacy zeroes from explicit ratings', () => {
+    expect(scoresFromEntry({ acne: 2, fatigue: 0 })).toEqual({ acne: 2 });
     expect(scoresFromEntry({ acne: 2, symptom_scores: {} })).toEqual({});
     expect(scoresFromEntry({ symptom_scores: { acne: 0, acanthosis: 2 } })).toEqual({ acne: 0, acanthosis: 2 });
   });

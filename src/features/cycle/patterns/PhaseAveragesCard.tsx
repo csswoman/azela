@@ -27,15 +27,15 @@ export const PhaseAveragesCard: React.FC<PhaseAveragesCardProps> = ({ tx, lang, 
         const empty = METRICS.every((m) => stats[m].avg === null);
         return (
           <li key={phase} data-phase={phase} className="rounded-3xl bg-phase-soft p-4 sm:p-5 flex flex-col">
-            <h3 className={`flex items-center gap-3 pb-3 text-lg font-semibold text-foreground ${empty ? 'opacity-50' : ''}`}>
+            <h3 className={`flex items-center gap-3 pb-3 text-lg font-semibold ${empty ? 'text-muted-foreground' : 'text-foreground'}`}>
               <PhaseIcon phase={phase} size={36} />
               {tx.phases[phase]}
             </h3>
-            <dl className={`flex flex-col divide-y divide-[color-mix(in_srgb,var(--phase)_14%,transparent)] border-t border-[color-mix(in_srgb,var(--phase)_14%,transparent)] ${empty ? 'opacity-50' : ''}`}>
+            <dl className="flex flex-col divide-y divide-[color-mix(in_srgb,var(--phase)_14%,transparent)] border-t border-[color-mix(in_srgb,var(--phase)_14%,transparent)]">
               {METRICS.map((m) => (
                 <div key={m} className="flex items-center justify-between py-2.5">
                   <dt className="text-sm sm:text-base text-muted-foreground">{tx.metrics[m]}</dt>
-                  <dd className="text-base sm:text-lg font-semibold text-foreground tabular-nums">
+                  <dd className={`text-base sm:text-lg font-semibold tabular-nums ${empty ? 'text-muted-foreground' : 'text-foreground'}`}>
                     {stats[m].avg !== null ? fmtMetric(m, stats[m].avg as number, lang) : <span aria-label={tx.noValue}>—</span>}
                   </dd>
                 </div>

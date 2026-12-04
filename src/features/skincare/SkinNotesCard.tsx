@@ -53,9 +53,13 @@ export default function SkinNotesCard({ lang, caredZones }: { lang: Lang; caredZ
   const edit = () => { dirty.current = true; setStatus('idle'); };
   const toggle = (zone: SkinZone) => { edit(); setAreas((prev) => (prev.includes(zone) ? prev.filter((z) => z !== zone) : [...prev, zone])); };
 
-  // Cared-for zones first; the rest stay one tap away. Zones already marked today always show.
-  const focused = caredZones.length > 0 && !showAll;
-  const visible = focused ? ZONE_KEYS.filter((z) => caredZones.includes(z) || areas.includes(z)) : ZONE_KEYS;
+  // Cared-for zones first; when none are set yet, keep zones tucked behind "+ Pick areas today" to avoid duplicating CareZones.
+  const focused = !showAll && (caredZones.length > 0 || areas.length > 0);
+  const visible = showAll
+    ? ZONE_KEYS
+    : caredZones.length > 0
+      ? ZONE_KEYS.filter((z) => caredZones.includes(z) || areas.includes(z))
+      : ZONE_KEYS.filter((z) => areas.includes(z));
   const statusText = {
     idle: '',
     saving: es ? 'Guardando…' : 'Saving…',
@@ -90,10 +94,14 @@ export default function SkinNotesCard({ lang, caredZones }: { lang: Lang; caredZ
                 </button>
               );
             })}
-            {caredZones.length > 0 && (showAll || visible.length < ZONE_KEYS.length) && (
+            {(showAll || visible.length < ZONE_KEYS.length) && (
               <button type="button" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}
-                className="min-h-11 px-3 text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
-                {showAll ? (es ? 'Solo mis zonas' : 'Only my areas') : (es ? '+ Otras zonas' : '+ Other areas')}
+                className="min-h-11 px-4 rounded-full bg-muted hover:bg-segmented text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-primary cursor-pointer">
+                {showAll
+                  ? (es ? 'Ocultar zonas' : 'Hide areas')
+                  : visible.length === 0
+                    ? (es ? '+ Elegir zonas hoy' : '+ Pick areas today')
+                    : (es ? '+ Otras zonas' : '+ Other areas')}
               </button>
             )}
           </div>
@@ -110,7 +118,13 @@ export default function SkinNotesCard({ lang, caredZones }: { lang: Lang; caredZ
 
       <div className="flex flex-wrap gap-x-5 border-t border-border pt-3">
         <Link href="/log?tab=symptoms" className={link}>{es ? 'Valorar síntomas en el diario' : 'Rate symptoms in the log'}<Icon name="arrow_forward" size={16} /></Link>
-        <Link href="/medications" className={link}>{es ? 'Antes y después' : 'Before and after'}<Icon name="arrow_forward" size={16} /></Link>
+        <button
+          type="button"
+          onClick={() => document.getElementById('skin-photos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          className={`${link} cursor-pointer`}
+        >
+          {es ? 'Antes y después' : 'Before and after'}<Icon name="arrow_forward" size={16} />
+        </button>
       </div>
     </section>
   );

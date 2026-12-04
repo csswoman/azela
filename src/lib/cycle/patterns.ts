@@ -5,7 +5,7 @@
  */
 import { addDays, parseLocalDate, toISODate, type CycleEstimate } from './cycleEngine';
 import { NORMAL_CYCLE_MAX, NORMAL_CYCLE_MIN } from './cycleAnalysis';
-import { scoresFromEntry, type Severity, type SymptomKey } from '@/lib/pmos/symptomCatalog';
+import { legacySymptomKey, scoresFromEntry, type Severity, type SymptomKey } from '@/lib/pmos/symptomCatalog';
 import { Mood, type DailyLog, type PMOSSymptomEntry } from '@/types';
 
 export type PhaseKey = 'menstrual' | 'follicular' | 'ovulation' | 'luteal';
@@ -113,18 +113,6 @@ export function bestEnergyPhase(avgs: PhaseAverages): { phase: PhaseKey; avg: nu
   return ranked.length >= 2 ? ranked[0] : null;
 }
 
-/** Old quick-log symptom names mapped to the current catalog, so older entries still count. */
-const LEGACY_SYMPTOMS: Record<string, SymptomKey> = {
-  'Mild Cramps': 'cramps',
-  'Pelvic Pain': 'pelvic_pain',
-  Bloating: 'bloating',
-  'Sugar Cravings': 'cravings',
-  Headache: 'headache',
-  'Breast Tenderness': 'breast_tenderness',
-  'Acne Flare': 'acne',
-  Anxiety: 'anxiety',
-};
-
 /** 0 = logged without an intensity (older quick-log entries). */
 export type SymptomLevel = 0 | 1 | 2 | 3;
 
@@ -132,6 +120,7 @@ export interface SymptomStat {
   /** Catalog key, or the old quick-log name when it has no catalog equivalent. */
   key: string;
   days: number;
+  evaluatedDays: number;
   bySeverity: Record<SymptomLevel, number>;
   /** Phase where it showed up most; null when there is no clear one. */
   topPhase: PhaseKey | null;
@@ -150,6 +139,7 @@ type SymptomEntry = Pick<PMOSSymptomEntry, 'date' | 'symptom_scores' | 'acne' | 
 export function symptomStats(entries: SymptomEntry[], days: PatternDay[], logs: Pick<DailyLog, 'date' | 'symptoms'>[] = []): SymptomStat[] {
   const dayByIso = new Map(days.map((d) => [d.iso, d]));
   const perDay = new Map<string, Map<string, SymptomLevel>>();
+  const evaluated = new Map<string, Set<string>>();
   const put = (iso: string, key: string, level: SymptomLevel) => {
     if (!dayByIso.has(iso)) return;
     const m = perDay.get(iso) ?? new Map<string, SymptomLevel>();
@@ -157,11 +147,17 @@ export function symptomStats(entries: SymptomEntry[], days: PatternDay[], logs: 
     perDay.set(iso, m);
   };
   for (const log of logs) {
-    for (const name of log.symptoms ?? []) put(log.date.slice(0, 10), LEGACY_SYMPTOMS[name] ?? name, 0);
+    for (const name of log.symptoms ?? []) put(log.date.slice(0, 10), legacySymptomKey(name), 0);
   }
   for (const entry of entries) {
     for (const [key, raw] of Object.entries(scoresFromEntry(entry)) as [SymptomKey, Severity][]) {
-      if (raw) put(entry.date.slice(0, 10), key, raw);
+      const iso = entry.date.slice(0, 10);
+      if (!dayByIso.has(iso)) continue;
+      const dates = evaluated.get(key) ?? new Set<string>();
+      dates.add(iso);
+      evaluated.set(key, dates);
+      if (raw > 0) put(iso, key, raw);
+      else if (perDay.get(iso)?.get(key) === 0) perDay.get(iso)?.delete(key);
     }
   }
 
@@ -169,7 +165,7 @@ export function symptomStats(entries: SymptomEntry[], days: PatternDay[], logs: 
   for (const [iso, symptoms] of perDay) {
     const day = dayByIso.get(iso) as PatternDay;
     for (const [key, level] of symptoms) {
-      const item = map.get(key) ?? { days: 0, bySeverity: { 0: 0, 1: 0, 2: 0, 3: 0 }, phases: { menstrual: 0, follicular: 0, ovulation: 0, luteal: 0 }, cycleDays: [] };
+      const item = map.get(key) ?? { days: 0, evaluatedDays: 0, bySeverity: { 0: 0, 1: 0, 2: 0, 3: 0 }, phases: { menstrual: 0, follicular: 0, ovulation: 0, luteal: 0 }, cycleDays: [] };
       item.days += 1;
       item.bySeverity[level] += 1;
       if (day.phase) item.phases[day.phase] += 1;
@@ -181,7 +177,7 @@ export function symptomStats(entries: SymptomEntry[], days: PatternDay[], logs: 
     .map(([key, v]) => {
       const ranked = PHASE_KEYS.map((p) => ({ p, n: v.phases[p] })).sort((a, b) => b.n - a.n);
       const clear = ranked[0].n >= 2 && ranked[0].n > ranked[1].n;
-      return { key, ...v, topPhase: clear ? ranked[0].p : null };
+      return { key, ...v, evaluatedDays: (evaluated.get(key)?.size ?? 0) + v.bySeverity[0], topPhase: clear ? ranked[0].p : null };
     })
     .sort((a, b) => b.days - a.days);
 }

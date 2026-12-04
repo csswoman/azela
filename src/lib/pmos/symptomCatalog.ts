@@ -53,8 +53,24 @@ export function validScores(value: unknown): SymptomScores {
     SYMPTOM_KEYS.includes(key as SymptomKey) && typeof score === 'number' && Number.isInteger(score) && score >= 0 && score <= 3,
   )) as SymptomScores;
 }
-/** null means a legacy row: only the six original columns were recorded. {} means nothing rated. */
+/** Legacy columns defaulted to zero even for hidden symptoms. Only explicit JSON zeroes are ratings. */
 export function scoresFromEntry(entry: Partial<PMOSSymptomEntry>): SymptomScores {
   if (entry.symptom_scores != null) return validScores(entry.symptom_scores);
-  return validScores(Object.fromEntries(LEGACY_SYMPTOM_KEYS.flatMap((key) => entry[key] == null ? [] : [[key, entry[key]]])));
+  return validScores(Object.fromEntries(LEGACY_SYMPTOM_KEYS.flatMap((key) => (entry[key] ?? 0) > 0 ? [[key, entry[key]]] : [])));
+}
+
+/** Old quick-log symptom names mapped to the current catalog, so older entries still count. */
+const LEGACY_SYMPTOMS: Record<string, SymptomKey> = {
+  'Mild Cramps': 'cramps',
+  'Pelvic Pain': 'pelvic_pain',
+  Bloating: 'bloating',
+  'Sugar Cravings': 'cravings',
+  Headache: 'headache',
+  'Breast Tenderness': 'breast_tenderness',
+  'Acne Flare': 'acne',
+  Anxiety: 'anxiety',
+};
+
+export function legacySymptomKey(name: string) {
+  return Object.hasOwn(LEGACY_SYMPTOMS, name) ? LEGACY_SYMPTOMS[name] : name;
 }

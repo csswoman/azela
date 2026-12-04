@@ -38,6 +38,10 @@ interface PlateBuilderProps {
   /** Height in cm, optional; adjusts targets for larger bodies. */
   heightCm?: number;
   onSaveAsRecipe?: (recipe: NewRecipe) => Promise<void>;
+  /** Logs the current built plate into today's saved intake. */
+  onLogToToday?: (plate: { label: string; protein: number; fat: number; carbs: number; calories: number }) => Promise<boolean>;
+  /** Food names the user avoids in My tastes, excluded from the initial sample plate. */
+  avoidNames?: string[];
   language?: 'es' | 'en';
   /** Daily protein split into meals; the plate is rated as one of those meals. */
   mealPlan?: ProteinMealPlan;
@@ -63,6 +67,8 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
   weightKg,
   heightCm,
   onSaveAsRecipe,
+  onLogToToday,
+  avoidNames = [],
   language = 'es',
   mealPlan,
   onOpenTastes,
@@ -74,17 +80,28 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
   const lang = isEn ? 'en' : 'es';
   const { hideNumbers } = useDisplayPrefs();
   const fmt = (n: number, digits = 1) => n.toLocaleString(isEn ? 'en-US' : 'es-ES', { maximumFractionDigits: digits });
-  const [plate, setPlate] = useState<PlateIngredient[]>([
-    { food: FOOD_DATABASE.find((f) => f.id === 'pechuga-pollo')!, grams: 120 },
-    { food: FOOD_DATABASE.find((f) => f.id === 'arroz-blanco')!, grams: 100 },
-    { food: FOOD_DATABASE.find((f) => f.id === 'brocoli-cocido')!, grams: 100 },
-  ]);
+  const [plate, setPlate] = useState<PlateIngredient[]>(() => {
+    const avoided = avoidNames.map((n) => n.toLowerCase());
+    const defaults: PlateIngredient[] = [
+      { food: FOOD_DATABASE.find((f) => f.id === 'pechuga-pollo')!, grams: 120 },
+      { food: FOOD_DATABASE.find((f) => f.id === 'arroz-blanco')!, grams: 100 },
+      { food: FOOD_DATABASE.find((f) => f.id === 'brocoli-cocido')!, grams: 100 },
+    ];
+    return defaults.filter((item) => {
+      const esN = getFoodName(item.food, 'es').toLowerCase();
+      const enN = getFoodName(item.food, 'en').toLowerCase();
+      return !avoided.some((a) => esN.includes(a) || enN.includes(a));
+    });
+  });
+
+  const [catalogOpen, setCatalogOpen] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<FoodCategory | 'all'>('all');
   const [page, setPage] = useState(0);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isLogging, setIsLogging] = useState(false);
 
   const targets: NutritionTargets = useMemo(
     () => calculateNutritionTargets(weightKg, heightCm),
@@ -167,26 +184,44 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
     setIsSaving(true);
     setSaveSuccessMsg(null);
     try {
-      const title = hideNumbers ? 'Mi plato' : `Plato Alto en Proteína (${plateTotals.protein}g P · ${plateTotals.calories} kcal)`;
-      const ingredients = plate.map((item) =>
-        hideNumbers
-          ? `${item.grams}g de ${item.food.name}`
-          : `${item.grams}g de ${item.food.name} (~${Math.round((item.food.protein * item.grams) / 100)}g proteína, ${Math.round((item.food.calories * item.grams) / 100)} kcal)`
-      );
-      const steps = [
-        'Pesar y cocinar cada alimento según el método preferido (plancha, horno o vapor).',
-        'Emplatar combinando la fuente principal de proteína con los carbohidratos y vegetales seleccionados.',
-        hideNumbers
-          ? 'Disfrutar este plato con calma.'
-          : `Disfrutar este plato que aporta ${plateTotals.protein}g de proteína y ${plateTotals.calories} kcal. Deja unas ${plan.spacingHours} horas antes de tu siguiente comida con proteína.`,
-      ];
+      const title = hideNumbers
+        ? (isEn ? 'My plate' : 'Mi plato')
+        : (isEn
+            ? `High-Protein Plate (${plateTotals.protein}g P · ${plateTotals.calories} kcal)`
+            : `Plato Alto en Proteína (${plateTotals.protein}g P · ${plateTotals.calories} kcal)`);
+      const ingredients = plate.map((item) => {
+        const foodLabel = getFoodName(item.food, lang);
+        if (hideNumbers) return `${item.grams}g ${foodLabel}`;
+        const p = Math.round((item.food.protein * item.grams) / 100);
+        const c = Math.round((item.food.calories * item.grams) / 100);
+        return isEn
+          ? `${item.grams}g ${foodLabel} (~${p}g protein, ${c} kcal)`
+          : `${item.grams}g de ${foodLabel} (~${p}g proteína, ${c} kcal)`;
+      });
+      const steps = isEn
+        ? [
+            'Weigh and cook each ingredient using your preferred method (grill, oven, or steam).',
+            'Plate by pairing your main protein source with the chosen carbohydrates and vegetables.',
+            hideNumbers
+              ? 'Enjoy this meal at your own pace.'
+              : `Enjoy this plate providing ${plateTotals.protein}g protein and ${plateTotals.calories} kcal. Leave about ${plan.spacingHours} hours before your next protein meal.`,
+          ]
+        : [
+            'Pesar y cocinar cada alimento según el método preferido (plancha, horno o vapor).',
+            'Emplatar combinando la fuente principal de proteína con los carbohidratos y vegetales seleccionados.',
+            hideNumbers
+              ? 'Disfrutar este plato con calma.'
+              : `Disfrutar este plato que aporta ${plateTotals.protein}g de proteína y ${plateTotals.calories} kcal. Deja unas ${plan.spacingHours} horas antes de tu siguiente comida con proteína.`,
+          ];
 
       await onSaveAsRecipe({
         title,
         description: hideNumbers
-          ? 'Plato armado con el constructor de platos.'
-          : `Plato con buena proteína para tu músculo y tu glucosa. Aporta ${plateTotals.protein}g de proteína (${plateTotals.proteinPercentOfDaily}% de tu meta diaria; la meta por comida es ${plan.perMealRange[0]}-${plan.perMealRange[1]}g).`,
-        language: 'es',
+          ? (isEn ? 'Plate built with the plate builder.' : 'Plato armado con el constructor de platos.')
+          : (isEn
+              ? `High-protein plate for your muscle and blood sugar. Provides ${plateTotals.protein}g protein (${plateTotals.proteinPercentOfDaily}% of your daily target; per-meal target is ${plan.perMealRange[0]}-${plan.perMealRange[1]}g).`
+              : `Plato con buena proteína para tu músculo y tu glucosa. Aporta ${plateTotals.protein}g de proteína (${plateTotals.proteinPercentOfDaily}% de tu meta diaria; la meta por comida es ${plan.perMealRange[0]}-${plan.perMealRange[1]}g).`),
+        language: isEn ? 'en' : 'es',
         readyInMinutes: 20,
         servings: 1,
         ingredients,
@@ -197,7 +232,9 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
           carbohydrates: plateTotals.carbohydrates,
           fat: plateTotals.fat,
         },
-        tags: hideNumbers || verdict.status === 'low' ? ['Constructor de Platos'] : ['Alto en Proteína', 'Constructor de Platos'],
+        tags: isEn
+          ? (hideNumbers || verdict.status === 'low' ? ['Plate Builder'] : ['High Protein', 'Plate Builder'])
+          : (hideNumbers || verdict.status === 'low' ? ['Constructor de Platos'] : ['Alto en Proteína', 'Constructor de Platos']),
       });
 
       setSaveSuccessMsg(isEn ? 'Plate saved to your Recipes!' : '¡Plato guardado con éxito en tus Recetas!');
@@ -246,7 +283,7 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
       {/* Header + meal picker */}
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 id="plate-title" className="text-foreground text-xl font-semibold tracking-tight text-balance">
+          <h2 id="plate-title" className="text-foreground text-lg sm:text-xl font-semibold tracking-tight text-balance">
             {isEn ? 'Build your plate' : 'Arma tu plato'}
           </h2>
           <p className="text-sm text-muted-foreground text-pretty mt-0.5">
@@ -262,14 +299,14 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
           </p>
         </div>
         {plan.slots.length > 0 && (
-          <div role="group" aria-label={isEn ? 'Meal' : 'Comida'} className="flex gap-1 bg-secondary p-1 rounded-full overflow-x-auto scrollbar-hide shrink-0 max-w-full">
+          <div role="group" aria-label={isEn ? 'Meal' : 'Comida'} className="flex flex-wrap sm:flex-nowrap gap-1 bg-secondary p-1 rounded-3xl sm:rounded-full shrink-0 max-w-full">
             {plan.slots.map((s, i) => (
               <button
                 key={s.index}
                 type="button"
                 aria-pressed={i === slotIndex}
                 onClick={() => setSlotChoice(i)}
-                className={`shrink-0 min-h-11 px-4 sm:px-5 rounded-full text-sm whitespace-nowrap transition-colors tabular-nums ${
+                className={`flex-1 sm:flex-none shrink-0 min-h-11 px-3 sm:px-5 rounded-full text-xs sm:text-sm whitespace-nowrap transition-colors tabular-nums cursor-pointer ${
                   i === slotIndex ? 'bg-foreground text-background font-semibold' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -318,7 +355,9 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
                 <span className="text-foreground">{isEn ? 'Protein in this meal' : 'Proteína de esta comida'}</span>
                 <span className="tabular-nums text-muted-foreground">
                   <strong className="font-semibold text-foreground">{fmt(plateTotals.protein)} g</strong>
-                  {isEn ? ` of ${plan.perMealRange[0]} to ${plan.perMealRange[1]} g` : ` de ${plan.perMealRange[0]} a ${plan.perMealRange[1]} g`}
+                  {isEn
+                    ? ` of ~${plan.perMealGrams} g (min ${plan.perMealRange[0]}–${plan.perMealRange[1]} g)`
+                    : ` de ~${plan.perMealGrams} g (mín. ${plan.perMealRange[0]}–${plan.perMealRange[1]} g)`}
                 </span>
               </div>
               <div
@@ -353,14 +392,45 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
             </p>
           )}
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {plate.length > 0 && (
               <button
                 type="button"
                 onClick={() => setPlate([])}
-                className="shrink-0 min-h-12 px-5 rounded-full bg-card text-sm font-semibold text-foreground hover:text-destructive transition-colors"
+                className="shrink-0 min-h-12 px-5 rounded-full bg-card text-sm font-semibold text-foreground hover:text-destructive transition-colors cursor-pointer whitespace-nowrap"
               >
                 {isEn ? 'Clear' : 'Vaciar'}
+              </button>
+            )}
+            {onLogToToday && (
+              <button
+                type="button"
+                disabled={plate.length === 0 || isLogging}
+                onClick={async () => {
+                  if (plate.length === 0 || !onLogToToday) return;
+                  setIsLogging(true);
+                  setSaveSuccessMsg(null);
+                  try {
+                    const label = `${slotName || (isEn ? 'Plate' : 'Plato')}: ${plate.map((i) => getFoodName(i.food, lang)).slice(0, 3).join(', ')}`;
+                    const ok = await onLogToToday({
+                      label,
+                      protein: plateTotals.protein,
+                      fat: plateTotals.fat,
+                      carbs: plateTotals.carbohydrates,
+                      calories: plateTotals.calories,
+                    });
+                    if (ok) {
+                      setSaveSuccessMsg(isEn ? 'Logged to today’s totals.' : 'Registrado en tu día de hoy.');
+                      setTimeout(() => setSaveSuccessMsg(null), 4000);
+                    }
+                  } finally {
+                    setIsLogging(false);
+                  }
+                }}
+                className="flex-1 min-w-[140px] min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-5 rounded-full transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              >
+                <Icon name="add_task" size={18} weight="bold" />
+                {isLogging ? (isEn ? 'Logging…' : 'Registrando…') : (isEn ? 'Log to today' : 'Registrar en hoy')}
               </button>
             )}
             {onSaveAsRecipe && (
@@ -368,7 +438,7 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
                 type="button"
                 disabled={plate.length === 0 || isSaving}
                 onClick={handleSaveToRecipes}
-                className="flex-1 min-h-12 bg-vino text-card font-semibold px-5 rounded-full hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50"
+                className="flex-1 min-w-[155px] min-h-12 bg-vino text-card font-semibold px-5 rounded-full hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer whitespace-nowrap"
               >
                 <Icon name="bookmark_add" size={18} weight="bold" />
                 {isSaving ? (isEn ? 'Saving…' : 'Guardando…') : (isEn ? 'Save as recipe' : 'Guardar como receta')}
@@ -409,7 +479,7 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
                       )}
                     </div>
                     <div className="flex-1 min-w-0 basis-40">
-                      <span className="text-base font-medium text-foreground block text-balance leading-snug">{foodName}</span>
+                      <span className="text-[15px] font-medium text-foreground block text-balance leading-snug">{foodName}</span>
                       <span className="text-sm text-muted-foreground tabular-nums">
                         {hideNumbers
                           ? `${item.grams} g`
@@ -453,17 +523,29 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
         </div>
       </div>
 
-      {/* Catalog */}
+      {/* Catalog (collapsible on mobile to keep Today compact; always open on lg+) */}
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h3 id="plate-catalog" className="text-lg font-semibold text-foreground">{isEn ? 'Food catalog' : 'Catálogo de alimentos'}</h3>
-          <p className="text-sm text-muted-foreground">
-            {isEn
-              ? (hideNumbers ? 'Tap + to add to your plate' : 'Values per 100 g · tap + to add to your plate')
-              : (hideNumbers ? 'Toca + para añadir a tu plato' : 'Valores por 100 g · toca + para añadir a tu plato')}
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 id="plate-catalog" className="text-lg font-semibold text-foreground">{isEn ? 'Food catalog' : 'Catálogo de alimentos'}</h3>
+            <p className="text-sm text-muted-foreground">
+              {isEn
+                ? (hideNumbers ? 'Tap + to add to your plate' : 'Values per 100 g · tap + to add to your plate')
+                : (hideNumbers ? 'Toca + para añadir a tu plato' : 'Valores por 100 g · toca + para añadir a tu plato')}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-expanded={catalogOpen}
+            onClick={() => setCatalogOpen((v) => !v)}
+            className="lg:hidden min-h-11 px-4 rounded-full bg-secondary text-sm font-semibold text-foreground inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Icon name={catalogOpen ? 'expand_less' : 'add'} size={18} />
+            {catalogOpen ? (isEn ? 'Hide catalog' : 'Ocultar catálogo') : (isEn ? 'Add foods' : 'Añadir alimentos')}
+          </button>
         </div>
 
+        <div className={`${catalogOpen ? 'flex' : 'hidden'} lg:flex flex-col gap-4`}>
         <div className="relative">
           <span className="absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none">
             <Icon name="search" size={18} weight="bold" />
@@ -473,7 +555,7 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
             value={searchQuery}
             onChange={(e) => { setSearchQuery(e.target.value); setPage(0); }}
             aria-label={isEn ? 'Search food' : 'Buscar alimento'}
-            placeholder={isEn ? 'Search a food, for example chicken' : 'Busca un alimento, por ejemplo pollo'}
+            placeholder={isEn ? 'Search food (e.g. chicken)' : 'Buscar alimento (ej. pollo)'}
             className="w-full pl-12 pr-12 min-h-14 bg-secondary rounded-full text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary [&::-webkit-search-cancel-button]:hidden"
           />
           {searchQuery && (
@@ -583,6 +665,7 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
             </button>
           </nav>
         )}
+        </div>
       </div>
     </section>
   );

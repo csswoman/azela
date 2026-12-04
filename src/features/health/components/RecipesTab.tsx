@@ -447,7 +447,8 @@ export const RecipesTab: React.FC<Props> = ({
             <h2 id="recipes-catalog-title" className="text-xl font-semibold text-foreground">{t('Catálogo', 'Catalog')}</h2>
             <div className="flex items-center gap-3">
               <span className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
-                {t(`${library.filtered.length} recetas`, `${library.filtered.length} recipes`)}
+                {library.filtered.length}{' '}
+                {library.filtered.length === 1 ? t('receta', 'recipe') : t('recetas', 'recipes')}
               </span>
               <button
                 type="button"

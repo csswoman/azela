@@ -1,5 +1,7 @@
 'use client';
 import React, { useCallback, useEffect, useState } from 'react';
+import { AccountScope } from '@/components/AccountScope';
+import { VisitObservations } from './VisitObservations';
 import { Icon } from '@/components/ui/Icon';
 import { supabase } from '@/lib/supabase';
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
@@ -82,7 +84,7 @@ function useDoctorQuestions(appointmentId: string | null) {
   return { items, error, add, update, remove };
 }
 
-const QuestionsCard: React.FC<{ lang: Lang; data: PMOSOverviewData | null; q: ReturnType<typeof useDoctorQuestions> }> = ({ lang, data, q }) => {
+const QuestionsCard: React.FC<{ lang: Lang; data: PMOSOverviewData | null; q: ReturnType<typeof useDoctorQuestions>; showPmos: boolean }> = ({ lang, data, q, showPmos }) => {
   const t = T[lang];
   const { items, error, add, update, remove } = q;
   const [text, setText] = useState('');
@@ -92,7 +94,7 @@ const QuestionsCard: React.FC<{ lang: Lang; data: PMOSOverviewData | null; q: Re
   const done = items.filter((i) => i.done);
   const fromData = (data ? suggestQuestions(data, insightsFromOverview(data, hideNumbers)) : [])
     .map((s) => s[lang]).filter((s) => !items.some((i) => i.question === s));
-  const unused = SUGGESTIONS[lang].filter((s) => !items.some((i) => i.question === s) && !fromData.includes(s));
+  const unused = showPmos ? SUGGESTIONS[lang].filter((s) => !items.some((i) => i.question === s) && !fromData.includes(s)) : [];
 
   return (
     <Panel icon="help" title={t.title} subtitle={t.sub}
@@ -169,21 +171,24 @@ const QuestionsCard: React.FC<{ lang: Lang; data: PMOSOverviewData | null; q: Re
 };
 
 /** "Mi consulta" tab: next appointment, questions, what to bring and the PDF for the doctor. */
-export const DoctorQuestions: React.FC<{ lang: Lang; data?: PMOSOverviewData | null; onOpenLabs?: () => void }> = ({ lang, data = null, onOpenLabs }) => {
+export const DoctorQuestions: React.FC<{ lang: Lang; data?: PMOSOverviewData | null; onOpenLabs?: () => void; showPmos?: boolean }> = ({ lang, data = null, onOpenLabs, showPmos = true }) => {
   const appts = useAppointments();
   const today = data?.today ?? toLocalISO(new Date());
   const upcoming = nextAppointment(appts.items, today);
   const q = useDoctorQuestions(upcoming?.id ?? null);
+  const [pendingWrites, setPendingWrites] = useState(0);
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.75fr)] gap-6 items-start">
       <div className="flex flex-col gap-6 min-w-0">
         {appts.available && <NextAppointmentCard lang={lang} today={today} appts={appts} />}
+        <AccountScope>{(userId) => userId ? <VisitObservations userId={userId} lang={lang}
+          onPendingChange={(pending) => setPendingWrites((count) => count + (pending ? 1 : -1))} /> : null}</AccountScope>
         {appts.available && <AfterVisitCard lang={lang} today={today} appts={appts} />}
-        <QuestionsCard lang={lang} data={data} q={q} />
+        <QuestionsCard lang={lang} data={showPmos ? data : null} q={q} showPmos={showPmos} />
       </div>
       <div className="flex flex-col gap-6 min-w-0">
-        <BringCard lang={lang} data={data} questions={q.items} onOpenLabs={onOpenLabs} />
-        <DoctorReportCard lang={lang} data={data} />
+        {showPmos && <BringCard lang={lang} data={data} questions={q.items} onOpenLabs={onOpenLabs} />}
+        <DoctorReportCard lang={lang} data={data} showPmos={showPmos} pendingObservation={pendingWrites > 0} />
       </div>
     </div>
   );

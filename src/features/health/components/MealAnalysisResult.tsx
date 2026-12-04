@@ -200,7 +200,8 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({
           </div>
           <ul className="grid grid-cols-3 gap-2 sm:gap-3">
             {macroItems.map((m) => (
-              <li key={m.key} className={`rounded-2xl bg-secondary border-t-4 ${m.border} px-3 sm:px-5 py-3 sm:py-4 flex flex-col gap-0.5 min-w-0`}>
+              <li key={m.key} className="rounded-2xl bg-secondary px-3 sm:px-5 py-3 sm:py-4 flex flex-col gap-1 min-w-0">
+                <span className={`h-1 w-8 rounded-full ${m.bg} mb-1`} aria-hidden="true" />
                 <span className="text-xs sm:text-sm text-muted-foreground truncate">{m.label}</span>
                 {!hideNumbers && <span className="text-xl sm:text-3xl font-semibold text-foreground tabular-nums">{fmt(m.range)} g</span>}
                 <span className="text-xs sm:text-sm text-muted-foreground tabular-nums">

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { useCycleInfo } from '@/hooks/useCycleInfo';
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
@@ -67,10 +68,10 @@ export default function AddHabitDialog({ lang, existingNames, onAdd, onClose }: 
 
   const input = 'w-full px-4 min-h-11 bg-background border border-border rounded-xl text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary';
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
+  const dialog = (
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-labelledby="add-habit-title"
-        className="bg-card border border-border rounded-t-[28px] sm:rounded-[28px] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-w-lg w-full sm:mx-4 max-h-[90dvh] overflow-y-auto flex flex-col gap-5"
+        className="bg-card border border-border rounded-t-[28px] sm:rounded-[28px] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-w-lg w-full sm:mx-4 max-h-[90dvh] overflow-y-auto scrollbar-hide flex flex-col gap-5"
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3">
           <h2 id="add-habit-title" className="text-lg sm:text-xl font-semibold text-foreground tracking-tight">{es ? 'Añadir hábito' : 'Add habit'}</h2>
@@ -135,4 +136,5 @@ export default function AddHabitDialog({ lang, existingNames, onAdd, onClose }: 
       </div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog;
 }

@@ -10,10 +10,10 @@ type Lang = 'es' | 'en';
 interface DoseChange { id: string; medication_id: string; date: string; dose: string; weeks: number }
 interface Row { id: string; medication_id: string; date: string; effect: string; severity: number }
 const T = {
-  es: { title: 'Efectos secundarios', log: 'Registrar molestia', save: 'Guardar', cancel: 'Cancelar', severity: 'Intensidad', history: 'Últimos registros', del: 'Eliminar',
+  es: { title: 'Cambios de dosis y efectos secundarios', log: 'Registrar molestia', save: 'Guardar', cancel: 'Cancelar', severity: 'Intensidad', history: 'Últimos registros', del: 'Eliminar',
     note: 'Es para llevar a tu consulta. No cambies la dosis por tu cuenta.', error: 'No se pudo guardar.',
     change: 'Registrar cambio de dosis', newDose: 'Nueva dosis', since: 'Desde', watch: 'Semanas a observar', changes: 'Cambios de dosis', changeNote: 'Anota la dosis que te indicó tu médico y cuántas semanas quieres vigilar los efectos.' },
-  en: { title: 'Side effects', log: 'Log a side effect', save: 'Save', cancel: 'Cancel', severity: 'Severity', history: 'Recent entries', del: 'Delete',
+  en: { title: 'Dose changes and side effects', log: 'Log a side effect', save: 'Save', cancel: 'Cancel', severity: 'Severity', history: 'Recent entries', del: 'Delete',
     note: 'This is to bring to your appointment. Do not change the dose on your own.', error: 'Could not save.',
     change: 'Log a dose change', newDose: 'New dose', since: 'From', watch: 'Weeks to watch', changes: 'Dose changes', changeNote: 'Enter the dose your doctor prescribed and for how many weeks you want to watch for side effects.' },
 };
@@ -22,6 +22,8 @@ export const SideEffectsLog: React.FC<{ lang: Lang; medications: Medication[] }>
   const t = T[lang];
   const [rows, setRows] = useState<Row[]>([]);
   const [available, setAvailable] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [savingChange, setSavingChange] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [effect, setEffect] = useState('');
   const [severity, setSeverity] = useState(1);
@@ -32,15 +34,20 @@ export const SideEffectsLog: React.FC<{ lang: Lang; medications: Medication[] }>
   const load = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.user) return;
-    const { data, error: err } = await supabase.from('medication_side_effects').select('*').eq('user_id', session.user.id).order('date', { ascending: false }).limit(100);
-    setAvailable(!err);
-    if (!err) setRows(((data as Row[]) ?? []).map((r) => ({ ...r, date: r.date.slice(0, 10) })));
-    const ch = await supabase.from('medication_dose_changes').select('*').eq('user_id', session.user.id).order('date', { ascending: false });
-    if (!ch.error) setChanges(((ch.data as DoseChange[]) ?? []).map((c) => ({ ...c, date: c.date.slice(0, 10) })));
+    const [effects, doses] = await Promise.all([
+      supabase.from('medication_side_effects').select('*').eq('user_id', session.user.id).order('date', { ascending: false }).limit(100),
+      supabase.from('medication_dose_changes').select('*').eq('user_id', session.user.id).order('date', { ascending: false }),
+    ]);
+    setAvailable(!effects.error && !doses.error);
+    if (!effects.error) setRows(((effects.data as Row[]) ?? []).map((r) => ({ ...r, date: r.date.slice(0, 10) })));
+    if (!doses.error) setChanges(((doses.data as DoseChange[]) ?? []).map((c) => ({ ...c, date: c.date.slice(0, 10) })));
+    setLoaded(true);
   }, []);
   useEffect(() => { load(); }, [load]);
   const active = medications.filter((m) => m.active !== false);
-  if (!available || active.length === 0) return null;
+  if (active.length === 0) return null;
+  if (!loaded) return <p role="status" className="text-sm text-muted-foreground">{lang === 'es' ? 'Cargando cambios…' : 'Loading changes…'}</p>;
+  if (!available) return <p role="status" className="text-sm text-muted-foreground">{lang === 'es' ? 'No pudimos cargar los cambios. Revisa tu conexión.' : 'Could not load changes. Check your connection.'}</p>;
   const save = async (med: Medication) => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.user || !effect) return;
@@ -51,14 +58,26 @@ export const SideEffectsLog: React.FC<{ lang: Lang; medications: Medication[] }>
     if (!err) { setOpen(null); setEffect(''); setSeverity(1); await load(); }
   };
   const saveChange = async (med: Medication) => {
-    const { data: { session } } = await supabase.auth.getSession();
-    const weeks = Math.round(Number(cf.weeks));
-    if (!session?.user || !cf.dose.trim() || !cf.date || !(weeks >= 1 && weeks <= 26)) { setError(true); return; }
-    const { error: err } = await supabase.from('medication_dose_changes').insert({
-      user_id: session.user.id, medication_id: med.id, date: cf.date, dose: cf.dose.trim().slice(0, 100), weeks,
-    });
-    setError(!!err);
-    if (!err) { window.dispatchEvent(new Event(TREATMENTS_CHANGED_EVENT)); setChangeFor(null); setCf({ dose: '', date: toLocalISO(new Date()), weeks: '8' }); await load(); }
+    if (savingChange) return;
+    setSavingChange(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const weeks = Math.round(Number(cf.weeks));
+      if (!session?.user || !cf.dose.trim() || !cf.date || !(weeks >= 1 && weeks <= 26)) { setError(true); return; }
+      const { error: err } = await supabase.from('medication_dose_changes').insert({
+        user_id: session.user.id, medication_id: med.id, date: cf.date, dose: cf.dose.trim().slice(0, 100), weeks,
+      });
+      setError(!!err);
+      if (err) return;
+      window.dispatchEvent(new Event(TREATMENTS_CHANGED_EVENT));
+      setChangeFor(null);
+      setCf({ dose: '', date: toLocalISO(new Date()), weeks: '8' });
+      await load();
+    } catch {
+      setError(true);
+    } finally {
+      setSavingChange(false);
+    }
   };
   const removeChange = async (id: string) => {
     setChanges((prev) => prev.filter((c) => c.id !== id));
@@ -77,20 +96,20 @@ export const SideEffectsLog: React.FC<{ lang: Lang; medications: Medication[] }>
         const own = rows.filter((r) => r.medication_id === med.id).slice(0, 5);
         return (
           <div key={med.id} className="rounded-xl border border-border p-3 flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
               <p className="font-semibold text-foreground text-sm">{med.name}</p>
               {open !== med.id && changeFor !== med.id && (
-                <div className="flex gap-3">
-                  <button onClick={() => { setOpen(med.id); setChangeFor(null); setEffect(''); setError(false); }} className="text-xs font-bold text-primary">{t.log}</button>
-                  <button onClick={() => { setChangeFor(med.id); setOpen(null); setError(false); }} className="text-xs font-bold text-primary">{t.change}</button>
+                <div className="flex flex-wrap gap-x-3">
+                  <button onClick={() => { setOpen(med.id); setChangeFor(null); setEffect(''); setError(false); }} className="min-h-10 text-xs font-bold text-vino">{t.log}</button>
+                  <button onClick={() => { setChangeFor(med.id); setOpen(null); setError(false); }} className="min-h-10 text-xs font-bold text-vino">{t.change}</button>
                 </div>
               )}
             </div>
             {changeFor === med.id && (
               <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); saveChange(med); }}>
                 <p className="text-xs text-muted-foreground">{t.changeNote}</p>
-                <div className="grid grid-cols-3 gap-2">
-                  <label className="flex flex-col gap-1 text-xs font-bold text-muted-foreground col-span-3 sm:col-span-1">{t.newDose}
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="flex flex-col gap-1 text-xs font-bold text-muted-foreground col-span-2">{t.newDose}
                     <input required maxLength={100} value={cf.dose} onChange={(e) => setCf({ ...cf, dose: e.target.value })} className="bg-secondary text-foreground rounded-lg px-3 py-2 text-sm border border-border min-w-0" /></label>
                   <label className="flex flex-col gap-1 text-xs font-bold text-muted-foreground">{t.since}
                     <input required type="date" value={cf.date} onChange={(e) => setCf({ ...cf, date: e.target.value })} className="bg-secondary text-foreground rounded-lg px-3 py-2 text-sm border border-border min-w-0" /></label>
@@ -99,7 +118,7 @@ export const SideEffectsLog: React.FC<{ lang: Lang; medications: Medication[] }>
                 </div>
                 {error && <p role="alert" className="text-xs text-destructive">{t.error}</p>}
                 <div className="flex gap-2">
-                  <button type="submit" className="bg-primary text-primary-foreground px-4 py-1.5 rounded-full font-bold text-xs">{t.save}</button>
+                  <button type="submit" disabled={savingChange} className="min-h-10 bg-primary text-primary-foreground px-4 py-1.5 rounded-full font-bold text-xs disabled:opacity-50">{t.save}</button>
                   <button type="button" onClick={() => setChangeFor(null)} className="px-4 py-1.5 rounded-full font-bold text-xs border border-border text-foreground">{t.cancel}</button>
                 </div>
               </form>

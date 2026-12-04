@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import type { NewRecipe, NutritionInfo, RecipeLanguage } from '@/types/recipes';
 import { TagEditor } from './TagEditor';
@@ -13,14 +14,18 @@ interface RecipeFormProps {
 }
 
 const inputClass =
-  'w-full px-3 py-2.5 bg-background border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary';
+  'w-full px-4 py-2.5 bg-secondary border border-transparent rounded-2xl text-sm text-foreground placeholder:text-muted-foreground focus:border-rosa focus:bg-card focus:outline-none';
 
 export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, language, suggestions }) => {
   const { hideNumbers } = useDisplayPrefs();
   const [nutrition, setNutrition] = useState<NutritionInfo>({});
   const fields = [
-    ['carbohydrates', 'Carbohidratos', 'Carbs'], ['fiber', 'Fibra', 'Fiber'],
-    ['protein', 'Proteína', 'Protein'], ['fat', 'Grasas', 'Fat'], ['sugars', 'Azúcares', 'Sugars'],
+    ['calories', 'Calorías', 'Calories', 'kcal'],
+    ['carbohydrates', 'Carbohidratos', 'Carbs', 'g'],
+    ['fiber', 'Fibra', 'Fiber', 'g'],
+    ['protein', 'Proteína', 'Protein', 'g'],
+    ['fat', 'Grasas', 'Fat', 'g'],
+    ['sugars', 'Azúcares', 'Sugars', 'g'],
   ] as const;
   const isEn = language === 'en';
   const [title, setTitle] = useState('');
@@ -32,6 +37,28 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
   const [tags, setTags] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const isDirty = Boolean(
+    title.trim() || description.trim() || ingredients.trim() || steps.trim() || tags.length > 0 || minutes.trim() || servings.trim(),
+  );
+
+  const requestClose = () => {
+    if (saving) return;
+    if (isDirty && !confirmDiscard) {
+      setConfirmDiscard(true);
+      return;
+    }
+    onClose();
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') requestClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const toPositiveInt = (v: string) => {
     const n = parseInt(v, 10);
@@ -66,10 +93,10 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
     }
   };
 
-  return (
+  const modal = (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={onClose}
+      className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
+      onClick={requestClose}
       role="dialog"
       aria-modal="true"
       aria-label={isEn ? 'New recipe' : 'Nueva receta'}
@@ -77,52 +104,54 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="bg-card border border-border rounded-2xl shadow-xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4"
+        className="bg-card border border-border rounded-t-[28px] sm:rounded-[28px] shadow-xl w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden"
       >
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-black text-foreground">{isEn ? 'New recipe' : 'Nueva receta'}</h2>
-          <button type="button" onClick={onClose} className="p-2 rounded-full text-muted-foreground hover:text-foreground" aria-label={isEn ? 'Close' : 'Cerrar'}>
-            <span className="material-symbols-outlined block">close</span>
+        <div className="flex items-center justify-between px-6 pt-5 pb-3 border-b border-border shrink-0">
+          <h2 className="text-xl font-semibold text-foreground">{isEn ? 'New recipe' : 'Nueva receta'}</h2>
+          <button type="button" onClick={requestClose} className="size-10 -mr-2 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer" aria-label={isEn ? 'Close' : 'Cerrar'}>
+            <span className="material-symbols-outlined block" aria-hidden="true">close</span>
           </button>
         </div>
 
-        <label className="flex flex-col gap-1 text-sm font-bold text-foreground">
+        <div className="flex-1 overflow-y-auto scrollbar-hide px-6 py-4 flex flex-col gap-4">
+
+        <label className="flex flex-col gap-1 text-sm font-semibold text-foreground">
           {isEn ? 'Title' : 'Título'}
-          <input value={title} onChange={(e) => setTitle(e.target.value)} className={inputClass} maxLength={150} required />
+          <input value={title} onChange={(e) => { setConfirmDiscard(false); setTitle(e.target.value); }} className={inputClass} maxLength={150} required placeholder={isEn ? 'e.g., Yogurt bowl with berries' : 'ej., Bowl de yogur con frutos rojos'} />
         </label>
 
         <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1 text-sm font-bold text-foreground">
+          <label className="flex flex-col gap-1 text-sm font-semibold text-foreground">
             {isEn ? 'Minutes' : 'Minutos'}
-            <input value={minutes} onChange={(e) => setMinutes(e.target.value)} className={inputClass} inputMode="numeric" />
+            <input value={minutes} onChange={(e) => { setConfirmDiscard(false); setMinutes(e.target.value); }} className={inputClass} inputMode="numeric" placeholder="15" />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-bold text-foreground">
+          <label className="flex flex-col gap-1 text-sm font-semibold text-foreground">
             {isEn ? 'Servings' : 'Porciones'}
-            <input value={servings} onChange={(e) => setServings(e.target.value)} className={inputClass} inputMode="numeric" />
+            <input value={servings} onChange={(e) => { setConfirmDiscard(false); setServings(e.target.value); }} className={inputClass} inputMode="numeric" placeholder="1" />
           </label>
         </div>
 
-        <label className="flex flex-col gap-1 text-sm font-bold text-foreground">
+        <label className="flex flex-col gap-1 text-sm font-semibold text-foreground">
           {isEn ? 'Description (optional)' : 'Descripción (opcional)'}
-          <input value={description} onChange={(e) => setDescription(e.target.value)} className={inputClass} maxLength={500} />
+          <input value={description} onChange={(e) => { setConfirmDiscard(false); setDescription(e.target.value); }} className={inputClass} maxLength={500} placeholder={isEn ? 'Quick high-protein breakfast' : 'Desayuno rápido alto en proteína'} />
         </label>
 
-        <label className="flex flex-col gap-1 text-sm font-bold text-foreground">
+        <label className="flex flex-col gap-1 text-sm font-semibold text-foreground">
           {isEn ? 'Ingredients (one per line)' : 'Ingredientes (uno por línea)'}
-          <textarea value={ingredients} onChange={(e) => setIngredients(e.target.value)} className={inputClass} rows={5} />
+          <textarea value={ingredients} onChange={(e) => { setConfirmDiscard(false); setIngredients(e.target.value); }} className={`${inputClass} resize-none`} rows={4} placeholder={isEn ? '200 g Greek yogurt\n50 g berries' : '200 g yogur griego\n50 g frutos rojos'} />
         </label>
 
-        <label className="flex flex-col gap-1 text-sm font-bold text-foreground">
+        <label className="flex flex-col gap-1 text-sm font-semibold text-foreground">
           {isEn ? 'Instructions (one per line)' : 'Instrucciones (una por línea)'}
-          <textarea value={steps} onChange={(e) => setSteps(e.target.value)} className={inputClass} rows={5} />
+          <textarea value={steps} onChange={(e) => { setConfirmDiscard(false); setSteps(e.target.value); }} className={`${inputClass} resize-none`} rows={4} placeholder={isEn ? 'Mix yogurt with berries and seeds.' : 'Mezcla el yogur con los frutos rojos y semillas.'} />
         </label>
 
         {!hideNumbers && (
           <fieldset className="grid grid-cols-2 gap-3">
             <legend className="mb-2 text-sm font-semibold">{isEn ? 'Nutrition per serving (optional)' : 'Nutrición por porción (opcional)'}</legend>
-            {fields.map(([key, es, en]) => (
+            {fields.map(([key, es, en, unit]) => (
               <label key={key} className="text-sm">
-                {isEn ? en : es} (g)
+                {isEn ? en : es} ({unit})
                 <input type="number" min={0} step="any" value={nutrition[key] ?? ''}
                   onChange={(e) => setNutrition({ ...nutrition, [key]: e.target.value === '' ? undefined : e.target.valueAsNumber })}
                   className={inputClass} />
@@ -134,17 +163,33 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
           <span className="block text-sm font-bold text-foreground mb-2">{isEn ? 'Tags' : 'Etiquetas'}</span>
           <TagEditor tags={tags} onChange={setTags} suggestions={suggestions} />
         </div>
+        </div>
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
-
-        <button
-          type="submit"
-          disabled={saving}
-          className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-3 rounded-xl transition-all disabled:opacity-50"
-        >
-          {saving ? (isEn ? 'Saving...' : 'Guardando...') : (isEn ? 'Save recipe' : 'Guardar receta')}
-        </button>
+        <div className="shrink-0 border-t border-border bg-card px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
+          {confirmDiscard && (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-durazno-soft px-3.5 py-2 text-xs font-semibold text-durazno-ink">
+              <span>{isEn ? 'Discard unsaved recipe?' : '¿Descartar cambios sin guardar?'}</span>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setConfirmDiscard(false)} className="px-3 py-1 rounded-full bg-card text-foreground cursor-pointer">
+                  {isEn ? 'Keep editing' : 'Seguir editando'}
+                </button>
+                <button type="button" onClick={onClose} className="px-3 py-1 rounded-full bg-destructive text-destructive-foreground cursor-pointer">
+                  {isEn ? 'Discard' : 'Descartar'}
+                </button>
+              </div>
+            </div>
+          )}
+          {error && <p className="text-sm text-destructive">{error}</p>}
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full min-h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-full transition-all disabled:opacity-50 cursor-pointer"
+          >
+            {saving ? (isEn ? 'Saving...' : 'Guardando...') : (isEn ? 'Save recipe' : 'Guardar receta')}
+          </button>
+        </div>
       </form>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 };

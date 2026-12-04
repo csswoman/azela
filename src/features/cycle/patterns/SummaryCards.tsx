@@ -38,7 +38,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ tx, lang, range, tod
           {today ? (
             <>
               <div className="text-2xl font-semibold tracking-tight text-foreground leading-tight">
-                {tx.phases[today.phase]} <span className="text-base font-medium text-muted-foreground">{tx.day(today.cycleDay)}</span>
+                {tx.phases[today.phase]} <span className="text-base font-medium text-muted-foreground whitespace-nowrap">{tx.day(today.cycleDay)}</span>
               </div>
               <div className="text-sm text-muted-foreground">{irregular ? tx.phaseNoteIrregular : tx.phaseNote}</div>
             </>
@@ -54,9 +54,9 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ tx, lang, range, tod
       <div className={`${tile} justify-between`}>
         <div className="flex flex-col min-w-0">
           <p className="text-sm text-muted-foreground">{tx.avgEnergy}</p>
-          <div className="text-4xl font-semibold tracking-tight tabular-nums text-foreground leading-tight">
+          <div className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] tabular-nums text-foreground leading-tight">
             {avgEnergy !== null ? (
-              <>{fmtNumber(avgEnergy, lang)}<span className="text-base font-medium text-muted-foreground tracking-normal">{tx.of(10)}</span></>
+              <>{fmtNumber(avgEnergy, lang)}{' '}<span className="text-base font-medium text-muted-foreground tracking-normal">{tx.of(10)}</span></>
             ) : <span className="text-xl">{tx.noValue}</span>}
           </div>
           <div className="text-sm text-muted-foreground">{tx.lastDays(range)}</div>
@@ -105,8 +105,8 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ tx, lang, range, tod
         </div>
         <div className="flex flex-col min-w-0">
           <p className="text-sm text-muted-foreground">{tx.loggedDays}</p>
-          <div className="text-4xl font-semibold tracking-tight tabular-nums text-foreground leading-tight">
-            {loggedDays}<span className="text-base font-medium text-muted-foreground tracking-normal">{tx.of(range)}</span>
+          <div className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] tabular-nums text-foreground leading-tight">
+            {loggedDays}{' '}<span className="text-base font-medium text-muted-foreground tracking-normal">{tx.of(range)}</span>
           </div>
         </div>
       </div>

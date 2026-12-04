@@ -89,6 +89,9 @@ const es = {
 
   phases: { menstrual: 'Menstrual', follicular: 'Folicular', ovulation: 'Ovulación', luteal: 'Lútea' } as Record<PhaseKey, string>,
   phasesLower: { menstrual: 'menstrual', follicular: 'folicular', ovulation: 'ovulación', luteal: 'lútea' } as Record<PhaseKey, string>,
+  loadErrorTitle: 'No pudimos cargar tus patrones',
+  loadErrorBody: 'Revisa tu conexión e inténtalo de nuevo. Tus registros guardados siguen seguros.',
+  retry: 'Reintentar',
 };
 
 export type PatternsText = typeof es;
@@ -180,6 +183,9 @@ const en: PatternsText = {
 
   phases: { menstrual: 'Menstrual', follicular: 'Follicular', ovulation: 'Ovulation', luteal: 'Luteal' },
   phasesLower: { menstrual: 'menstrual', follicular: 'follicular', ovulation: 'ovulation', luteal: 'luteal' },
+  loadErrorTitle: 'We could not load your patterns',
+  loadErrorBody: 'Check your connection and try again. Your saved entries are safe.',
+  retry: 'Retry',
 };
 
 export const PATTERNS_TEXT: Record<Lang, PatternsText> = { es, en };

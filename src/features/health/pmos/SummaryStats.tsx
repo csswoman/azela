@@ -77,7 +77,7 @@ export const SummaryStats: React.FC<{
           <p className="text-sm text-muted-foreground">{es ? 'Cargando…' : 'Loading…'}</p>
         ) : forecast ? (
           <>
-            <p className="text-3xl sm:text-4xl font-semibold tracking-tight text-vino">{fmt(forecast.earliest)} – {fmt(forecast.latest)}</p>
+            <p className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] text-vino">{fmt(forecast.earliest)} – {fmt(forecast.latest)}</p>
             {forecastNote && <p className={`text-sm ${forecastNote.cls}`}>{forecastNote.text}</p>}
           </>
         ) : (
@@ -95,12 +95,12 @@ export const SummaryStats: React.FC<{
       <Stat label={es ? 'Síntomas de hoy' : "Today's symptoms"}>
         {today.label ? (
           <>
-            <p className={`text-3xl font-semibold tracking-tight ${today.tone === 'high' ? 'text-vino' : today.tone === 'mid' ? 'text-durazno-ink' : 'text-verde-ink'}`}>{today.label}</p>
+            <p className={`text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] ${today.tone === 'high' ? 'text-vino' : today.tone === 'mid' ? 'text-durazno-ink' : 'text-verde-ink'}`}>{today.label}</p>
             {today.points && <p className="text-sm text-muted-foreground tabular-nums">{today.points}</p>}
           </>
         ) : (
           <>
-            <p className="text-3xl font-semibold tracking-tight text-foreground">{es ? 'Sin registrar' : 'Not logged'}</p>
+            <p className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] text-foreground">{es ? 'Sin registrar' : 'Not logged'}</p>
             <Link href="/log?tab=symptoms" className="self-start text-sm font-semibold text-vino hover:underline"><LinkArrow>{es ? 'Registrar en 1 minuto' : 'Log in 1 minute'}</LinkArrow></Link>
           </>
         )}

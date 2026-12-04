@@ -7,8 +7,7 @@ import type { PatternsText } from './patternsText';
 export const PhaseTipCard: React.FC<{ tx: PatternsText; phase: PhaseKey }> = ({ tx, phase }) => (
   <section
     data-phase={phase}
-    className="rounded-[28px] p-5 sm:p-7 flex flex-col gap-4 bg-card"
-    style={{ backgroundImage: 'linear-gradient(135deg, var(--card) 35%, var(--phase-soft))' }}
+    className="rounded-[28px] p-5 sm:p-7 flex flex-col gap-4 bg-card flex-1"
     aria-labelledby="patterns-tip-title"
   >
     <div className="flex items-center gap-3">

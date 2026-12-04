@@ -3,6 +3,7 @@ import { useRecordsRevision } from '@/hooks/useRecordsRevision';
 import { readDailyLogs } from '@/lib/sync/readRecords';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { liveQuery } from 'dexie';
 import { Mood } from '@/types';
 import { TODAY_CHANGED_EVENT } from '@/hooks/useTodayCheckin';
@@ -34,6 +35,7 @@ import {
 } from '@/lib/pmos/symptomCatalog';
 import { daysOfStockLeft, dosesOn, instructionLabel } from '@/lib/medications/schedule';
 import MedicationForm from '@/features/medications/components/MedicationForm';
+import SideEffectsLog from '@/features/medications/components/SideEffectsLog';
 import { requestMedicationNotifications } from '@/hooks/useMedicationReminders';
 
 const PHASE_LABEL: Record<'es' | 'en', Record<string, string>> = {
@@ -56,7 +58,7 @@ const CONFIDENCE_LABEL: Record<'es' | 'en', Record<'low' | 'medium' | 'high', st
   en: { low: 'low', medium: 'medium', high: 'high' },
 };
 
-type DailyField = 'mood' | 'energyLevel' | 'sleepHours' | 'sleepQuality' | 'stress';
+type DailyField = 'mood' | 'energyLevel' | 'sleepHours' | 'sleepQuality' | 'stress' | 'notes';
 
 const DailyLog: React.FC = () => {
   const recordsRevision = useRecordsRevision();
@@ -76,6 +78,7 @@ const DailyLog: React.FC = () => {
   const [stress, setStress] = useState<number | null>(null);
   const [activeSymptoms, setActiveSymptoms] = useState<string[]>([]);
   const [dailyNotes, setDailyNotes] = useState<string | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [changedFields, setChangedFields] = useState<DailyField[]>([]);
   const [dirtyDaily, setDirtyDaily] = useState(false);
   const dailyDraft = useRef(false);
@@ -104,6 +107,30 @@ const DailyLog: React.FC = () => {
   const [saveError, setSaveError] = useState(false);
 
   const [weekLoggedDates, setWeekLoggedDates] = useState<Set<string>>(() => new Set());
+  const [monthOpen, setMonthOpen] = useState(false);
+  const monthPopoverRef = useRef<HTMLDivElement>(null);
+  const [calendarMonth, setCalendarMonth] = useState<Date>(() => {
+    const d = parseLocalDate(todayIso);
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+
+  useEffect(() => {
+    if (!monthOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMonthOpen(false);
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (monthPopoverRef.current && !monthPopoverRef.current.contains(e.target as Node)) {
+        setMonthOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [monthOpen]);
   const { cycleInfo, loading: cycleLoading } = useCycleInfo();
   const { config, periods } = useCycleHistory();
   const { pregnancies } = usePregnancies();
@@ -118,6 +145,7 @@ const DailyLog: React.FC = () => {
     saveMedication,
   } = useMedications();
   const [addingMed, setAddingMed] = useState(false);
+  const [showMedicationChanges, setShowMedicationChanges] = useState(false);
   const [savingDose, setSavingDose] = useState(false);
   const [doseError, setDoseError] = useState(false);
 
@@ -146,13 +174,44 @@ const DailyLog: React.FC = () => {
   const week = useMemo(() => Array.from({ length: 7 }, (_, i) => toISODate(addDays(monday, i))), [monday]);
   const weekdayFmt = useMemo(() => new Intl.DateTimeFormat(lang, { weekday: 'short' }), [lang]);
 
-  // Load daily_logs presence for the visible week so logged-day underlines match reality
+  // Month grid metadata for the expandable full-month calendar
+  const monthStartIso = useMemo(
+    () => toISODate(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1)),
+    [calendarMonth],
+  );
+  const monthEndIso = useMemo(
+    () => toISODate(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0)),
+    [calendarMonth],
+  );
+  const monthLabel = useMemo(() => {
+    const raw = new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(calendarMonth);
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  }, [calendarMonth, lang]);
+  const monthCells = useMemo(() => {
+    const first = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
+    const weekStart = es ? 1 : 0;
+    const leading = (first.getDay() - weekStart + 7) % 7;
+    const daysInMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate();
+    return [
+      ...Array.from({ length: leading }, () => null),
+      ...Array.from({ length: daysInMonth }, (_, i) =>
+        toISODate(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), i + 1)),
+      ),
+    ];
+  }, [calendarMonth, es]);
+  const monthWeekdays = useMemo(() => {
+    const weekStart = es ? 1 : 0;
+    const fmt = new Intl.DateTimeFormat(lang, { weekday: 'narrow' });
+    return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(2023, 0, 1 + weekStart + i)));
+  }, [es, lang]);
+
+  // Load daily_logs presence for the visible week (and month when open) so logged-day indicators match reality
   const refreshWeekIndicators = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
     const user = session?.user;
     if (!user) return;
-    const from = week[0];
-    const to = week[6];
+    const from = monthOpen && monthStartIso < week[0] ? monthStartIso : week[0];
+    const to = monthOpen && monthEndIso > week[6] ? monthEndIso : week[6];
     const dates = new Set<string>();
     const [{ data: remoteRows }, localRows] = await Promise.all([
       supabase
@@ -193,7 +252,7 @@ const DailyLog: React.FC = () => {
       }
     }
     setWeekLoggedDates(dates);
-  }, [week]);
+  }, [monthEndIso, monthOpen, monthStartIso, week]);
 
   useEffect(() => {
     void refreshWeekIndicators();
@@ -353,8 +412,30 @@ const DailyLog: React.FC = () => {
     if (dirtyDaily || dirtySymptoms || bodyDirty) {
       await flushSave({ includeBody: true, targetDate: selectedDate });
     }
+    const parsed = parseLocalDate(nextDate);
+    setCalendarMonth(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
     setSelectedDate(nextDate);
+    setMonthOpen(false);
   };
+
+  const shiftWeek = (deltaWeeks: number) => {
+    const candidate = toISODate(addDays(parseLocalDate(selectedDate), deltaWeeks * 7));
+    const target = candidate > todayIso ? todayIso : candidate;
+    void handleSelectDate(target);
+  };
+
+  const dayHasData = (iso: string) =>
+    weekLoggedDates.has(iso) ||
+    pmosLoggedDates.has(iso) ||
+    signedBodyDates.has(iso) ||
+    (iso === selectedDate && (hasMood || hasEnergy || hasSleep || hasStress || hasSymptoms));
+
+  const selectedMonthLabel = useMemo(() => {
+    const raw = new Intl.DateTimeFormat(lang, { month: 'short', year: 'numeric' })
+      .format(parseLocalDate(selectedDate))
+      .replace('.', '');
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  }, [lang, selectedDate]);
 
   // Cycle subtitle for selectedDate
   const historicalPeriods = periods.filter((period) => period.start_date.slice(0, 10) <= selectedDate);
@@ -400,12 +481,14 @@ const DailyLog: React.FC = () => {
   const hasSleep = recordedSleep || importedSleep != null || sleepQuality != null;
   const hasStress = stress != null;
   const hasSymptoms = ratedSymptomsCount > 0;
+  const hasBody = signedBodyDates.has(selectedDate);
   const hasMeds = medDoses.length > 0 && medTakenCount > 0;
+  const hasUnsaved = dirtyDaily || dirtySymptoms || bodyDirty;
 
-  const loggedCategories = [hasMood, hasEnergy, hasSleep, hasStress, hasSymptoms, hasMeds].filter(Boolean).length;
+  const loggedCategories = [hasMood, hasEnergy, hasSleep, hasStress, hasSymptoms, hasBody, hasMeds].filter(Boolean).length;
   const ringRadius = 21;
   const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringOffset = ringCircumference - (loggedCategories / 6) * ringCircumference;
+  const ringOffset = ringCircumference - (loggedCategories / 7) * ringCircumference;
 
   const sleepDisplay = (() => {
     if (!hasSleep) return es ? 'Sin registrar' : 'Not recorded';
@@ -504,6 +587,15 @@ const DailyLog: React.FC = () => {
       targetId: 'log-card-symptoms',
     },
     {
+      id: 'body',
+      icon: 'monitor_heart',
+      label: es ? 'Cuerpo y fertilidad' : 'Body & fertility',
+      value: hasBody ? (es ? 'Registrado' : 'Logged') : (es ? 'Sin registrar' : 'Not recorded'),
+      active: hasBody,
+      highlightIcon: hasBody,
+      targetId: 'log-card-body',
+    },
+    {
       id: 'meds',
       icon: 'medication',
       label: es ? 'Medicación' : 'Medication',
@@ -525,8 +617,8 @@ const DailyLog: React.FC = () => {
   return (
     <div className="flex-1 overflow-y-auto h-full scrollbar-hide">
       <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 pb-28 md:pb-14">
-        {/* Page Header + Week Strip */}
-        <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        {/* Page Header + Adaptive Date Strip & Month/History Controls */}
+        <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex flex-col gap-1 min-w-0">
             <h1 className="text-2xl sm:text-[32px] font-semibold text-foreground tracking-[-0.025em] leading-tight">
               {es ? 'Registro diario' : 'Daily log'}
@@ -534,17 +626,78 @@ const DailyLog: React.FC = () => {
             <p className="text-sm text-text-tertiary first-letter:uppercase">{subtitle}</p>
           </div>
 
-          <div className="bg-card border border-border rounded-full p-1.5 self-start md:self-auto max-w-full overflow-x-auto scrollbar-hide">
-            <div className="grid grid-cols-7 gap-0.5" role="group" aria-label={es ? 'Días de la semana' : 'Days of the week'}>
+          <div ref={monthPopoverRef} className="relative w-full lg:w-fit lg:min-w-[440px] lg:max-w-[500px] shrink-0">
+            <div className="bg-card border border-border rounded-[28px] p-2.5 flex flex-col gap-1.5">
+            {/* Compact week controls + month & history triggers */}
+            <div className="flex items-center justify-between gap-2 px-1">
+              <div className="flex items-center gap-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => shiftWeek(-1)}
+                  aria-label={es ? 'Semana anterior' : 'Previous week'}
+                  className="size-9 rounded-full hover:bg-muted flex items-center justify-center text-foreground transition-colors cursor-pointer shrink-0"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={monthOpen}
+                  onClick={() => {
+                    const parsed = parseLocalDate(selectedDate);
+                    setCalendarMonth(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
+                    setMonthOpen((v) => !v);
+                  }}
+                  className={`min-h-9 px-3 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer truncate ${
+                    monthOpen
+                      ? 'bg-rosa-soft text-vino border border-rosa'
+                      : 'hover:bg-muted text-foreground'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">calendar_month</span>
+                  <span className="truncate">{selectedMonthLabel}</span>
+                  <span className="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">
+                    {monthOpen ? 'expand_less' : 'expand_more'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={week[6] >= todayIso}
+                  onClick={() => shiftWeek(1)}
+                  aria-label={es ? 'Semana siguiente' : 'Next week'}
+                  className="size-9 rounded-full hover:bg-muted flex items-center justify-center text-foreground transition-colors cursor-pointer shrink-0 disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {selectedDate !== todayIso && (
+                  <button
+                    type="button"
+                    onClick={() => void handleSelectDate(todayIso)}
+                    className="min-h-8 px-3 rounded-full bg-rosa-soft text-vino text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    {es ? 'Hoy' : 'Today'}
+                  </button>
+                )}
+                <Link
+                  href="/period-history"
+                  className="min-h-8 px-3 rounded-full bg-muted hover:bg-segmented text-xs font-medium text-foreground inline-flex items-center gap-1 transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">history</span>
+                  <span>{es ? 'Historial' : 'History'}</span>
+                </Link>
+              </div>
+            </div>
+
+            {/* 7-day strip: full width on mobile/tablet, compact 7-col on desktop */}
+            <div className="grid grid-cols-7 gap-1" role="group" aria-label={es ? 'Días de la semana' : 'Days of the week'}>
               {week.map((iso) => {
                 const d = parseLocalDate(iso);
                 const isSelected = iso === selectedDate;
+                const isToday = iso === todayIso;
                 const isFuture = iso > todayIso;
-                const hasData =
-                  weekLoggedDates.has(iso) ||
-                  pmosLoggedDates.has(iso) ||
-                  signedBodyDates.has(iso) ||
-                  (iso === selectedDate && (hasMood || hasEnergy || hasSleep || hasStress || hasSymptoms));
+                const hasData = dayHasData(iso);
                 const wd = weekdayFmt.format(d).replace('.', '').slice(0, 3).toLowerCase();
                 return (
                   <button
@@ -554,13 +707,15 @@ const DailyLog: React.FC = () => {
                     aria-pressed={isSelected}
                     aria-label={new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long' }).format(d)}
                     onClick={() => void handleSelectDate(iso)}
-                    className={`min-w-[46px] sm:min-w-[52px] min-h-[56px] px-2.5 py-1.5 rounded-[18px] flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+                    className={`min-w-0 lg:min-w-[50px] min-h-[52px] px-1 sm:px-2 py-1 rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
                       isSelected
                         ? 'bg-foreground text-background'
-                        : 'text-foreground hover:bg-muted'
+                        : isToday
+                          ? 'bg-muted text-foreground ring-1 ring-inset ring-border-separator'
+                          : 'text-foreground hover:bg-muted'
                     }`}
                   >
-                    <span className={`text-xs leading-none ${isSelected ? 'text-background/75' : 'text-text-tertiary'}`}>
+                    <span className={`text-[11px] sm:text-xs leading-none ${isSelected ? 'text-background/75' : 'text-text-tertiary'}`}>
                       {wd}
                     </span>
                     <span className="text-sm font-semibold tabular-nums leading-tight">{d.getDate()}</span>
@@ -578,13 +733,124 @@ const DailyLog: React.FC = () => {
                 );
               })}
             </div>
+            </div>
+
+            {/* Floating Full Month Calendar Popover (does not push page content down) */}
+            {monthOpen && (
+              <section
+                aria-label={es ? 'Calendario mensual de registros' : 'Monthly log calendar'}
+                className="absolute left-0 right-0 lg:left-auto lg:w-[440px] top-full mt-2 z-40 bg-card border border-border-separator rounded-[28px] p-4 sm:p-5 flex flex-col gap-4"
+              >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCalendarMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))}
+                  aria-label={es ? 'Mes anterior' : 'Previous month'}
+                  className="size-10 rounded-full border border-border-separator bg-card hover:bg-muted flex items-center justify-center text-foreground transition-colors cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+                </button>
+                <h2 className="text-base sm:text-lg font-semibold text-foreground min-w-[150px] text-center">
+                  {monthLabel}
+                </h2>
+                <button
+                  type="button"
+                  disabled={monthEndIso >= todayIso}
+                  onClick={() => setCalendarMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))}
+                  aria-label={es ? 'Mes siguiente' : 'Next month'}
+                  className="size-10 rounded-full border border-border-separator bg-card hover:bg-muted flex items-center justify-center text-foreground transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {selectedDate !== todayIso && (
+                  <button
+                    type="button"
+                    onClick={() => void handleSelectDate(todayIso)}
+                    className="min-h-10 px-4 rounded-full bg-rosa-soft border border-rosa text-vino text-sm font-semibold cursor-pointer"
+                  >
+                    {es ? 'Ir a hoy' : 'Go to today'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setMonthOpen(false)}
+                  className="min-h-10 px-4 rounded-full bg-muted hover:bg-segmented text-sm font-medium text-foreground cursor-pointer"
+                >
+                  {es ? 'Cerrar' : 'Close'}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1 text-center">
+              {monthWeekdays.map((wd, i) => (
+                <div key={i} className="py-1 text-xs font-semibold text-text-tertiary uppercase">
+                  {wd}
+                </div>
+              ))}
+              {monthCells.map((iso, idx) => {
+                if (!iso) return <div key={`empty-${idx}`} aria-hidden="true" />;
+                const d = parseLocalDate(iso);
+                const isSelected = iso === selectedDate;
+                const isToday = iso === todayIso;
+                const isFuture = iso > todayIso;
+                const hasData = dayHasData(iso);
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    disabled={isFuture}
+                    aria-pressed={isSelected}
+                    aria-label={new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long' }).format(d)}
+                    onClick={() => void handleSelectDate(iso)}
+                    className={`min-h-11 rounded-full flex flex-col items-center justify-center gap-0.5 text-sm font-semibold tabular-nums transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                      isSelected
+                        ? 'bg-foreground text-background'
+                        : isToday
+                          ? 'bg-muted text-foreground ring-1 ring-inset ring-border-separator'
+                          : 'text-foreground hover:bg-muted'
+                    }`}
+                  >
+                    <span>{d.getDate()}</span>
+                    <span
+                      className={`h-[3px] w-4 rounded-full ${
+                        hasData ? 'bg-rosa' : isSelected ? 'bg-background/30' : 'bg-transparent'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-xs text-text-tertiary">
+              <span className="inline-flex items-center gap-2">
+                <span className="h-[3px] w-4 rounded-full bg-rosa inline-block" aria-hidden="true" />
+                {es ? 'Días con registro' : 'Days with logged entries'}
+              </span>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href="/period-history" className="font-semibold text-vino hover:underline inline-flex items-center gap-1">
+                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">calendar_today</span>
+                  {es ? 'Ver historial de ciclos' : 'View cycle history'}
+                </Link>
+                <Link href="/trends" className="font-semibold text-vino hover:underline inline-flex items-center gap-1">
+                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">monitoring</span>
+                  {es ? 'Ver tendencias completas' : 'View full trends'}
+                </Link>
+              </div>
+            </div>
+              </section>
+            )}
           </div>
         </header>
 
         {/* Main 2-column Bento Workspace */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column (Main Cards) */}
-          <div className="lg:col-span-8 flex flex-col gap-6 min-w-0">
+          <div className="order-2 lg:order-none lg:col-span-8 flex flex-col gap-6 min-w-0">
             {/* Card 1: ¿Cómo te sientes hoy? */}
             <div id="log-card-feeling" className="bg-card border border-border rounded-[28px] p-5 sm:p-6 flex flex-col gap-6">
               <MoodSelector
@@ -595,38 +861,92 @@ const DailyLog: React.FC = () => {
                   markDailyChanged('mood');
                 }}
               />
-              <VitalsInputs
-                lang={lang}
-                energyLevel={energyLevel}
-                energyRecorded={recordedEnergy}
-                onEnergyLevelChange={(v) => {
-                  if (v == null) {
-                    setEnergyLevel(5);
-                    setRecordedEnergy(false);
-                  } else {
-                    setEnergyLevel(v);
-                    setRecordedEnergy(true);
-                  }
-                  markDailyChanged('energyLevel');
-                }}
-                sleepHours={sleepHours}
-                sleepRecorded={recordedSleep}
-                onSleepHoursChange={(v) => {
-                  setSleepHours(v);
-                  setRecordedSleep(true);
-                  markDailyChanged('sleepHours');
-                }}
-                sleepQuality={sleepQuality}
-                onSleepQualityChange={(q) => {
-                  setSleepQuality(q);
-                  markDailyChanged('sleepQuality');
-                }}
-                stress={stress}
-                onStressChange={(s) => {
-                  setStress(s);
-                  markDailyChanged('stress');
-                }}
-              />
+              <div className="border-t border-border pt-5">
+                <VitalsInputs
+                  lang={lang}
+                  energyLevel={energyLevel}
+                  energyRecorded={recordedEnergy}
+                  onEnergyLevelChange={(v) => {
+                    if (v == null) {
+                      setEnergyLevel(5);
+                      setRecordedEnergy(false);
+                    } else {
+                      setEnergyLevel(v);
+                      setRecordedEnergy(true);
+                    }
+                    markDailyChanged('energyLevel');
+                  }}
+                  sleepHours={sleepHours}
+                  sleepRecorded={recordedSleep}
+                  onSleepHoursChange={(v) => {
+                    if (v == null) {
+                      setSleepHours(7.5);
+                      setRecordedSleep(false);
+                    } else {
+                      setSleepHours(v);
+                      setRecordedSleep(true);
+                    }
+                    markDailyChanged('sleepHours');
+                  }}
+                  sleepQuality={sleepQuality}
+                  onSleepQualityChange={(q) => {
+                    setSleepQuality(q);
+                    markDailyChanged('sleepQuality');
+                  }}
+                  stress={stress}
+                  onStressChange={(s) => {
+                    setStress(s);
+                    markDailyChanged('stress');
+                  }}
+                />
+              </div>
+
+              {/* Optional daily notes for consultation prep */}
+              <div className="border-t border-border pt-4">
+                {!notesOpen && !(dailyNotes && dailyNotes.trim().length > 0) ? (
+                  <button
+                    type="button"
+                    onClick={() => setNotesOpen(true)}
+                    className="min-h-10 px-4 rounded-full bg-muted hover:bg-segmented text-sm font-medium text-foreground inline-flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">edit_note</span>
+                    {es ? 'Añadir nota del día' : 'Add daily note'}
+                  </button>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="log-daily-notes" className="text-sm font-semibold text-foreground">
+                        {es ? 'Notas del día' : 'Daily notes'}
+                      </label>
+                      {(!dailyNotes || dailyNotes.trim().length === 0) && (
+                        <button
+                          type="button"
+                          onClick={() => setNotesOpen(false)}
+                          className="text-xs font-medium text-text-tertiary hover:text-foreground cursor-pointer"
+                        >
+                          {es ? 'Ocultar' : 'Hide'}
+                        </button>
+                      )}
+                    </div>
+                    <textarea
+                      id="log-daily-notes"
+                      rows={2}
+                      value={dailyNotes ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setDailyNotes(val.length > 0 ? val : null);
+                        markDailyChanged('notes');
+                      }}
+                      placeholder={
+                        es
+                          ? 'Contexto opcional o preguntas para tu próxima consulta…'
+                          : 'Optional context or questions for your next appointment…'
+                      }
+                      className="w-full rounded-2xl bg-muted border border-border px-3.5 py-2.5 text-sm text-foreground placeholder:text-text-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring resize-y"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Card 2: Síntomas */}
@@ -672,25 +992,45 @@ const DailyLog: React.FC = () => {
             </div>
 
             {/* Save: daily fields and symptoms autosave; body signs save here or on date change. */}
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              {saveError && (
+                <p role="alert" className="text-xs font-medium text-destructive mr-auto flex items-center gap-2">
+                  <span>{es ? 'No se pudieron guardar los cambios.' : 'Could not save changes.'}</span>
+                  <button
+                    type="button"
+                    onClick={() => void flushSave({ includeBody: true })}
+                    className="underline font-semibold cursor-pointer"
+                  >
+                    {es ? 'Reintentar' : 'Retry'}
+                  </button>
+                </p>
+              )}
               <button
                 type="button"
-                disabled={saving}
+                disabled={saving || !hasUnsaved}
                 onClick={() => void flushSave({ includeBody: true })}
-                className="min-h-11 px-6 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
+                className={`min-h-11 px-6 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors ${
+                  saving || !hasUnsaved
+                    ? 'bg-muted text-muted-foreground cursor-default'
+                    : 'bg-primary hover:bg-primary-hover text-primary-foreground cursor-pointer'
+                }`}
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  {saving ? 'sync' : 'save'}
+                  {saving ? 'sync' : hasUnsaved ? 'save' : 'check'}
                 </span>
-                {saving ? (es ? 'Guardando…' : 'Saving…') : (es ? 'Guardar' : 'Save')}
+                {saving
+                  ? (es ? 'Guardando…' : 'Saving…')
+                  : hasUnsaved
+                    ? (es ? 'Guardar cambios' : 'Save changes')
+                    : (es ? 'Todo guardado' : 'All saved')}
               </button>
             </div>
           </div>
 
-          {/* Right Column (Sticky Summary + Today's Medication) */}
-          <aside className="lg:col-span-4 flex flex-col gap-6 lg:sticky lg:top-6 min-w-0">
+          {/* Right Column (Sticky Summary + Today's Medication). On mobile, Meds moves first via grid order. */}
+          <aside className="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-6 lg:sticky lg:top-6 min-w-0">
             {/* Card 1: Tu registro de hoy */}
-            <section className="bg-card border border-border rounded-[28px] p-5 sm:p-6 flex flex-col gap-5" aria-labelledby="log-summary-title">
+            <section className="order-3 lg:order-none bg-card border border-border rounded-[28px] p-5 sm:p-6 flex flex-col gap-5" aria-labelledby="log-summary-title">
               <div className="flex items-center gap-3.5">
                 <div className="relative size-14 shrink-0 flex items-center justify-center">
                   <svg className="size-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
@@ -716,7 +1056,7 @@ const DailyLog: React.FC = () => {
                     />
                   </svg>
                   <span className="absolute text-sm font-semibold text-foreground tabular-nums">
-                    {loggedCategories}/6
+                    {loggedCategories}/7
                   </span>
                 </div>
 
@@ -726,10 +1066,19 @@ const DailyLog: React.FC = () => {
                       ? (es ? 'Tu registro de hoy' : 'Today’s check-in')
                       : (es ? 'Tu registro del día' : 'Day’s check-in')}
                   </h2>
-                  <p className="flex items-center gap-1.5 text-xs text-text-tertiary mt-0.5" role="status">
+                  <p className="flex items-center gap-1.5 text-xs text-text-tertiary mt-0.5" role={saveError ? 'alert' : 'status'}>
                     <span className="material-symbols-outlined text-[15px]" aria-hidden="true">{syncStatus.icon}</span>
                     <span>{syncStatus.text}</span>
-                    {pendingSync && (
+                    {saveError && (
+                      <button
+                        type="button"
+                        onClick={() => void flushSave({ includeBody: true })}
+                        className="ml-1 underline text-destructive font-medium cursor-pointer"
+                      >
+                        {es ? 'Reintentar' : 'Retry'}
+                      </button>
+                    )}
+                    {!saveError && pendingSync && (
                       <button
                         type="button"
                         onClick={() => void syncDailyLogQueue()}
@@ -780,7 +1129,7 @@ const DailyLog: React.FC = () => {
             </section>
 
             {/* Card 2: Medicación de hoy */}
-            <section id="log-card-meds" className="bg-card border border-border rounded-[28px] p-5 sm:p-6 flex flex-col gap-4" aria-labelledby="log-meds-title">
+            <section id="log-card-meds" className="order-1 lg:order-none bg-card border border-border rounded-[28px] p-5 sm:p-6 flex flex-col gap-4" aria-labelledby="log-meds-title">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <h2 id="log-meds-title" className="text-lg font-semibold text-foreground tracking-[-0.015em] truncate">
@@ -885,6 +1234,16 @@ const DailyLog: React.FC = () => {
               )}
 
               {stockTip && <p className="text-xs text-text-tertiary">{stockTip}</p>}
+              {medications.some((medication) => medication.active !== false) && (
+                <div className="border-t border-border pt-2">
+                  <button type="button" aria-expanded={showMedicationChanges}
+                    onClick={() => setShowMedicationChanges((open) => !open)}
+                    className="inline-flex min-h-10 items-center gap-2 text-left text-sm font-semibold text-vino hover:underline">
+                    {es ? 'Cambios de dosis y efectos secundarios' : 'Dose changes and side effects'}
+                  </button>
+                  {showMedicationChanges && <SideEffectsLog lang={lang} medications={medications} />}
+                </div>
+              )}
             </section>
           </aside>
         </div>

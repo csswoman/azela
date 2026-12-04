@@ -49,11 +49,11 @@ const SEVERITY_LABEL: Record<'es' | 'en', Record<Severity, string>> = {
   en: { 0: 'None', 1: 'Mild', 2: 'Moderate', 3: 'Strong' },
 };
 
-function nextSeverity(current: Severity | undefined): Severity | null {
+function nextSeverity(current: Severity | undefined): Severity {
   if (current === undefined || current === null || current === 0) return 1;
   if (current === 1) return 2;
   if (current === 2) return 3;
-  return null;
+  return 0;
 }
 
 export const SymptomGrid: React.FC<SymptomGridProps> = ({
@@ -105,8 +105,8 @@ export const SymptomGrid: React.FC<SymptomGridProps> = ({
 
       <p className="text-xs text-text-tertiary">
         {es
-          ? 'Toca para subir la intensidad: leve, media, fuerte. Otro toque la quita.'
-          : 'Tap to step intensity: mild, moderate, strong. Tap again to clear.'}
+          ? 'Toca el síntoma para cambiar la intensidad. Usa el 0 para registrar que no lo tuviste. Puedes quitar una valoración para dejarla en blanco.'
+          : 'Tap a symptom to change its intensity. Use 0 to record its absence. Clear a rating to leave it blank.'}
       </p>
 
       {picking && (
@@ -156,43 +156,65 @@ export const SymptomGrid: React.FC<SymptomGridProps> = ({
           {es ? 'Elige al menos un síntoma arriba para comenzar.' : 'Choose at least one symptom above to get started.'}
         </p>
       ) : (
-        <div className="flex flex-wrap gap-2.5" role="group" aria-labelledby="log-symptoms-title">
-          {visibleCatalog.map(([key]) => {
+        (() => {
+          const renderChip = (key: SymptomKey) => {
             const score = scores[key];
-            const rated = score != null && score > 0;
-            const isZero = score === 0;
+            const rated = score != null;
+            const present = score != null && score > 0;
             const next = nextSeverity(score);
             const label = chipLabel(key);
-            const sevText = score != null ? SEVERITY_LABEL[lang][score] : null;
+            const sevText = rated ? SEVERITY_LABEL[lang][score] : null;
+
             return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={score != null}
-                aria-label={`${label}${sevText ? `: ${sevText}` : ''}`}
-                onClick={() => onScoreChange(key, next)}
-                className={`min-h-11 sm:min-h-10 px-4 py-2 rounded-full text-sm border-[1.5px] transition-colors inline-flex items-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                  rated
-                    ? 'bg-rosa-soft border-rosa text-vino font-semibold'
-                    : isZero
-                      ? 'bg-muted border-border-separator text-muted-foreground font-medium'
-                      : 'bg-muted border-transparent text-foreground font-medium hover:bg-segmented'
-                }`}
-              >
-                <span>{label}</span>
-                {sevText && (
-                  <span
-                    className={`text-xs ${
-                      score === 1 ? 'text-rosa font-medium' : rated ? 'text-vino font-semibold' : 'text-text-tertiary'
-                    }`}
-                  >
-                    {sevText}
-                  </span>
-                )}
-              </button>
+              <div key={key} className={`inline-flex max-w-full items-stretch rounded-full border-[1.5px] overflow-hidden ${
+                present ? 'bg-rosa-soft border-rosa text-vino' : 'bg-muted border-border-separator text-foreground'
+              }`}>
+                <button type="button" aria-pressed={rated}
+                  aria-label={`${label}${sevText ? `: ${sevText}` : ''}`}
+                  onClick={() => onScoreChange(key, next)}
+                  className="min-w-0 min-h-11 sm:min-h-10 px-3 py-2 text-sm font-semibold inline-flex items-center gap-2 hover:bg-segmented/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+                  <span>{label}</span>
+                  {sevText && <span className="text-xs">{sevText}</span>}
+                </button>
+                <button type="button"
+                  aria-label={rated ? `${es ? 'Quitar valoración de' : 'Clear rating for'} ${label}`
+                    : `${es ? 'Marcar ausencia de' : 'Mark as absent:'} ${label}`}
+                  title={rated ? (es ? 'Quitar valoración' : 'Clear rating') : (es ? 'No tuve este síntoma' : 'I did not have this symptom')}
+                  onClick={() => onScoreChange(key, rated ? null : 0)}
+                  className="min-h-11 sm:min-h-10 min-w-10 px-2 border-l border-current/15 hover:bg-card inline-flex items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">{rated ? 'close' : 'exposure_zero'}</span>
+                </button>
+              </div>
             );
-          })}
-        </div>
+          };
+
+          if (visibleCatalog.length <= 5) {
+            return (
+              <div className="flex flex-wrap gap-2.5" role="group" aria-labelledby="log-symptoms-title">
+                {visibleCatalog.map(([key]) => renderChip(key))}
+              </div>
+            );
+          }
+
+          return (
+            <div className="flex flex-col gap-4" role="group" aria-labelledby="log-symptoms-title">
+              {Object.entries(SYMPTOM_GROUPS).map(([group, title]) => {
+                const items = visibleCatalog.filter(([, g]) => g === group);
+                if (items.length === 0) return null;
+                return (
+                  <div key={group} className="flex flex-col gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
+                      {title[lang]}
+                    </h3>
+                    <div className="flex flex-wrap gap-2.5">
+                      {items.map(([key]) => renderChip(key))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()
       )}
     </section>
   );

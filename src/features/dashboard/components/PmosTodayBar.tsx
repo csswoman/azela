@@ -7,7 +7,6 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { useGuest } from '@/hooks/useGuest';
 import { usePMOSSymptoms } from '@/hooks/usePMOSSymptoms';
 import { useMedications } from '@/hooks/useMedications';
-import { useTodayCheckin } from '@/hooks/useTodayCheckin';
 import { scoresFromEntry, symptomLabel } from '@/lib/pmos/symptomCatalog';
 import { dashboardText } from '../dashboardText';
 
@@ -16,8 +15,10 @@ const COPY = {
         region: 'Estado diario de PMOS',
         symptomsTitle: 'Síntomas y piel hoy',
         guestSymptoms: 'Fatiga leve · piel estable',
-        noSymptoms: 'Sin molestias registradas hoy',
-        edit: 'Editar',
+        noSymptoms: 'Sin molestias en los síntomas evaluados',
+        unrated: 'Síntomas sin evaluar',
+        edit: 'Editar síntomas',
+        rate: 'Registrar síntomas',
         markDose: (name: string, time: string) => `Marcar ${name} (${time})`,
         allTaken: 'Todas las tomas de hoy listas',
         sampleMeds: 'Ejemplo: 1 de 2 tomas hechas',
@@ -28,8 +29,10 @@ const COPY = {
         region: 'Daily PMOS status',
         symptomsTitle: 'Symptoms & skin today',
         guestSymptoms: 'Mild fatigue · stable skin',
-        noSymptoms: 'No symptoms marked today',
-        edit: 'Edit',
+        noSymptoms: 'No symptoms among those rated',
+        unrated: 'Symptoms not rated',
+        edit: 'Edit symptoms',
+        rate: 'Log symptoms',
         markDose: (name: string, time: string) => `Take ${name} (${time})`,
         allTaken: 'All doses taken today',
         sampleMeds: 'Sample: 1 of 2 doses taken',
@@ -45,19 +48,17 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
     const c = COPY[lang];
     const { isGuest } = useGuest();
     const { todayEntry, loading: symLoading } = usePMOSSymptoms(14);
-    const checkin = useTodayCheckin();
     const meds = useMedications();
     const [busyDose, setBusyDose] = useState(false);
     const [doseErr, setDoseErr] = useState(false);
 
+    const scores = useMemo(() => scoresFromEntry(todayEntry ?? {}), [todayEntry]);
     const activeSymptoms = useMemo(() => {
-        if (!todayEntry) return [];
-        const scores = scoresFromEntry(todayEntry);
         return Object.entries(scores)
             .filter(([, v]) => typeof v === 'number' && v > 0)
             .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
             .map(([k]) => symptomLabel(k, lang));
-    }, [todayEntry, lang]);
+    }, [scores, lang]);
 
     const takenCount = useMemo(
         () => meds.todayDoses.filter((d) => meds.isTaken(d.med.id, d.time)).length,
@@ -81,16 +82,14 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
         }
     };
 
-    const hasLogToday = !!todayEntry || checkin.logged;
+    const hasRatings = Object.keys(scores).length > 0;
     const symptomSummary = isGuest
         ? c.guestSymptoms
-        : symLoading || checkin.loading
+        : symLoading
             ? '…'
             : activeSymptoms.length > 0
                 ? `${activeSymptoms.slice(0, 2).join(' · ')}${activeSymptoms.length > 2 ? ` +${activeSymptoms.length - 2}` : ''}`
-                : hasLogToday
-                    ? c.noSymptoms
-                    : text.logPending;
+                : hasRatings ? c.noSymptoms : c.unrated;
 
     return (
         <section aria-label={c.region} className="bg-card rounded-[28px] border border-border px-4 py-3.5 sm:px-6 sm:py-4 grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-6">
@@ -114,10 +113,10 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
                     </button>
                 ) : (
                     <Link
-                        href="/log"
+                        href="/log#log-card-symptoms"
                         className="shrink-0 inline-flex items-center min-h-10 px-3.5 rounded-full bg-muted text-foreground text-xs font-semibold hover:bg-segmented transition-colors"
                     >
-                        {hasLogToday ? c.edit : text.logCta}
+                        {hasRatings ? c.edit : c.rate}
                     </Link>
                 )}
             </div>

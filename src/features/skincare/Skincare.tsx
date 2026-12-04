@@ -44,15 +44,17 @@ function TodayStrip({ lang, habits }: { lang: Lang; habits: Habits }) {
   const r = 30;
 
   return (
-    <section className={`${card} p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center gap-4`} aria-label={es ? 'Hábitos de hoy' : 'Today’s habits'}>
-      <div className="flex items-center gap-4 shrink-0 xl:pr-2">
-        <div className="relative size-[72px] shrink-0">
+    <section className={`${card} p-4 sm:p-5 flex flex-col gap-4`} aria-label={es ? 'Hábitos de hoy' : 'Today’s habits'}>
+      <div className="flex items-center gap-4">
+        <div className="relative size-[64px] shrink-0">
           <svg viewBox="0 0 72 72" className="size-full -rotate-90" aria-hidden="true">
             <circle cx="36" cy="36" r={r} fill="none" strokeWidth="6" className="stroke-rosa-soft" />
             <circle cx="36" cy="36" r={r} fill="none" strokeWidth="6" strokeLinecap="round" className="stroke-rosa transition-[stroke-dashoffset] duration-500"
               strokeDasharray={2 * Math.PI * r} strokeDashoffset={2 * Math.PI * r * (1 - pct)} />
           </svg>
-          <span className="absolute inset-0 flex items-center justify-center text-base font-bold tabular-nums text-foreground">{done}/{list.length}</span>
+          <span className="absolute inset-0 flex items-center justify-center text-base font-bold tabular-nums text-foreground">
+            {loading ? '…' : `${done}/${list.length}`}
+          </span>
         </div>
         <div>
           <p className="text-lg font-semibold text-foreground">{es ? 'Hoy' : 'Today'}</p>
@@ -60,11 +62,11 @@ function TodayStrip({ lang, habits }: { lang: Lang; habits: Habits }) {
         </div>
       </div>
       {loading ? (
-        <div className="grid flex-1 gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {[0, 1, 2].map((i) => <div key={i} className="h-[84px] rounded-3xl bg-muted animate-pulse" />)}
         </div>
       ) : (
-        <ul className="grid flex-1 gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <ul className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {list.map((h) => {
             const log = getLogForHabit(h.id);
             const value = log?.value ?? 0;
@@ -81,16 +83,23 @@ function TodayStrip({ lang, habits }: { lang: Lang; habits: Habits }) {
               ? logHabit(h.id, complete ? 0 : 1, !complete)
               : logHabit(h.id, value + 1, value + 1 >= goal);
             return (
-              <li key={h.id} className={`flex items-center gap-3 rounded-3xl p-3 pl-4 min-h-[84px] transition-colors ${complete ? 'bg-rosa-soft' : 'bg-muted'}`}>
-                <Icon name={look.icon} size={22} className={look.tone} />
+              <li key={h.id} className={`flex items-center gap-2.5 rounded-3xl p-3 pl-4 min-h-[84px] min-w-0 transition-colors ${complete ? 'bg-rosa-soft' : 'bg-muted'}`}>
+                <Icon name={look.icon} size={22} className={`${look.tone} shrink-0`} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-foreground leading-tight">{name}</p>
-                  <p className="text-sm text-muted-foreground tabular-nums">{sub}</p>
+                  <p className="text-sm font-semibold text-foreground leading-tight truncate">{name}</p>
+                  <p className="text-sm text-muted-foreground tabular-nums truncate">{sub}</p>
                 </div>
+                {!toggle && value > 0 && (
+                  <button type="button" onClick={() => void logHabit(h.id, value - 1, value - 1 >= goal)}
+                    aria-label={`${name}: -1`}
+                    className="size-10 shrink-0 rounded-full flex items-center justify-center bg-card text-muted-foreground hover:text-foreground hover:bg-segmented transition-colors cursor-pointer">
+                    <Icon name="remove" size={18} />
+                  </button>
+                )}
                 <button type="button" onClick={() => void act()}
                   aria-label={toggle ? `${name}: ${complete ? (es ? 'marcar pendiente' : 'mark pending') : (es ? 'marcar hecha' : 'mark done')}` : `${name}: +1`}
                   aria-pressed={toggle ? complete : undefined}
-                  className={`size-11 shrink-0 rounded-full flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${toggle && complete ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-segmented'}`}>
+                  className={`size-11 shrink-0 rounded-full flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${toggle && complete ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-segmented'}`}>
                   <Icon name={toggle ? (complete ? 'check' : 'radio_button_unchecked') : 'add'} size={20} weight={toggle && complete ? 'bold' : 'regular'} />
                 </button>
               </li>
@@ -114,6 +123,7 @@ function WeeklyRoutine({ lang, habits, products, patchProduct, setPositions }: {
   const es = lang === 'es';
   const [time, setTime] = useState<RoutineTime>(() => (new Date().getHours() >= 15 ? 'evening' : 'morning'));
   const [adding, setAdding] = useState(false);
+  const [trackError, setTrackError] = useState(false);
   const today = toISODate(new Date());
   const week = weekDates(today);
   const habit = habits.habits.find((h) => routineHabitTime(h.name) === time);
@@ -134,7 +144,9 @@ function WeeklyRoutine({ lang, habits, products, patchProduct, setPositions }: {
   });
   const track = async () => {
     setAdding(true);
-    try { await habits.addCustomHabit(ROUTINE_HABITS[time][lang], 1, es ? 'veces' : 'times'); } catch { /* the button stays available */ }
+    setTrackError(false);
+    try { await habits.addCustomHabit(ROUTINE_HABITS[time][lang], 1, es ? 'veces' : 'times'); }
+    catch { setTrackError(true); }
     finally { setAdding(false); }
   };
 
@@ -153,7 +165,7 @@ function WeeklyRoutine({ lang, habits, products, patchProduct, setPositions }: {
         </div>
       </div>
 
-      <ol className="grid grid-cols-7 gap-1.5 sm:gap-2.5" aria-label={es ? `Rutina de ${timeLabel} esta semana` : `This week's ${timeLabel} routine`}>
+      <ol className="grid grid-cols-7 gap-1 sm:gap-2.5" aria-label={es ? `Rutina de ${timeLabel} esta semana` : `This week's ${timeLabel} routine`}>
         {week.map((date, i) => {
           const done = doneDates.has(date);
           const isToday = date === today;
@@ -161,29 +173,48 @@ function WeeklyRoutine({ lang, habits, products, patchProduct, setPositions }: {
           const content = (
             <>
               <span className="text-xs sm:text-sm font-semibold">{DAY_LETTERS[lang][i]}</span>
-              <Icon name={done ? 'check_circle' : 'radio_button_unchecked'} size={24} weight={done ? 'regular' : 'light'} />
+              <Icon name={done ? 'check_circle' : 'radio_button_unchecked'} size={22} weight={done ? 'regular' : 'light'} />
               <span className="text-xs sm:text-sm tabular-nums">{Number(date.slice(8))}</span>
             </>
           );
           const tone = done ? 'bg-rosa-soft text-vino' : 'bg-muted text-muted-foreground';
-          const base = `flex w-full flex-col items-center gap-1.5 rounded-2xl py-3 ${tone} ${future ? 'opacity-50' : ''} ${isToday ? 'ring-2 ring-rosa/60 ring-offset-2 ring-offset-card' : ''}`;
+          const base = `flex w-full flex-col items-center gap-1 sm:gap-1.5 rounded-2xl px-0.5 py-2.5 sm:py-3 ${tone} ${future ? 'opacity-50' : ''} ${isToday ? 'ring-2 ring-rosa/60 ring-offset-2 ring-offset-card' : ''}`;
           const label = `${new Date(`${date}T12:00:00`).toLocaleDateString(es ? 'es-ES' : 'en-US', { weekday: 'long', day: 'numeric' })}: ${done ? (es ? 'hecha' : 'done') : (es ? 'sin marcar' : 'not marked')}`;
           return (
             <li key={date}>
-              <div className={base} aria-label={label} role="img">{content}</div>
+              {isToday && habit ? (
+                <button
+                  type="button"
+                  aria-pressed={done}
+                  aria-label={label}
+                  onClick={() => void habits.logHabit(habit.id, done ? 0 : 1, !done)}
+                  className={`${base} cursor-pointer hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-primary`}
+                >
+                  {content}
+                </button>
+              ) : (
+                <div className={base} aria-label={label} role="img">{content}</div>
+              )}
             </li>
           );
         })}
       </ol>
 
-      {habit && <p className="-mt-2 text-sm text-muted-foreground">{es ? 'Se marca arriba, en Hoy.' : 'Tick it off above, in Today.'}</p>}
+      {habit && <p className="-mt-2 text-sm text-muted-foreground">{es ? 'Toca hoy para marcarlo aquí o arriba en Hoy.' : 'Tap today to tick it off here or above in Today.'}</p>}
 
       {!habit && !habits.loading && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-3">
-          <p className="text-sm text-muted-foreground">{es ? `Sigue tu rutina de ${timeLabel} en Hoy para marcarla cada día.` : `Track your ${timeLabel} routine in Today to tick it off each day.`}</p>
-          <button type="button" disabled={adding} onClick={() => void track()} className="min-h-11 rounded-full bg-card px-4 text-sm font-semibold text-foreground hover:bg-segmented disabled:opacity-50">
-            {es ? 'Seguir como hábito' : 'Track as a habit'}
-          </button>
+        <div className="flex flex-col gap-2 rounded-2xl bg-muted px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">{es ? `Sigue tu rutina de ${timeLabel} en Hoy para marcarla cada día.` : `Track your ${timeLabel} routine in Today to tick it off each day.`}</p>
+            <button type="button" disabled={adding} onClick={() => void track()} className="min-h-11 rounded-full bg-card px-4 text-sm font-semibold text-foreground hover:bg-segmented disabled:opacity-50 cursor-pointer">
+              {es ? 'Seguir como hábito' : 'Track as a habit'}
+            </button>
+          </div>
+          {trackError && (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {es ? 'No se pudo activar el seguimiento. Comprueba tu conexión.' : 'Could not enable tracking. Check your connection.'}
+            </p>
+          )}
         </div>
       )}
 
@@ -199,18 +230,29 @@ function WeeklyRoutine({ lang, habits, products, patchProduct, setPositions }: {
         ) : (
           <ol className="flex flex-col gap-2">
             {steps.map((p, i) => (
-              <li key={p.id} className="flex items-center gap-3 rounded-2xl bg-muted px-3 py-2.5">
+              <li key={p.id} className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 sm:gap-3 rounded-2xl bg-muted px-3 py-2.5">
                 <span className="size-8 shrink-0 rounded-full bg-card flex items-center justify-center text-sm font-semibold tabular-nums text-foreground">{i + 1}</span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-[140px] flex-1">
                   <p className="text-[15px] font-semibold text-foreground leading-tight truncate">{productLabel(p)}</p>
                   {p.zones.length > 0 && <p className="text-sm text-muted-foreground truncate">{zonesText(p)}</p>}
                 </div>
                 {steps.length > 1 && (
-                  <button type="button" onClick={() => move(i, i === 0 ? 1 : -1)}
-                    aria-label={i === 0 ? (es ? `Bajar ${p.title}` : `Move ${p.title} down`) : (es ? `Subir ${p.title}` : `Move ${p.title} up`)}
-                    className="size-11 shrink-0 rounded-full bg-card flex items-center justify-center text-foreground hover:bg-segmented focus-visible:outline-2 focus-visible:outline-primary">
-                    <Icon name={i === 0 ? 'expand_more' : 'expand_less'} size={18} weight="bold" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {i > 0 && (
+                      <button type="button" onClick={() => move(i, -1)}
+                        aria-label={es ? `Subir ${p.title}` : `Move ${p.title} up`}
+                        className="size-10 rounded-full bg-card flex items-center justify-center text-foreground hover:bg-segmented focus-visible:outline-2 focus-visible:outline-primary cursor-pointer">
+                        <Icon name="expand_less" size={18} weight="bold" />
+                      </button>
+                    )}
+                    {i < steps.length - 1 && (
+                      <button type="button" onClick={() => move(i, 1)}
+                        aria-label={es ? `Bajar ${p.title}` : `Move ${p.title} down`}
+                        className="size-10 rounded-full bg-card flex items-center justify-center text-foreground hover:bg-segmented focus-visible:outline-2 focus-visible:outline-primary cursor-pointer">
+                        <Icon name="expand_more" size={18} weight="bold" />
+                      </button>
+                    )}
+                  </div>
                 )}
                 <button type="button" onClick={() => removeStep(p)} aria-label={es ? `Quitar ${p.title} de la rutina` : `Remove ${p.title} from the routine`}
                   className="size-11 shrink-0 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-card focus-visible:outline-2 focus-visible:outline-primary">
@@ -252,17 +294,17 @@ function CareZones({ lang, products, zones, onToggle }: { lang: Lang; products: 
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{es ? 'Toca las zonas donde aplicas tus productos.' : 'Tap the areas where you apply your products.'}</p>
       </div>
-      <ul className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 sm:gap-3">
+      <ul className="grid grid-cols-2 gap-2 sm:gap-3">
         {ZONE_KEYS.map((z) => {
           const on = zones.includes(z);
           const n = counts[z];
           return (
             <li key={z}>
               <button type="button" aria-pressed={on} onClick={() => onToggle(z)}
-                className={`w-full flex items-center gap-3 min-h-14 rounded-2xl border px-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary ${on ? 'border-rosa bg-rosa-soft/60 text-vino' : 'border-transparent bg-muted text-foreground hover:bg-segmented'}`}>
-                <Icon name={SKIN_ZONES[z].icon} size={20} />
-                <span className={`flex-1 text-[15px] ${on ? 'font-semibold' : ''}`}>{SKIN_ZONES[z][lang]}</span>
-                {n > 0 && <span className={`text-sm ${on ? 'font-semibold' : 'text-muted-foreground'}`}>{n} {es ? (n === 1 ? 'producto' : 'productos') : (n === 1 ? 'product' : 'products')}</span>}
+                className={`w-full flex items-center gap-2 sm:gap-3 min-h-12 sm:min-h-14 rounded-2xl border px-3 sm:px-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary cursor-pointer ${on ? 'border-rosa bg-rosa-soft/60 text-vino' : 'border-transparent bg-muted text-foreground hover:bg-segmented'}`}>
+                <Icon name={SKIN_ZONES[z].icon} size={20} className="shrink-0" />
+                <span className={`flex-1 min-w-0 truncate text-sm sm:text-[15px] ${on ? 'font-semibold' : ''}`}>{SKIN_ZONES[z][lang]}</span>
+                {n > 0 && <span className={`text-xs sm:text-sm shrink-0 ${on ? 'font-semibold' : 'text-muted-foreground'}`}>{n} <span className="hidden sm:inline">{es ? (n === 1 ? 'producto' : 'productos') : (n === 1 ? 'product' : 'products')}</span></span>}
               </button>
             </li>
           );
@@ -342,16 +384,15 @@ function SkincareContent({ lang, userId }: { lang: Lang; userId: string | null }
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-5 sm:gap-6 items-start">
-        <WeeklyRoutine lang={lang} habits={habits} products={skin.products} patchProduct={skin.patchProduct} setPositions={skin.setPositions} />
-        <div className="flex flex-col gap-5 sm:gap-6">
+        <div className="flex flex-col gap-5 sm:gap-6 min-w-0">
+          <WeeklyRoutine lang={lang} habits={habits} products={skin.products} patchProduct={skin.patchProduct} setPositions={skin.setPositions} />
+          <ProductsPanel lang={lang} skin={skin} />
+          <SkinPhotos lang={lang} userId={userId} products={skin.products} />
+        </div>
+        <div className="flex flex-col gap-5 sm:gap-6 min-w-0">
           <CareZones lang={lang} products={skin.products} zones={skin.zones} onToggle={(z) => void skin.toggleZone(z)} />
           <SkinNotesCard lang={lang} caredZones={skin.zones} />
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-5 sm:gap-6 items-start">
-        <ProductsPanel lang={lang} skin={skin} />
-        <SkinPhotos lang={lang} userId={userId} products={skin.products} />
       </div>
 
     </>
