@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Instrument_Sans } from 'next/font/google';
 import Providers from './providers';
 import { SerwistProvider } from './serwist-provider';
+import { OPEN_GRAPH_BASE, SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE, SITE_URL, TWITTER_BASE } from '@/lib/site';
 import '@/styles/globals.css';
 
 const instrumentSans = Instrument_Sans({
@@ -13,12 +14,39 @@ const instrumentSans = Instrument_Sans({
 });
 
 export const metadata: Metadata = {
-  applicationName: 'Azela',
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
   title: {
-    default: 'Azela - Salud Integral',
-    template: '%s | Azela',
+    default: SITE_TITLE,
+    template: `%s | ${SITE_NAME}`,
   },
-  description: 'Sincroniza tu ciclo, tu nutrición y tu bienestar. Salud integral para ciclos regulares, irregulares y PMOS.',
+  description: SITE_DESCRIPTION,
+  keywords: SITE_KEYWORDS,
+  category: 'health',
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  openGraph: {
+    ...OPEN_GRAPH_BASE,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: '/',
+  },
+  twitter: {
+    ...TWITTER_BASE,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1,
+    },
+  },
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
@@ -26,7 +54,11 @@ export const metadata: Metadata = {
     title: 'Azela',
   },
   icons: {
-    icon: '/favicon.svg',
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icons/favicon-32x32.png', type: 'image/png', sizes: '32x32' },
+      { url: '/icons/favicon-96x96.png', type: 'image/png', sizes: '96x96' },
+    ],
     apple: '/icons/apple-touch-icon.png',
   },
   formatDetection: {

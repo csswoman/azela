@@ -1,13 +1,17 @@
 {
   "name": "Azela - Salud Integral",
   "short_name": "Azela",
-  "description": "Sincroniza tu ciclo, tu nutrición y tu bienestar. Salud integral con soporte para PMOS.",
+  "description": "Registra tus síntomas, tu ciclo y tus rutinas, y prepara tus consultas. Acompañamiento diario para SOMP, en español.",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#faf5ed",
-  "theme_color": "#faf5ed",
+  "background_color": "#F7F2F3",
+  "theme_color": "#F7F2F3",
   "orientation": "portrait-primary",
-  "categories": ["health", "lifestyle", "medical"],
+  "categories": [
+    "health",
+    "lifestyle",
+    "medical"
+  ],
   "icons": [
     {
       "src": "/icons/icon-192x192.png",
@@ -22,7 +26,7 @@
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512x512.png",
+      "src": "/icons/icon-maskable-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
