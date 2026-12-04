@@ -296,7 +296,7 @@ const nutritionView = async (p) => {
   const time = await p.locator('input[type=time]').first().inputValue().catch(() => null);
   const pressed = await p.locator('button[aria-pressed="true"]').evaluateAll((els) => els.map((e) => e.innerText.trim()));
   const body = await p.locator('body').innerText();
-  return { weight: nums[1], height: nums[0], time, meals: pressed.find((t) => /comidas/.test(t)), pmosFocus: /Enfoque: PMOS/.test(body) };
+  return { weight: nums[1], height: nums[0], time, meals: pressed.find((t) => /comidas/.test(t)), pmosFocus: /Enfoque: SOMP/.test(body) };
 };
 const AVALUES = /83|171|07:30|55|legacy-goal|91|188|06:15/;
 // S1 left A's remote "hide numbers" on, which hides the calculator; start S6 from a clean remote profile.

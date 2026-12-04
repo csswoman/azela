@@ -29,7 +29,7 @@ La ficha de Josie en App Store consultada el 23 de noviembre de 2026 enumera ing
 PWA offline-first con sincronización a la nube cuando hay conexión. Registros diarios de ánimo, energía, síntomas, entrenamientos, recetas y planificador semanal. Compartir con la pareja (tarjeta de bienestar y fechas elegidas del calendario). Análisis de comidas por foto, texto o código de barras. Asistente de IA (Gemini). Datos opcionales de Android mediante el puente HC Webhook / Health Connect (no una integración móvil nativa) y exportación de informes PDF para consultas médicas. La interfaz y el copy están en español.
 
 ## Capabilities and Constraints
-- Terminología: usar "PMOS", no "PCOS". El nombre PCOS ya no es el vigente. Aplica a UI, copy y documentación.
+- Terminología: usar "SOMP" en español y "PMOS" en inglés, no "PCOS". El nombre PCOS ya no es el vigente. Aplica a UI, copy y documentación.
 - La app no da diagnósticos. Solo ofrece sugerencias y registro. No prometer lógica que la app no tiene. Las observaciones no demuestran causas ni eficacia de un tratamiento.
 - El informe PDF permite elegir secciones; historial médico y chequeo de salud mental están desactivados inicialmente. La selección se aplica en el generador, no solo en pantalla. El nombre y la fecha se incluyen siempre; no se envía automáticamente al profesional.
 - Fotos personales de piel y cuerpo: fecha, zona, ángulo, comparación de dos registros y descarga voluntaria. Vista y descarga requieren sesión y propiedad; las previsualizaciones se crean en memoria al solicitarlas y se ocultan al perder el foco. No se generan enlaces públicos/firmados desde esta interfaz.
