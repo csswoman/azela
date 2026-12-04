@@ -80,7 +80,7 @@ export const LAB_MARKERS: LabMarkerInfo[] = [
   { key: 'fsh', label: 'FSH', labelEs: 'FSH', unit: 'mIU/mL', group: 'hormones', low: 3, high: 10,
     refEs: 'Folicular 3.5–12.5 · ovulación 4.7–21.5 · lútea 1.7–7.7 mIU/mL.', refEn: 'Follicular 3.5–12.5 · ovulation 4.7–21.5 · luteal 1.7–7.7 mIU/mL.' },
   { key: 'amh', label: 'AMH', labelEs: 'AMH (antimülleriana)', unit: 'ng/mL', group: 'hormones', low: 1, high: 4,
-    noteEs: 'Cambia mucho con la edad. Un valor alto es frecuente con PMOS.', noteEn: 'Varies a lot with age. A high value is common with PMOS.' },
+    noteEs: 'Cambia mucho con la edad. Un valor alto es frecuente con SOMP.', noteEn: 'Varies a lot with age. A high value is common with PMOS.' },
   { key: 'prolactin', label: 'Prolactin', labelEs: 'Prolactina', unit: 'ng/mL', group: 'hormones', low: 5, high: 25 },
   { key: 'tsh', label: 'TSH', labelEs: 'TSH (tiroides)', unit: 'mIU/L', group: 'hormones', low: 0.4, high: 4 },
   { key: 'fasting_glucose', label: 'Fasting glucose', labelEs: 'Glucosa en ayunas', unit: 'mg/dL', group: 'metabolic', low: 70, high: 99,

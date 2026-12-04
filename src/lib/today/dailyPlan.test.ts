@@ -51,7 +51,7 @@ describe('buildDailyPlan', () => {
       const p = buildDailyPlan({ phase: 'Luteal', confidence: 'high', ...extra, checkin: null, planned: null });
       expect(p.phaseUnreliable).toBe(true);
       expect(p.basis).toBe('none');
-      expect(p.meal.es).toContain('PMOS');
+      expect(p.meal.es).toContain('SOMP');
     }
   });
 

@@ -1127,7 +1127,7 @@ export const RAW_FOOD_DATABASE: FoodItem[] = [
     carbohydrates: 64.9,
     fat: 9.9,
     defaultServingGrams: 5,
-    highlight: 'Curcumina antiinflamatoria de espectro amplio para reducir marcadores inflamatorios en PMOS.',
+    highlight: 'Curcumina antiinflamatoria de espectro amplio para reducir marcadores inflamatorios en SOMP.',
   },
 ];
 

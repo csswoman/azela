@@ -64,7 +64,7 @@ export const FOCUS_HABITS: FocusHabit[] = [
     key: 'cravings', icon: 'favorite', tone: 'bg-coral/10 text-coral',
     label: { es: 'Cambiar los antojos', en: 'Change cravings' },
     why: {
-      es: 'Los antojos con PMOS suelen venir de la insulina, no de falta de voluntad. Un desayuno con proteína los baja.',
+      es: 'Los antojos con SOMP suelen venir de la insulina, no de falta de voluntad. Un desayuno con proteína los baja.',
       en: 'With PMOS, cravings often come from insulin, not willpower. A protein breakfast lowers them.',
     },
     daily: { name: { es: 'Desayuno con proteína', en: 'Protein breakfast' }, goal: 1, unit: { es: 'veces', en: 'times' } },

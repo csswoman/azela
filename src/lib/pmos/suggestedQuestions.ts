@@ -53,7 +53,7 @@ export function suggestQuestions(data: PMOSOverviewData, insights: Insight[]): S
   if (abnormal.length) {
     const names = abnormal.map((c) => EXCLUSION_NAME[c.key]);
     add({ id: 'exclusions',
-      es: `Mi ${names.map((n) => n.es).join(' y ')} salió fuera de rango. ¿Hay que descartar otra causa antes de atribuirlo todo al PMOS?`,
+      es: `Mi ${names.map((n) => n.es).join(' y ')} salió fuera de rango. ¿Hay que descartar otra causa antes de atribuirlo todo al SOMP?`,
       en: `My ${names.map((n) => n.en).join(' and ')} came back out of range. Should another cause be ruled out before putting it all down to PMOS?` });
   }
   const plan = screeningPlan(screeningInputFromOverview(data), data.today);

@@ -207,7 +207,7 @@ const es: OnboardingText = {
     chooseAny: 'Elige todas las que apliquen',
     questions: {
       goal: { title: '¿Qué quieres lograr con Azela?', hint: 'Esto define tu perfil principal.' },
-      diagnosis: { title: '¿Te han diagnosticado SOP/PMOS?', hint: 'Esto decide qué herramientas ves. Puedes cambiarlo cuando quieras en Ajustes.' },
+      diagnosis: { title: '¿Te han diagnosticado SOP/SOMP?', hint: 'Esto decide qué herramientas ves. Puedes cambiarlo cuando quieras en Ajustes.' },
       regularity: { title: '¿Cómo describirías tus reglas?', hint: 'Una idea aproximada basta. Tu historial registrado la irá afinando.' },
       noPeriodReason: { title: '¿Sabes por qué casi no te llega?', hint: 'Muchas cosas pueden pausarla. Así la app no supone una causa equivocada.' },
       contraception: { title: '¿Usas anticoncepción hormonal?', hint: 'Cambia qué tan confiables son las estimaciones del ciclo y la ovulación.' },
@@ -216,7 +216,7 @@ const es: OnboardingText = {
     },
     options: {
       goal_performance: { label: 'Entrenar en sintonía con mi ciclo', description: 'Dar más cuando tengo energía y recuperarme cuando baja.' },
-      goal_pmos: { label: 'Manejar mi SOP/PMOS', description: 'Equilibrio hormonal, sensibilidad a la insulina y alivio de síntomas con constancia de bajo impacto.' },
+      goal_pmos: { label: 'Manejar mi SOP/SOMP', description: 'Equilibrio hormonal, sensibilidad a la insulina y alivio de síntomas con constancia de bajo impacto.' },
       goal_fertility: { label: 'Quedar embarazada', description: 'Seguir tu ventana fértil y tu ovulación para planear la concepción.' },
       goal_wellness: { label: 'Entender mi ciclo', description: 'Regular o irregular: conocer tu patrón, registrar síntomas y sentir más control.' },
       dx_yes: { label: 'Sí', description: 'Me lo confirmó una médica o médico.' },
@@ -253,7 +253,7 @@ const es: OnboardingText = {
     notes: {
       hormonalContraception: 'Con anticoncepción hormonal normalmente no hay ovulación natural, así que las estimaciones de ovulación no aplican en tu caso.',
       irregular: 'Con ciclos irregulares las estimaciones tienen un margen mayor. Mientras más historial agregues, mejores serán.',
-      suspect: 'Azela no diagnostica, pero te mostrará las herramientas de PMOS y preguntas para llevar a tu consulta.',
+      suspect: 'Azela no diagnostica, pero te mostrará las herramientas de SOMP y preguntas para llevar a tu consulta.',
       noPeriodUnknown: 'Pasar 3 meses o más sin regla (sin embarazo ni lactancia) es algo que vale la pena revisar con tu médica.',
     },
   },

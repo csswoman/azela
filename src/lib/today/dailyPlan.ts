@@ -109,7 +109,7 @@ const MEALS: Record<string, Text> = {
     en: 'Complex carbs + protein + magnesium: oats, sweet potato or legumes with pumpkin seeds.',
   },
   none: {
-    es: 'Proteína + fibra en cada comida, empezando por el desayuno. Es lo que más estabiliza la glucosa con PMOS.',
+    es: 'Proteína + fibra en cada comida, empezando por el desayuno. Es lo que más estabiliza la glucosa con SOMP.',
     en: 'Protein + fiber at every meal, starting with breakfast. It is what steadies blood sugar most with PMOS.',
   },
 };

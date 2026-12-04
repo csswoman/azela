@@ -7,13 +7,13 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'all',
     readTimeMinutes: 5,
     imageUrl: 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?w=800&auto=format&fit=crop&q=80',
-    tags: ['fases', 'ciclo-menstrual', 'ovulacion', 'salud-femenina', 'pmos', 'senales-de-alerta'],
+    tags: ['fases', 'ciclo-menstrual', 'ovulacion', 'salud-femenina', 'pmos', 'somp', 'senales-de-alerta'],
     es: {
       title: 'Las cuatro fases del ciclo menstrual: guía completa y señales de alerta',
-      summary: 'Aprende cómo interactúan la menstruación, la fase folicular, la ovulación y la fase lútea, junto a factores clave que alteran el ciclo como el PMOS y cuándo consultar al médico.',
+      summary: 'Aprende cómo interactúan la menstruación, la fase folicular, la ovulación y la fase lútea, junto a factores clave que alteran el ciclo como el SOMP y cuándo consultar al médico.',
       keyTakeaway: 'Cada ciclo menstrual es único. Lo habitual para ti puede diferir de otra persona. Familiarizarte con tus cuatro fases y duración típica te permite detectar anomalías y cuidar tu salud a tiempo.',
       regularCycleTips: 'En un ciclo promedio de 28 días, la fase folicular dura unos 16 días (rango de 11 a 27) y la fase lútea unos 14 días (rango de 11 a 17). La ovulación dura ~24 horas, pero tu ventana fértil comienza hasta 5 días antes por la supervivencia de los espermatozoides.',
-      pmosTips: 'En el Síndrome Metabólico Ovárico Poliendocrino (PMOS / SOP), los folículos detienen su maduración sincrónica, extendiendo la fase folicular por semanas o meses, retrasando la ovulación y provocando ciclos irregulares o anovulatorios.',
+      pmosTips: 'En el Síndrome Ovárico Metabólico Poliendocrino (SOMP / SOP), los folículos detienen su maduración sincrónica, extendiendo la fase folicular por semanas o meses, retrasando la ovulación y provocando ciclos irregulares o anovulatorios.',
       appAction: 'Anota en tu Registro Diario la duración de tu sangrado, el aspecto del moco cervical y si tus ciclos duran menos de 21 o más de 35 días para generar tu informe clínico.',
       fullText: [
         'Durante cada ciclo menstrual, un óvulo se desarrolla y es liberado por los ovarios, mientras que el revestimiento interno del útero (endometrio) se engrosa para preparar un posible embarazo. Si no se produce la fecundación ni la implantación, ese revestimiento se desprende durante la menstruación y el ciclo vuelve a comenzar.',
@@ -21,7 +21,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
         '2) Fase folicular: Comienza el primer día del sangrado (solapándose con la menstruación) y concluye con la ovulación (promedio de 16 días, con rangos normales entre 11 y 27 días). El hipotálamo le indica a la glándula pituitaria que libere hormona foliculoestimulante (FSH), la cual estimula a los ovarios a formar entre 5 y 20 pequeños folículos con óvulos inmaduros. Solo el óvulo más sano terminará de madurar (el resto se reabsorbe), estimulando una subida de estrógenos que engrosa el endometrio creando un entorno rico en nutrientes.',
         '3) Fase ovulatoria: El aumento continuo de estrógenos desencadena la liberación de la hormona luteinizante (LH), dando paso a la ovulación: la liberación del óvulo maduro desde el ovario hacia la trompa de Falopio. Ocurre alrededor del día 14 en un ciclo de 28 días y dura cerca de 24 horas; tras ese tiempo, el óvulo se disuelve si no fue fertilizado. Puedes identificarla por un ligero ascenso en la temperatura corporal basal y un moco cervical más espeso con textura de clara de huevo. Recuerda que los espermatozoides pueden vivir hasta 5 días en el tracto reproductor femenino, por lo que las relaciones en los 5 días previos a la ovulación pueden resultar en embarazo.',
         '4) Fase lútea: Tras liberar el óvulo, el folículo vacío se transforma en el cuerpo lúteo, produciendo principalmente progesterona y algo de estrógeno para mantener el endometrio receptivo. Si hay embarazo, el cuerpo produce gonadotropina coriónica humana (hCG) para sostener el cuerpo lúteo. Si no, este se atrofia, las hormonas caen en picada y comienza un nuevo sangrado. En esta fase pueden aparecer síntomas de Síndrome Premenstrual (SPM) como distensión, dolor mamario, antojos de comida, dolores de cabeza y dificultad para dormir. Dura comúnmente 14 días (rango entre 11 y 17 días).',
-        'Factores comunes que pueden alterar tu ciclo: Anticonceptivos hormonales (que acortan o eliminan el sangrado), embarazo, Síndrome Metabólico Ovárico Poliendocrino (PMOS / SOP, que impide el desarrollo folicular regular), miomas uterinos y trastornos de la conducta alimentaria o déficits energéticos severos.',
+        'Factores comunes que pueden alterar tu ciclo: Anticonceptivos hormonales (que acortan o eliminan el sangrado), embarazo, Síndrome Ovárico Metabólico Poliendocrino (SOMP / SOP, que impide el desarrollo folicular regular), miomas uterinos y trastornos de la conducta alimentaria o déficits energéticos severos.',
         'Señales de alerta que ameritan consultar a un profesional de la salud: Ausencia total de menstruación o periodos omitidos repetidamente; ciclos persistentemente irregulares; sangrado que dura más de 7 días continuos; ciclos con menos de 21 días o más de 35 días de separación; o sangrado intermenstrual más abundante que un manchado ligero.'
       ]
     },
@@ -55,7 +55,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Aprende a observar las respuestas de tu cuerpo y usar tu ciclo como una señal para optimizar tus entrenamientos, sin imposiciones rígidas.',
       keyTakeaway: 'Tu calendario es una brújula de observación, no un mandato estricto. Tu rendimiento real y tus sensaciones mandan.',
       regularCycleTips: 'Si tienes un ciclo regular ovulatorio, tus cambios hormonales entre estrógenos y progesterona ofrecen ventanas ideales para modular volumen e intensidad.',
-      pmosTips: 'Si tienes PMOS o ciclos anovulatorios, no intentes forzar tus rutinas a días fijos del calendario. Entrena la fuerza con constancia y modula según tu energía y descanso.',
+      pmosTips: 'Si tienes SOMP o ciclos anovulatorios, no intentes forzar tus rutinas a días fijos del calendario. Entrena la fuerza con constancia y modula según tu energía y descanso.',
       appAction: 'Registra tu nivel de esfuerzo percibido (RPE 1-10) en cada sesión para identificar tus patrones únicos de energía.',
       fullText: [
         'El ciclo menstrual suele acompañarse de fluctuaciones naturales en energía, percepción del esfuerzo, retención de líquidos y tiempos de recuperación. Sin embargo, la idea del "cycle syncing" no debe ser una jaula restrictiva que te obligue a entrenar de una única manera cada día.',
@@ -87,14 +87,14 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     es: {
       title: 'El mapa de las cuatro fases: qué ocurre si ovulas vs. ciclos irregulares',
       summary: 'Comprende el ciclo ovulatorio completo y por qué la fase lútea requiere ovulación previa para manifestarse.',
-      keyTakeaway: 'La fase lútea solo existe si hubo ovulación previa. Si tus ciclos son largos o con PMOS, sincroniza por síntomas.',
+      keyTakeaway: 'La fase lútea solo existe si hubo ovulación previa. Si tus ciclos son largos o con SOMP, sincroniza por síntomas.',
       regularCycleTips: 'En un ciclo ovulatorio promedio: Menstruación (días 1-5, hormonas basales), Folicular (días 6-13, pico estrogénico), Ovulación (~día 14) y Lútea (días 15-28, progesterona dominante).',
-      pmosTips: 'En PMOS la fase folicular puede extenderse por semanas o meses sin ovulación inmediata. No asumas fase lútea a los 14 días si no observaste biomarcadores de ovulación.',
+      pmosTips: 'En SOMP la fase folicular puede extenderse por semanas o meses sin ovulación inmediata. No asumas fase lútea a los 14 días si no observaste biomarcadores de ovulación.',
       appAction: 'Revisa la pestaña "Tendencias" para ver cómo se distribuyen tus fases a lo largo de tus últimos tres registros.',
       fullText: [
         'En un ciclo de libro de texto, la fase folicular se caracteriza por el crecimiento folicular y la elevación paulatina del estradiol, culminando en la ovulación. Tras liberar el óvulo, el folículo se convierte en cuerpo lúteo, produciendo progesterona.',
         'La progesterona eleva la temperatura corporal basal entre 0.3°C y 0.5°C, incrementa levemente el gasto calórico basal y puede ralentizar ligeramente la velocidad de recuperación muscular.',
-        'Para mujeres con síndrome metabólico ovárico (PMOS/SOP), la maduración folicular puede pausarse. Es crucial no frustrarse si la gráfica de la app no coincide con el modelo clásico de 28 días; tus datos reales son los que guían tu bienestar.'
+        'Para mujeres con síndrome ovárico metabólico poliendocrino (SOMP/SOP), la maduración folicular puede pausarse. Es crucial no frustrarse si la gráfica de la app no coincide con el modelo clásico de 28 días; tus datos reales son los que guían tu bienestar.'
       ]
     },
     en: {
@@ -157,7 +157,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Descubre por qué el aumento del estradiol favorece la recuperación muscular, la síntesis proteica y el rendimiento de fuerza.',
       keyTakeaway: 'El estrógeno tiene propiedades anabólicas y protectoras musculares. Es una ventana óptima para progresar en cargas.',
       regularCycleTips: 'Planifica tus entrenamientos de mayor intensidad, volumen o aprendizaje de movimientos complejos durante la segunda mitad de la fase folicular.',
-      pmosTips: 'Aun con PMOS, las fases foliculares prolongadas ofrecen oportunidades para ganar masa muscular. Mantén la sobrecarga progresiva sin sobreentrenar.',
+      pmosTips: 'Aun con SOMP, las fases foliculares prolongadas ofrecen oportunidades para ganar masa muscular. Mantén la sobrecarga progresiva sin sobreentrenar.',
       appAction: 'Anota en tus rutinas el peso levantado para medir si aumentas repeticiones en esta etapa.',
       fullText: [
         'A medida que los folículos se desarrollan, los niveles de estrógeno se elevan significativamente. El estradiol posee un efecto beneficioso sobre el tejido neuromuscular, mejorando la captación de glucosa y reduciendo el daño muscular post-ejercicio.',
@@ -191,7 +191,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Aprovecha el pico de energía ovulatorio prestando atención al calentamiento articular debido a la laxitud por estrógenos y relaxina.',
       keyTakeaway: 'Disfruta tu máxima fuerza pero nunca sacrifiques el calentamiento articular ni la técnica.',
       regularCycleTips: 'El pico hormonal de estrógeno y el leve aumento de testosterona alrededor del día 14 proporcionan gran fuerza, pero los ligamentos pueden estar más elásticos.',
-      pmosTips: 'En PMOS, la ovulación puede ser infrecuente. Identifícala mediante moco cervical transparente y elástico (tipo clara de huevo) o tests de LH.',
+      pmosTips: 'En SOMP, la ovulación puede ser infrecuente. Identifícala mediante moco cervical transparente y elástico (tipo clara de huevo) o tests de LH.',
       appAction: 'Si observas cambios en tu moco cervical, anótalo en el registro diario para registrar si se produjo ovulación.',
       fullText: [
         'Durante la ventana ovulatoria, el estrógeno alcanza su nivel más elevado del ciclo, acompañado de un breve pulso de testosterona y hormona luteinizante (LH). Esto se traduce con frecuencia en sensaciones de gran potencia y motivación.',
@@ -293,7 +293,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Por qué tu cuerpo te pide más calorías antes del periodo y cómo nutrirte sin sentir culpa ni sufrir caídas de energía.',
       keyTakeaway: 'Tu gasto energético basal sube entre 100 y 300 kcal en fase lútea. Comer un poco más de alimentos saciantes es fisiología pura.',
       regularCycleTips: 'Incorpora grasas saludables (aguacate, aceite de oliva, frutos secos) y fuentes de magnesio (cacao puro, semillas de calabaza) para calmar el sistema nervioso.',
-      pmosTips: 'La caída de sensibilidad a la insulina en lútea puede disparar el deseo de azúcar en PMOS. Desayunos ricos en proteína (30g) evitan los atracones vespertinos.',
+      pmosTips: 'La caída de sensibilidad a la insulina en lútea puede disparar el deseo de azúcar en SOMP. Desayunos ricos en proteína (30g) evitan los atracones vespertinos.',
       appAction: 'Registra tu nivel de hambre en el diario: saber que es parte de tu ciclo te ayuda a alimentarte con tranquilidad.',
       fullText: [
         'Durante la fase lútea, la progesterona estimula el metabolismo basal, requiriendo entre 100 y 300 kcal adicionales al día. Paralelamente, los niveles de serotonina suelen descender ligeramente, lo que despierta el deseo de consumir alimentos densos en energía.',
@@ -327,7 +327,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Estrategias basadas en evidencia para atenuar la irritabilidad, la hinchazón, la sensibilidad mamaria y los cambios de humor.',
       keyTakeaway: 'Califica tus síntomas del 0 al 10 en la app. Descubrirás que tienen un inicio y un final predecibles, devolviéndote el control.',
       regularCycleTips: 'Limita el exceso de sodio procesado y el alcohol en los 5 días previos a la menstruación para reducir la retención de agua y la reactividad emocional.',
-      pmosTips: 'En PMOS con predominio androgénico o resistencia a la insulina, los síntomas premenstruales pueden confundirse con caídas de glucosa. Mantén comidas regulares.',
+      pmosTips: 'En SOMP con predominio androgénico o resistencia a la insulina, los síntomas premenstruales pueden confundirse con caídas de glucosa. Mantén comidas regulares.',
       appAction: 'Utiliza el registro de síntomas de Azela para identificar si tus molestias son leves (SPM) o severas (criterio de TDPM).',
       fullText: [
         'El Síndrome Premenstrual (SPM) agrupa síntomas físicos (tensión mamaria, distensión abdominal, cefaleas) y emocionales (irritabilidad, vulnerabilidad, tristeza) durante la fase lútea tardía que remiten al comenzar el sangrado.',
@@ -361,7 +361,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Por qué cuesta más conciliar el sueño antes del periodo y cómo adaptar tu higiene de descanso a tu termorregulación.',
       keyTakeaway: 'Una habitación más fresca (18-20°C) en fase lútea contrarresta el alza térmica provocada por la progesterona.',
       regularCycleTips: 'En fase lútea tu temperatura basal es 0.5°C más alta, lo que puede fragmentar el sueño profundo (REM). Ventila tu habitación y cena ligero 2 horas antes de dormir.',
-      pmosTips: 'Las mujeres con PMOS tienen mayor prevalencia de apnea obstructiva del sueño y despertares nocturnos por picos de cortisol o insulina. Evita pantallas antes de acostarte.',
+      pmosTips: 'Las mujeres con SOMP tienen mayor prevalencia de apnea obstructiva del sueño y despertares nocturnos por picos de cortisol o insulina. Evita pantallas antes de acostarte.',
       appAction: 'Sincroniza tus horas de sueño o regístralas manualmente en tu panel para correlacionar descanso con energía diaria.',
       fullText: [
         'El descanso nocturno es el pilar donde ocurre la reparación de tejidos musculares, la consolidación de la memoria y la depuración neurotóxica cerebral.',
@@ -395,7 +395,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Tu cuerpo no distingue entre el estrés del gimnasio, el trabajo o una dieta estricta: todo suma a la misma cuenta de energía.',
       keyTakeaway: 'Cuando el estrés crónico sobrepasa la capacidad de adaptación, el cuerpo prioriza la supervivencia apagando la reproducción.',
       regularCycleTips: 'Si estás pasando semanas de alta exigencia laboral o personal, baja la intensidad del entrenamiento para no suprimir la ovulación.',
-      pmosTips: 'En el PMOS de fenotipo adrenal (DHEA-S elevada), el exceso de cardio agotador eleva los andrógenos suprarrenales y empeora el acné y la pérdida capilar.',
+      pmosTips: 'En el SOMP de fenotipo adrenal (DHEA-S elevada), el exceso de cardio agotador eleva los andrógenos suprarrenales y empeora el acné y la pérdida capilar.',
       appAction: 'Puntúa tu nivel de estrés diario (Bajo, Medio, Alto) para recibir recomendaciones de descarga en tus rutinas.',
       fullText: [
         'El eje hipotálamo-hipófisis-ovárico (HPO) monitoriza continuamente la disponibilidad de energía en el organismo. Si detecta déficit calórico grave combinado con estrés físico o emocional desmedido, inhibe la hormona GnRH.',
@@ -423,18 +423,18 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'all',
     readTimeMinutes: 4,
     imageUrl: 'https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=800&auto=format&fit=crop&q=80',
-    tags: ['insulina', 'glucosa', 'pmos', 'metabolismo'],
+    tags: ['insulina', 'glucosa', 'pmos', 'somp', 'metabolismo'],
     es: {
       title: 'Sensibilidad a la insulina y ciclo: mitos y realidades',
       summary: 'Cómo las hormonas sexuales modulan la captación de glucosa y qué significa esto realmente en tu plato.',
       keyTakeaway: 'No conviertas una fluctuación fisiológica normal en una fobia a los carbohidratos. El músculo es tu mejor aliado de la glucosa.',
       regularCycleTips: 'En fase folicular el estrógeno mejora la acción insulínica; en lútea disminuye un 10-15%. Ajusta la fibra y la proteína sin eliminar carbohidratos saludables.',
-      pmosTips: 'En PMOS, la resistencia a la insulina estimula a los ovarios a producir exceso de testosterona. El orden de las comidas (fibra -> proteína -> hidrato) marca una gran diferencia.',
-      appAction: 'Visita las herramientas de PMOS para registrar métricas de cintura, glucosa o síntomas metabólicos.',
+      pmosTips: 'En SOMP, la resistencia a la insulina estimula a los ovarios a producir exceso de testosterona. El orden de las comidas (fibra -> proteína -> hidrato) marca una gran diferencia.',
+      appAction: 'Visita las herramientas de SOMP para registrar métricas de cintura, glucosa o síntomas metabólicos.',
       fullText: [
         'La insulina es la hormona encargada de permitir la entrada de glucosa en las células para ser utilizada como energía o almacenada como glucógeno muscular y hepático.',
         'Los estrógenos potencian la sensibilidad a la insulina, mientras que la progesterona promueve una leve resistencia fisiológica natural para asegurar nutrientes disponibles en caso de gestación.',
-        'Para mujeres con PMOS, esta resistencia no es solo cíclica, sino basal. Entrenar la masa muscular estimula la translocación de transportadores GLUT4 a la membrana celular sin requerir insulina, convirtiendo el ejercicio de fuerza en el tratamiento metabólico más potente disponible.'
+        'Para mujeres con SOMP, esta resistencia no es solo cíclica, sino basal. Entrenar la masa muscular estimula la translocación de transportadores GLUT4 a la membrana celular sin requerir insulina, convirtiendo el ejercicio de fuerza en el tratamiento metabólico más potente disponible.'
       ]
     },
     en: {
@@ -497,7 +497,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Qué sucede con la ovulación al tomar la píldora o usar DIU y cómo estructurar tus entrenamientos sin frustraciones.',
       keyTakeaway: 'Con anticonceptivos combinados el patrón es lineal. Entrena con sobrecarga progresiva sin intentar encajar en 4 fases naturales.',
       regularCycleTips: 'Si utilizas anticonceptivos orales, anillo o parche, la ovulación se encuentra inhibida. El sangrado por deprivación no requiere cambiar drásticamente tu rutina.',
-      pmosTips: 'Muchas mujeres con PMOS usan anticonceptivos para controlar síntomas androgénicos. Recuerda que no tratan la causa metabólica de base: cuida tu fuerza y glucemia.',
+      pmosTips: 'Muchas mujeres con SOMP usan anticonceptivos para controlar síntomas androgénicos. Recuerda que no tratan la causa metabólica de base: cuida tu fuerza y glucemia.',
       appAction: 'Configura en tus Ajustes si usas anticonceptivos para personalizar las sugerencias de la app a tu situación.',
       fullText: [
         'Los anticonceptivos hormonales combinados suministran dosis constantes de progestágenos y estrógenos sintéticos que inhiben el pulso de GnRH, frenando la ovulación.',
@@ -533,12 +533,12 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Identifica la diferencia entre una variación ocasional y señales de desbalance hormonal como amenorrea, ciclos cortos o sangrados anómalos.',
       keyTakeaway: 'La pérdida de la menstruación o ciclos mayores a 35 días no deben ignorarse ni normalizarse.',
       regularCycleTips: 'Un ciclo puede retrasarse unos días por un viaje, una enfermedad o estrés agudo puntual. Si el retraso supera los 35-40 días de forma repetida, consulta.',
-      pmosTips: 'En PMOS la oligomenorrea (menos de 6-8 ciclos al año) es común. Requiere seguimiento médico para proteger el endometrio y la densidad ósea.',
+      pmosTips: 'En SOMP la oligomenorrea (menos de 6-8 ciclos al año) es común. Requiere seguimiento médico para proteger el endometrio y la densidad ósea.',
       appAction: 'Exporta tu informe clínico en la sección "Exportar" para compartir tu historial ordenado con tu ginecólogo.',
       fullText: [
         'El ciclo menstrual es considerado el quinto signo vital de la salud femenina por el Colegio Americano de Obstetras y Ginecólogos (ACOG).',
         'Señales de alerta incluyen: ausencia de sangrado por más de 90 días (amenorrea secundaria), ciclos persistentemente menores a 21 días o mayores a 35 días, o sangrado abundante que empapa una compresa cada hora.',
-        'Detrás de estas alteraciones pueden existir déficits energéticos relativos en el deporte (REDs), hipotiroidismo, hiperprolactinemia o PMOS. Una app acompaña tus datos, pero la evaluación médica otorga el diagnóstico certero.'
+        'Detrás de estas alteraciones pueden existir déficits energéticos relativos en el deporte (REDs), hipotiroidismo, hiperprolactinemia o SOMP. Una app acompaña tus datos, pero la evaluación médica otorga el diagnóstico certero.'
       ]
     },
     en: {
@@ -561,7 +561,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 4,
     imageUrl: 'https://images.unsplash.com/photo-1434494878577-86c23bcb06b9?w=800&auto=format&fit=crop&q=80',
-    tags: ['ciclos-irregulares', 'biomarcadores', 'sintomas', 'pmos'],
+    tags: ['ciclos-irregulares', 'biomarcadores', 'sintomas', 'pmos', 'somp'],
     es: {
       title: 'Ciclos irregulares: sincroniza con tus síntomas, no con días exactos',
       summary: 'Guía práctica para dejar de contar 28 días y aprender a leer los biomarcadores reales de tu cuerpo.',
@@ -570,7 +570,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       pmosTips: 'Si tus periodos ocurren cada 40, 60 o 90 días, sincroniza tus entrenamientos con tu energía del día y tus hábitos nutricionales diarios, no con fórmulas matemáticas.',
       appAction: 'Abre el "Registro Diario" y completa los campos de sueño, energía y digestión en lugar de preocuparte por el día numérico.',
       fullText: [
-        'La gran mayoría de aplicaciones menstruales se crearon asumiendo ciclos idénticos de 28 días con ovulación en el día 14. Para millones de mujeres con ciclos irregulares o PMOS, esto genera ansiedad e informaciones inexactas.',
+        'La gran mayoría de aplicaciones menstruales se crearon asumiendo ciclos idénticos de 28 días con ovulación en el día 14. Para millones de mujeres con ciclos irregulares o SOMP, esto genera ansiedad e informaciones inexactas.',
         'El verdadero autoconocimiento consiste en aprender a monitorizar síntomas guía: calidad del moco cervical, cambios en la temperatura basal matutina, consistencia de la energía, patrones de apetito y estado de la piel.',
         'Tus datos diarios son la verdad fisiológica de tu cuerpo. Azela te permite registrar lo que sientes hoy para ayudarte a encontrar tu ritmo biológico real.'
       ]
@@ -595,17 +595,17 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 4,
     imageUrl: 'https://images.unsplash.com/photo-1505751172876-fa1923c5c528?w=800&auto=format&fit=crop&q=80',
-    tags: ['pmos', 'sop', 'androgenos', 'metabolismo', 'endocrino'],
+    tags: ['pmos', 'somp', 'sop', 'androgenos', 'metabolismo', 'endocrino'],
     es: {
-      title: 'PMOS / SOP: qué cambia en el seguimiento de tu salud',
-      summary: 'El Síndrome Metabólico Ovárico Poliendocrino va mucho más allá de los ovarios. Descubre qué métricas marcarán la diferencia.',
-      keyTakeaway: 'El PMOS no se reduce a quistes en los ovarios: es una condición metabólica, hormonal e inflamatoria de amplio espectro.',
-      regularCycleTips: 'Conocer sobre PMOS te ayuda a comprender a amigas o familiares y a identificar tempranamente cualquier cambio en tu propio metabolismo.',
+      title: 'SOMP / SOP: qué cambia en el seguimiento de tu salud',
+      summary: 'El Síndrome Ovárico Metabólico Poliendocrino va mucho más allá de los ovarios. Descubre qué métricas marcarán la diferencia.',
+      keyTakeaway: 'El SOMP no se reduce a quistes en los ovarios: es una condición metabólica, hormonal e inflamatoria de amplio espectro.',
+      regularCycleTips: 'Conocer sobre SOMP te ayuda a comprender a amigas o familiares y a identificar tempranamente cualquier cambio en tu propio metabolismo.',
       pmosTips: 'Registra no solo tu sangrado, sino la caída de cabello, acné, perímetro de cintura, antojos por azúcar y niveles de energía post-comida.',
-      appAction: 'Explora la sección "PMOS Toolkit" para acceder a calculadoras de riesgo, registro de analíticas y herramientas específicas.',
+      appAction: 'Explora la sección "SOMP Toolkit" para acceder a calculadoras de riesgo, registro de analíticas y herramientas específicas.',
       fullText: [
         'El término clásico Síndrome de Ovario Poliquístico (SOP) suele ser confuso: los llamados "quistes" no son tumores, sino pequeños folículos inmaduros que detuvieron su desarrollo por un entorno hormonal alterado.',
-        'Por ello, hoy en día se utiliza cada vez más la denominación PMOS (Síndrome Metabólico Ovárico Poliendocrino), reflejando que involucra resistencia a la insulina, disfunción adrenal e inflamación de bajo grado.',
+        'Por ello, hoy en día se utiliza cada vez más la denominación SOMP (Síndrome Ovárico Metabólico Poliendocrino), reflejando que involucra resistencia a la insulina, disfunción adrenal e inflamación de bajo grado.',
         'En tu seguimiento diario en la app, las métricas más valiosas son: la estabilidad glucémica, el sueño reparador, el ratio cintura/cadera y la respuesta al ejercicio de fuerza. Un enfoque integral cambia por completo el pronóstico de la condición.'
       ]
     },
@@ -635,7 +635,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Por qué noventa días de datos consistentes son el umbral de oro para entender tus curvas de energía y síntomas.',
       keyTakeaway: 'Tres ciclos completos revelan si un síntoma es una coincidencia aislada o un patrón biológico recurrente.',
       regularCycleTips: 'Observa si tus marcas de fuerza coinciden sistemáticamente con la fase folicular y si tus días de descanso óptimos caen antes del sangrado.',
-      pmosTips: 'En PMOS, 90 días de hábitos nutricionales y de fuerza permiten evaluar si la frecuencia de tus periodos o tus niveles de energía están mejorando.',
+      pmosTips: 'En SOMP, 90 días de hábitos nutricionales y de fuerza permiten evaluar si la frecuencia de tus periodos o tus niveles de energía están mejorando.',
       appAction: 'Revisa tu panel de "Tendencias" periódicamente para descubrir gráficos acumulados de tu salud.',
       fullText: [
         'Un mes aislado de registro puede estar sesgado por factores externos como un resfriado, un examen o un viaje. Sin embargo, tres meses de datos continuos eliminan el ruido y revelan la señal.',
@@ -663,18 +663,18 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'all',
     readTimeMinutes: 4,
     imageUrl: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=800&auto=format&fit=crop&q=80',
-    tags: ['faq', 'preguntas', 'pmos', 'dudas-frecuentes'],
+    tags: ['faq', 'preguntas', 'pmos', 'somp', 'dudas-frecuentes'],
     es: {
-      title: 'Preguntas frecuentes: ciclo menstrual, entrenamiento y PMOS',
+      title: 'Preguntas frecuentes: ciclo menstrual, entrenamiento y SOMP',
       summary: 'Respuestas directas a las dudas más comunes sobre ganar músculo, entrenar con dolor, ciclos largos y suplementos.',
       keyTakeaway: 'La consistencia en hábitos saludables supera con creces cualquier micro-optimización de suplementos o días exactos.',
       regularCycleTips: '¿Puedo ganar músculo en fase lútea? Sí, el estímulo de hipertrofia ocurre siempre que haya suficiente tensión mecánica, proteína y descanso.',
-      pmosTips: '¿El cardio suave o la fuerza es mejor para el PMOS? La combinación de pesas (sensibilidad insulínica) con caminatas diarias (baja cortisol) es la más efectiva.',
+      pmosTips: '¿El cardio suave o la fuerza es mejor para el SOMP? La combinación de pesas (sensibilidad insulínica) con caminatas diarias (baja cortisol) es la más efectiva.',
       appAction: 'Guarda tus preguntas frecuentes para consultarlas con el Asistente Inteligente de Azela.',
       fullText: [
         '¿Debo entrenar si tengo cólicos menstruales? Solo si la actividad es tolerable. Una caminata o estiramientos pueden aliviar el dolor, pero el descanso total es plenamente válido.',
-        '¿El PMOS me impide perder grasa o ganar fuerza? En absoluto. Aunque la resistencia a la insulina dificulta el proceso inicial, el entrenamiento de fuerza y una nutrición rica en proteína restauran la capacidad metabólica con enorme éxito.',
-        '¿Qué suplementos tienen mayor respaldo para PMOS? El inositol (Mio-inositol + D-chiro-inositol en ratio 40:1), el magnesio, la vitamina D3 y los ácidos grasos omega-3 cuentan con sólida evidencia clínica.',
+        '¿El SOMP me impide perder grasa o ganar fuerza? En absoluto. Aunque la resistencia a la insulina dificulta el proceso inicial, el entrenamiento de fuerza y una nutrición rica en proteína restauran la capacidad metabólica con enorme éxito.',
+        '¿Qué suplementos tienen mayor respaldo para SOMP? El inositol (Mio-inositol + D-chiro-inositol en ratio 40:1), el magnesio, la vitamina D3 y los ácidos grasos omega-3 cuentan con sólida evidencia clínica.',
         '¿Cuándo debo acudir al médico de forma urgente? Ante sangrados abundantes continuos, dolor pélvico repentino y punzante, o más de 3 meses sin menstruación tras descartar embarazo.'
       ]
     },
@@ -733,17 +733,17 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 3,
     imageUrl: 'https://images.unsplash.com/photo-1599901860904-17e6ed7083a0?w=800&auto=format&fit=crop&q=80',
-    tags: ['composicion-corporal', 'pmos', 'peso', 'musculo', 'progreso', 'grasa-corporal'],
+    tags: ['composicion-corporal', 'pmos', 'somp', 'peso', 'musculo', 'progreso', 'grasa-corporal'],
     es: {
       title: 'Composición corporal: mucho más que tu peso',
       summary: 'Descubre de qué está formado tu cuerpo y por qué dos mujeres con el mismo peso pueden tener composiciones y niveles de salud completamente diferentes.',
       keyTakeaway: 'Tu progreso no siempre aparece primero en la báscula. Mirar más allá del peso te libera de la frustración y te enfoca en salud real.',
       regularCycleTips: 'En cualquier mujer, el agua corporal y el glucógeno pueden hacer oscilar el peso entre 1 y 2 kg a lo largo del mes sin cambios en la grasa.',
-      pmosTips: 'En PMOS, la inflamación de bajo grado y la resistencia a la insulina hacen que la báscula sea un indicador engañoso. Enfócate en tu masa muscular y energía.',
-      appAction: 'Anota tus medidas de cintura y cadera en las herramientas de PMOS una vez al mes para observar cambios anatómicos reales.',
+      pmosTips: 'En SOMP, la inflamación de bajo grado y la resistencia a la insulina hacen que la báscula sea un indicador engañoso. Enfócate en tu masa muscular y energía.',
+      appAction: 'Anota tus medidas de cintura y cadera en las herramientas de SOMP una vez al mes para observar cambios anatómicos reales.',
       fullText: [
         'La composición corporal describe de qué está formado tu cuerpo en realidad: masa muscular, masa grasa, agua intracelular y extracelular, masa ósea y órganos. Por eso, dos mujeres con exactamente la misma estatura y peso pueden tener una silueta, fuerza y metabolismo radicalmente distintos.',
-        'Cuando tienes PMOS, es especialmente liberador evaluar el progreso más allá de la báscula. El objetivo de salud no tiene por qué ser simplemente "pesar menos", sino mejorar la relación entre masa muscular, tejido adiposo, fuerza funcional, sensibilidad metabólica y vitalidad diaria.',
+        'Cuando tienes SOMP, es especialmente liberador evaluar el progreso más allá de la báscula. El objetivo de salud no tiene por qué ser simplemente "pesar menos", sino mejorar la relación entre masa muscular, tejido adiposo, fuerza funcional, sensibilidad metabólica y vitalidad diaria.',
         'Tu peso fluctúa constantemente por la cantidad de carbohidratos consumidos, el nivel de sodio, la retención premenstrual, el contenido intestinal y el estrés. Una subida de peso de un día a otro casi nunca es grasa nueva.',
         'Métricas valiosas que observar además del peso: medidas corporales (cintura, cadera), cómo te queda tu ropa habitual, evolución de tu fuerza en el gimnasio, fotografías en condiciones idénticas de luz, tus niveles de energía diurna y la constancia en tus hábitos.'
       ]
@@ -769,16 +769,16 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 3,
     imageUrl: 'https://images.unsplash.com/photo-1506629082955-511b1aa562c8?w=800&auto=format&fit=crop&q=80',
-    tags: ['pmos', 'metas', 'fuerza', 'autoestima', 'salud'],
+    tags: ['pmos', 'somp', 'metas', 'fuerza', 'autoestima', 'salud'],
     es: {
-      title: 'PMOS y objetivos de composición corporal: define tu propia meta',
-      summary: 'Tener PMOS no te obliga a encajar en un cuerpo predeterminado. Elige objetivos que sumen a tu bienestar sin castigarte.',
+      title: 'SOMP y objetivos de composición corporal: define tu propia meta',
+      summary: 'Tener SOMP no te obliga a encajar en un cuerpo predeterminado. Elige objetivos que sumen a tu bienestar sin castigarte.',
       keyTakeaway: 'El objetivo no debería ser castigarte por tu cuerpo actual, sino construir una versión más fuerte, capaz y saludable de ti misma.',
       regularCycleTips: 'Define tus objetivos según tus valores personales: ganar músculo, sentirte ágil o mejorar tu rendimiento deportivo.',
       pmosTips: 'No tienes que perseguir cánones estéticos impuestos. Mejorar la masa muscular y reducir la grasa visceral protege tus ovarios y tu metabolismo.',
       appAction: 'Revisa tu Arquetipo en la app y define si tu foco este mes es construir fuerza o consolidar rutinas saludables.',
       fullText: [
-        'Tener PMOS no significa que debas perseguir un tipo de cuerpo determinado ni someterte a dietas punitivas de por vida. Tu plan de salud debe adaptarse a tu realidad, a tu nivel de energía y a lo que tú deseas conseguir para tu propia vida.',
+        'Tener SOMP no significa que debas perseguir un tipo de cuerpo determinado ni someterte a dietas punitivas de por vida. Tu plan de salud debe adaptarse a tu realidad, a tu nivel de energía y a lo que tú deseas conseguir para tu propia vida.',
         'Algunas mujeres desean reducir tejido adiposo para mejorar su sensibilidad a la insulina; otras priorizan ganar masa muscular para superar la fatiga, mientras que muchas buscan simplemente crear hábitos sostenibles y hacer las paces con el movimiento.',
         'Antes de comenzar un cambio, pregúntate honestamente: ¿Qué deseo mejorar realmente? ¿Ganar fuerza? ¿Sentirme más cómoda con mi cuerpo? ¿Tener energía para jugar con mis hijos o rendir en el trabajo? ¿Sanar mi relación con la comida?',
         'Cuando el objetivo nace del cuidado y no del odio hacia tu cuerpo actual, el camino se vuelve sostenible, amable y exitoso.'
@@ -805,13 +805,13 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 3,
     imageUrl: 'https://images.unsplash.com/photo-1540206395-68808572332f?w=800&auto=format&fit=crop&q=80',
-    tags: ['grasa-vs-peso', 'pmos', 'musculo', 'nutricion', 'bascula', 'grasa-corporal'],
+    tags: ['grasa-vs-peso', 'pmos', 'somp', 'musculo', 'nutricion', 'bascula', 'grasa-corporal'],
     es: {
       title: 'Perder grasa no es lo mismo que perder peso',
       summary: 'Comprende la diferencia biológica entre perder tejido adiposo y simplemente deshidratarte o perder valiosa masa muscular.',
       keyTakeaway: 'Una estrategia sostenible busca preservar o desarrollar músculo mientras se reduce gradualmente el tejido graso.',
       regularCycleTips: 'Las pérdidas bruscas de peso en pocos días suelen ser agua y reservas de glucógeno, no grasa pura.',
-      pmosTips: 'Las dietas de choque provocan pérdida de masa muscular, lo que empeora la resistencia a la insulina en PMOS a mediano plazo.',
+      pmosTips: 'Las dietas de choque provocan pérdida de masa muscular, lo que empeora la resistencia a la insulina en SOMP a mediano plazo.',
       appAction: 'Asegura tu ingesta de proteína diaria usando la sección de Nutrición para proteger tus músculos durante un déficit suave.',
       fullText: [
         'Cuando hablamos de pérdida de grasa, nos referimos específicamente a reducir tejido adiposo. Cuando hablamos de pérdida de peso, simplemente describimos que el número que marca la báscula es inferior al de ayer.',
@@ -841,19 +841,19 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 4,
     imageUrl: 'https://images.unsplash.com/photo-1520206183501-b80df61043c2?w=800&auto=format&fit=crop&q=80',
-    tags: ['masa-muscular', 'fuerza', 'pmos', 'metabolismo', 'glut4'],
+    tags: ['masa-muscular', 'fuerza', 'pmos', 'somp', 'metabolismo', 'glut4'],
     es: {
       title: 'La masa muscular importa: el pilar de tu salud metabólica',
       summary: 'El músculo es el órgano metabólico más activo del cuerpo femenino. Descubre cómo comenzar a entrenarlo sin sobreexigirte.',
       keyTakeaway: 'La meta no es terminar destruida después de cada entrenamiento, sino darle a tu cuerpo un estímulo de fuerza que puedas repetir y progresar en el tiempo.',
       regularCycleTips: 'El entrenamiento de fuerza fortalece los huesos, protege las articulaciones y mejora la postura diaria.',
-      pmosTips: 'La contracción muscular activa transportadores GLUT4 que absorben glucosa sin necesidad de insulina, siendo el tratamiento más potente para PMOS.',
+      pmosTips: 'La contracción muscular activa transportadores GLUT4 que absorben glucosa sin necesidad de insulina, siendo el tratamiento más potente para SOMP.',
       appAction: 'Explora las rutinas de fuerza básicas en Azela (sentadillas, empujes, remos) y anota tus repeticiones.',
       fullText: [
         'La masa muscular es uno de los componentes más importantes de una buena composición corporal y de la salud endocrina femenina. Lejos de ser un asunto meramente estético, el músculo es un reservorio metabólico vital.',
         'El entrenamiento de fuerza ayuda a desarrollar y sostener masa magra, incrementa la densidad ósea y hace que tu cuerpo sea más fuerte y ágil para las tareas cotidianas. No necesitas entrenar como una fisicoculturista ni pasar horas en el gimnasio.',
         'Comienza con los patrones de movimiento elementales: 1) Sentadillas (dominancia de rodilla). 2) Peso muerto o puentes de glúteo (bisagra de cadera). 3) Empujes (flexiones, press de hombros). 4) Tracciones (remos, jalones). 5) Trabajo de core y estabilidad.',
-        'Recuerda siempre: la meta nunca es salir arrastrándote o sin poder caminar. La clave del éxito en PMOS es la consistencia y la sobrecarga progresiva suave pero constante.'
+        'Recuerda siempre: la meta nunca es salir arrastrándote o sin poder caminar. La clave del éxito en SOMP es la consistencia y la sobrecarga progresiva suave pero constante.'
       ]
     },
     en: {
@@ -877,18 +877,18 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 3,
     imageUrl: 'https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?w=800&auto=format&fit=crop&q=80',
-    tags: ['cardio', 'pasos', 'cortisol', 'pmos', 'caminar'],
+    tags: ['cardio', 'pasos', 'cortisol', 'pmos', 'somp', 'caminar'],
     es: {
       title: '¿Tengo que hacer mucho cardio para perder grasa? Mitos y realidades',
-      summary: 'Por qué las sesiones interminables de cardio no son obligatorias y cómo caminar más a diario es la mejor estrategia para el PMOS.',
+      summary: 'Por qué las sesiones interminables de cardio no son obligatorias y cómo caminar más a diario es la mejor estrategia para el SOMP.',
       keyTakeaway: 'Fuerza + actividad diaria (caminar) + alimentación adecuada + descanso de calidad forman una estrategia mucho más sostenible que el cardio extenuante.',
       regularCycleTips: 'El cardio moderado (ciclismo, natación, elíptica) es excelente para el corazón, pero debe complementar la fuerza, no reemplazarla.',
-      pmosTips: 'El exceso de HIIT y cardio intenso eleva crónicamente el cortisol, lo que en PMOS puede empeorar la retención de líquidos y los andrógenos suprarrenales.',
+      pmosTips: 'El exceso de HIIT y cardio intenso eleva crónicamente el cortisol, lo que en SOMP puede empeorar la retención de líquidos y los andrógenos suprarrenales.',
       appAction: 'Sincroniza tus pasos diarios con tu reloj o podómetro en Azela y busca alcanzar una meta cómoda (ej. 7,000 a 9,000 pasos).',
       fullText: [
         'Existe la creencia popular de que para perder grasa es obligatorio pasar una hora diaria corriendo en la cinta o asistiendo a clases extenuantes de spinning. La ciencia demuestra lo contrario.',
         'El ejercicio cardiovascular es una herramienta fantástica para la salud del corazón, los pulmones y la capacidad mitocondrial. Sin embargo, no necesitas convertir cada sesión en una prueba de resistencia extrema.',
-        'En mujeres con PMOS, el cardio excesivo de alta intensidad puede generar un alza prolongada de cortisol. Cuando el cortisol se mantiene elevado, promueve el almacenamiento de grasa abdominal y acentúa el hambre voraz.',
+        'En mujeres con SOMP, el cardio excesivo de alta intensidad puede generar un alza prolongada de cortisol. Cuando el cortisol se mantiene elevado, promueve el almacenamiento de grasa abdominal y acentúa el hambre voraz.',
         'Una fórmula infinitamente más amable y efectiva es: entrenamiento de fuerza 3 veces por semana + aumentar tus pasos diarios caminando al aire libre + comida real + 8 horas de sueño. Caminar no estresa tus glándulas suprarrenales y regula la glucemia con suavidad.'
       ]
     },
@@ -913,18 +913,18 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 4,
     imageUrl: 'https://images.unsplash.com/photo-1493770348161-369560ae357d?w=800&auto=format&fit=crop&q=80',
-    tags: ['alimentacion', 'nutricion', 'pmos', 'proteina', 'adherencia'],
+    tags: ['alimentacion', 'nutricion', 'pmos', 'somp', 'proteina', 'adherencia'],
     es: {
       title: 'Alimentación y composición corporal: sostenibilidad sobre restricción',
-      summary: 'Aprende a nutrir tu cuerpo con PMOS sin eliminar alimentos por miedo ni seguir dietas insostenibles.',
+      summary: 'Aprende a nutrir tu cuerpo con SOMP sin eliminar alimentos por miedo ni seguir dietas insostenibles.',
       keyTakeaway: 'Una alimentación que disfrutas y puedes mantener durante meses supera con creces una dieta "perfecta" que abandonas a los cinco días.',
       regularCycleTips: 'Construye tus platos alrededor de proteína, vegetales abundantes, grasas buenas y carbohidratos complejos según tu gasto energético.',
       pmosTips: 'No necesitas eliminar los carbohidratos por completo. Acompáñalos siempre de fibra y proteína para evitar picos abruptos de insulina.',
       appAction: 'Explora el recetario de Azela para descubrir comidas saciantes y nutritivas sin complicaciones.',
       fullText: [
-        'La nutrición tiene un papel primordial cuando el objetivo es mejorar la composición corporal y la salud ovárica. Sin embargo, tener PMOS no significa que debas vivir comiendo pechuga a la plancha con lechuga ni eliminar los carbohidratos por completo.',
+        'La nutrición tiene un papel primordial cuando el objetivo es mejorar la composición corporal y la salud ovárica. Sin embargo, tener SOMP no significa que debas vivir comiendo pechuga a la plancha con lechuga ni eliminar los carbohidratos por completo.',
         'Las dietas extremadamente restrictivas generan ansiedad, aislamiento social y aumentan el riesgo de atracones compensatorios. Para que un cambio en la composición corporal funcione, la estrategia debe sostenerse en el tiempo.',
-        'Un plato balanceado para PMOS incluye: 1) Una fuente generosa de proteína (pescados, huevos, pollo, legumbres, tofu). 2) Vegetales y frutas llenos de fibra y antioxidantes. 3) Carbohidratos complejos (avena, tubérculos, quinoa, arroz integral). 4) Grasas saludables (aguacate, aceite de oliva virgen extra, semillas, frutos secos). 5) Hidratación suficiente y alimentos que disfrutes.',
+        'Un plato balanceado para SOMP incluye: 1) Una fuente generosa de proteína (pescados, huevos, pollo, legumbres, tofu). 2) Vegetales y frutas llenos de fibra y antioxidantes. 3) Carbohidratos complejos (avena, tubérculos, quinoa, arroz integral). 4) Grasas saludables (aguacate, aceite de oliva virgen extra, semillas, frutos secos). 5) Hidratación suficiente y alimentos que disfrutes.',
         'Priorizar la saciedad y la densidad de nutrientes te permitirá mejorar tu metabolismo con tranquilidad y sin culpa.'
       ]
     },
@@ -949,13 +949,13 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 3,
     imageUrl: 'https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=800&auto=format&fit=crop&q=80',
-    tags: ['fluctuaciones', 'peso', 'inflamacion', 'sodio', 'pmos'],
+    tags: ['fluctuaciones', 'peso', 'inflamacion', 'sodio', 'pmos', 'somp'],
     es: {
       title: '¿Por qué mi peso cambia aunque esté haciendo todo bien?',
       summary: 'Comprende los 8 factores fisiológicos que hacen bailar la aguja de la báscula de un día para otro.',
       keyTakeaway: 'En lugar de preguntarte "¿cuánto peso hoy?", pregúntate "¿qué tendencia está siguiendo mi progreso a lo largo de varias semanas?".',
       regularCycleTips: 'En fase lútea, la aldosterona y la progesterona promueven retención de líquidos fisiológica que desaparece al iniciar la menstruación.',
-      pmosTips: 'El estrés, la falta de sueño y la inflamación post-entrenamiento generan retención de agua temporal en mujeres con PMOS.',
+      pmosTips: 'El estrés, la falta de sueño y la inflamación post-entrenamiento generan retención de agua temporal en mujeres con SOMP.',
       appAction: 'Usa el registro de peso semanal en Azela para ver la gráfica suavizada en lugar de pesarte todos los días con angustia.',
       fullText: [
         'El peso corporal jamás es una cifra estática. Es completamente normal despertarte pesando 1.5 kg más que la mañana anterior, incluso habiendo comido de forma impecable y entrenado con disciplina.',
@@ -983,17 +983,17 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 4,
     imageUrl: 'https://images.unsplash.com/photo-1547592180-85f173990554?w=800&auto=format&fit=crop&q=80',
-    tags: ['medir-progreso', 'cinta-metrica', 'fuerza', 'fotos', 'pmos'],
+    tags: ['medir-progreso', 'cinta-metrica', 'fuerza', 'fotos', 'pmos', 'somp'],
     es: {
       title: 'Cómo medir tu progreso de forma saludable y objetiva',
       summary: 'Elige las herramientas que te aporten información clara sin convertir el seguimiento en una obsesión agotadora.',
       keyTakeaway: 'Tu progreso puede manifestarse en tu fuerza, en tus medidas, en tu sueño o en tu ropa. La báscula es solo una herramienta entre muchas.',
       regularCycleTips: 'Toma medidas corporales en la misma fase del ciclo (idealmente fase folicular) para evitar distorsiones por retención premenstrual.',
-      pmosTips: 'En PMOS, la reducción de la circunferencia de cintura es el mejor marcador de mejora en la sensibilidad a la insulina y reducción de grasa visceral.',
-      appAction: 'Utiliza el panel de Métricas Corporales en PMOS Toolkit para registrar cintura, cadera y energía mensual.',
+      pmosTips: 'En SOMP, la reducción de la circunferencia de cintura es el mejor marcador de mejora en la sensibilidad a la insulina y reducción de grasa visceral.',
+      appAction: 'Utiliza el panel de Métricas Corporales en SOMP Toolkit para registrar cintura, cadera y energía mensual.',
       fullText: [
         'No necesitas utilizar todos los métodos de medición existentes ni obsesionarte con registros diarios. Selecciona dos o tres indicadores que te resulten cómodos y útiles:',
-        '1) Cinta métrica: Medir cintura (a la altura del ombligo) y cadera cada 3 o 4 semanas ofrece datos certeros sobre pérdida de grasa visceral, especialmente crucial en PMOS.',
+        '1) Cinta métrica: Medir cintura (a la altura del ombligo) y cadera cada 3 o 4 semanas ofrece datos certeros sobre pérdida de grasa visceral, especialmente crucial en SOMP.',
         '2) Cómo te queda la ropa: Si tus pantalones habituales te quedan más holgados en la cintura, estás reduciendo grasa, diga lo que diga la báscula.',
         '3) Rendimiento y fuerza: Registrar si levantas más peso, realizas más repeticiones o te cansas menos al subir escaleras demuestra adaptaciones musculares reales.',
         '4) Fotografías comparativas: Tomadas cada mes con la misma luz, hora y ropa, revelan cambios en la postura, tonificación y silueta que ningún número expresa.',
@@ -1023,13 +1023,13 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 4,
     imageUrl: 'https://images.unsplash.com/photo-1511690743698-d9d85f2fbf38?w=800&auto=format&fit=crop&q=80',
-    tags: ['estancamiento', 'adherencia', 'paciencia', 'pmos', 'metabolismo'],
+    tags: ['estancamiento', 'adherencia', 'paciencia', 'pmos', 'somp', 'metabolismo'],
     es: {
       title: 'Cuando el peso se estanca: auditoría de adherencia y paciencia',
       summary: 'Un periodo sin cambios numéricos no significa que hayas fracasado. Aprende a auditar tus hábitos con objetividad y calma.',
       keyTakeaway: 'El cuerpo humano no responde de manera matemática ni perfectamente lineal. La paciencia y la consistencia siempre ganan.',
       regularCycleTips: 'Si el peso se estanca varias semanas pero tus marcas de fuerza suben, estás recomponiendo tu cuerpo (ganando músculo y perdiendo grasa).',
-      pmosTips: 'En PMOS, periodos de alto estrés o poco sueño disparan el cortisol y frenan la pérdida de peso en la báscula. Prioriza descansar antes de recortar más calorías.',
+      pmosTips: 'En SOMP, periodos de alto estrés o poco sueño disparan el cortisol y frenan la pérdida de peso en la báscula. Prioriza descansar antes de recortar más calorías.',
       appAction: 'Revisa tu registro de Hábitos de las últimas dos semanas en Azela para verificar tu constancia real antes de cambiar tu plan.',
       fullText: [
         'Estar varias semanas con el mismo peso en la báscula es una experiencia habitual que con frecuencia genera frustración innecesaria. Un estancamiento numérico no significa que tu esfuerzo haya sido en vano.',
@@ -1059,19 +1059,19 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 3,
     imageUrl: 'https://images.unsplash.com/photo-1505576399279-565b52d4ac71?w=800&auto=format&fit=crop&q=80',
-    tags: ['progreso-real', 'autoestima', 'pmos', 'bienestar', 'habitos'],
+    tags: ['progreso-real', 'autoestima', 'pmos', 'somp', 'bienestar', 'habitos'],
     es: {
       title: 'El progreso real no siempre se ve en el espejo',
       summary: 'Redefine el éxito: más fuerza, mejor descanso, digestiones ligeras y una relación en paz con la comida son victorias que transforman tu vida.',
       keyTakeaway: 'El objetivo de trabajar tu composición corporal no es perseguir un cuerpo imposible, sino desarrollar hábitos que te hagan sentir fuerte, capaz y en paz.',
       regularCycleTips: 'Celebra tu capacidad física: poder cargar tus compras, levantarte con vitalidad y disfrutar de tus entrenamientos son el verdadero logro.',
-      pmosTips: 'En PMOS, regularizar tus periodos, reducir los antojos de azúcar y tener energía estable valen infinitamente más que un número en la báscula.',
+      pmosTips: 'En SOMP, regularizar tus periodos, reducir los antojos de azúcar y tener energía estable valen infinitamente más que un número en la báscula.',
       appAction: 'Anota en tus notas del día en Azela una victoria no relacionada con la báscula que hayas experimentado hoy.',
       fullText: [
         'Una de las trampas más dolorosas de la cultura del fitness es hacerte creer que el único progreso válido es tener un cuerpo visualmente transformado.',
         'Sin embargo, las victorias que de verdad cambian tu vida a menudo son invisibles a simple vista: progresas cuando levantas más peso que hace un mes, cuando caminas sin fatigarte, cuando duermes toda la noche de corrido, cuando recuperas tu ciclo menstrual o cuando disfrutas de una cena con amigos sin sentir culpa ni remordimientos.',
         'Tu cuerpo es mucho más que su envoltorio estético. Es el vehículo que te permite vivir, crear, amar y experimentar el mundo.',
-        'Alimentarte bien y entrenar la fuerza con PMOS debe ser un acto de amor y respeto hacia ti misma, enfocado en construir salud, longevidad y plenitud.'
+        'Alimentarte bien y entrenar la fuerza con SOMP debe ser un acto de amor y respeto hacia ti misma, enfocado en construir salud, longevidad y plenitud.'
       ]
     },
     en: {
@@ -1101,7 +1101,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Descubre por qué las mujeres toleran más volumen de entrenamiento, por qué los descansos de 2 a 3 minutos son óptimos y cómo calcular tu 1RM sin riesgo de lesión.',
       keyTakeaway: 'Las mujeres tienen una mayor tolerancia al ácido láctico y una recuperación más rápida entre series. Entrenar pesado con descansos adecuados construye salud ósea y muscular sin riesgo de masculinización.',
       regularCycleTips: 'En tu fase folicular y preovulatoria, aprovecha el pico de estrógenos para progresar en cargas (70% al 85% de tu 1RM) en ejercicios multiarticulares.',
-      pmosTips: 'El músculo es el órgano metabólico clave para combatir la resistencia a la insulina en PMOS. Prioriza ejercicios compuestos como sentadillas, peso muerto e hip thrust.',
+      pmosTips: 'El músculo es el órgano metabólico clave para combatir la resistencia a la insulina en SOMP. Prioriza ejercicios compuestos como sentadillas, peso muerto e hip thrust.',
       appAction: 'Utiliza la calculadora de 1RM en Rutinas para estimar tus cargas de trabajo seguras con series de 5 a 7 repeticiones.',
       fullText: [
         'Durante décadas se entrenó a las mujeres con esquemas diseñados para hombres o con rutinas de repeticiones infinitas y pesos mínimos por miedo a "crecer demasiado". La fisiología demuestra que ambos extremos son equivocados.',
@@ -1135,13 +1135,13 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'all',
     readTimeMinutes: 4,
     imageUrl: 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=800&auto=format&fit=crop&q=80',
-    tags: ['nutricion', 'grasas-esenciales', 'balance-calorico', 'amenorrea', 'gasto-energetico', 'pmos'],
+    tags: ['nutricion', 'grasas-esenciales', 'balance-calorico', 'amenorrea', 'gasto-energetico', 'pmos', 'somp'],
     es: {
       title: 'Grasas esenciales y balance calórico en la mujer: previniendo la amenorrea',
       summary: 'Aprende por qué recortar grasas por debajo de 1.0 g/kg compromete tu ovulación y por qué los déficits moderados de 300 a 500 kcal son los únicos sostenibles.',
       keyTakeaway: 'Las grasas dietéticas no son el enemigo: son la materia prima de tus hormonas sexuales. Consumir al menos 1.0 g de grasa por kg protege tu ciclo menstrual.',
       regularCycleTips: 'Asegura grasas insaturadas (aceite de oliva, aguacate, nueces, salmón) especialmente en fase lútea para apoyar la síntesis de progesterona.',
-      pmosTips: 'En PMOS, las grasas saludables y la proteína ralentizan el vaciado gástrico y estabilizan los picos de glucosa e insulina postprandiales.',
+      pmosTips: 'En SOMP, las grasas saludables y la proteína ralentizan el vaciado gástrico y estabilizan los picos de glucosa e insulina postprandiales.',
       appAction: 'Revisa tus objetivos en Nutrición para asegurarte de cubrir tu requerimiento diario de proteína y grasas saludables.',
       fullText: [
         'En la búsqueda de pérdida de peso rápida, muchas mujeres recurren a dietas extremadamente bajas en calorías o en grasas. Este es uno de los mayores detonantes de disfunción ovárica y amenorrea hipotalámica funcional.',
@@ -1179,7 +1179,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Conoce los suplementos clasificados en Grupo A por el Instituto Australiano del Deporte: creatina, proteína de suero, cafeína y beta-alanina, con sus dosis y mitos resueltos.',
       keyTakeaway: 'La creatina no te engorda ni retiene líquido subcutáneo, y la proteína en polvo es simplemente un alimento práctico. Prioriza siempre la comida real y suplementa con propósito.',
       regularCycleTips: 'En días premenstruales donde el esfuerzo percibido aumenta, la cafeína (3 a 6 mg/kg) puede reducir la sensación de fatiga durante tus entrenamientos.',
-      pmosTips: 'La creatina monohidratada apoya la función mitocondrial y la captación de glucosa muscular, siendo un gran aliado en mujeres con PMOS.',
+      pmosTips: 'La creatina monohidratada apoya la función mitocondrial y la captación de glucosa muscular, siendo un gran aliado en mujeres con SOMP.',
       appAction: 'Si entrenas fuerza, evalúa añadir 3 a 5 g de creatina monohidratada diaria con agua o una comida post-entrenamiento.',
       fullText: [
         'El mercado de los suplementos está saturado de promesas milagrosas y productos "detox" sin respaldo. Sin embargo, entidades de máxima reputación como el Instituto Australiano del Deporte (AIS) agrupan en su "Grupo A" los compuestos con sólida evidencia de eficacia y seguridad.',
@@ -1223,7 +1223,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Las diferencias estructurales y biomecánicas entre hombres y mujeres cambian cómo conviene ejecutar sentadillas, buenos días y peso muerto. Conócelas para entrenar fuerte y sin lesiones.',
       keyTakeaway: 'Una pelvis más ancha y una mayor curvatura lumbar no te impiden levantar pesado: solo piden más atención a la alineación de rodillas y a la posición de la espalda baja.',
       regularCycleTips: 'Si durante la menstruación notas molestias lumbares, reduce carga en ejercicios de bisagra de cadera (buenos días, peso muerto) y prioriza variantes con apoyo, como hip thrust o máquinas.',
-      pmosTips: 'Ganar masa muscular es especialmente valioso con PMOS. Ganar músculo es lento y requiere años de esfuerzo dirigido, así que no temas al "exceso de músculo": entrena con cargas progresivas y buena técnica.',
+      pmosTips: 'Ganar masa muscular es especialmente valioso con SOMP. Ganar músculo es lento y requiere años de esfuerzo dirigido, así que no temas al "exceso de músculo": entrena con cargas progresivas y buena técnica.',
       appAction: 'En Rutinas, añade una nota de técnica en tus días de sentadilla: "rodillas en línea con la punta de los pies".',
       fullText: [
         'Diferencias biomecánicas: En promedio, las mujeres tienen la pelvis más ancha, una mayor angulación del fémur, mayor lordosis lumbar (la curvatura de la espalda baja puede ser hasta 10° más pronunciada que en el hombre), extremidades superiores proporcionalmente más cortas y un centro de gravedad situado aproximadamente un 6% más abajo, lo que aporta más estabilidad.',
@@ -1305,7 +1305,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Bajar demasiado tu porcentaje de grasa o comer muy por debajo de lo que gastas puede retrasar o detener tu menstruación. Conoce los términos clave y los datos en atletas.',
       keyTakeaway: 'Perder la regla no es señal de estar "en forma": es una alarma de que a tu cuerpo le falta energía. Para entrenar por salud no necesitas porcentajes de grasa de competición.',
       regularCycleTips: 'Si tu ciclo empieza a alargarse o se salta un mes mientras estás en déficit o aumentaste mucho el entrenamiento, revisa primero cuánto estás comiendo.',
-      pmosTips: 'Con PMOS los retrasos tienen muchas causas posibles. Si además estás en déficit agresivo o entrenas mucho, comenta ambos factores con tu médica para no confundirlos.',
+      pmosTips: 'Con SOMP los retrasos tienen muchas causas posibles. Si además estás en déficit agresivo o entrenas mucho, comenta ambos factores con tu médica para no confundirlos.',
       appAction: 'Registra en tu Registro Diario los cambios de entrenamiento o dieta para poder relacionarlos con retrasos de tu periodo en el informe.',
       fullText: [
         'Términos clave: Amenorrea es la ausencia o interrupción del ciclo menstrual. Eumenorrea significa que el periodo tiene una intensidad, frecuencia y duración dentro de lo normal. Oligomenorrea describe periodos poco frecuentes o con retrasos.',
@@ -1343,7 +1343,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'La caída de estrógenos en la menopausia acelera la pérdida ósea y aumenta el riesgo cardiovascular. Conoce los factores de riesgo y lo que puedes hacer desde hoy.',
       keyTakeaway: 'El entrenamiento de fuerza, una dieta rica en calcio y vitamina D suficiente son tus mejores herramientas para llegar a la menopausia con huesos y corazón fuertes.',
       regularCycleTips: 'La masa ósea que construyas antes de los 30-35 años es tu "ahorro" para después. Entrenar fuerza desde ahora es la mejor inversión.',
-      pmosTips: 'El PMOS se asocia a mayor riesgo cardiometabólico (resistencia a la insulina, colesterol, presión arterial). Revisa estos marcadores periódicamente con tu médica.',
+      pmosTips: 'El SOMP se asocia a mayor riesgo cardiometabólico (resistencia a la insulina, colesterol, presión arterial). Revisa estos marcadores periódicamente con tu médica.',
       appAction: 'Añade en Hábitos uno de fuerza (2-3 veces por semana) y otro de alimentos ricos en calcio para ir construyendo tu reserva ósea.',
       fullText: [
         '¿Qué es la menopausia? Es el cese permanente de la menstruación. Se confirma tras 12 meses seguidos sin periodo y suele ocurrir entre los 45 y 55 años, aunque puede adelantarse por genética, tabaquismo u otros factores.',
@@ -1377,20 +1377,20 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 3,
     imageUrl: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=800&auto=format&fit=crop&q=80',
-    tags: ['pmos', 'sop', 'tratamiento', 'resistencia-insulina', 'genetica', 'ejercicio'],
+    tags: ['pmos', 'somp', 'sop', 'tratamiento', 'resistencia-insulina', 'genetica', 'ejercicio'],
     es: {
-      title: 'PMOS / SOP: riesgos asociados y cómo se trata',
-      summary: 'El PMOS tiene un componente genético y se asocia a problemas de fertilidad, piel y metabolismo. El estilo de vida es la base del tratamiento y algunos medicamentos pueden complementarlo.',
+      title: 'SOMP / SOP: riesgos asociados y cómo se trata',
+      summary: 'El SOMP tiene un componente genético y se asocia a problemas de fertilidad, piel y metabolismo. El estilo de vida es la base del tratamiento y algunos medicamentos pueden complementarlo.',
       keyTakeaway: 'Moverte a diario y entrenar fuerza mejora la sensibilidad a la insulina, y en muchas mujeres eso basta para regular hormonas y reducir síntomas. Los medicamentos siempre se deciden con tu médica.',
-      regularCycleTips: 'Si alguien en tu familia tiene PMOS y notas ciclos de más de 35 días, acné persistente o vello excesivo, coméntalo en tu próxima consulta.',
+      regularCycleTips: 'Si alguien en tu familia tiene SOMP y notas ciclos de más de 35 días, acné persistente o vello excesivo, coméntalo en tu próxima consulta.',
       pmosTips: 'Combina fuerza 2-3 veces por semana con caminatas diarias. Si tienes sobrepeso, perder incluso un 5-10% del peso puede ayudar a recuperar la ovulación.',
       appAction: 'Registra tus síntomas (acné, vello, retrasos) en el Registro Diario para llevar un historial concreto a tu cita médica.',
       fullText: [
         'Carga genética: El síndrome parece darse por familias. Si lo tiene tu madre, hermana o tía, tienes más probabilidades de desarrollarlo.',
-        'Riesgos asociados: Las mujeres con PMOS son más propensas a tener dificultades para concebir (un problema tratable cuando se busca embarazo), crecimiento excesivo de vello corporal, acné o empeoramiento del acné, obesidad, diabetes, enfermedades cardiacas, hipertensión arterial y apnea obstructiva del sueño.',
+        'Riesgos asociados: Las mujeres con SOMP son más propensas a tener dificultades para concebir (un problema tratable cuando se busca embarazo), crecimiento excesivo de vello corporal, acné o empeoramiento del acné, obesidad, diabetes, enfermedades cardiacas, hipertensión arterial y apnea obstructiva del sueño.',
         'Dieta y ejercicio: En quienes tienen exceso de peso, perderlo puede atenuar muchos problemas relacionados, como la hipertensión y la diabetes. A veces, solo con eso se normalizan las concentraciones hormonales y muchos síntomas desaparecen o disminuyen. El ejercicio físico es clave para mejorar la sensibilidad del cuerpo a la insulina y frenar el avance hacia la diabetes, incluso sin cambios en la báscula.',
         'Antiandrógenos: Son medicamentos que contrarrestan el exceso de andrógenos y pueden ayudar con los problemas de piel y el vello excesivo. No deben usarse si buscas embarazo.',
-        'Metformina: Es un medicamento para la diabetes que reduce la insulina en sangre. En algunas mujeres con PMOS ayuda a controlar la ovulación y los andrógenos, y puede regularizar los ciclos.',
+        'Metformina: Es un medicamento para la diabetes que reduce la insulina en sangre. En algunas mujeres con SOMP ayuda a controlar la ovulación y los andrógenos, y puede regularizar los ciclos.',
         'Cualquier medicamento debe indicarlo y supervisarlo un profesional de la salud según tus objetivos (regular el ciclo, buscar embarazo, mejorar la piel o el metabolismo).'
       ]
     },
@@ -1423,7 +1423,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Qué actividades se recomiendan, qué evitar, cómo controlar la intensidad y por qué entrenar no afecta tu leche materna.',
       keyTakeaway: 'Con el visto bueno de tu ginecóloga u obstetra, moverte durante el embarazo es seguro y beneficioso. Prioriza actividades de bajo impacto y una intensidad que te permita hablar.',
       regularCycleTips: 'Si entrenabas antes del embarazo, normalmente puedes continuar adaptando cargas e intensidad. Si no, empieza poco a poco con caminatas o natación.',
-      pmosTips: 'Con PMOS hay más riesgo de diabetes gestacional. La actividad física regular durante el embarazo ayuda a controlar la glucosa; coordínala con tu equipo médico.',
+      pmosTips: 'Con SOMP hay más riesgo de diabetes gestacional. La actividad física regular durante el embarazo ayuda a controlar la glucosa; coordínala con tu equipo médico.',
       appAction: 'Si activaste el modo embarazo en Azela, registra tus sesiones y cómo te sentiste para comentarlo en tus consultas prenatales.',
       fullText: [
         'Actividades recomendadas: caminar, natación, ejercicios aeróbicos de bajo impacto y bicicleta estática. Los ejercicios que no cargan peso, especialmente en el agua, son útiles para aliviar el dolor de espalda que aparece conforme avanza el embarazo.',
@@ -1463,7 +1463,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Paso a paso: gasto basal, efecto termogénico, actividad física, superávit o déficit, proteína según tu actividad y cómo la densidad calórica cambia lo que comes.',
       keyTakeaway: 'Gasto total = gasto basal + efecto termogénico de los alimentos + actividad física. Ajusta 300 a 500 kcal según tu objetivo y reparte en carbohidratos, proteína y grasa (mínimo 1 g/kg).',
       regularCycleTips: 'En la fase lútea tu gasto basal puede subir ligeramente y el apetito aumenta. Es normal; prioriza proteína y fibra para mantener la saciedad.',
-      pmosTips: 'Con PMOS, distribuir la proteína en cada comida y elegir alimentos de baja densidad calórica y ricos en fibra ayuda a estabilizar la glucosa y el hambre.',
+      pmosTips: 'Con SOMP, distribuir la proteína en cada comida y elegir alimentos de baja densidad calórica y ricos en fibra ayuda a estabilizar la glucosa y el hambre.',
       appAction: 'Usa la calculadora de macros y agua en Nutrición para obtener tus números personalizados y compáralos con este ejemplo.',
       fullText: [
         'Los tres componentes: 1) Gasto energético basal (GEB): la energía para respirar, circular la sangre y mantener los órganos en reposo, entre el 60% y el 70% de lo que gastas al día. 2) Efecto termogénico de los alimentos (ETA): lo que cuesta digerir, absorber y metabolizar la comida, entre 10% y 15% del GEB. 3) Actividad física (AF): de 10% a 50% del GEB según tu movimiento.',
@@ -1509,7 +1509,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'El sodio, los carbohidratos, el calor, el ciclo menstrual y algunos medicamentos cambian cuánta agua retienes. Aprende a reponer líquidos y a reconocer una hinchazón que requiere atención.',
       keyTakeaway: 'Subir 1-2 kg en días premenstruales o tras una comida alta en sal suele ser agua, no grasa. Pero una hinchazón que deja hoyuelo al presionar (signo de Godet) debe revisarla un médico.',
       regularCycleTips: 'Es habitual retener más líquido en los días previos a la menstruación. Reduce alimentos ultraprocesados y salados, y mantén una buena hidratación: beber agua ayuda, no empeora la retención.',
-      pmosTips: 'Si usas la báscula para seguir tu progreso con PMOS, compara siempre en la misma fase del ciclo para no confundir agua con grasa.',
+      pmosTips: 'Si usas la báscula para seguir tu progreso con SOMP, compara siempre en la misma fase del ciclo para no confundir agua con grasa.',
       appAction: 'Registra en tu Registro Diario la hinchazón y tu consumo de agua para ver si se repite en las mismas fases de tu ciclo.',
       fullText: [
         'Factores que afectan la hidratación y el agua corporal: 1) Sodio: cuanto más consumes, más agua retienes. 2) Actividad física y sudor. 3) Temperatura ambiental. 4) Consumo de carbohidratos: el cuerpo los guarda como glucógeno junto con agua (unos 3 g de agua por cada gramo de glucógeno). 5) Ciclo menstrual. 6) Medicamentos. 7) Diuréticos como café, té y cerveza.',
@@ -1585,7 +1585,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Los estrógenos favorecen que la grasa se guarde en caderas, glúteos y muslos. Entiende tu patrón, qué cambia con la menopausia y por qué el perímetro de cintura dice más que la báscula.',
       keyTakeaway: 'No existe la quema de grasa localizada: hacer abdominales no adelgaza el abdomen. La grasa se pierde de forma global con déficit calórico y entrenamiento, y cada cuerpo decide su propio orden.',
       regularCycleTips: 'Que la grasa de caderas y muslos sea la última en irse es normal en la mujer premenopáusica y tiene una función: es una reserva de energía relacionada con la reproducción.',
-      pmosTips: 'En PMOS es más frecuente acumular grasa en el abdomen, por el exceso de andrógenos y la resistencia a la insulina. Medir tu cintura es una buena forma de seguir tu salud metabólica.',
+      pmosTips: 'En SOMP es más frecuente acumular grasa en el abdomen, por el exceso de andrógenos y la resistencia a la insulina. Medir tu cintura es una buena forma de seguir tu salud metabólica.',
       appAction: 'Registra tu perímetro de cintura una vez al mes, siempre en la misma fase de tu ciclo, para seguir tu progreso más allá del peso.',
       fullText: [
         'Distribución típica: En la mujer, la grasa se acumula sobre todo en glúteos y muslos (distribución ginoide o femoral). También en pechos, parte posterior de los brazos (tríceps), abdomen bajo, zona pélvica y la cara externa de los muslos.',
@@ -1623,7 +1623,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Minutos de actividad aeróbica, días de fuerza y por qué reducir el tiempo sentada también cuenta. Una guía sencilla para saber si estás cubriendo lo básico.',
       keyTakeaway: 'Entre 150 y 300 minutos semanales de actividad moderada (o 75 a 150 de vigorosa) más al menos 2 días de fuerza. Cualquier cantidad de movimiento es mejor que ninguna.',
       regularCycleTips: 'En los días de menstruación con síntomas, caminar suave o hacer movilidad también suma minutos y puede aliviar los cólicos.',
-      pmosTips: 'Con PMOS, distribuir la actividad a lo largo de la semana (y caminar 10-15 minutos después de las comidas) ayuda a mejorar la respuesta a la insulina.',
+      pmosTips: 'Con SOMP, distribuir la actividad a lo largo de la semana (y caminar 10-15 minutos después de las comidas) ayuda a mejorar la respuesta a la insulina.',
       appAction: 'Crea en Hábitos una meta de minutos activos semanales y otra de 2 o más sesiones de fuerza.',
       fullText: [
         'Actividad aeróbica: La OMS recomienda a los adultos de 18 a 64 años entre 150 y 300 minutos semanales de actividad aeróbica moderada, o entre 75 y 150 minutos de actividad vigorosa, o una combinación de ambas. 150 minutos equivalen, por ejemplo, a 30 minutos al día durante 5 días.',
@@ -1661,7 +1661,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Qué es una caloría, por qué no hay carbohidratos "buenos" o "malos", cómo elegir proteínas y grasas, y el papel de la fibra en tu digestión y tu glucosa.',
       keyTakeaway: 'El balance calórico manda en el peso; la calidad de los alimentos manda en la salud. Necesitas ambos: suficientes calorías, proteína en cada comida, grasas mayormente insaturadas y unos 25 g de fibra al día.',
       regularCycleTips: 'Los carbohidratos son tu combustible principal para entrenar fuerte. En la fase folicular, cuando sueles rendir más, no los recortes alrededor de tus entrenamientos.',
-      pmosTips: 'Con PMOS no necesitas eliminar los carbohidratos: combínalos con proteína, grasa y fibra (por ejemplo, avena con yogur griego y nueces) para que la glucosa suba de forma más suave.',
+      pmosTips: 'Con SOMP no necesitas eliminar los carbohidratos: combínalos con proteína, grasa y fibra (por ejemplo, avena con yogur griego y nueces) para que la glucosa suba de forma más suave.',
       appAction: 'En Nutrición, revisa si tus platos incluyen una fuente de proteína y una de fibra en cada comida principal.',
       fullText: [
         'Qué es una caloría: En química, una caloría es la energía necesaria para elevar la temperatura de un gramo (un mililitro) de agua de 14.5 a 15.5 °C. Las "calorías" de los alimentos son en realidad kilocalorías (kcal), es decir, mil de esas calorías. En nutrición, son simplemente la unidad que mide la energía que nos aportan los alimentos.',
@@ -1745,7 +1745,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Cuántos días entrenar, cómo repartir los grupos musculares, cuántas series necesitas por semana y tres ejemplos de semana según tu nivel y tu tiempo disponible.',
       keyTakeaway: 'Lo mejor es el plan que puedas sostener durante meses. Entrenar cada grupo muscular unas 2 veces por semana con un volumen moderado y progresión funciona muy bien para la mayoría.',
       regularCycleTips: 'Deja flexible un día de tu semana: si en los días premenstruales tu energía baja, cámbialo por una sesión más ligera o por caminar, sin sentir que fallaste.',
-      pmosTips: 'Con PMOS importa más la constancia semanal que la fase del ciclo. Dos o tres sesiones de fuerza y caminatas diarias son una base excelente.',
+      pmosTips: 'Con SOMP importa más la constancia semanal que la fase del ciclo. Dos o tres sesiones de fuerza y caminatas diarias son una base excelente.',
       appAction: 'En Rutinas, agenda tus días de fuerza y marca como "flexible" el que puedas mover si tu energía cambia.',
       fullText: [
         'Frecuencia: Entrenar cada grupo muscular alrededor de 2 veces por semana suele dar mejores resultados que hacerlo una sola vez, sobre todo porque reparte el volumen en más sesiones de calidad. Con 2 a 3 sesiones semanales de cuerpo completo ya cubres esa frecuencia.',
@@ -1831,7 +1831,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Los tres pilares para bajar grasa sin perder músculo ni energía: un déficit moderado, entrenamiento de fuerza y suficiente proteína, con señales para saber si te estás pasando.',
       keyTakeaway: 'Un déficit de 300 a 500 kcal, fuerza 2 a 4 veces por semana y entre 1.6 y 2.4 g de proteína por kilo protegen tu músculo y tu ciclo mientras pierdes grasa.',
       regularCycleTips: 'En la fase lútea el apetito sube y es normal. No lo compenses con restricciones fuertes: sube un poco la proteína y la fibra para mantener la saciedad.',
-      pmosTips: 'Con PMOS, perder incluso un 5 a 10% del peso puede mejorar la ovulación y la glucosa. Prefiere un ritmo lento y sostenible y no dejes de entrenar fuerza.',
+      pmosTips: 'Con SOMP, perder incluso un 5 a 10% del peso puede mejorar la ovulación y la glucosa. Prefiere un ritmo lento y sostenible y no dejes de entrenar fuerza.',
       appAction: 'Usa la calculadora de macros en Nutrición con un déficit moderado y revisa que tu proteína y grasa lleguen a sus mínimos.',
       fullText: [
         'Pilar 1, balance calórico moderado: Para perder grasa necesitas gastar más energía de la que consumes, pero un déficit pequeño funciona mejor que uno agresivo. Un déficit de 300 a 500 kcal diarias (en teoría, hasta medio kilo por semana; en la práctica suele ser algo menos) protege el músculo, la energía, el ánimo y el ciclo menstrual. Una pérdida de 0.5 a 1% del peso corporal por semana es un ritmo prudente.',
@@ -1913,7 +1913,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Una guía por niveles de evidencia con dosis y momento de cada suplemento, cuáles conviene tomar solo tras un análisis y cómo elegir productos seguros.',
       keyTakeaway: 'Primero comida, sueño y entrenamiento. Después, solo unos pocos suplementos tienen buena evidencia (creatina, cafeína, proteína y carbohidratos deportivos). Hierro, vitamina D y similares se toman según tus análisis.',
       regularCycleTips: 'Si tu sangrado es abundante y te sientes muy cansada, pide un análisis de hierro (ferritina) antes de suplementar por tu cuenta: el exceso de hierro también hace daño.',
-      pmosTips: 'Algunas guías consideran el mioinositol (con frecuencia 2 g dos veces al día) una opción con evidencia moderada para mejorar la ovulación y la sensibilidad a la insulina en PMOS. Es una decisión para tomar con tu médica.',
+      pmosTips: 'Algunas guías consideran el mioinositol (con frecuencia 2 g dos veces al día) una opción con evidencia moderada para mejorar la ovulación y la sensibilidad a la insulina en SOMP. Es una decisión para tomar con tu médica.',
       appAction: 'Anota en tu Registro Diario lo que tomas, para revisarlo con tu médica o nutrióloga antes de añadir algo nuevo.',
       fullText: [
         'Lo primero: Ningún suplemento sustituye comer suficiente, dormir de 7 a 9 horas y progresar en tu entrenamiento de fuerza. Los suplementos solo cierran brechas pequeñas.',
@@ -1997,7 +1997,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Las fórmulas son un punto de partida, no una verdad exacta. Aprende los componentes de tu gasto, dos formas de estimarlo y cómo ajustarlo con tu propio peso y tu registro de comidas.',
       keyTakeaway: 'Tu gasto total tiene cuatro piezas: metabolismo basal, efecto térmico de los alimentos, ejercicio y movimiento diario (NEAT). Estima, prueba durante 2 a 3 semanas y ajusta con tus datos reales.',
       regularCycleTips: 'Algunos estudios muestran un aumento pequeño del gasto en la fase lútea (del orden de 100 a 200 kcal al día), lo que concuerda con el mayor apetito. No necesitas contarlo con precisión, pero no lo castigues.',
-      pmosTips: 'Con PMOS los resultados de las fórmulas pueden variar. Confía en tu tendencia de peso, cintura y energía durante varias semanas más que en un número exacto.',
+      pmosTips: 'Con SOMP los resultados de las fórmulas pueden variar. Confía en tu tendencia de peso, cintura y energía durante varias semanas más que en un número exacto.',
       appAction: 'Usa la calculadora de macros en Nutrición para obtener un punto de partida y revisa tu peso promedio semanal durante 2 a 3 semanas antes de cambiar nada.',
       fullText: [
         'Los componentes: 1) Gasto basal (GEB o TMB): la energía para mantener tus funciones vitales en reposo, entre 60% y 70% del total. 2) Efecto térmico de los alimentos (ETA): lo que cuesta digerir y absorber, alrededor del 10% de las calorías que comes (más alto con la proteína, hasta 20 a 30% de sus calorías). 3) Ejercicio planificado: normalmente entre 5% y 10% del total, más en deportistas. 4) NEAT: todo el movimiento que no es ejercicio (caminar, limpiar, estar de pie) y puede variar en cientos de calorías entre personas.',
@@ -2039,7 +2039,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'La densidad calórica es cuántas calorías hay en cada gramo de comida. Entenderla te ayuda a llenarte con menos calorías si buscas perder grasa, o a sumar energía fácilmente si buscas ganar peso.',
       keyTakeaway: 'Los alimentos con mucha agua y fibra tienen poca densidad calórica y sacian más. Los ultraprocesados y las grasas concentradas tienen mucha. Elige según tu objetivo, sin eliminar las grasas saludables.',
       regularCycleTips: 'En la fase lútea el hambre sube. Llenar el plato con alimentos de baja densidad (verduras, sopas, fruta, leguminosas) y buena proteína te ayuda a sentirte satisfecha.',
-      pmosTips: 'Con PMOS, elegir alimentos de baja densidad calórica y ricos en fibra y proteína ayuda a controlar el hambre y la glucosa. Evita convertirlo en una dieta muy restrictiva.',
+      pmosTips: 'Con SOMP, elegir alimentos de baja densidad calórica y ricos en fibra y proteína ayuda a controlar el hambre y la glucosa. Evita convertirlo en una dieta muy restrictiva.',
       appAction: 'Antes de tu comida principal, añade una sopa o ensalada grande y revisa en una semana si llegas con menos hambre a la siguiente comida.',
       fullText: [
         'Qué es: La densidad calórica se calcula como kcal por gramo (kcal/g). La mayoría de las personas come un peso de comida bastante estable cada día; por eso elegir alimentos de menor densidad permite comer el mismo volumen con menos calorías.',
@@ -2081,7 +2081,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Primero la proteína, después la grasa mínima y los carbohidratos con el resto. Con dos ejemplos calculados (mantenimiento y déficit), rangos recomendados y cómo repartirlo en el día.',
       keyTakeaway: 'Define tus calorías, fija proteína por kilo, asegura al menos 1 g de grasa por kilo y deja el resto para carbohidratos. Los porcentajes son un resultado, no el punto de partida.',
       regularCycleTips: 'Mantén tus macros estables durante el ciclo. Si en la fase lútea tienes más hambre o más antojos, sube un poco la proteína, la fibra y los carbohidratos complejos en lugar de recortar.',
-      pmosTips: 'Con PMOS no necesitas eliminar los carbohidratos. Elige fuentes con fibra (avena, leguminosas, granos enteros, frutas) y combínalas con proteína y grasa en cada comida.',
+      pmosTips: 'Con SOMP no necesitas eliminar los carbohidratos. Elige fuentes con fibra (avena, leguminosas, granos enteros, frutas) y combínalas con proteína y grasa en cada comida.',
       appAction: 'En Nutrición, usa la calculadora de macros con tus calorías y revisa que tu proteína (g/kg) y tu grasa (al menos 1 g/kg) lleguen a su mínimo.',
       fullText: [
         'Los rangos de referencia: Los rangos de distribución aceptables en adultos son 45 a 65% de carbohidratos, 20 a 35% de grasas y 10 a 35% de proteínas. La Norma Oficial Mexicana 008 sugiere alrededor del 50 a 60% de carbohidratos. Son rangos amplios: dentro de ellos, tu actividad y tus objetivos definen el reparto.',
@@ -2125,7 +2125,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Un déficit para bajar grasa, un superávit para ganar músculo o mantenimiento para recomponer. Aprende cuánto ajustar, qué ritmo es sano, cómo evaluar los cambios y cuándo no conviene.',
       keyTakeaway: 'Los ajustes pequeños y sostenidos funcionan mejor: unos 300 a 500 kcal de déficit para perder grasa, o 10 a 15% de superávit para ganar músculo. Evalúa con promedios de 2 a 3 semanas, no día a día.',
       regularCycleTips: 'El peso puede subir 1 a 2 kg por retención de líquidos antes de la menstruación. Compara siempre en la misma fase del ciclo para no tomar agua por grasa.',
-      pmosTips: 'Con PMOS, un déficit moderado combinado con fuerza suele ser más efectivo que uno agresivo. Perder entre 5 y 10% del peso puede ayudar a restablecer la ovulación.',
+      pmosTips: 'Con SOMP, un déficit moderado combinado con fuerza suele ser más efectivo que uno agresivo. Perder entre 5 y 10% del peso puede ayudar a restablecer la ovulación.',
       appAction: 'Elige tu objetivo en Ajustes, deja que la app calcule tus calorías y revisa tu tendencia de peso y cintura cada 2 a 3 semanas antes de modificar.',
       fullText: [
         'Qué es cada uno: Déficit es comer menos energía de la que gastas (el cuerpo usa sus reservas); superávit es comer más (el cuerpo guarda el exceso como músculo y grasa); mantenimiento es comer lo que gastas.',
@@ -2167,7 +2167,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'No todo el cardio es igual. Conoce los métodos principales, cómo se estructura cada uno (duración, intensidad y descansos) y cuál conviene según tu nivel y tu objetivo.',
       keyTakeaway: 'El LISS (más de 45 minutos al 60 a 70% de tu FCmáx) es la base: se puede hacer 4 o más veces por semana y casi no genera desgaste. El HIIT (90 a 100% de FCmáx en periodos cortos) es potente pero exigente: 3 sesiones por semana o menos.',
       regularCycleTips: 'En la fase folicular y alrededor de la ovulación suele tolerarse mejor la intensidad: es buen momento para intervalos o HIIT. En la fase lútea y durante la menstruación, el LISS o el continuo uniforme suelen sentirse mejor.',
-      pmosTips: 'Con PMOS, el LISS y caminar a diario ayudan a mejorar la sensibilidad a la insulina sin elevar demasiado el cortisol. Si haces HIIT, limítalo a 1 o 2 sesiones por semana y nunca en días seguidos.',
+      pmosTips: 'Con SOMP, el LISS y caminar a diario ayudan a mejorar la sensibilidad a la insulina sin elevar demasiado el cortisol. Si haces HIIT, limítalo a 1 o 2 sesiones por semana y nunca en días seguidos.',
       appAction: 'Registra tus sesiones de cardio en el Planificador indicando el método (LISS, intervalos o HIIT) para que puedas ver cómo se reparten a lo largo de tu ciclo.',
       fullText: [
         'Qué es el entrenamiento aeróbico: Actividad de intensidad baja a moderada y de larga duración que involucra la mayoría de los grupos musculares. El cuerpo usa todos sus sistemas energéticos, pero el oxígeno es el protagonista: cuanto más oxígeno disponible, más grasa puede usar como combustible. Es el tipo de entrenamiento más accesible: económico, fácil de practicar y apto para casi cualquier persona.',
@@ -2213,7 +2213,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Calcular tu zona de entrenamiento como un simple porcentaje de tu frecuencia máxima es un error común. Aprende a estimar tu FCmáx, a usar tu frecuencia en reposo y a reconocer cada zona.',
       keyTakeaway: 'Tu frecuencia objetivo = ((FCmáx − FC en reposo) × % de intensidad) + FC en reposo. La zona 2 (60 a 70%) es la de manejo de peso, pero la "zona quema grasa" es individual: puede estar entre el 50 y el 75% según la persona.',
       regularCycleTips: 'En la fase lútea tu frecuencia en reposo suele subir unos cuantos latidos y el mismo ritmo se siente más pesado. Mide tu FC en reposo durante la fase folicular o usa un promedio semanal, y apóyate en la escala de esfuerzo percibido.',
-      pmosTips: 'Con PMOS, pasar la mayor parte de tu cardio en zona 2 (donde puedes hablar en frases completas) mejora la capacidad de usar grasa y la sensibilidad a la insulina sin sobrecargar al sistema de estrés.',
+      pmosTips: 'Con SOMP, pasar la mayor parte de tu cardio en zona 2 (donde puedes hablar en frases completas) mejora la capacidad de usar grasa y la sensibilidad a la insulina sin sobrecargar al sistema de estrés.',
       appAction: 'Revisa tu frecuencia cardiaca en reposo en el widget de salud del Inicio y úsala en la fórmula de Karvonen para calcular tus zonas.',
       fullText: [
         'Paso 1, estima tu FCmáx: La fórmula de Fox (220 − edad) se diseñó en población sedentaria y se usa para personas que hacen ejercicio recreativo. La de Tanaka (208 − 0.7 × edad) se estudió en deportistas y se usa para personas bien entrenadas. Ambas se basan sobre todo en datos de hombres; para mujeres existe también la fórmula de Gulati (206 − 0.88 × edad). Todas son estimaciones con un margen de error de unos 10 latidos.',
@@ -2255,7 +2255,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Quemar grasa depende de más que hacer cardio: del orden de tu entrenamiento, de tus mitocondrias y de tu alimentación. También conoce las desventajas de abusar del cardio largo.',
       keyTakeaway: 'Haz pesas antes del cardio, come proteína suficiente y combina fuerza con aeróbico. El cardio es útil, pero en exceso consume mucho tiempo para pocas calorías y puede costarte masa muscular.',
       regularCycleTips: 'En la fase lútea el cuerpo tiende a usar más grasa como combustible durante el ejercicio moderado, así que es buen momento para sesiones de LISS después de las pesas.',
-      pmosTips: 'Con PMOS, conservar y ganar músculo es clave para manejar la glucosa. Prioriza la fuerza y evita sesiones de cardio muy largas que eleven el cortisol; caminar a diario suele ser mejor aliado.',
+      pmosTips: 'Con SOMP, conservar y ganar músculo es clave para manejar la glucosa. Prioriza la fuerza y evita sesiones de cardio muy largas que eleven el cortisol; caminar a diario suele ser mejor aliado.',
       appAction: 'En el Planificador, programa tus días de fuerza con el cardio al final de la sesión y revisa que tu proteína diaria esté dentro de tu objetivo.',
       fullText: [
         'Las 5 condiciones para oxidar grasa: Niveles bajos de glucosa y glucógeno muscular; suficiente L-carnitina, que transporta la grasa al interior de la célula; buena cantidad y funcionamiento de mitocondrias; buena capacidad de transportar ácidos grasos por la sangre; y buena capacidad lipolítica, es decir, la capacidad de movilizar la grasa almacenada para usarla como energía.',
@@ -2293,16 +2293,16 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 4,
     imageUrl: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=800&auto=format&fit=crop&q=80',
-    tags: ['sop', 'pmos', 'rotterdam', 'diagnostico', 'ovulacion', 'androgenos', 'ecografia'],
+    tags: ['sop', 'pmos', 'somp', 'rotterdam', 'diagnostico', 'ovulacion', 'androgenos', 'ecografia'],
     es: {
       title: 'Cómo se diagnostica el SOP: los Criterios de Rotterdam y mitos de la ecografía',
       summary: 'El diagnóstico de SOP no requiere tener "quistes" visibles. Conoce cómo los Criterios de Rotterdam evalúan ovulación, andrógenos y morfología ovárica.',
       keyTakeaway: 'Para diagnosticar SOP según los criterios médicos oficiales, debes cumplir al menos 2 de los 3 criterios de Rotterdam y descartar otras causas (tiroides, prolactina). Tener ovarios de apariencia normal no descarta el síndrome.',
       regularCycleTips: 'Si tus ciclos son regulares (24-35 días) y no presentas signos de andrógenos elevados ni antecedentes familiares, tu salud ovulatoria suele estar en buen equilibrio.',
       pmosTips: 'Los llamados "quistes" son en realidad folículos inmaduros detenidos en su desarrollo (morfología poliquística). No son tumores ni necesitan cirugía para eliminarse.',
-      appAction: 'Anota en tu Registro Diario la duración de cada ciclo y lleva tu historial de ecografías y analíticas al módulo PMOS para tu próxima cita médica.',
+      appAction: 'Anota en tu Registro Diario la duración de cada ciclo y lleva tu historial de ecografías y analíticas al módulo SOMP para tu próxima cita médica.',
       fullText: [
-        'Los criterios de Rotterdam: Desde 2003, el consenso médico internacional establece que para diagnosticar el Síndrome de Ovario Poliquístico (SOP / PMOS), una persona debe presentar al menos 2 de estos 3 hallazgos, habiendo descartado previamente otras alteraciones hormonales como problemas de tiroides o hiperprolactinemia.',
+        'Los criterios de Rotterdam: Desde 2003, el consenso médico internacional establece que para diagnosticar el Síndrome de Ovario Poliquístico (SOP / SOMP), una persona debe presentar al menos 2 de estos 3 hallazgos, habiendo descartado previamente otras alteraciones hormonales como problemas de tiroides o hiperprolactinemia.',
         '1) Oligo-ovulación o anovulación: Ciclos menstruales infrecuentes, muy alargados (más de 35 días entre periodos) o ausencia total de menstruación por meses, lo que refleja que la ovulación no ocurre de manera regular y predecible.',
         '2) Hiperandrogenismo clínico o bioquímico: Exceso de hormonas masculinas manifestado en analíticas de sangre (niveles altos de testosterona libre, DHEA-S o androstenediona) o a través de signos físicos visibles (hirsutismo o vello terminal en rostro/pecho/abdomen, acné quístico resistente o alopecia androgenética).',
         '3) Ovarios con morfología poliquística en ecografía: Presencia de 20 o más folículos pequeños (de 2 a 9 mm) por ovario o un volumen ovárico aumentado (más de 10 ml), que suele verse como un "collar de perlas" en la imagen ecográfica.',
@@ -2333,14 +2333,14 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 5,
     imageUrl: 'https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=800&auto=format&fit=crop&q=80',
-    tags: ['insulina', 'resistencia-insulina', 'sop', 'pmos', 'metabolismo', 'glucosa', 'ovulacion'],
+    tags: ['insulina', 'resistencia-insulina', 'sop', 'pmos', 'somp', 'metabolismo', 'glucosa', 'ovulacion'],
     es: {
       title: 'Resistencia a la insulina en el SOP: el motor silencioso detrás de los síntomas',
       summary: 'Aproximadamente el 70-80% de las personas con SOP tienen resistencia a la insulina. Descubre por qué la insulina alta bloquea la ovulación y eleva los andrógenos.',
       keyTakeaway: 'La insulina no solo gestiona el azúcar en sangre: en niveles elevados, estimula directamente a los ovarios a producir más testosterona y reduce la proteína que la neutraliza (SHBG), impidiendo que el óvulo madure.',
       regularCycleTips: 'Mantener la glucosa estable combinando carbohidratos con fibra y proteína previene picos de insulina y ayuda a sostener una energía constante a lo largo de todo tu ciclo.',
       pmosTips: 'Incluso con peso normal (SOP no fenotípico de sobrepeso o "lean PCOS"), puede existir resistencia a la insulina a nivel celular. Mejorar la masa muscular es la intervención más potente para absorber glucosa.',
-      appAction: 'Revisa tus registros de glucosa posprandial en la sección PMOS y asegúrate de incluir una fuente de proteína en cada comida de tu planificador.',
+      appAction: 'Revisa tus registros de glucosa posprandial en la sección SOMP y asegúrate de incluir una fuente de proteína en cada comida de tu planificador.',
       fullText: [
         'Qué es la resistencia a la insulina: Cuando comes carbohidratos, el cuerpo los transforma en glucosa y el páncreas secreta insulina para permitir que entre en las células y se use como energía. En la resistencia a la insulina, las células de los músculos y del hígado no responden eficientemente a la señal, obligando al páncreas a bombear más y más insulina para mantener el azúcar bajo control.',
         'La conexión directa con los ovarios: Los ovarios conservan su sensibilidad a la insulina incluso cuando el resto del cuerpo se resiste a ella. Los niveles altos y crónicos de insulina actúan en dos frentes perjudiciales: 1) ordenan a las células de la teca ovárica que sinteticen más andrógenos (testosterona), y 2) le ordenan al hígado que reduzca la producción de SHBG (globulina fijadora de hormonas sexuales), dejando más testosterona libre y activa en tu sangre.',
@@ -2371,7 +2371,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 4,
     imageUrl: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?w=800&auto=format&fit=crop&q=80',
-    tags: ['fertilidad', 'embarazo', 'sop', 'pmos', 'ovulacion', 'anticonceptivos', 'mitos'],
+    tags: ['fertilidad', 'embarazo', 'sop', 'pmos', 'somp', 'ovulacion', 'anticonceptivos', 'mitos'],
     es: {
       title: 'Fertilidad, embarazo y SOP: desmintiendo el mito de la infertilidad',
       summary: 'Recibir un diagnóstico de SOP no significa que no puedas tener hijos. Comprende cómo la ovulación irregular afecta los tiempos y qué estrategias existen.',
@@ -2409,13 +2409,13 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 4,
     imageUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=800&auto=format&fit=crop&q=80',
-    tags: ['salud-mental', 'ansiedad', 'depresion', 'sop', 'pmos', 'cortisol', 'bienestar'],
+    tags: ['salud-mental', 'ansiedad', 'depresion', 'sop', 'pmos', 'somp', 'cortisol', 'bienestar'],
     es: {
       title: 'Salud mental y SOP: por qué la ansiedad y el ánimo bajo no son tu culpa',
       summary: 'Las personas con SOP tienen un riesgo hasta 3 veces mayor de experimentar ansiedad y depresión. Aprende sobre los vínculos biológicos entre hormonas, inflamación y ánimo.',
       keyTakeaway: 'Tus cambios de humor y ansiedad tienen raíces biológicas reales en el SOP: fluctuaciones de andrógenos, resistencia a la insulina e inflamación celular, sumados a la carga emocional de los síntomas.',
       regularCycleTips: 'El bajón de estrógenos previo a la menstruación puede acentuar la irritabilidad o el cansancio; reconocerlo te ayuda a darte espacio para descansar sin juzgarte.',
-      pmosTips: 'Si experimentas desánimo persistente o ansiedad intensa, háblalo con tu equipo médico. La salud mental es una parte esencial del tratamiento del PMOS, no un aspecto secundario.',
+      pmosTips: 'Si experimentas desánimo persistente o ansiedad intensa, háblalo con tu equipo médico. La salud mental es una parte esencial del tratamiento del SOMP, no un aspecto secundario.',
       appAction: 'Registra tu estado de ánimo, niveles de estrés y calidad de sueño en tu Registro Diario para visualizar la relación entre tus hábitos y tu bienestar emocional.',
       fullText: [
         'Una realidad clínica documentada: Las directrices médicas internacionales reconocen formalmente que las personas diagnosticadas con SOP presentan tasas significativamente más altas de síntomas de ansiedad y depresión en comparación con la población general. No se trata de "falta de fuerza de voluntad" ni de una debilidad de carácter.',
@@ -2447,7 +2447,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
     targetAudience: 'pmos',
     readTimeMinutes: 5,
     imageUrl: 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=800&auto=format&fit=crop&q=80',
-    tags: ['sop', 'pmos', 'ovulacion', 'fertilidad', 'lh', 'temperatura-basal', 'moco-cervical'],
+    tags: ['sop', 'pmos', 'somp', 'ovulacion', 'fertilidad', 'lh', 'temperatura-basal', 'moco-cervical'],
     es: {
       title: 'Monitoreo de ovulación en ciclos irregulares con SOP: la confirmación cruzada y la regla de los 90 días',
       summary: 'Los calendarios tradicionales y una sola tira de LH no bastan cuando hay ciclos largos. Aprende cómo cruzar marcadores y por qué los folículos tardan 90 días en responder.',

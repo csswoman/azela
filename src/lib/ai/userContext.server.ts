@@ -165,14 +165,14 @@ const FLOW_TEXT: Record<string, { es: string; en: string }> = {
   heavy: { es: 'abundante', en: 'heavy' }, very_heavy: { es: 'muy abundante', en: 'very heavy' },
 };
 const GOAL_TEXT: Record<string, { es: string; en: string }> = {
-  performance: { es: 'rendimiento', en: 'performance' }, pmos: { es: 'manejar el PMOS', en: 'manage PMOS' },
+  performance: { es: 'rendimiento', en: 'performance' }, pmos: { es: 'manejar el SOMP', en: 'manage PMOS' },
   fertility: { es: 'quedar embarazada', en: 'getting pregnant' }, wellness: { es: 'bienestar general', en: 'general wellness' },
 };
 /** Tells the assistant whether PMOS applies, so a user without it does not get PMOS advice. */
 const PROFILE_TEXT: Record<CycleProfile, { es: string; en: string }> = {
-  pmos: { es: 'tiene SOP/PMOS diagnosticado o en sospecha', en: 'has diagnosed or suspected PCOS/PMOS' },
-  irregular: { es: 'ciclos irregulares sin diagnóstico de SOP/PMOS (no asumas PMOS)', en: 'irregular cycles without a PCOS/PMOS diagnosis (do not assume PMOS)' },
-  regular: { es: 'ciclos regulares sin SOP/PMOS (no des consejos de PMOS salvo que pregunte)', en: 'regular cycles without PCOS/PMOS (no PMOS advice unless she asks)' },
+  pmos: { es: 'tiene SOP/SOMP diagnosticado o en sospecha', en: 'has diagnosed or suspected PCOS/PMOS' },
+  irregular: { es: 'ciclos irregulares sin diagnóstico de SOP/SOMP (no asumas SOMP)', en: 'irregular cycles without a PCOS/PMOS diagnosis (do not assume PMOS)' },
+  regular: { es: 'ciclos regulares sin SOP/SOMP (no des consejos de SOMP salvo que pregunte)', en: 'regular cycles without PCOS/PMOS (no PMOS advice unless she asks)' },
 };
 const CONTRACEPTION_TEXT: Record<string, { es: string; en: string }> = {
   none: { es: 'ninguno', en: 'none' }, pill: { es: 'píldora', en: 'pill' }, iud: { es: 'DIU', en: 'IUD' },

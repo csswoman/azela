@@ -62,7 +62,7 @@ const LABELS: Record<string, { es: string; en: string }> = {
   jugos: { es: 'Jugos', en: 'Juices' },
   keto: { es: 'Keto', en: 'Keto' },
   licopeno: { es: 'Licopeno', en: 'Lycopene' },
-  pmos: { es: 'PMOS', en: 'PMOS' },
+  pmos: { es: 'SOMP', en: 'PMOS' },
   'refuerzo inmunologico': { es: 'Refuerzo inmunológico', en: 'Immune support' },
   'salud cardiovascular': { es: 'Salud cardiovascular', en: 'Cardiovascular health' },
   'sistema inmunologico': { es: 'Sistema inmunológico', en: 'Immune system' },

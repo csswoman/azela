@@ -499,7 +499,7 @@ export const FOOD_TRANSLATIONS: Record<string, FoodTranslation> = {
   'curcuma': {
     nameEs: 'Cúrcuma / Cúrcuma en polvo',
     nameEn: 'Turmeric / Ground turmeric',
-    highlightEs: 'Curcumina antiinflamatoria de espectro amplio para reducir marcadores inflamatorios en PMOS.',
+    highlightEs: 'Curcumina antiinflamatoria de espectro amplio para reducir marcadores inflamatorios en SOMP.',
     highlightEn: 'Broad-spectrum anti-inflammatory curcumin helping reduce systemic inflammatory markers in PMOS.'
   }
 };

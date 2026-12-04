@@ -307,7 +307,7 @@ export function getSupplementSuggestions(prefs: FoodPreferences, language: Lang)
       priority = def.id === 'b12' || (def.id === 'omega3' && avoidedSources.includes('pescado')) ? 'high' : 'medium';
       if (def.id === 'omega3' && avoidedSources.includes('pescado')) {
         reason = tr(
-          'No te gusta el pescado, que es la fuente principal de omega-3 (EPA y DHA), un nutriente antiinflamatorio útil en PMOS y dolor menstrual.',
+          'No te gusta el pescado, que es la fuente principal de omega-3 (EPA y DHA), un nutriente antiinflamatorio útil en SOMP y dolor menstrual.',
           'You do not like fish, the main source of omega-3 (EPA and DHA), an anti-inflammatory nutrient useful in PCOS and period pain.'
         );
       } else if (avoidedSources.length > 0) {

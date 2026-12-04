@@ -110,7 +110,7 @@ describe('clinical context', () => {
     expect(text).toContain('PHQ-2 4/6, GAD-2 1/6, señales de apnea 2/3');
     expect(text).toContain('Ferriman-Gallwey 9 (antes 12)');
     expect(text).toContain('Espironolactona (desde 2026-06-01');
-    expect(text).toContain('objetivo manejar el PMOS');
+    expect(text).toContain('objetivo manejar el SOMP');
     expect(text).toContain('compáralo con su rango de referencia');
   });
   it('includes bleeding intensity and the heavy-bleeding flags', () => {
@@ -230,12 +230,12 @@ describe('profile line', () => {
   const base = empty;
   it('tells the assistant not to assume PMOS for a user without it', () => {
     const regular = buildClinicalContext({ ...rawEmpty, onboarding: { goal: 'performance', diagnosis: 'no', regularity: 'regular' } });
-    expect(formatUserContext({ ...base, ...regular }, 'es')).toContain('ciclos regulares sin SOP/PMOS');
+    expect(formatUserContext({ ...base, ...regular }, 'es')).toContain('ciclos regulares sin SOP/SOMP');
     const irregular = buildClinicalContext({ ...rawEmpty, onboarding: { goal: 'wellness', diagnosis: 'no', regularity: 'irregular' } });
     expect(formatUserContext({ ...base, ...irregular }, 'en')).toContain('do not assume PMOS');
   });
   it('marks diagnosed PMOS', () => {
     const pmos = buildClinicalContext({ ...rawEmpty, onboarding: { diagnosis: 'yes', regularity: 'regular' } });
-    expect(formatUserContext({ ...base, ...pmos }, 'es')).toContain('tiene SOP/PMOS diagnosticado o en sospecha');
+    expect(formatUserContext({ ...base, ...pmos }, 'es')).toContain('tiene SOP/SOMP diagnosticado o en sospecha');
   });
 });

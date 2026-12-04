@@ -89,7 +89,7 @@ Rules:
 - suggestions: 2-5 concrete swaps or additions to make it more hormone-friendly.
 - ${numberRules}
 - Keep every text short (titles under 6 words, details 1-2 sentences). No markdown.
-- Write all text in ${language}.`;
+- Write all text in ${language}.${lang === 'es' ? ' In Spanish, call PMOS "SOMP".' : ''}`;
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);

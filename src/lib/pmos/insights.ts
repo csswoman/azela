@@ -143,7 +143,7 @@ export function adherenceSymptomInsight(input: InsightInput): Insight | null {
   if (Math.abs(f - m) < 1) return null;
   const better = f < m;
   return { id: 'adherence-symptoms', tone: better ? 'positive' : 'neutral', icon: 'medication',
-    es: `Los días que tomaste todo tu tratamiento, tu puntaje de síntomas PMOS fue ${f} en promedio; los días con tomas olvidadas, ${m}.`,
+    es: `Los días que tomaste todo tu tratamiento, tu puntaje de síntomas SOMP fue ${f} en promedio; los días con tomas olvidadas, ${m}.`,
     en: `On days you took all your treatment your PMOS symptom score averaged ${f}; on days with missed doses, ${m}.` };
 }
 
@@ -257,7 +257,7 @@ export function exerciseInsight(input: InsightInput): Insight | null {
   if (s) {
     good ||= s.a < s.b;
     parts.push({
-      es: `tu puntaje de síntomas PMOS promedia ${s.a} el día después de entrenar y ${s.b} los demás`,
+      es: `tu puntaje de síntomas SOMP promedia ${s.a} el día después de entrenar y ${s.b} los demás`,
       en: `your PMOS symptom score averages ${s.a} the day after a workout and ${s.b} on other days`,
     });
   }
@@ -301,7 +301,7 @@ export function activitySleepInsight(input: InsightInput): Insight | null {
   }
   if (parts.length === 0) return null;
   return { id: 'activity-sleep', tone: good ? 'positive' : 'neutral', icon: 'directions_walk',
-    es: `Según tu reloj o app de salud, tu puntaje de síntomas PMOS promedia ${parts.map((p) => p.es).join(' y ')}.`,
+    es: `Según tu reloj o app de salud, tu puntaje de síntomas SOMP promedia ${parts.map((p) => p.es).join(' y ')}.`,
     en: `According to your watch or health app, your PMOS symptom score averages ${parts.map((p) => p.en).join(' and ')}.` };
 }
 const SLOW_TREATMENT = /espironolact|spironolact|anticonceptiv|contracept|p[ií]ldora|\bpill\b/i;
@@ -323,7 +323,7 @@ export function treatmentCheckpoint(input: InsightInput): Insight[] {
       if (!c) return;
       lines.push({ es: `${label.es}: ${c.a} antes, ${c.b} ahora`, en: `${label.en}: ${c.a} before, ${c.b} now`, delta: c.b - c.a });
     };
-    series(input.symptomTotals.map((x) => ({ date: x.date, v: x.total })), { es: 'puntaje de síntomas PMOS', en: 'PMOS symptom score' });
+    series(input.symptomTotals.map((x) => ({ date: x.date, v: x.total })), { es: 'puntaje de síntomas SOMP', en: 'PMOS symptom score' });
     series((input.acne ?? []).map((x) => ({ date: x.date, v: x.value })), { es: 'acné (0 a 3)', en: 'acne (0 to 3)' });
     const fg = [...(input.hirsutism ?? [])].sort((x, y) => x.date.localeCompare(y.date));
     const fgBefore = fg.filter((x) => x.date < med.start!).slice(-1)[0];
@@ -356,7 +356,7 @@ export function phaseSymptomInsight(input: InsightInput): Insight | null {
   if (!g) return null;
   const higher = g.a > g.b;
   return { id: 'phase-symptoms', tone: higher ? 'attention' : 'neutral', icon: 'moon_stars',
-    es: `En ${cyc.length} ciclos con ovulación confirmada por temperatura, tu puntaje de síntomas PMOS promedia ${g.a} después de ovular y ${g.b} antes. Es un patrón de tu registro, no una causa.`,
+    es: `En ${cyc.length} ciclos con ovulación confirmada por temperatura, tu puntaje de síntomas SOMP promedia ${g.a} después de ovular y ${g.b} antes. Es un patrón de tu registro, no una causa.`,
     en: `Across ${cyc.length} cycles with temperature-confirmed ovulation, your PMOS symptom score averages ${g.a} after ovulation and ${g.b} before. This is a pattern in your log, not a cause.` };
 }
 /** Waist trend vs cycle length. Hidden in "no numbers" mode. */
