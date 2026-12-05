@@ -35,12 +35,13 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
   const [direction, setDirection] = useState<1 | -1>(1);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const tabsRef = useRef<HTMLDivElement>(null);
+  const swipeRef = useRef<{ x: number; y: number } | null>(null);
   const [indicator, setIndicator] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const t = landingContent[language];
   const ex = t.explorer;
   const feature = features[active];
   const copy = ex.features[feature];
-  const { photo, href, icon, focus = '50% 15%' } = stage[feature];
+  const { photo, href, focus = '50% 15%' } = stage[feature];
 
   useEffect(() => {
     const select = () => {
@@ -133,10 +134,27 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
         data-direction={direction > 0 ? 'next' : 'prev'}
         data-reveal
         style={stagger(3)}
+        onTouchStart={(e) => {
+          if (e.touches.length !== 1) { swipeRef.current = null; return; }
+          const target = e.target as HTMLElement | null;
+          if (target?.closest('input, textarea, select, [role="slider"]')) {
+            swipeRef.current = null;
+            return;
+          }
+          swipeRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }}
+        onTouchEnd={(e) => {
+          const start = swipeRef.current;
+          swipeRef.current = null;
+          if (!start || e.changedTouches.length !== 1) return;
+          const dx = e.changedTouches[0].clientX - start.x;
+          const dy = e.changedTouches[0].clientY - start.y;
+          if (Math.abs(dx) < 44 || Math.abs(dx) <= Math.abs(dy) * 1.25) return;
+          choose(active + (dx < 0 ? 1 : -1), false, dx < 0 ? 1 : -1);
+        }}
       >
         <div className={s.copy} key={`copy-${feature}`}>
           <p className={s.eyebrow}>
-            <span className={s.eyebrowIcon} aria-hidden="true"><Icon name={icon} size={18} /></span>
             <span className={s.eyebrowIndex}>{pad(active + 1)}</span>
             <span aria-hidden="true">/</span>
             <span>{copy.tab}</span>
@@ -145,16 +163,15 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
           <p className={s.lead}>{copy.body}</p>
           <ul>
             {copy.points.map((point, i) => (
-              <li key={point} style={stagger(i)}><span className={s.check} aria-hidden="true"><Icon name="check" size={14} weight="bold" /></span>{point}</li>
+              <li key={point} style={stagger(i)}>{point}</li>
             ))}
           </ul>
           <Link href={href} className={s.cta}>{copy.cta}<Icon name="arrow_forward" size={19} /></Link>
-          <p className={s.disclosure}>{ex.disclosure}</p>
         </div>
         <div className={s.stage} key={feature}>
           <figure className={s.photo}>
             <Image src={photo} alt={copy.alt} fill sizes="(max-width: 900px) 92vw, 460px" className={s.photoImg} style={{ objectPosition: focus }} />
-            <span className={s.badge}><Icon name={icon} size={16} />{copy.badge}</span>
+            <span className={s.badge}>{copy.badge}</span>
           </figure>
           <div className={s.demo}><FeaturePreview feature={feature} language={language} /></div>
           <div className={s.stageFooter}>

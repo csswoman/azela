@@ -48,7 +48,8 @@ export function PrivacyBento({ language }: { language: 'es' | 'en' }) {
         </Link>
       </div>
 
-      <div className={s.rowTop}>
+      <div className={s.track}>
+        <div className={s.rowTop}>
         <div className={s.photoOne} aria-hidden="true" data-reveal="left">
           <Image src="/landing/privacy-coffee.webp" alt="" fill sizes="(max-width: 900px) 0px, 360px" className={s.photoImg} />
         </div>
@@ -194,6 +195,7 @@ export function PrivacyBento({ language }: { language: 'es' | 'en' }) {
 
         <div className={s.photoTwo} aria-hidden="true" data-reveal="right" style={stagger(3)}>
           <Image src="/landing/privacy-sleep.webp" alt="" fill sizes="(max-width: 900px) 0px, 400px" className={s.photoImg} />
+        </div>
         </div>
       </div>
     </section>

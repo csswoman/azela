@@ -56,6 +56,10 @@
   padding: 20px 0 0;
 }
 
+.track {
+  display: contents;
+}
+
 .rowTop,
 .rowBottom {
   display: grid;
@@ -664,25 +668,122 @@
   .header {
     flex-direction: column;
     align-items: flex-start;
+    gap: 16px;
+  }
+
+  /* Mobile: horizontal snap-scrolling deck across all 4 cards instead of vertical stacking. */
+  .track {
+    display: flex;
+    align-items: stretch;
+    gap: 14px;
+    margin: 24px -20px 0;
+    padding: 4px 20px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 20px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .track::-webkit-scrollbar {
+    display: none;
   }
 
   .rowTop,
-  .rowBottom,
+  .rowBottom {
+    display: contents;
+  }
+
+  .shareCard,
+  .offlineCard,
+  .controlCard,
+  .reportCard {
+    flex: 0 0 min(320px, 84vw);
+    scroll-snap-align: start;
+    padding: 18px;
+    border-radius: 24px;
+    gap: 14px;
+  }
+
+  .shareHeader h3,
+  .reportCopy h3,
+  .controlCard h3,
+  .offlineCard h3 {
+    font-size: 16.5px;
+  }
+
+  .shareHeader p,
+  .reportCopy p,
+  .controlCard p,
+  .offlineCard p {
+    font-size: 13px;
+    line-height: 1.4;
+    margin-top: 4px;
+  }
+
+  .toggleList,
+  .controlList,
+  .offlineRows {
+    gap: 6px;
+  }
+
+  .toggleRow {
+    min-height: 40px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+  }
+
+  .controlList li,
+  .offlineRows li {
+    padding: 8px 12px;
+    font-size: 12.5px;
+  }
+
+  .shareCard:hover,
+  .offlineCard:hover,
+  .controlCard:hover,
+  .reportCard:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
   .reportCard {
     grid-template-columns: 1fr;
   }
 
-  .rowTop {
-    margin-top: 28px;
+  .chips {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 12px;
+  }
+
+  .chip {
+    min-height: 40px;
+    padding: 6px 10px;
+    font-size: 12px;
+    gap: 6px;
   }
 
   .pdfPreview {
-    min-height: 0;
+    display: none;
   }
 }
 
 @media (max-width: 390px) {
   .section {
     width: calc(100% - 32px);
+  }
+
+  .track {
+    margin-inline: -16px;
+    padding-inline: 16px;
+    scroll-padding-inline: 16px;
+  }
+
+  .shareCard,
+  .offlineCard,
+  .controlCard,
+  .reportCard {
+    flex-basis: 85vw;
   }
 }

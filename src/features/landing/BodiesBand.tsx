@@ -51,14 +51,6 @@ export function BodiesBand({ language }: { language: 'es' | 'en' }) {
         </ul>
 
         <div className={s.footer}>
-          <ul className={s.points}>
-            {b.points.map((point) => (
-              <li key={point.title}>
-                <Icon name={point.icon} size={16} />
-                {point.title}
-              </li>
-            ))}
-          </ul>
           <p className={s.note}>{t.photoNote}</p>
         </div>
       </div>

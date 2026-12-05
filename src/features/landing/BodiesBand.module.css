@@ -29,9 +29,6 @@
 
 /* Quiet trust line; the privacy section tells the full story. */
 .footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
-.points { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; padding: 0; }
-.points li { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--foreground); }
-.points li :global(svg) { color: var(--primary); }
 .note { font-size: 12px; }
 
 @media (prefers-reduced-motion: no-preference) {

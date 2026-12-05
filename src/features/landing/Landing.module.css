@@ -81,8 +81,11 @@
 .controls button { display: inline-flex; justify-content: center; align-items: center; height: 44px; min-width: 44px; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--card) 48%, transparent); color: var(--foreground); font-size: 13px; font-weight: 650; cursor: pointer; transition: background-color .2s, transform .2s var(--ease-out); }
 .controls button:hover { background: var(--surface); }
 .controls button:active { transform: scale(.92); }
-.login { margin-left: 12px; padding-inline: 18px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--foreground) 22%, transparent); transition: background-color .2s, border-color .2s, color .2s; }
-.login:hover { background: var(--foreground); border-color: var(--foreground); color: var(--background); }
+.login { display: inline-flex; align-items: center; min-height: 44px; margin-left: 8px; padding: 10px 18px; border-radius: 999px; background: color-mix(in srgb, var(--card) 72%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: background-color .2s, color .2s; }
+.login:hover { background: var(--card); color: var(--primary); }
+/* Compact sign-up for visitors who already know the product; the hero leads with discovery instead. */
+.signup { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 20px; border-radius: 999px; background: var(--cta-gradient); color: #fff; font-size: 14px; font-weight: 600; box-shadow: 0 10px 22px -14px #a21b50b3; transition: background .2s, transform .3s var(--ease-out); }
+.signup:hover { background: #8f1645; transform: translateY(-1px); }
 .controls .menuButton { display: none; margin-left: 4px; }
 .mobileNav { display: none; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
@@ -131,7 +134,7 @@
   .header[data-scrolled='true'] .headerInner { min-height: 64px; }
   .brand { font-size: 21px; }
   .brand img { width: 32px; height: 32px; }
-  .controls .login { display: none; }
+  .controls .login,.controls .signup { display: none; }
   .controls { gap: 4px; }
   .final { padding-block: 75px; }
   .footer { flex-wrap: wrap; gap: 18px; padding-block: 28px; }

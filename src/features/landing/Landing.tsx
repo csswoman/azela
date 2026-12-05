@@ -101,12 +101,14 @@ export default function Landing() {
             <button onClick={() => setLanguage(language === 'es' ? 'en' : 'es')} aria-label={t.language} lang={language === 'es' ? 'en' : 'es'}>{language === 'es' ? 'EN' : 'ES'}</button>
             <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={t.theme}><Icon name={theme === 'dark' ? 'light_mode' : 'dark_mode'} size={19} /></button>
             <Link className={styles.login} href="/login">{t.login}</Link>
+            <Link className={styles.signup} href="/register">{t.signup}</Link>
             <button className={styles.menuButton} aria-label={t.menu} aria-expanded={menuOpen} aria-controls="landing-menu" onClick={() => setMenuOpen(!menuOpen)}><Icon name={menuOpen ? 'close' : 'menu'} size={22} /></button>
           </div>
         </div>
         {menuOpen && <nav id="landing-menu" className={styles.mobileNav} aria-label={t.menu}>
           {t.nav.map((label, i) => <a key={label} href={`#${anchors[i]}`} onClick={e => { e.preventDefault(); selectAnchor(anchors[i]); }}>{label}</a>)}
           <Link href="/login">{t.login}</Link>
+          <Link href="/register">{t.signup}</Link>
         </nav>}
       </header>
 

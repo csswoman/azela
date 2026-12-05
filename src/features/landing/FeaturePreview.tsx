@@ -23,14 +23,14 @@ const pillMuted = `${pill} bg-muted text-foreground hover:bg-segmented`;
 
 function Screen({ children, lang, title, subtitle }: { children: ReactNode; lang: Lang; title: string; subtitle?: string }) {
   return (
-    <div className="bg-card rounded-[28px] border border-border p-4 sm:p-5 flex flex-col gap-4 text-foreground">
+    <div className="bg-card rounded-[28px] border border-border p-3.5 md:p-5 flex flex-col gap-2.5 md:gap-4 text-foreground">
       <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5 font-semibold text-foreground"><Logo size={18} />Azela</span>
         <span>{lang === 'es' ? 'Vista de ejemplo' : 'Sample view'}</span>
       </div>
       <div>
-        <h3 className="text-foreground text-lg font-semibold tracking-tight leading-tight">{title}</h3>
-        {subtitle && <p className="text-xs text-muted-foreground mt-1 leading-snug">{subtitle}</p>}
+        <h3 className="text-foreground text-base md:text-lg font-semibold tracking-tight leading-tight">{title}</h3>
+        {subtitle && <p className="hidden md:block text-xs text-muted-foreground mt-1 leading-snug">{subtitle}</p>}
       </div>
       {children}
     </div>
@@ -71,21 +71,21 @@ function Segmented<T extends string | number>({ label, options, value, onChange 
 }
 
 /** `task` rows strike through when done; selection rows (PDF sections) just stay checked. */
-function CheckRow({ checked, onChange, label, detail, task = true }: { checked: boolean; onChange: () => void; label: string; detail?: ReactNode; task?: boolean }) {
+function CheckRow({ checked, onChange, label, detail, task = true, className = '' }: { checked: boolean; onChange: () => void; label: string; detail?: ReactNode; task?: boolean; className?: string }) {
   return (
-    <label className="flex items-center gap-3 min-h-11 rounded-2xl bg-muted px-3 py-2 cursor-pointer">
+    <label className={`flex items-center gap-2.5 md:gap-3 min-h-10 md:min-h-11 rounded-xl md:rounded-2xl bg-muted px-2.5 md:px-3 py-1.5 md:py-2 cursor-pointer ${className}`}>
       <input type="checkbox" checked={checked} onChange={onChange} className="sr-only peer" />
-      <span className={`size-6 rounded-full grid place-items-center shrink-0 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground ${checked ? (task ? 'bg-verde text-white dark:text-[#2A1A22]' : 'bg-primary text-primary-foreground') : 'border-[1.5px] border-border-empty bg-card'}`} aria-hidden="true">
+      <span className={`size-5 md:size-6 rounded-full grid place-items-center shrink-0 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground ${checked ? (task ? 'bg-verde text-white dark:text-[#2A1A22]' : 'bg-primary text-primary-foreground') : 'border-[1.5px] border-border-empty bg-card'}`} aria-hidden="true">
         {checked && <Icon name="check" size={14} weight="bold" />}
       </span>
-      <span className={`flex-1 text-sm leading-snug ${checked && task ? 'text-muted-foreground line-through decoration-1' : 'text-foreground'}`}>{label}</span>
+      <span className={`flex-1 min-w-0 text-xs md:text-sm leading-snug ${checked && task ? 'text-muted-foreground line-through decoration-1' : 'text-foreground'}`}>{label}</span>
       {detail}
     </label>
   );
 }
 
 function Note({ children }: { children: ReactNode }) {
-  return <p className="flex gap-1.5 text-xs text-muted-foreground leading-snug"><Icon name="info" size={14} className="mt-px" />{children}</p>;
+  return <p className="hidden md:flex gap-1.5 text-xs text-muted-foreground leading-snug"><Icon name="info" size={14} className="mt-px" />{children}</p>;
 }
 
 /* ---------- PMOS: today's status (mirrors PmosTodayBar + symptom grid) ---------- */
@@ -106,7 +106,7 @@ function PmosDemo({ lang }: { lang: Lang }) {
     : active.slice(0, 2).map((s) => `${s.name} (${SEVERITY[lang][s.level].toLowerCase()})`).join(' · ') + (active.length > 2 ? ` +${active.length - 2}` : '');
   return (
     <Screen lang={lang} title={es ? 'Estado diario de SOMP' : 'Daily PMOS status'} subtitle={es ? 'Toca un síntoma para cambiar su intensidad.' : 'Tap a symptom to change its intensity.'}>
-      <div className="rounded-2xl border border-border p-3 flex flex-col gap-3">
+      <div className="rounded-2xl border border-border p-2.5 md:p-3 flex flex-col gap-2 md:gap-3">
         <Row icon="monitor_heart" tone="bg-rosa-soft text-vino" label={es ? 'Síntomas y piel hoy' : 'Symptoms & skin today'} value={<span aria-live="polite">{summary}</span>} />
         <div className="h-px bg-border-separator" />
         <Row
@@ -121,14 +121,14 @@ function PmosDemo({ lang }: { lang: Lang }) {
           }
         />
       </div>
-      <div className="grid grid-cols-2 gap-2" role="group" aria-label={es ? 'Síntomas de ejemplo' : 'Sample symptoms'}>
+      <div className="grid grid-cols-2 gap-1.5 md:gap-2" role="group" aria-label={es ? 'Síntomas de ejemplo' : 'Sample symptoms'}>
         {symptoms.map((name, i) => (
           <button
             key={name}
             type="button"
             onClick={() => setLevels((old) => old.map((v, n) => (n === i ? (v + 1) % 4 : v)))}
             aria-label={`${name}: ${SEVERITY[lang][levels[i]]}`}
-            className={`min-h-12 rounded-2xl px-3 py-2 text-left flex flex-col justify-center transition-colors cursor-pointer ${SEVERITY_TONE[levels[i]]}`}
+            className={`min-h-10 md:min-h-12 rounded-xl md:rounded-2xl px-3 py-1.5 md:py-2 text-left flex flex-col justify-center transition-colors cursor-pointer ${i >= 4 ? 'hidden md:flex' : ''} ${SEVERITY_TONE[levels[i]]}`}
           >
             <span className="text-[13px] font-semibold leading-tight">{name}</span>
             <span className="text-[11px] leading-tight opacity-90">{SEVERITY[lang][levels[i]]}</span>
@@ -153,7 +153,7 @@ function CycleDemo({ lang }: { lang: Lang }) {
           confidence={`${text.confidence} ${text.confidenceLevels.low.toLowerCase()} · ${es ? 'tus ciclos van de 29 a 41 días' : 'your cycles range from 29 to 41 days'}`}
         />
       </div>
-      <p className="rounded-2xl border border-border bg-card px-3 py-2 text-xs text-muted-foreground leading-snug">{es ? 'Toca una fase para ver sus sugerencias. Las fases son estimaciones: si tu ciclo es irregular, guíate por cómo te sientes.' : 'Tap a phase to preview its suggestions. Phases are estimates: if your cycle is irregular, follow how you feel.'}</p>
+      <p className="hidden md:block rounded-2xl border border-border bg-card px-3 py-2 text-xs text-muted-foreground leading-snug">{es ? 'Toca una fase para ver sus sugerencias. Las fases son estimaciones: si tu ciclo es irregular, guíate por cómo te sientes.' : 'Tap a phase to preview its suggestions. Phases are estimates: if your cycle is irregular, follow how you feel.'}</p>
     </div>
   );
 }
@@ -235,7 +235,7 @@ function NutritionDemo({ lang }: { lang: Lang }) {
             aria-pressed={day === i}
             aria-label={WEEKDAYS[lang].long[i]}
             onClick={() => setDay(i)}
-            className={`flex flex-col items-center justify-center gap-1 min-h-12 rounded-xl text-[11px] font-semibold transition-[background-color,color,transform] duration-300 cursor-pointer active:scale-95 ${day === i ? 'bg-foreground text-background' : 'bg-muted text-foreground hover:bg-segmented'}`}
+            className={`flex flex-col items-center justify-center gap-1 min-h-10 md:min-h-12 rounded-xl text-[11px] font-semibold transition-[background-color,color,transform] duration-300 cursor-pointer active:scale-95 ${day === i ? 'bg-foreground text-background' : 'bg-muted text-foreground hover:bg-segmented'}`}
           >
             {label}
             <span className="flex gap-0.5" aria-hidden="true">
@@ -248,18 +248,18 @@ function NutritionDemo({ lang }: { lang: Lang }) {
         <p key={day} className="text-sm font-semibold motion-safe:animate-fade-in">{WEEKDAYS[lang].long[day]}</p>
         <p className="text-[11px] text-muted-foreground tabular-nums" aria-live="polite">{es ? `${protein} g de proteína en el día` : `${protein} g protein today`}</p>
       </div>
-      <ul className="flex flex-col gap-1.5 p-0 m-0 list-none">
+      <ul className="flex flex-col gap-1 md:gap-1.5 p-0 m-0 list-none">
         {MEALS.map((meal, m) => {
           const dish = menu[m];
           const turns = swaps[`${day}-${m}`] ?? 0;
           return (
-            <li key={`${day}-${meal.key}-${dish.img}`} className="flex items-center gap-3 rounded-2xl bg-muted p-1.5 pr-2 motion-safe:animate-rise" style={{ animationDelay: `${m * 70}ms` }}>
-              <span className="relative size-14 rounded-xl overflow-hidden shrink-0 bg-card">
+            <li key={`${day}-${meal.key}-${dish.img}`} className="flex items-center gap-2.5 md:gap-3 rounded-2xl bg-muted p-1 md:p-1.5 pr-2 motion-safe:animate-rise" style={{ animationDelay: `${m * 70}ms` }}>
+              <span className="relative size-10 md:size-14 rounded-xl overflow-hidden shrink-0 bg-card">
                 <Image src={`/recipes/thumbs/${dish.img}.webp`} alt="" fill sizes="56px" className="object-cover" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground"><Icon name={meal.icon} size={13} />{meal[lang]}</span>
-                <span className="block text-[13px] font-semibold leading-tight text-foreground line-clamp-2">{dish[lang]}</span>
+                <span className="block text-[13px] font-semibold leading-tight text-foreground truncate md:whitespace-normal md:line-clamp-2">{dish[lang]}</span>
                 <span className="block text-[11px] text-muted-foreground tabular-nums">{dish.protein} g {es ? 'proteína' : 'protein'} · {dish.ingredients} {es ? 'ingredientes' : 'ingredients'}</span>
               </span>
               <button
@@ -451,12 +451,13 @@ function MovementDemo({ lang }: { lang: Lang }) {
         </button>
       </div>
 
-      <ol className="flex flex-col gap-1.5 p-0 m-0 list-none" aria-label={routine[lang]}>
+      <ol className="flex flex-col gap-1 md:gap-1.5 p-0 m-0 list-none" aria-label={routine[lang]}>
         {routine.exercises.map((item, i) => {
           const done = i < current;
           const active = i === current && !finished;
+          const showMobile = finished ? i < 2 : (i === current || i === (current >= routine.exercises.length - 1 ? current - 1 : current + 1));
           return (
-            <li key={`${routine.id}-${i}`} className={`relative overflow-hidden flex items-center gap-3 min-h-11 rounded-2xl px-3 py-2 motion-safe:animate-rise transition-colors bg-muted ${active ? 'ring-[1.5px] ring-inset ring-rosa' : ''}`} style={{ animationDelay: `${120 + i * 60}ms` }}>
+            <li key={`${routine.id}-${i}`} className={`relative overflow-hidden items-center gap-2.5 md:gap-3 min-h-9 md:min-h-11 rounded-xl md:rounded-2xl px-2.5 md:px-3 py-1.5 md:py-2 motion-safe:animate-rise transition-colors bg-muted ${showMobile ? 'flex' : 'hidden md:flex'} ${active ? 'ring-[1.5px] ring-inset ring-rosa' : ''}`} style={{ animationDelay: `${120 + i * 60}ms` }}>
               {active && <span className="absolute inset-y-0 left-0 bg-rosa-soft transition-[width] duration-100 ease-linear" style={{ width: `${progress * 100}%` }} aria-hidden="true" />}
               <span className={`relative size-6 rounded-full grid place-items-center shrink-0 text-[11px] font-semibold transition-colors ${done ? 'bg-verde text-white dark:text-[#2A1A22]' : active ? 'bg-vino text-white dark:text-[#2A1A22]' : 'border-[1.5px] border-border-empty bg-card text-muted-foreground'}`} aria-hidden="true">
                 {done ? <Icon name="check" size={13} weight="bold" /> : i + 1}
@@ -492,7 +493,7 @@ function CareDemo({ lang }: { lang: Lang }) {
       />
       <div className="flex flex-col gap-1.5">
         {steps.map((step, i) => (
-          <CheckRow key={step} label={step} checked={done.includes(i)} onChange={() => setDone((old) => (old.includes(i) ? old.filter((x) => x !== i) : [...old, i]))} />
+          <CheckRow key={step} label={step} checked={done.includes(i)} className={i === 2 ? 'hidden md:flex' : ''} onChange={() => setDone((old) => (old.includes(i) ? old.filter((x) => x !== i) : [...old, i]))} />
         ))}
       </div>
       <div className="flex flex-col gap-2">
@@ -505,7 +506,9 @@ function CareDemo({ lang }: { lang: Lang }) {
           ))}
         </div>
       </div>
-      <Row icon="skincare" tone="bg-agua-soft text-agua-ink" label={es ? 'Producto en uso' : 'Product in use'} value={es ? 'Sérum habitual · desde el 3 nov' : 'Usual serum · since Nov 3'} />
+      <div className="hidden md:block">
+        <Row icon="skincare" tone="bg-agua-soft text-agua-ink" label={es ? 'Producto en uso' : 'Product in use'} value={es ? 'Sérum habitual · desde el 3 nov' : 'Usual serum · since Nov 3'} />
+      </div>
       <Note>{es ? 'Organiza tu rutina personal. No es una recomendación de productos.' : 'Organize your personal routine. This is not a product recommendation.'}</Note>
     </Screen>
   );
@@ -526,7 +529,7 @@ function HabitsDemo({ lang }: { lang: Lang }) {
   return (
     <Screen lang={lang} title={es ? 'Hábitos de hoy' : 'Today’s habits'}>
       <div className="flex items-center gap-3 sm:gap-4">
-        <div className="w-28 sm:w-32 shrink-0">
+        <div className="w-24 md:w-32 shrink-0">
           {/* Thin strokes keep a ~68px hole in the middle so the count never collides with the inner ring. */}
           <Rings rings={habits.map((h) => ({ value: h.ratio, color: h.color }))} size={128} stroke={8} gap={3}>
             <span className="flex flex-col items-center gap-0.5 text-center">
@@ -553,7 +556,7 @@ function HabitsDemo({ lang }: { lang: Lang }) {
           <button type="button" aria-label={es ? 'Añadir un vaso' : 'Add a glass'} disabled={water === 8} onClick={() => setWater((v) => v + 1)} className="size-10 grid place-items-center rounded-full bg-card text-foreground disabled:opacity-40 cursor-pointer"><Icon name="add" size={16} /></button>
         </span>
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="grid grid-cols-2 md:flex md:flex-col gap-1.5">
         <CheckRow label={habits[1].label} checked={sleep} onChange={() => setSleep((v) => !v)} />
         <CheckRow label={habits[2].label} checked={pause} onChange={() => setPause((v) => !v)} />
       </div>
@@ -572,17 +575,17 @@ function ReportDemo({ lang }: { lang: Lang }) {
   const count = on.filter(Boolean).length;
   return (
     <Screen lang={lang} title={es ? 'Preparar mi consulta' : 'Prepare my appointment'}>
-      <div className="rounded-2xl bg-rosa-soft p-3 flex flex-col gap-1">
+      <div className="rounded-2xl bg-rosa-soft p-2.5 md:p-3 flex flex-col gap-1">
         <p className="text-xs font-medium text-vino inline-flex items-center gap-1.5"><Icon name="edit_note" size={15} />{es ? 'Observación guardada · 12 nov' : 'Saved observation · Nov 12'}</p>
-        <p className="text-sm text-foreground leading-snug">{es ? '«Más cansancio la semana antes de la regla. ¿Revisamos mis análisis de hierro?»' : '“More tired the week before my period. Can we review my iron labs?”'}</p>
+        <p className="text-xs md:text-sm text-foreground leading-snug line-clamp-2 md:line-clamp-none">{es ? '«Más cansancio la semana antes de la regla. ¿Revisamos mis análisis de hierro?»' : '“More tired the week before my period. Can we review my iron labs?”'}</p>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-2xl bg-muted p-3"><p className="text-[11px] text-muted-foreground">{es ? 'Energía media' : 'Average energy'}</p><p className="text-lg font-semibold tabular-nums leading-tight">6,4<span className="text-xs text-muted-foreground font-medium"> /10</span></p><p className="text-[11px] text-muted-foreground tabular-nums">{es ? 'n = 21 registros' : 'n = 21 entries'}</p></div>
-        <div className="rounded-2xl bg-muted p-3"><p className="text-[11px] text-muted-foreground">{es ? 'Sueño medio' : 'Average sleep'}</p><p className="text-lg font-semibold tabular-nums leading-tight">7,1<span className="text-xs text-muted-foreground font-medium"> h</span></p><p className="text-[11px] text-muted-foreground tabular-nums">{es ? 'n = 18 registros' : 'n = 18 entries'}</p></div>
+      <div className="grid grid-cols-2 gap-1.5 md:gap-2">
+        <div className="rounded-2xl bg-muted p-2.5 md:p-3"><p className="text-[11px] text-muted-foreground">{es ? 'Energía media' : 'Average energy'}</p><p className="text-base md:text-lg font-semibold tabular-nums leading-tight">6,4<span className="text-xs text-muted-foreground font-medium"> /10</span></p><p className="text-[11px] text-muted-foreground tabular-nums">{es ? 'n = 21 registros' : 'n = 21 entries'}</p></div>
+        <div className="rounded-2xl bg-muted p-2.5 md:p-3"><p className="text-[11px] text-muted-foreground">{es ? 'Sueño medio' : 'Average sleep'}</p><p className="text-base md:text-lg font-semibold tabular-nums leading-tight">7,1<span className="text-xs text-muted-foreground font-medium"> h</span></p><p className="text-[11px] text-muted-foreground tabular-nums">{es ? 'n = 18 registros' : 'n = 18 entries'}</p></div>
       </div>
-      <div className="flex flex-col gap-1.5" role="group" aria-label={es ? 'Secciones del PDF' : 'PDF sections'}>
+      <div className="grid grid-cols-2 md:flex md:flex-col gap-1.5" role="group" aria-label={es ? 'Secciones del PDF' : 'PDF sections'}>
         {sections.map((name, i) => (
-          <CheckRow key={name} label={name} checked={on[i]} onChange={() => setOn((old) => old.map((v, n) => (n === i ? !v : v)))} task={false} detail={<Icon name={on[i] ? 'visibility' : 'visibility_off'} size={17} className="text-muted-foreground" />} />
+          <CheckRow key={name} label={name} checked={on[i]} onChange={() => setOn((old) => old.map((v, n) => (n === i ? !v : v)))} task={false} className={i === 4 ? 'hidden md:flex' : ''} detail={<Icon name={on[i] ? 'visibility' : 'visibility_off'} size={17} className="hidden md:block text-muted-foreground" />} />
         ))}
       </div>
       <div className="flex items-center justify-between gap-3" role="status">
@@ -605,24 +608,24 @@ function PartnerDemo({ lang }: { lang: Lang }) {
     <Screen lang={lang} title={es ? 'Compartir con mi pareja' : 'Sharing with my partner'} subtitle={es ? 'Todo empieza apagado. Activa solo lo que quieras.' : 'Everything starts off. Turn on only what you want.'}>
       <div className="flex flex-col gap-1.5">
         {options.map(([label], i) => (
-          <button key={label} type="button" role="switch" aria-checked={shared[i]} onClick={() => setShared((old) => old.map((v, n) => (n === i ? !v : v)))} className="flex items-center justify-between gap-3 min-h-11 rounded-2xl bg-muted px-3 py-2 text-left cursor-pointer">
-            <span className="text-sm text-foreground leading-snug">{label}</span>
+          <button key={label} type="button" role="switch" aria-checked={shared[i]} onClick={() => setShared((old) => old.map((v, n) => (n === i ? !v : v)))} className={`items-center justify-between gap-3 min-h-10 md:min-h-11 rounded-xl md:rounded-2xl bg-muted px-2.5 md:px-3 py-1.5 md:py-2 text-left cursor-pointer ${i === 2 ? 'hidden md:flex' : 'flex'}`}>
+            <span className="text-xs md:text-sm text-foreground leading-snug">{label}</span>
             <span className={`relative h-6 w-10 rounded-full shrink-0 transition-colors ${shared[i] ? 'bg-primary' : 'bg-border-empty'}`} aria-hidden="true">
               <span className={`absolute top-0.5 size-5 rounded-full bg-card transition-[left] ${shared[i] ? 'left-[18px]' : 'left-0.5'}`} />
             </span>
           </button>
         ))}
       </div>
-      <div className="rounded-2xl border border-border p-3 flex flex-col gap-2.5" aria-live="polite">
+      <div className="rounded-2xl border border-border p-2.5 md:p-3 flex flex-col gap-1.5 md:gap-2.5" aria-live="polite">
         <p className="text-xs font-medium text-muted-foreground">{es ? 'Lo que ve tu pareja' : 'What your partner sees'}</p>
         {options.map(([label, preview], i) => (
-          <p key={label} className={`flex items-start gap-2 text-sm leading-snug ${shared[i] ? 'text-foreground' : 'text-muted-foreground'}`}>
-            <Icon name={shared[i] ? 'check_circle' : 'lock'} size={16} className={`mt-0.5 ${shared[i] ? 'text-verde-ink' : ''}`} />
+          <p key={label} className={`items-start gap-2 text-xs md:text-sm leading-snug ${i === 2 ? 'hidden md:flex' : 'flex'} ${shared[i] ? 'text-foreground' : 'text-muted-foreground'}`}>
+            <Icon name={shared[i] ? 'check_circle' : 'lock'} size={15} className={`mt-0.5 ${shared[i] ? 'text-verde-ink' : ''}`} />
             {shared[i] ? preview : (es ? 'Nada compartido' : 'Nothing shared')}
           </p>
         ))}
       </div>
-      <button type="button" disabled={!shared.some(Boolean)} onClick={() => setShared([false, false, false])} className={`${pillMuted} w-full disabled:opacity-50 disabled:cursor-not-allowed`}>
+      <button type="button" disabled={!shared.some(Boolean)} onClick={() => setShared([false, false, false])} className={`${pillMuted} w-full disabled:opacity-50 disabled:cursor-not-allowed ${shared.some(Boolean) ? 'flex' : 'hidden md:flex'}`}>
         <Icon name="link_off" size={16} />{es ? 'Dejar de compartir' : 'Stop sharing'}
       </button>
       <Note>{es ? 'No se comparten síntomas, fotos, protección ni número de encuentros.' : 'Symptoms, photos, protection and number of encounters are never shared.'}</Note>

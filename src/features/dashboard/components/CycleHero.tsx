@@ -189,7 +189,9 @@ const CycleArc: React.FC<{
     segments: PhaseSegment[];
     dayLabel: string;
     ofLabel: string;
-}> = ({ day, length, segments, dayLabel, ofLabel }) => {
+    /** Smaller gauge for the landing demo (see `stacked`). */
+    compact?: boolean;
+}> = ({ day, length, segments, dayLabel, ofLabel, compact }) => {
     const progress = Math.max(0, Math.min(1, (day - 0.5) / Math.max(1, length)));
     const currentDeg = ARC_START + progress * ARC_SPAN;
     const endDeg = ARC_START + ARC_SPAN;
@@ -203,7 +205,7 @@ const CycleArc: React.FC<{
     const currentColor = colorAt(stops, currentDeg);
 
     return (
-        <div className="relative mx-auto w-full max-w-[260px] sm:max-w-[320px] select-none">
+        <div className={`relative mx-auto w-full select-none ${compact ? 'max-w-[190px]' : 'max-w-[260px] sm:max-w-[320px]'}`}>
             {/* viewBox hugs the arc (radius + track half-width) so the gauge fills its column. */}
             <svg viewBox="23 11 214 170" className="w-full h-auto overflow-visible" aria-hidden="true">
                 <path
@@ -232,11 +234,11 @@ const CycleArc: React.FC<{
                 <circle cx={dot.x} cy={dot.y} r={7} fill="var(--card)" />
             </svg>
             <div className="absolute inset-x-0 top-[62%] -translate-y-1/2 flex flex-col items-center justify-center text-center pointer-events-none">
-                <span className="text-xs sm:text-sm text-muted-foreground font-medium">{dayLabel}</span>
-                <span className="text-[44px] sm:text-[58px] font-bold leading-none tracking-[-0.03em] text-foreground tabular-nums mt-0.5">
+                <span className={`text-muted-foreground font-medium ${compact ? 'text-[11px]' : 'text-xs sm:text-sm'}`}>{dayLabel}</span>
+                <span className={`font-bold leading-none tracking-[-0.03em] text-foreground tabular-nums mt-0.5 ${compact ? 'text-[36px]' : 'text-[44px] sm:text-[58px]'}`}>
                     {day}
                 </span>
-                <span className="text-xs sm:text-sm text-muted-foreground tabular-nums mt-1">{ofLabel}</span>
+                <span className={`text-muted-foreground tabular-nums mt-1 ${compact ? 'text-[11px]' : 'text-xs sm:text-sm'}`}>{ofLabel}</span>
             </div>
         </div>
     );
@@ -266,12 +268,12 @@ const PhaseList: React.FC<{
                     data-phase={sg.tone}
                     aria-pressed={active}
                     onClick={() => onSelect(sg.phase)}
-                    className={`flex items-center gap-2 sm:gap-2.5 min-h-[50px] sm:min-h-[52px] rounded-2xl px-2.5 sm:px-3 py-2 text-left transition-colors cursor-pointer border-[1.5px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
+                    className={`flex items-center gap-2 sm:gap-2.5 rounded-2xl px-2.5 sm:px-3 text-left ${stacked ? 'min-h-[44px] py-1.5' : 'min-h-[50px] sm:min-h-[52px] py-2'} transition-colors cursor-pointer border-[1.5px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
                         active ? `${activeBorder} bg-phase-soft` : 'border-transparent hover:bg-muted/60'
                     }`}
                 >
                     <span
-                        className={`size-7 sm:size-9 rounded-full flex items-center justify-center shrink-0 ${sg.phase === 'Luteal' ? 'text-[#2A1A22]' : 'text-white dark:text-[#2A1A22]'}`}
+                        className={`${stacked ? 'size-7' : 'size-7 sm:size-9'} rounded-full flex items-center justify-center shrink-0 ${sg.phase === 'Luteal' ? 'text-[#2A1A22]' : 'text-white dark:text-[#2A1A22]'}`}
                         style={{ backgroundColor: meta.color }}
                         aria-hidden="true"
                     >
@@ -327,11 +329,11 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
     );
 
     return (
-        <section data-phase={tone} className="@container bg-card rounded-[28px] p-4 sm:p-6 flex flex-col gap-4 sm:gap-5">
+        <section data-phase={tone} className={`@container bg-card rounded-[28px] flex flex-col ${stacked ? 'p-4 gap-3' : 'p-4 sm:p-6 gap-4 sm:gap-5'}`}>
             <div className="flex items-start justify-between gap-3 sm:gap-4">
                 <div className="min-w-0 flex-1 flex flex-col gap-1">
                     <span className="text-xs sm:text-sm font-medium text-muted-foreground">{c.yourCycle}</span>
-                    <h2 className="text-foreground text-[20px] sm:text-[26px] font-semibold tracking-tight leading-tight text-balance">
+                    <h2 className={`text-foreground font-semibold tracking-tight leading-tight text-balance ${stacked ? 'text-[19px]' : 'text-[20px] sm:text-[26px]'}`}>
                         {possible ? c.possible : c.phase}:{' '}
                         <span style={{ color: PHASE_META[phase].textColor }}>{todayCopy.name.toLowerCase()}</span>
                     </h2>
@@ -352,6 +354,7 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
                     segments={segments}
                     dayLabel={c.day}
                     ofLabel={c.ofTotal(cycleLength)}
+                    compact={stacked}
                 />
                 <PhaseList
                     segments={segments}
