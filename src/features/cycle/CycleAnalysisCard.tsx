@@ -145,11 +145,13 @@ interface Props {
     expectsLongGaps?: boolean;
     /** Card shown next to the health flags (e.g. the premenstrual pattern). */
     aside?: React.ReactNode;
+    /** Called after flags are successfully saved to doctor_questions. */
+    onQuestionsAdded?: () => void;
 }
 
 const GAP_FLAGS: CycleFlag[] = ['noPeriod90', 'fewPeriodsYear', 'longCycles'];
 
-export const CycleAnalysisCard: React.FC<Props> = ({ periods, signs = [], pregnancies = [], expectsLongGaps = false, aside }) => {
+export const CycleAnalysisCard: React.FC<Props> = ({ periods, signs = [], pregnancies = [], expectsLongGaps = false, aside, onQuestionsAdded }) => {
     const { language } = useLanguage();
     const c = copy[language === 'es' ? 'es' : 'en'];
     // Re-render every minute so day-based flags update when the day changes.
@@ -184,6 +186,7 @@ export const CycleAnalysisCard: React.FC<Props> = ({ periods, signs = [], pregna
                 if (error) throw error;
             }
             setQuestions('done');
+            onQuestionsAdded?.();
         } catch {
             setQuestions('error');
         }

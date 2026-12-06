@@ -3,7 +3,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/i18n/LanguageContext';
-import { usesHormonalContraception, expectsLongGaps } from '@/features/setup/onboarding';
+import { usesHormonalContraception, expectsLongGaps, cycleProfile } from '@/features/setup/onboarding';
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
 import { CycleAnalysisCard } from './CycleAnalysisCard';
 import PremenstrualPatternCard from './PremenstrualPatternCard';
@@ -56,6 +56,12 @@ const PeriodHistory: React.FC = () => {
     const [savingEdit, setSavingEdit] = useState(false);
     const [signFeedback, setSignFeedback] = useState<string | null>(null);
     const answers = useOnboardingAnswers();
+    const [doctorQuestionsToast, setDoctorQuestionsToast] = useState(false);
+    useEffect(() => {
+        if (!doctorQuestionsToast) return;
+        const id = setTimeout(() => setDoctorQuestionsToast(false), 5000);
+        return () => clearTimeout(id);
+    }, [doctorQuestionsToast]);
 
     const [mobileTab, setMobileTab] = useState<'log' | 'history'>('log');
     const [calendarMode, setCalendarMode] = useState<CalendarMode>('period');
@@ -167,8 +173,20 @@ const PeriodHistory: React.FC = () => {
         return out;
     }, [periods, signs]);
 
-    // Past cycles: ovulation is placed 14 days before the next period, unless the temperature
-    // confirmed it; fertile window = 5 days before to 1 day after.
+    // Open period reminder: shown when the latest period has no end date and is ≥4 days old.
+    const openPeriodReminder = useMemo(() => {
+        if (!periods.length) return false;
+        const latest = periods.find((p) => p.start_date === periods.slice().sort((a, b) => b.start_date.localeCompare(a.start_date))[0].start_date);
+        if (!latest || latest.end_date) return false;
+        const now = new Date();
+        const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return daysBetween(parseLocalDate(latest.start_date.slice(0, 10)), todayDate) >= 4;
+    }, [periods]);
+
+    // SOMP note: user has PMOS profile and no BBT-confirmed ovulation in the latest cycle.
+    const hasPmosProfile = cycleProfile(answers) === 'pmos';
+    const latestCycleOvulationConfirmed = latestStart ? confirmedOvulations.has(latestStart) : false;
+    const showSompFertileNote = hasPmosProfile && !latestCycleOvulationConfirmed;
     const pastWindows = useMemo(() => {
         const out: { ovulation: Date; fertileStart: Date; fertileEnd: Date }[] = [];
         cycleSpans.forEach((span, start) => {
@@ -413,8 +431,8 @@ const PeriodHistory: React.FC = () => {
                             {regularity === 'regular'
                                 ? (es ? 'Ciclos regulares' : 'Regular cycles')
                                 : regularity === 'irregular'
-                                ? (es ? 'Ciclos variables' : 'Variable cycles')
-                                : (es ? 'Requiere 2+ periodos' : t.notEnoughData)}
+                                    ? (es ? 'Ciclos variables' : 'Variable cycles')
+                                    : (es ? 'Requiere 2+ periodos' : t.notEnoughData)}
                         </span>
                         {estimate.lengths.length > 0 && (
                             <span className="text-muted-foreground">
@@ -493,6 +511,11 @@ const PeriodHistory: React.FC = () => {
                                             ? 'Los ~5 días antes de la ovulación y el propio día. Es cuando hay más probabilidad de embarazo.'
                                             : 'The ~5 days before ovulation plus the day itself, when pregnancy is most likely.'}</p>
                                         {answers.goal === 'fertility' && <p className="text-xs">{t.forecastFertilityTip}</p>}
+                                        {showSompFertileNote && (
+                                            <p className="text-xs text-muted-foreground">{es
+                                                ? 'Con SOMP, la ovulación puede ser irregular o no producirse en todos los ciclos. Esta ventana es una estimación; confirmarla con temperatura basal la hace más fiable.'
+                                                : 'With PCOS, ovulation can be irregular or skip some cycles. This window is an estimate; confirming it with basal temperature makes it more reliable.'}</p>
+                                        )}
                                     </InfoTooltip>
                                 </dt>
                                 <dd className="text-foreground text-[34px] lg:text-[44px] leading-tight font-semibold tracking-[-0.03em]">{fmt(next.fertileStart)} – {fmt(next.fertileEnd)}</dd>
@@ -580,8 +603,8 @@ const PeriodHistory: React.FC = () => {
                                 {calendarMode === 'period'
                                     ? (es ? 'Toca el primer día de la regla y luego el último para marcar el rango.' : t.calendarHint)
                                     : calendarMode === 'spotting'
-                                    ? (es ? 'Toca un día para marcar o quitar manchado (sangrado leve fuera de la regla). Se guarda al momento y no cuenta como regla.' : 'Tap a day to add or remove spotting (light bleeding outside your period). It saves right away and does not count as a period.')
-                                    : (es ? 'Toca un día para marcar o quitar una relación sexual. Se guarda al momento y solo tú puedes verlo. Para añadir detalles (protección, número de veces) usa el registro diario.' : 'Tap a day to add or remove sexual activity. It saves right away and only you can see it. Add details (protection, times) in the daily log.')}
+                                        ? (es ? 'Toca un día para marcar o quitar manchado (sangrado leve fuera de la regla). Se guarda al momento y no cuenta como regla.' : 'Tap a day to add or remove spotting (light bleeding outside your period). It saves right away and does not count as a period.')
+                                        : (es ? 'Toca un día para marcar o quitar una relación sexual. Se guarda al momento y solo tú puedes verlo. Para añadir detalles (protección, número de veces) usa el registro diario.' : 'Tap a day to add or remove sexual activity. It saves right away and only you can see it. Add details (protection, times) in the daily log.')}
                             </p>
                             {signsError && calendarMode !== 'period' && (
                                 <p className="text-sm font-semibold text-destructive" role="alert">
@@ -904,12 +927,23 @@ const PeriodHistory: React.FC = () => {
 
                 {periods.length > 0 && (
                     <div className={mobileTab === 'history' ? 'block' : 'hidden lg:block'}>
+                        {openPeriodReminder && (
+                            <p className="mb-3 flex items-start gap-2 rounded-2xl bg-rosa-soft px-4 py-3 text-sm text-vino">
+                                <span className="mt-0.5 shrink-0">💧</span>
+                                <span>
+                                    {es
+                                        ? '¿Ya terminó tu regla? Marca el último día para calcular la duración.'
+                                        : 'Has your period ended? Mark the last day to calculate its length.'}
+                                </span>
+                            </p>
+                        )}
                         <CycleAnalysisCard
                             periods={periods}
                             signs={signs}
                             pregnancies={pregnancies}
                             expectsLongGaps={expectsLongGaps(answers)}
                             aside={periods.length >= 2 ? <PremenstrualPatternCard periodStarts={periodStarts} lang={locale} /> : undefined}
+                            onQuestionsAdded={() => setDoctorQuestionsToast(true)}
                         />
                     </div>
                 )}
@@ -919,6 +953,18 @@ const PeriodHistory: React.FC = () => {
                     <span className="text-foreground">{es ? 'Periodo eliminado' : 'Period deleted'}</span>
                     <button type="button" onClick={undoDelete} className="min-h-10 rounded-full px-4 font-semibold text-vino hover:bg-rosa-soft">
                         {es ? 'Deshacer' : 'Undo'}
+                    </button>
+                </div>,
+                document.body,
+            )}
+            {doctorQuestionsToast && typeof document !== 'undefined' && createPortal(
+                <div role="status" className="fixed bottom-24 md:bottom-6 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-4 rounded-full border border-border bg-card py-1 pl-5 pr-1 text-sm shadow-lg">
+                    <span className="text-foreground">{es ? 'Añadido a tus preguntas para el médico' : 'Added to your doctor questions'}</span>
+                    <a href="/visit" className="min-h-10 rounded-full px-4 font-semibold text-vino hover:bg-rosa-soft flex items-center">
+                        {es ? 'Ver' : 'View'}
+                    </a>
+                    <button type="button" onClick={() => setDoctorQuestionsToast(false)} className="size-10 inline-flex items-center justify-center rounded-full text-muted-foreground hover:bg-secondary" aria-label={es ? 'Cerrar' : 'Dismiss'}>
+                        <Icon name="close" size={16} />
                     </button>
                 </div>,
                 document.body,
