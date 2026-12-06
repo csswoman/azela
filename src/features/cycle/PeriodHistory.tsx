@@ -175,13 +175,13 @@ const PeriodHistory: React.FC = () => {
 
     // Open period reminder: shown when the latest period has no end date and is ≥4 days old.
     const openPeriodReminder = useMemo(() => {
-        if (!periods.length) return false;
-        const latest = periods.find((p) => p.start_date === periods.slice().sort((a, b) => b.start_date.localeCompare(a.start_date))[0].start_date);
+        if (!latestStart) return false;
+        const latest = periods.find((p) => p.start_date.slice(0, 10) === latestStart);
         if (!latest || latest.end_date) return false;
         const now = new Date();
         const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         return daysBetween(parseLocalDate(latest.start_date.slice(0, 10)), todayDate) >= 4;
-    }, [periods]);
+    }, [periods, latestStart]);
 
     // SOMP note: user has PMOS profile and no BBT-confirmed ovulation in the latest cycle.
     const hasPmosProfile = cycleProfile(answers) === 'pmos';
@@ -674,6 +674,16 @@ const PeriodHistory: React.FC = () => {
                                 </div>
                             )}
                         </div>
+                        {periods.length > 0 && openPeriodReminder && (
+                            <p className="flex items-start gap-2 rounded-2xl bg-rosa-soft px-4 py-3 text-sm text-vino">
+                                <span className="mt-0.5 shrink-0">💧</span>
+                                <span>
+                                    {es
+                                        ? '¿Ya terminó tu regla? Marca el último día para calcular la duración.'
+                                        : 'Has your period ended? Mark the last day to calculate its length.'}
+                                </span>
+                            </p>
+                        )}
                     </aside>
 
                     {/* Cycles */}
@@ -958,7 +968,7 @@ const PeriodHistory: React.FC = () => {
                 document.body,
             )}
             {doctorQuestionsToast && typeof document !== 'undefined' && createPortal(
-                <div role="status" className="fixed bottom-24 md:bottom-6 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-4 rounded-full border border-border bg-card py-1 pl-5 pr-1 text-sm shadow-lg">
+                <div role="status" className={`fixed ${pendingDelete ? 'bottom-36 md:bottom-20' : 'bottom-24 md:bottom-6'} left-1/2 z-[60] flex -translate-x-1/2 items-center gap-4 rounded-full border border-border bg-card py-1 pl-5 pr-1 text-sm shadow-lg`}>
                     <span className="text-foreground">{es ? 'Añadido a tus preguntas para el médico' : 'Added to your doctor questions'}</span>
                     <a href="/visit" className="min-h-10 rounded-full px-4 font-semibold text-vino hover:bg-rosa-soft flex items-center">
                         {es ? 'Ver' : 'View'}
