@@ -99,7 +99,7 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
   const symptoms = useMemo(() => symptomStats(symptomEntries, days, logs), [symptomEntries, days, logs]);
   const symptomsWeekPrev = useMemo(() => {
     if (range < 14) return [];
-    // Prev week = days at positions range-14 to range-8 (0-indexed), i.e. the 7 days before the last 7
+    // slice(range-14, range-7) → 7 items ending 8 days before today
     const prevDays = days.slice(range - 14, range - 7);
     return symptomStats(symptomEntries, prevDays, logs);
   }, [symptomEntries, days, logs, range]);

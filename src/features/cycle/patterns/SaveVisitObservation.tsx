@@ -40,7 +40,9 @@ export function SaveVisitObservation({ userId, lang, symptom, from, to, onCancel
         setStatus('error');
       }
     }}>
-      <p className="text-sm font-semibold">{observationText(snapshot, lang)}</p>
+      {(snapshot.days_present > 0 || snapshot.days_evaluated > 0) && (
+        <p className="text-sm font-semibold">{observationText(snapshot, lang)}</p>
+      )}
       {status === 'saved' || status === 'exists' ? (
         <div className="flex flex-wrap items-center gap-x-4">
           <p role="status" className="text-sm">{status === 'exists'
