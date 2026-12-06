@@ -92,6 +92,12 @@ const es = {
   loadErrorTitle: 'No pudimos cargar tus patrones',
   loadErrorBody: 'Revisa tu conexión e inténtalo de nuevo. Tus registros guardados siguen seguros.',
   retry: 'Reintentar',
+
+  severityFilter: 'Filtrar por intensidad',
+  severityOptions: ['Todos', '≥ Leve (1)', '≥ Moderado (2)', '≥ Intenso (3)'],
+  weekMoreDays: (n: number) => `↑ ${n} ${n === 1 ? 'día' : 'días'} más que la semana anterior`,
+  weekLessDays: (n: number) => `↓ ${n} ${n === 1 ? 'día' : 'días'} menos que la semana anterior`,
+  saveForVisit: 'Guardar para consulta',
 };
 
 export type PatternsText = typeof es;
@@ -186,6 +192,12 @@ const en: PatternsText = {
   loadErrorTitle: 'We could not load your patterns',
   loadErrorBody: 'Check your connection and try again. Your saved entries are safe.',
   retry: 'Retry',
+
+  severityFilter: 'Filter by intensity',
+  severityOptions: ['All', '≥ Mild (1)', '≥ Moderate (2)', '≥ Strong (3)'],
+  weekMoreDays: (n: number) => `↑ ${n} ${n === 1 ? 'day' : 'days'} more than last week`,
+  weekLessDays: (n: number) => `↓ ${n} ${n === 1 ? 'day' : 'days'} fewer than last week`,
+  saveForVisit: 'Save for my visit',
 };
 
 export const PATTERNS_TEXT: Record<Lang, PatternsText> = { es, en };

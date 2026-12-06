@@ -92,4 +92,29 @@ describe('buildWeeklySummary', () => {
     expect(text).toContain('You moved on 2 of 7 days');
     expect(text).toContain('The day after moving, your energy was 8');
   });
+
+  it('reports elevated symptoms that appear on >= 2 days this week', () => {
+    const withElevated = (date: string, elevated: string[]): SummaryLog => ({
+      ...log(date, 5, 7),
+      elevatedSymptoms: elevated,
+    });
+    const logs: SummaryLog[] = [
+      withElevated('2026-04-20', ['Fatiga', 'Dolor']),
+      withElevated('2026-04-21', ['Fatiga']),
+      withElevated('2026-04-22', ['Dolor']),
+    ];
+    const s = buildWeeklySummary({ logs, endDate: end, language: 'es', phaseOf: () => 'Luteal' });
+    expect(s.insights.join(' ')).toContain('intensidad moderada o alta');
+    expect(s.insights.join(' ')).toContain('Fatiga');
+    expect(s.insights.join(' ')).toContain('Dolor');
+  });
+
+  it('does not report elevated symptoms when each appears only once', () => {
+    const logs: SummaryLog[] = [
+      { ...log('2026-04-20', 5, 7), elevatedSymptoms: ['Fatiga'] },
+      { ...log('2026-04-21', 5, 7), elevatedSymptoms: ['Dolor'] },
+    ];
+    const s = buildWeeklySummary({ logs, endDate: end, language: 'es', phaseOf: () => 'Luteal' });
+    expect(s.insights.join(' ')).not.toContain('intensidad moderada o alta');
+  });
 });

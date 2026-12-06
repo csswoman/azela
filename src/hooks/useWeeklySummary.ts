@@ -91,6 +91,7 @@ export function useWeeklySummary(language: 'en' | 'es') {
               symptoms: [...present].map((key) => symptomLabel(key, language)),
               hasCravings: scores.cravings !== 0 && (present.has('cravings') || (log?.cravings?.length ?? 0) > 0),
               healthSleepOnly: log?.health_sleep_only === true && rated.length === 0,
+              elevatedSymptoms: Object.entries(scores).filter(([, v]) => v >= 2).map(([key]) => symptomLabel(key, language)),
             }];
           }),
           moveDates: Array.from(moveDates),

@@ -97,6 +97,12 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
 
   const averages = useMemo(() => phaseAverages(days), [days]);
   const symptoms = useMemo(() => symptomStats(symptomEntries, days, logs), [symptomEntries, days, logs]);
+  const symptomsWeekPrev = useMemo(() => {
+    if (range < 14) return [];
+    // Prev week = days at positions range-14 to range-8 (0-indexed), i.e. the 7 days before the last 7
+    const prevDays = days.slice(range - 14, range - 7);
+    return symptomStats(symptomEntries, prevDays, logs);
+  }, [symptomEntries, days, logs, range]);
   const cycles = useMemo(() => cycleBars(cyclesFromStarts(starts, pregnancies)), [starts, pregnancies]);
   const insights = useMemo(() => buildInsights(averages, symptoms, cycles), [averages, symptoms, cycles]);
 
@@ -184,7 +190,7 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4 sm:gap-6">
               <PhaseBarChart tx={tx} lang={lang} days={days} range={range} />
               <div className="flex flex-col gap-4 sm:gap-6 min-w-0 h-full">
-                <RecordInsights tx={tx} lang={lang} insights={insights} irregular={estimate.irregular} />
+                <RecordInsights tx={tx} lang={lang} insights={insights} irregular={estimate.irregular} userId={userId} from={days[0]?.iso} to={days[days.length - 1]?.iso} />
                 {phaseKey && <PhaseTipCard tx={tx} phase={phaseKey} />}
               </div>
             </div>
@@ -192,7 +198,7 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
             <PhaseAveragesCard tx={tx} lang={lang} range={range} averages={averages} />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-              <SymptomFrequencyCard key={range} tx={tx} lang={lang} symptoms={symptoms} userId={userId} from={days[0].iso} to={days[days.length - 1].iso} />
+              <SymptomFrequencyCard key={range} tx={tx} lang={lang} symptoms={symptoms} userId={userId} from={days[0].iso} to={days[days.length - 1].iso} weekPrev={symptomsWeekPrev} />
               <CycleLengthCard tx={tx} lang={lang} cycles={cycles} irregular={estimate.irregular} />
             </div>
           </div>

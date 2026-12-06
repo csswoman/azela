@@ -14,7 +14,14 @@ interface TimelineEvent {
   title: string;
   detail?: string | null;
   icon: string;
+  iconClass: string;
   compare?: boolean;
+}
+
+function anchorIconClass(kind: string): string {
+  if (kind === 'dose' || kind === 'medication') return 'text-lila';
+  if (kind === 'care') return 'text-verde-ink';
+  return 'text-vino';
 }
 
 export function HealthTimeline({ userId, lang, from, to }: {
@@ -34,6 +41,7 @@ export function HealthTimeline({ userId, lang, from, to }: {
     ...treatment.anchors.map((anchor) => ({
       id: anchor.id, date: anchor.date, detail: anchor.label,
       icon: anchor.kind === 'care' ? 'spa' : 'medication',
+      iconClass: anchorIconClass(anchor.kind),
       title: anchor.kind === 'dose' ? (es ? 'Cambio de dosis' : 'Dose change')
         : anchor.kind === 'medication' ? (es ? 'Inicio de medicación' : 'Medication started')
           : (es ? 'Inicio de producto o rutina' : 'Product or routine started'),
@@ -41,10 +49,10 @@ export function HealthTimeline({ userId, lang, from, to }: {
     })),
     ...appointments.items.map((appointment) => ({
       id: `visit:${appointment.id}`, date: appointment.date, detail: appointment.specialty,
-      icon: 'event', title: es ? 'Consulta' : 'Visit',
+      icon: 'event', iconClass: 'text-vino', title: es ? 'Consulta' : 'Visit',
     })),
     ...Array.from(labDays, (date) => ({
-      id: `labs:${date}`, date, title: es ? 'Análisis registrados' : 'Lab results recorded', icon: 'science',
+      id: `labs:${date}`, date, title: es ? 'Análisis registrados' : 'Lab results recorded', icon: 'science', iconClass: 'text-vino',
     })),
   ];
   const inRange = events.filter((event) => event.date >= from && event.date <= to)
@@ -71,7 +79,7 @@ export function HealthTimeline({ userId, lang, from, to }: {
               {visible.map((event) => (
                 <li key={event.id} className="py-3">
                   <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
-                    <Icon name={event.icon} size={20} className="shrink-0 text-vino" />
+                    <Icon name={event.icon} size={20} className={`shrink-0 ${event.iconClass}`} />
                     <div className="min-w-0 flex-1">
                       <p className="break-words text-sm font-semibold">{event.title}{event.detail && ` · ${event.detail}`}</p>
                       <time dateTime={event.date} className="text-sm text-muted-foreground">{format.format(new Date(`${event.date}T12:00:00Z`))}</time>

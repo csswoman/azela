@@ -9,6 +9,8 @@ export interface SummaryLog {
   cravings?: string[];
   hasCravings?: boolean;
   healthSleepOnly?: boolean;
+  /** Symptom names with severity ≥ 2 on this day (populated by useWeeklySummary). */
+  elevatedSymptoms?: string[];
 }
 
 export interface Adherence {
@@ -128,6 +130,23 @@ export function buildWeeklySummary(params: {
   if (repeated.length) {
     const list = repeated.map(([s, n]) => `${s} (${n} ${es ? 'días' : 'days'})`).join(', ');
     insights.push(es ? `Síntomas en ${recordedThisWeek.length} días con registro: ${list}.` : `Symptoms across ${recordedThisWeek.length} logged days: ${list}.`);
+  }
+
+  // 4b. Elevated symptoms (severity >= 2) on >= 2 days this week
+  const elevatedCounts = new Map<string, number>();
+  for (const l of thisWeek) {
+    for (const name of new Set(l.elevatedSymptoms ?? [])) {
+      elevatedCounts.set(name, (elevatedCounts.get(name) ?? 0) + 1);
+    }
+  }
+  const elevated = Array.from(elevatedCounts.entries()).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]);
+  if (elevated.length) {
+    const list = elevated.map(([s]) => s).join(', ');
+    insights.push(
+      es
+        ? `Síntomas con intensidad moderada o alta esta semana: ${list}.`
+        : `Symptoms at moderate or high intensity this week: ${list}.`,
+    );
   }
 
   // 5. Cravings: phase concentration and short sleep, over both weeks for enough days

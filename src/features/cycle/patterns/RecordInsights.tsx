@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import type { Insight, PhaseKey } from '@/lib/cycle/patterns';
+import type { SymptomStat } from '@/lib/cycle/patterns';
 import { PhaseIcon } from './PhaseIcon';
 import { fmtNumber, symptomName } from './format';
 import type { Lang, PatternsText } from './patternsText';
+import { SaveVisitObservation } from './SaveVisitObservation';
 
 interface RecordInsightsProps {
   tx: PatternsText;
@@ -11,13 +13,31 @@ interface RecordInsightsProps {
   insights: Insight[];
   /** Cycles vary a lot, so phases are approximate. */
   irregular: boolean;
+  userId?: string;
+  from?: string;
+  to?: string;
 }
 
 const softDisc = (color: string) => `linear-gradient(160deg, color-mix(in srgb, ${color} 62%, white), ${color})`;
 
+function minimalSymptom(key: string): SymptomStat {
+  return {
+    key,
+    days: 0,
+    evaluatedDays: 0,
+    bySeverity: { 0: 0, 1: 0, 2: 0, 3: 0 },
+    topPhase: null,
+    phases: { menstrual: 0, follicular: 0, ovulation: 0, luteal: 0 },
+    cycleDays: [],
+  };
+}
+
 /** "Lo que muestran tus registros": short observations, each with its phase symbol. */
-export const RecordInsights: React.FC<RecordInsightsProps> = ({ tx, lang, insights, irregular }) => {
-  const describe = (i: Insight): { phase?: PhaseKey; icon?: { name: string; color: string }; title: string; body: string } => {
+export const RecordInsights: React.FC<RecordInsightsProps> = ({ tx, lang, insights, irregular, userId, from, to }) => {
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const canSave = !!(userId && from && to);
+
+  const describe = (i: Insight): { phase?: PhaseKey; icon?: { name: string; color: string }; title: string; body: string; symptomKey?: string } => {
     switch (i.kind) {
       case 'energy':
         return {
@@ -30,12 +50,13 @@ export const RecordInsights: React.FC<RecordInsightsProps> = ({ tx, lang, insigh
       case 'cycles':
         return { icon: { name: 'calendar_month', color: 'var(--durazno)' }, title: tx.cyclesInsightTitle(i.outside, i.total), body: tx.cyclesInsightBody(i.longest) };
       case 'symptomEarly':
-        return { phase: 'menstrual', title: tx.symptomEarlyTitle(symptomName(i.key, lang), i.firstDays), body: tx.symptomEarlyBody };
+        return { phase: 'menstrual', title: tx.symptomEarlyTitle(symptomName(i.key, lang), i.firstDays), body: tx.symptomEarlyBody, symptomKey: i.key };
       case 'symptomPhase':
         return {
           phase: i.phase,
           title: tx.symptomPhaseTitle(symptomName(i.key, lang), tx.phasesLower[i.phase]),
           body: tx.symptomPhaseBody(Math.round(i.share * 100)),
+          symptomKey: i.key,
         };
     }
   };
@@ -47,6 +68,7 @@ export const RecordInsights: React.FC<RecordInsightsProps> = ({ tx, lang, insigh
         <ul className="flex flex-col gap-3">
           {insights.map((insight, n) => {
             const d = describe(insight);
+            const itemKey = d.symptomKey ? `${insight.kind}:${d.symptomKey}` : String(n);
             return (
               <li key={n} className="rounded-2xl bg-secondary p-4 flex items-start gap-3.5">
                 {d.phase ? <PhaseIcon phase={d.phase} size={40} /> : d.icon && (
@@ -58,9 +80,32 @@ export const RecordInsights: React.FC<RecordInsightsProps> = ({ tx, lang, insigh
                     <Icon name={d.icon.name} size={20} weight="bold" />
                   </span>
                 )}
-                <div className="flex flex-col gap-0.5 min-w-0">
+                <div className="flex flex-col gap-1 min-w-0 w-full">
                   <p className="text-base font-semibold text-foreground text-pretty">{d.title}</p>
                   <p className="text-sm text-muted-foreground text-pretty">{d.body}</p>
+                  {canSave && d.symptomKey && (
+                    <>
+                      <button
+                        type="button"
+                        aria-expanded={openKey === itemKey}
+                        onClick={() => setOpenKey((cur) => cur === itemKey ? null : itemKey)}
+                        className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-vino hover:underline self-start"
+                      >
+                        <Icon name="bookmark_add" size={18} />
+                        {tx.saveForVisit}
+                      </button>
+                      {openKey === itemKey && (
+                        <SaveVisitObservation
+                          userId={userId!}
+                          lang={lang}
+                          symptom={minimalSymptom(d.symptomKey)}
+                          from={from!}
+                          to={to!}
+                          onCancel={() => setOpenKey(null)}
+                        />
+                      )}
+                    </>
+                  )}
                 </div>
               </li>
             );
