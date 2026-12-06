@@ -41,11 +41,12 @@ export const SymptomFrequencyCard: React.FC<SymptomFrequencyCardProps> = ({ tx, 
     : symptoms.filter((s) => countAbove(s, minSev) > 0).slice(0, MAX_ROWS);
 
   const rows = filtered;
-  const top = rows[0]?.days ?? 1;
-  const hasUnrated = rows.some((r) => r.bySeverity[0] > 0);
-  const legend = LEVELS.filter((l) => l !== 0 || hasUnrated);
+  const top = rows[0] ? countAbove(rows[0], minSev) : 1;
+  const hasUnrated = minSev === 0 && rows.some((r) => r.bySeverity[0] > 0);
+  // Legend shows only severity buckets visible at the current filter level.
+  const legend = LEVELS.filter((l) => minSev === 0 ? (l !== 0 || hasUnrated) : l > 0 && l >= minSev);
 
-  const prevMap = new Map(weekPrev.map((s) => [s.key, s.days]));
+  const prevMap = new Map(weekPrev.map((s) => [s.key, s]));
 
   return (
     <section className="bg-card rounded-[28px] p-5 sm:p-7 flex flex-col gap-5 h-full" aria-labelledby="patterns-symptoms-title">
@@ -70,12 +71,15 @@ export const SymptomFrequencyCard: React.FC<SymptomFrequencyCardProps> = ({ tx, 
         <>
           <ul className="flex flex-col gap-4">
             {rows.map((s) => {
-              const parts = LEVELS.map((sev) => ({ sev, n: s.bySeverity[sev] }));
+              // Only show severity buckets at or above the active threshold (sev=0 means unrated, only shown when minSev=0).
+              const parts = LEVELS.filter((sev) => minSev === 0 ? true : sev > 0 && sev >= minSev).map((sev) => ({ sev, n: s.bySeverity[sev] }));
+              const filteredCount = countAbove(s, minSev);
               const summary = parts.filter((p) => p.n > 0).map((p) => `${tx.severity[p.sev]}: ${tx.days(p.n)}`).join(', ');
               const name = symptomName(s.key, lang);
-              const prevDays = prevMap.get(s.key) ?? 0;
-              const diff = s.days - prevDays;
-              const showDiff = weekPrev.length > 0 && (s.days > 0 || prevDays > 0) && diff !== 0;
+              const prevStat = prevMap.get(s.key);
+              const prevDays = prevStat ? countAbove(prevStat, minSev) : 0;
+              const diff = filteredCount - prevDays;
+              const showDiff = weekPrev.length > 0 && (filteredCount > 0 || prevDays > 0) && diff !== 0;
               return (
                 <li key={s.key} className="grid grid-cols-[minmax(0,7.5rem)_1fr] sm:grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-x-4 gap-y-2">
                   <p className="text-base font-semibold text-foreground truncate" title={name}>{name}</p>
@@ -85,7 +89,7 @@ export const SymptomFrequencyCard: React.FC<SymptomFrequencyCardProps> = ({ tx, 
                         <span key={p.sev} className={`${SEVERITY_CLASS[p.sev]} h-full`} style={{ width: `${(p.n / top) * 100}%` }} />
                       ))}
                     </div>
-                    <span className="text-sm text-muted-foreground tabular-nums">{tx.days(s.days)}</span>
+                    <span className="text-sm text-muted-foreground tabular-nums">{tx.days(filteredCount)}</span>
                     {showDiff && (
                       <span className="text-xs text-muted-foreground">
                         {diff > 0 ? tx.weekMoreDays(diff) : tx.weekLessDays(-diff)}
