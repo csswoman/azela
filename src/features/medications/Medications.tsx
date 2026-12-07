@@ -1,12 +1,21 @@
 'use client';
 import TreatmentComparison from '@/features/health/pmos/TreatmentComparison';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { TitleSprig } from '@/components/ui/Botanical';
 import { useMedications, type Medication } from '@/hooks/useMedications';
 import { requestMedicationNotifications } from '@/hooks/useMedicationReminders';
+import { useCycleHistory } from '@/hooks/useCycleHistory';
+import { useCycleSigns } from '@/hooks/useCycleSigns';
+import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
+import { usePregnancies } from '@/hooks/usePregnancies';
+import { usesHormonalContraception } from '@/features/setup/onboarding';
 import { useLanguage } from '@/i18n/LanguageContext';
-import { daysOfStockLeft, doseStatus, instructionLabel, packPosition, parseLocalDate, type DoseStatus } from '@/lib/medications/schedule';
+import {
+  daySummary, daysOfStockLeft, dosesOn, doseStatus, formatTakenLabel, instructionLabel, packPosition, parseLocalDate, shiftDate, toLocalISO,
+  type DoseStatus,
+} from '@/lib/medications/schedule';
+import type { SideEffectCycleInput } from '@/lib/pmos/sideEffects';
 import MedicationForm from './components/MedicationForm';
 import MedicationCalendar from './components/MedicationCalendar';
 import MedicationCareTips from './components/MedicationCareTips';
@@ -25,13 +34,20 @@ type Lang = 'es' | 'en';
 const T = {
   es: {
     pageTitle: 'Medicación', pageSub: 'Tus tomas del día, recordatorios e historial.',
-    today: 'Hoy', progress: (a: number, b: number) => `${a} de ${b} tomas`, allDone: '¡Listo! Tomaste todo lo de hoy.',
-    noneToday: 'Hoy no tienes tomas programadas.', empty: 'Aún no registras medicamentos o suplementos.',
+    today: 'Hoy', yesterday: 'Ayer', prevDay: 'Día anterior', nextDay: 'Día siguiente', dayNav: 'Cambiar día',
+    progress: (a: number, b: number) => `${a} de ${b} tomas`,
+    allDone: '¡Listo! Tomaste todo lo de hoy.',
+    allDonePast: '¡Listo! Todas las tomas de este día están marcadas.',
+    noneToday: 'Hoy no tienes tomas programadas.',
+    noneOnDay: 'No había tomas programadas este día.',
+    yesterdayPending: (n: number) => n === 1 ? 'Ayer quedó 1 toma sin marcar.' : `Ayer quedaron ${n} tomas sin marcar.`,
+    reviewYesterday: 'Revisar ayer',
+    empty: 'Aún no registras medicamentos o suplementos.',
     emptySub: 'Agrégalos con la hora y la indicación de tu médico (por ejemplo, “después del almuerzo”) y te recordamos cada toma.',
     add: 'Agregar medicamento', mine: 'Mis medicamentos', edit: 'Editar', remove: 'Eliminar',
     confirmRemove: '¿Eliminar este medicamento? Tu historial se conserva.', yes: 'Sí, eliminar', no: 'Cancelar',
     everyDay: 'Todos los días', since: (d: string) => `Desde ${d}`, doctor: 'Indicación médica',
-    take: 'Tomar', taken: 'Tomada', undo: 'Deshacer', takenAt: (h: string) => `Tomada a las ${h}`,
+    take: 'Tomar', markTaken: 'Marcar tomada', taken: 'Tomada', undo: 'Deshacer',
     status: { upcoming: 'Más tarde', due: 'Es hora', late: 'Atrasada', missed: 'No tomada', taken: 'Tomada' } as Record<DoseStatus, string>,
     notifBlocked: 'Las notificaciones están bloqueadas en tu navegador, así que no verás recordatorios.',
     notifEnable: 'Activar notificaciones', notifOff: 'Recordatorio desactivado',
@@ -43,13 +59,20 @@ const T = {
   },
   en: {
     pageTitle: 'Medication', pageSub: "Today's doses, reminders and history.",
-    today: 'Today', progress: (a: number, b: number) => `${a} of ${b} doses`, allDone: "Done! You've taken everything for today.",
-    noneToday: 'No doses scheduled for today.', empty: "You haven't added any medications or supplements yet.",
+    today: 'Today', yesterday: 'Yesterday', prevDay: 'Previous day', nextDay: 'Next day', dayNav: 'Switch day',
+    progress: (a: number, b: number) => `${a} of ${b} doses`,
+    allDone: "Done! You've taken everything for today.",
+    allDonePast: 'Done! All doses for this day are logged.',
+    noneToday: 'No doses scheduled for today.',
+    noneOnDay: 'No doses scheduled for this day.',
+    yesterdayPending: (n: number) => n === 1 ? '1 dose from yesterday is unmarked.' : `${n} doses from yesterday are unmarked.`,
+    reviewYesterday: 'Review yesterday',
+    empty: "You haven't added any medications or supplements yet.",
     emptySub: 'Add them with the time and your doctor’s instructions (e.g. “after lunch”) and we will remind you of each dose.',
     add: 'Add medication', mine: 'My medications', edit: 'Edit', remove: 'Remove',
     confirmRemove: 'Remove this medication? Your history is kept.', yes: 'Yes, remove', no: 'Cancel',
     everyDay: 'Every day', since: (d: string) => `Since ${d}`, doctor: "Doctor's instructions",
-    take: 'Take', taken: 'Taken', undo: 'Undo', takenAt: (h: string) => `Taken at ${h}`,
+    take: 'Take', markTaken: 'Mark taken', taken: 'Taken', undo: 'Undo',
     status: { upcoming: 'Later', due: "It's time", late: 'Late', missed: 'Missed', taken: 'Taken' } as Record<DoseStatus, string>,
     notifBlocked: 'Notifications are blocked in your browser settings, so reminders will not appear.',
     notifEnable: 'Enable notifications', notifOff: 'Reminder off',
@@ -92,10 +115,44 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [doseError, setDoseError] = useState(false);
   const [savingDose, setSavingDose] = useState(false);
+  const [selectedDoseDate, setSelectedDoseDate] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [perm, setPerm] = useState<string>(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
   );
+  const { config, periods } = useCycleHistory();
+  const { pregnancies } = usePregnancies();
+  const answers = useOnboardingAnswers();
+  const hormonal = usesHormonalContraception(answers);
+  const signsFrom = useMemo(() => {
+    const base = shiftDate(today, -180);
+    const viewStart = toLocalISO(new Date(view.year, view.month - 2, 1));
+    return base < viewStart ? base : viewStart;
+  }, [today, view.year, view.month]);
+  const { signs } = useCycleSigns(signsFrom);
+
+  const cycleCtx = useMemo<SideEffectCycleInput | null>(() => {
+    const periodStarts = periods.length
+      ? periods.map((p) => p.start_date.slice(0, 10))
+      : config?.last_period_start
+        ? [config.last_period_start.slice(0, 10)]
+        : [];
+    if (!periodStarts.length || hormonal) return null;
+    return {
+      periodStarts,
+      periodRuns: periods.length
+        ? periods.map((p) => ({
+            start_date: p.start_date.slice(0, 10),
+            end_date: p.end_date ? p.end_date.slice(0, 10) : null,
+          }))
+        : undefined,
+      signs,
+      pregnancies,
+      configuredCycleLength: config?.cycle_length ?? null,
+      hormonal,
+      today,
+    };
+  }, [periods, config, signs, pregnancies, hormonal, today]);
 
   // Re-evaluate "due"/"late" labels every minute.
   useEffect(() => {
@@ -103,14 +160,32 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
     return () => clearInterval(id);
   }, []);
 
-  const takenCount = todayDoses.filter((d) => isTaken(d.med.id, d.time)).length;
-  useEffect(() => {
-    onSummary?.({ taken: takenCount, total: todayDoses.length });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [takenCount, todayDoses.length]);
+  const yesterday = shiftDate(today, -1);
+  const minDoseDate = shiftDate(today, -62);
+  const doseDate = selectedDoseDate && selectedDoseDate >= minDoseDate && selectedDoseDate <= today ? selectedDoseDate : today;
+  const isToday = doseDate === today;
+  const isYesterday = doseDate === yesterday;
+  const canPrevDay = doseDate > minDoseDate;
 
-  const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString(locale(lang), { hour: '2-digit', minute: '2-digit' });
-  const todayLabel = parseLocalDate(today).toLocaleDateString(locale(lang), { weekday: 'long', day: 'numeric', month: 'long' });
+  const todayTakenCount = todayDoses.filter((d) => isTaken(d.med.id, d.time)).length;
+  useEffect(() => {
+    onSummary?.({ taken: todayTakenCount, total: todayDoses.length });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayTakenCount, todayDoses.length]);
+
+  const shownDoses = useMemo(
+    () => (isToday ? todayDoses : dosesOn(medications, doseDate)),
+    [isToday, todayDoses, medications, doseDate],
+  );
+  const shownTakenCount = shownDoses.filter((d) => isTaken(d.med.id, d.time, doseDate)).length;
+  const yesterdaySummary = useMemo(
+    () => daySummary(medications, logs, yesterday, today),
+    [medications, logs, yesterday, today],
+  );
+  const yesterdayPending = yesterdaySummary.total - yesterdaySummary.taken;
+
+  const doseDateLabel = parseLocalDate(doseDate).toLocaleDateString(locale(lang), { weekday: 'long', day: 'numeric', month: 'long' });
+  const doseDateHeading = parseLocalDate(doseDate).toLocaleDateString(locale(lang), { day: 'numeric', month: 'short' });
 
   const handleSave = async (input: Parameters<typeof saveMedication>[0]) => {
     if (input.reminders) setPerm(await requestMedicationNotifications());
@@ -118,7 +193,7 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
     setEditing(null);
   };
 
-  const pct = todayDoses.length ? Math.round((takenCount / todayDoses.length) * 100) : 0;
+  const pct = shownDoses.length ? Math.round((shownTakenCount / shownDoses.length) * 100) : 0;
 
   const content = (
     <>
@@ -173,34 +248,90 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
       {!loading && medications.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 flex flex-col gap-6">
-            {/* Today */}
+            {/* Today / recent day doses */}
             <section className="bg-card rounded-3xl border border-border shadow-[var(--shadow-low)] p-5 sm:p-6 flex flex-col gap-4" aria-labelledby="med-today-title">
-              <div className="flex items-end justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 id="med-today-title" className="text-foreground font-semibold text-xl">{t.today}</h2>
-                  <p className="text-sm text-muted-foreground capitalize">{todayLabel}</p>
+                  <h2 id="med-today-title" className="text-foreground font-semibold text-xl">
+                    {isToday ? t.today : isYesterday ? t.yesterday : doseDateHeading}
+                  </h2>
+                  <p className="text-sm text-muted-foreground capitalize">{doseDateLabel}</p>
                 </div>
-                {todayDoses.length > 0 && (
-                  <p className="text-sm font-semibold text-foreground tabular-nums">{t.progress(takenCount, todayDoses.length)}</p>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div role="group" aria-label={t.dayNav} className="inline-flex items-center rounded-full bg-segmented p-1">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDoseDate(shiftDate(doseDate, -1))}
+                      disabled={!canPrevDay}
+                      aria-label={t.prevDay}
+                      className="size-10 inline-flex items-center justify-center rounded-full text-foreground hover:bg-card disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <Icon name="chevron_left" size={18} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={isYesterday}
+                      onClick={() => setSelectedDoseDate(yesterday)}
+                      className={`min-h-10 px-3 rounded-full text-xs font-semibold transition-colors ${isYesterday ? 'bg-card text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                      {t.yesterday}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={isToday}
+                      onClick={() => setSelectedDoseDate(null)}
+                      className={`min-h-10 px-3 rounded-full text-xs font-semibold transition-colors ${isToday ? 'bg-card text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                      {t.today}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = shiftDate(doseDate, 1);
+                        setSelectedDoseDate(next >= today ? null : next);
+                      }}
+                      disabled={isToday}
+                      aria-label={t.nextDay}
+                      className="size-10 inline-flex items-center justify-center rounded-full text-foreground hover:bg-card disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <Icon name="chevron_right" size={18} />
+                    </button>
+                  </div>
+                  {shownDoses.length > 0 && (
+                    <p className="text-sm font-semibold text-foreground tabular-nums">{t.progress(shownTakenCount, shownDoses.length)}</p>
+                  )}
+                </div>
               </div>
-              {todayDoses.length > 0 && (
+              {shownDoses.length > 0 && (
                 <div className="h-2 bg-secondary rounded-full overflow-hidden" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
                   <div className="h-full bg-bloom rounded-full transition-all" style={{ width: `${pct}%` }} />
                 </div>
               )}
-              {todayDoses.length === 0 && <p className="text-sm text-muted-foreground">{t.noneToday}</p>}
-              {todayDoses.length > 0 && takenCount === todayDoses.length && (
+              {isToday && yesterdayPending > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-sun/10 border border-sun/30 px-4 py-2.5">
+                  <p className="text-xs sm:text-sm font-medium text-sun-ink">{t.yesterdayPending(yesterdayPending)}</p>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDoseDate(yesterday)}
+                    className="min-h-10 px-3.5 rounded-full text-xs font-semibold bg-card text-foreground border border-border hover:border-primary/40 transition-colors"
+                  >
+                    {t.reviewYesterday}
+                  </button>
+                </div>
+              )}
+              {shownDoses.length === 0 && <p className="text-sm text-muted-foreground">{isToday ? t.noneToday : t.noneOnDay}</p>}
+              {shownDoses.length > 0 && shownTakenCount === shownDoses.length && (
                 <p className="flex items-center gap-2 text-sm font-semibold text-leaf">
-                  <Icon name="check_circle" size={18} weight="fill" /> {t.allDone}
+                  <Icon name="check_circle" size={18} weight="fill" /> {isToday ? t.allDone : t.allDonePast}
                 </p>
               )}
               <ul className="flex flex-col gap-3">
-                {todayDoses.map(({ med, time }) => {
-                  const taken = isTaken(med.id, time);
-                  const status = doseStatus(taken, today, time, now);
-                  const at = takenAt(med.id, time);
+                {shownDoses.map(({ med, time }) => {
+                  const taken = isTaken(med.id, time, doseDate);
+                  const status = doseStatus(taken, doseDate, time, now);
+                  const at = takenAt(med.id, time, doseDate);
                   const instruction = instructionLabel(med.time_instructions?.[time], lang);
+                  const takenText = taken && at ? formatTakenLabel(at, doseDate, lang) : t.status[status];
                   return (
                     <li key={`${med.id}-${time}`}
                       className={`rounded-2xl border p-3 sm:p-4 flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-3 sm:gap-4 transition-colors ${taken ? 'border-leaf/30 bg-leaf/5' : status === 'due' || status === 'late' ? 'border-primary/40 bg-primary/5' : 'border-border'}`}>
@@ -218,16 +349,17 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
                             </span>
                           )}
                           <span className={`text-xs font-semibold rounded-full px-2.5 py-1 ${STATUS_STYLE[status]}`}>
-                            {taken && at ? t.takenAt(fmtTime(at)) : t.status[status]}
+                            {takenText}
                           </span>
                         </div>
                         {med.notes && <p className="text-sm text-muted-foreground line-clamp-2">{med.notes}</p>}
                       </div>
-                      <button disabled={savingDose} onClick={async () => { setSavingDose(true); setDoseError(false); try { await setTaken(med.id, time, !taken); } catch { setDoseError(true); } finally { setSavingDose(false); } }} aria-pressed={taken}
-                        aria-label={`${taken ? t.undo : t.take} ${med.name} ${time}`}
+                      <button type="button" disabled={savingDose} onClick={async () => { setSavingDose(true); setDoseError(false); try { await setTaken(med.id, time, !taken, doseDate); } catch { setDoseError(true); } finally { setSavingDose(false); } }} aria-pressed={taken}
+                        title={taken ? t.undo : undefined}
+                        aria-label={`${taken ? t.undo : (isToday ? t.take : t.markTaken)} ${med.name} ${time}`}
                         className={`shrink-0 w-full sm:w-auto sm:min-w-[6.5rem] min-h-11 flex items-center justify-center gap-1.5 px-4 rounded-full text-sm font-semibold border transition-colors ${taken ? 'bg-leaf text-card border-leaf' : 'bg-primary text-primary-foreground border-primary hover:bg-primary/90'}`}>
                         <Icon name={taken ? 'check' : 'medication'} size={16} weight="bold" />
-                        {taken ? t.taken : t.take}
+                        {taken ? t.taken : (isToday ? t.take : t.markTaken)}
                       </button>
                     </li>
                   );
@@ -319,6 +451,7 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
 
           <div className="lg:col-span-5 lg:sticky lg:top-4">
             <MedicationCalendar lang={lang} medications={medications} logs={logs} today={today} view={view}
+              cycleCtx={cycleCtx}
               onMonth={showMonth} onToggle={(id, time, taken, date) => setTaken(id, time, taken, date)} />
           </div>
         </div>

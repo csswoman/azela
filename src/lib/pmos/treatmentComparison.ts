@@ -2,6 +2,13 @@ import { scoresFromEntry, SYMPTOM_KEYS, type SymptomKey } from './symptomCatalog
 import type { PMOSSymptomEntry } from '@/types';
 
 export const TREATMENTS_CHANGED_EVENT = 'cs:treatments-changed';
+export const COMPARISON_WINDOWS = [14, 28, 56] as const;
+export type ComparisonWindow = (typeof COMPARISON_WINDOWS)[number];
+
+/** Validates a stored window preference, falling back to 28 days. */
+export function parseComparisonWindow(value: unknown): ComparisonWindow {
+  return value === 14 || value === 28 || value === 56 ? value : 28;
+}
 export interface TreatmentAnchor {
   id: string; sourceId: string; kind: 'medication' | 'dose' | 'care'; label: string;
   date: string; endDate?: string | null;

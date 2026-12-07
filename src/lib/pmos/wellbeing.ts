@@ -115,3 +115,17 @@ export const FG_THRESHOLD = 6;
 export function fgTotal(scores: Partial<Record<FGArea, number>>): number {
   return FG_AREAS.reduce((sum, a) => sum + Math.max(0, Math.min(4, Math.round(scores[a.key] ?? 0))), 0);
 }
+
+const PHOTO_TO_FG_AREAS: Partial<Record<string, readonly FGArea[]>> = {
+  chin: ['chin'],
+  chest: ['chest'],
+  abdomen: ['upper_abdomen', 'lower_abdomen'],
+  arms: ['upper_arm'],
+  thighs: ['thigh'],
+  back: ['upper_back', 'lower_back'],
+};
+
+/** Maps a progress-photo body/skin area key to the corresponding Ferriman-Gallwey zones. */
+export function fgAreasForPhotoArea(photoArea: string): readonly FGArea[] {
+  return PHOTO_TO_FG_AREAS[photoArea] ?? [];
+}

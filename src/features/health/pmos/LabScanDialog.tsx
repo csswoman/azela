@@ -100,7 +100,7 @@ const LabScanDialog: React.FC<Props> = ({ lang, saving, onSave, label, icon = 'u
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ media, today: todayLocal() }),
-      });
+      }, 'labs');
       if (!res.ok) { setError(res.status === 413 ? t.errSize : t.errRead); return; }
       const data = (await res.json()) as { rows?: ExtractedLab[] };
       setRows((data.rows ?? []).map((r) => ({ ...r, on: !r.doubtful })));

@@ -1,7 +1,8 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAppStore } from '@/stores/appStore';
+import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
 import { usePMOSOverview } from '@/hooks/usePMOSOverview';
@@ -24,7 +25,66 @@ import { PMOS_SYMPTOM_CONFIGS } from './symptomFaqData';
 import type { LabMarker } from '@/lib/pmos/metrics';
 import { InductionCycleCard, PregnancyGlucoseCard, PregnancyMedicationCard, PreconceptionCard } from '@/features/pregnancy/PregnancyCards';
 import { activePregnancy, predictionsPaused } from '@/lib/cycle/pregnancy';
-import type { Lang } from './ui';
+import type { Lang, PanelDisclosure } from './ui';
+
+type SummarySectionKey = 'insights' | 'screening' | 'cycle' | 'diagnosis' | 'preconception' | 'induction' | 'mealGlucose' | 'articles';
+const SUMMARY_SECTIONS_STORAGE = 'pmos_summary_sections';
+const DEFAULT_OPEN_SECTIONS: Record<SummarySectionKey, boolean> = {
+  insights: true,
+  screening: true,
+  cycle: true,
+  preconception: true,
+  induction: true,
+  diagnosis: false,
+  mealGlucose: false,
+  articles: false,
+};
+
+function useSummarySectionPrefs() {
+  const userId = useAppStore((s) => s.user?.id ?? null);
+  const authReady = useAppStore((s) => s.authReady);
+  const [openMap, setOpenMap] = useState<Record<SummarySectionKey, boolean>>(DEFAULT_OPEN_SECTIONS);
+
+  useEffect(() => {
+    if (!authReady) return;
+    const saved = readUserJson(userId, SUMMARY_SECTIONS_STORAGE);
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+      const next = { ...DEFAULT_OPEN_SECTIONS };
+      for (const k of Object.keys(DEFAULT_OPEN_SECTIONS) as SummarySectionKey[]) {
+        if (typeof (saved as Record<string, unknown>)[k] === 'boolean') {
+          next[k] = (saved as Record<string, boolean>)[k];
+        }
+      }
+      setOpenMap(next);
+    } else {
+      setOpenMap(DEFAULT_OPEN_SECTIONS);
+    }
+  }, [authReady, userId]);
+
+  const toggle = useCallback((key: SummarySectionKey) => {
+    setOpenMap((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      if (authReady) writeUserJson(userId, SUMMARY_SECTIONS_STORAGE, next);
+      return next;
+    });
+  }, [authReady, userId]);
+
+  const setAll = useCallback((open: boolean) => {
+    const next = Object.fromEntries(
+      (Object.keys(DEFAULT_OPEN_SECTIONS) as SummarySectionKey[]).map((k) => [k, open]),
+    ) as Record<SummarySectionKey, boolean>;
+    setOpenMap(next);
+    if (authReady) writeUserJson(userId, SUMMARY_SECTIONS_STORAGE, next);
+  }, [authReady, userId]);
+
+  const disclosureFor = (key: SummarySectionKey): PanelDisclosure => ({
+    open: openMap[key],
+    onToggle: () => toggle(key),
+  });
+
+  const allOpen = (Object.keys(DEFAULT_OPEN_SECTIONS) as SummarySectionKey[]).every((k) => openMap[k]);
+  return { disclosureFor, setAll, allOpen };
+}
 
 type Tab = 'summary' | 'labs' | 'skin' | 'wellbeing' | 'visit';
 const TABS: { id: Tab; icon: string; es: string; en: string; subEs: string; subEn: string }[] = [
@@ -68,6 +128,7 @@ const MemberContent: React.FC<{ lang: Lang }> = ({ lang }) => {
   const [bpForm, setBpForm] = useState<object | null>(null);
   const { data, loading } = usePMOSOverview();
   const { today, alerts } = useTodaySymptoms(lang);
+  const { disclosureFor, setAll, allOpen } = useSummarySectionPrefs();
 
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('tab');
@@ -141,24 +202,38 @@ const MemberContent: React.FC<{ lang: Lang }> = ({ lang }) => {
                 </div>
               )}
               <SummaryStats lang={lang} data={data} paused={paused} today={today} onOpenVisit={() => go('visit', true)} />
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs sm:text-sm text-muted-foreground">
+                  {es ? 'Toca cualquier sección para expandirla o contraerla.' : 'Tap any section to expand or collapse it.'}
+                </p>
+                <button
+                  type="button"
+                  aria-expanded={allOpen}
+                  onClick={() => setAll(!allOpen)}
+                  className="shrink-0 inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full bg-card text-sm font-semibold text-vino hover:bg-rosa-soft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <Icon name={allOpen ? 'unfold_less' : 'unfold_more'} size={18} />
+                  {allOpen ? (es ? 'Colapsar todo' : 'Collapse all') : (es ? 'Expandir todo' : 'Expand all')}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                <InsightsCard lang={lang} data={data} disclosure={disclosureFor('insights')} />
+                <ScreeningCard lang={lang} data={data} onOpenLabs={openLabs} disclosure={disclosureFor('screening')} />
+              </div>
               <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-6 items-start">
                 <div className="flex flex-col gap-6 min-w-0">
                   {pregnancy && <PregnancyMedicationCard lang={lang} />}
-                  <DiagnosisCard lang={lang} data={data} onOpenLabs={(m) => openLabs(m)} />
+                  {!paused && <CycleStatusCard lang={lang} data={data} disclosure={disclosureFor('cycle')} />}
+                  <DiagnosisCard lang={lang} data={data} onOpenLabs={(m) => openLabs(m)} disclosure={disclosureFor('diagnosis')} />
                 </div>
                 <div className="flex flex-col gap-6 min-w-0">
                   {pregnancy && <PregnancyGlucoseCard lang={lang} data={data} pregnancy={pregnancy} />}
-                  {!paused && <PreconceptionCard lang={lang} data={data} />}
-                  <InductionCycleCard lang={lang} data={data} />
-                  {!paused && <CycleStatusCard lang={lang} data={data} />}
+                  {!paused && <PreconceptionCard lang={lang} data={data} disclosure={disclosureFor('preconception')} />}
+                  <InductionCycleCard lang={lang} data={data} disclosure={disclosureFor('induction')} />
+                  <MealGlucoseCard lang={lang} data={data} disclosure={disclosureFor('mealGlucose')} />
                 </div>
               </div>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-                <InsightsCard lang={lang} data={data} />
-                <ScreeningCard lang={lang} data={data} onOpenLabs={openLabs} />
-              </div>
-              <MealGlucoseCard lang={lang} data={data} />
-              <PMOSArticles lang={lang} />
+              <PMOSArticles lang={lang} disclosure={disclosureFor('articles')} />
             </>
           )
         )}

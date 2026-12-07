@@ -21,6 +21,10 @@ export interface ScreeningItem {
   due: string | null;
   /** 'soon' = due within SOON_DAYS. */
   status: 'never' | 'due' | 'soon' | 'ok';
+  /** Whole days past `due` when status is 'due' (0 = due today). */
+  overdueDays?: number;
+  /** Whole days remaining until `due` when status is 'soon' or 'ok'. */
+  daysUntilDue?: number;
   /** Glucose only: with risk factors the guideline prefers a glucose tolerance test (OGTT). */
   preferOgtt?: boolean;
   /** Glucose only: risk factors behind the interval (empty = low risk, every 3 years). */
@@ -72,6 +76,12 @@ function addDays(iso: string, days: number): string {
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
 }
 
+function daysBetween(fromIso: string, toIso: string): number {
+  const [y1, m1, d1] = fromIso.slice(0, 10).split('-').map(Number);
+  const [y2, m2, d2] = toIso.slice(0, 10).split('-').map(Number);
+  return Math.round((new Date(y2, m2 - 1, d2).getTime() - new Date(y1, m1 - 1, d1).getTime()) / 86_400_000);
+}
+
 const latestValue = (labs: ScreeningInput['labs'], marker: string): number | null => {
   const rows = labs.filter((l) => l.marker === marker && l.value != null).sort((a, b) => a.date.localeCompare(b.date));
   return rows.length ? (rows[rows.length - 1].value as number) : null;
@@ -121,8 +131,30 @@ export function screeningPlan(input: ScreeningInput, today: string): ScreeningIt
     if (!last) return { key, last: null, due: null, status: 'never' as const, ...extra };
     const due = addMonths(last, months[key]);
     const status = due <= today ? 'due' as const : addDays(today, SOON_DAYS) >= due ? 'soon' as const : 'ok' as const;
-    return { key, last, due, status, ...extra };
+    if (status === 'due') return { key, last, due, status, overdueDays: Math.max(0, daysBetween(due, today)), ...extra };
+    return { key, last, due, status, daysUntilDue: Math.max(0, daysBetween(today, due)), ...extra };
   });
+}
+
+export interface ScreeningGroups {
+  /** Past-due checks sorted most-overdue first. */
+  due: ScreeningItem[];
+  /** Checks never logged yet. */
+  never: ScreeningItem[];
+  /** Checks due within SOON_DAYS, sorted soonest first. */
+  soon: ScreeningItem[];
+  /** Checks up to date beyond SOON_DAYS, sorted soonest first. */
+  ok: ScreeningItem[];
+}
+
+/** Splits and orders screening items so overdue and upcoming checks are actionable at a glance. */
+export function groupScreeningPlan(plan: ScreeningItem[]): ScreeningGroups {
+  return {
+    due: plan.filter((p) => p.status === 'due').sort((a, b) => (b.overdueDays ?? 0) - (a.overdueDays ?? 0)),
+    never: plan.filter((p) => p.status === 'never'),
+    soon: plan.filter((p) => p.status === 'soon').sort((a, b) => (a.daysUntilDue ?? 0) - (b.daysUntilDue ?? 0)),
+    ok: plan.filter((p) => p.status === 'ok').sort((a, b) => (a.daysUntilDue ?? 0) - (b.daysUntilDue ?? 0)),
+  };
 }
 
 /** BMI from height (cm) and weight (kg), or null when either is missing. */

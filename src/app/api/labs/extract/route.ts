@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Only images or PDF files are accepted' }, { status: 400 });
   }
 
-  const auth = await requireAiUser();
+  const auth = await requireAiUser('labs');
   if (auth.response) return auth.response;
   // The client sends its local date; the server clock may be in another time zone.
   const today = typeof body?.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today)

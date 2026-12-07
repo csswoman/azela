@@ -1,5 +1,7 @@
 import type { ReportData } from '@/services/medicalReportService';
 import { SYMPTOM_KEYS, scoresFromEntry, symptomLabel } from '@/lib/pmos/symptomCatalog';
+import { SPIKE_THRESHOLD_MG_DL } from '@/lib/pmos/mealGlucose';
+import { FG_AREAS } from '@/lib/pmos/wellbeing';
 import { REPORT_SECTION_KEYS, type ReportSection } from '@/lib/reports/sections';
 
 /**
@@ -84,11 +86,16 @@ const S = {
     hormonal: (n: number) => `Síntomas hormonales (${n} ${n === 1 ? 'registro' : 'registros'}, media de 0 a 3)`,
     labs: 'Análisis recientes', labCols: ['Análisis', 'Valor', 'Rango típico', 'Respecto al rango', 'Fecha'],
     above: 'Por encima', below: 'Por debajo', within: 'Dentro', bp: 'Presión arterial',
+    postMealTitle: 'Glucosa post-comida', postMealAvg: 'Promedio post-comida', postMealAvg2h: 'Promedio a las 2 h',
+    postMealSpikes: (n: number) => `${n} > ${SPIKE_THRESHOLD_MG_DL} mg/dL`, postMealHigh2h: `2 h > ${SPIKE_THRESHOLD_MG_DL} mg/dL`,
+    postMealMeals: 'Por comida registrada', postMealNote: 'Observaciones registradas tras las comidas; prevalece el rango del laboratorio.',
+    readingsCount: (n: number) => `${n} ${n === 1 ? 'lectura' : 'lecturas'}`,
     labsNote: 'Rangos típicos para mujeres adultas; prevalece el rango del laboratorio.', homaNote: ' HOMA-IR: sin insulina registrada.',
     meds: 'Medicación', since: 'desde', taken: (a: number, b: number) => `Tomada ${a} de ${b} dosis`, takenPct: (p: number) => `${p}% de las dosis`,
     instructions: 'Indicaciones', sideEffects: 'Efectos secundarios (autoinformados)',
     habits: 'Hábitos', last7: 'Últimos 7 días', habitDays: (n: number) => `${n} de 7 días`, noHabits: 'Sin registros de hábitos esta semana.',
     hirsutism: 'Escala de vello (mFG)', hirsAside: 'Puntuación de 0 a 36', selfAssessed: 'autoevaluación',
+    hirsByZone: 'Evolución por zona (0 a 4)', hirsZoneCol: 'Zona',
     wellbeing: 'Chequeo de bienestar', checkOf: (d: string) => `Chequeo del ${d}`,
     phq: 'PHQ-2 · ánimo', gad: 'GAD-2 · ansiedad', apnea: 'Signos de apnea',
     wellbeingNote: 'PHQ-2 y GAD-2 van de 0 a 6; 3 o más sugiere un cribado completo. Apnea: ronquidos, cansancio diurno, apnea observada.',
@@ -132,11 +139,16 @@ const S = {
     hormonal: (n: number) => `Hormonal symptoms (${n} ${n === 1 ? 'entry' : 'entries'}, average from 0 to 3)`,
     labs: 'Recent labs', labCols: ['Test', 'Value', 'Typical range', 'Against range', 'Date'],
     above: 'Above', below: 'Below', within: 'Within', bp: 'Blood pressure',
+    postMealTitle: 'Post-meal glucose', postMealAvg: 'Post-meal average', postMealAvg2h: '2 h average',
+    postMealSpikes: (n: number) => `${n} > ${SPIKE_THRESHOLD_MG_DL} mg/dL`, postMealHigh2h: `2 h > ${SPIKE_THRESHOLD_MG_DL} mg/dL`,
+    postMealMeals: 'By logged meal', postMealNote: "Self-logged post-meal readings; the laboratory's reference range takes priority.",
+    readingsCount: (n: number) => `${n} ${n === 1 ? 'reading' : 'readings'}`,
     labsNote: "Typical adult-female ranges; the laboratory's own range takes priority.", homaNote: ' HOMA-IR: no insulin logged.',
     meds: 'Medication', since: 'since', taken: (a: number, b: number) => `Taken ${a} of ${b} doses`, takenPct: (p: number) => `${p}% of doses`,
     instructions: 'Instructions', sideEffects: 'Side effects (self-reported)',
     habits: 'Habits', last7: 'Last 7 days', habitDays: (n: number) => `${n} of 7 days`, noHabits: 'No habits logged this week.',
     hirsutism: 'Hair growth score (mFG)', hirsAside: 'Score from 0 to 36', selfAssessed: 'self-assessed',
+    hirsByZone: 'Breakdown by area (0 to 4)', hirsZoneCol: 'Area',
     wellbeing: 'Wellbeing check-in', checkOf: (d: string) => `Check-in of ${d}`,
     phq: 'PHQ-2 · mood', gad: 'GAD-2 · anxiety', apnea: 'Sleep apnea signs',
     wellbeingNote: 'PHQ-2 and GAD-2 range from 0 to 6; 3 or more suggests full screening. Apnea: snoring, daytime tiredness, observed apnea.',
@@ -311,43 +323,81 @@ export function buildReportDocument(data: ReportData): ReportDoc {
     if (blocks.length) sections.push({ title: s.symptoms, aside: s.lastRange(rangeDays), blocks });
   }
 
-  // Labs and blood pressure
-  if (p && (p.labs.length || p.bloodPressure)) {
-    const status = (f: 'low' | 'high' | 'ok' | null): [string, Tone] =>
-      f === 'high' ? [s.above, 'warn'] : f === 'low' ? [s.below, 'warn'] : f === 'ok' ? [s.within, 'muted'] : ['—', 'muted'];
-    const rows = p.labs.map((l) => {
-      const [label, tone] = status(l.flag);
-      return { cells: [l.label, l.value, l.range ?? '—', label, dmy(l.date)], tones: [undefined, undefined, 'muted', tone, 'muted'] as (Tone | undefined)[] };
-    });
-    if (p.bloodPressure) {
-      const bp = p.bloodPressure;
-      rows.push({ cells: [s.bp, `${bp.value} mmHg`, '< 120/80', capitalize(bp.category), dmy(bp.date)], tones: [undefined, undefined, 'muted', bp.category === 'normal' ? 'muted' : 'warn', 'muted'] });
-    }
-    sections.push({
-      title: s.labs,
-      blocks: [
+  // Labs, blood pressure and post-meal glucose
+  if (p && (p.labs.length || p.bloodPressure || p.postMealGlucose?.count)) {
+    const blocks: ReportBlock[] = [];
+    if (p.labs.length || p.bloodPressure) {
+      const status = (f: 'low' | 'high' | 'ok' | null): [string, Tone] =>
+        f === 'high' ? [s.above, 'warn'] : f === 'low' ? [s.below, 'warn'] : f === 'ok' ? [s.within, 'muted'] : ['—', 'muted'];
+      const rows = p.labs.map((l) => {
+        const [label, tone] = status(l.flag);
+        return { cells: [l.label, l.value, l.range ?? '—', label, dmy(l.date)], tones: [undefined, undefined, 'muted', tone, 'muted'] as (Tone | undefined)[] };
+      });
+      if (p.bloodPressure) {
+        const bp = p.bloodPressure;
+        rows.push({ cells: [s.bp, `${bp.value} mmHg`, '< 120/80', capitalize(bp.category), dmy(bp.date)], tones: [undefined, undefined, 'muted', bp.category === 'normal' ? 'muted' : 'warn', 'muted'] });
+      }
+      blocks.push(
         { kind: 'table', columns: s.labCols, widths: [0.31, 0.15, 0.16, 0.22, 0.16], rows },
         { kind: 'text', tone: 'muted', text: s.labsNote + (p.homaNeedsInsulin ? s.homaNote : '') },
-      ],
-    });
+      );
+    }
+    if (p.postMealGlucose?.count) {
+      const pm = p.postMealGlucose;
+      blocks.push({ kind: 'caption', text: s.postMealTitle });
+      const pmTiles: { label: string; value: string; sub?: string }[] = [
+        { label: s.postMealAvg, value: `${Math.round(pm.averageMgDl)} mg/dL`, sub: s.readingsCount(pm.count) },
+      ];
+      if (pm.count120 > 0 && pm.average120MgDl != null) {
+        pmTiles.push({
+          label: s.postMealAvg2h,
+          value: `${Math.round(pm.average120MgDl)} mg/dL`,
+          sub: pm.spikes120 > 0 ? `${s.readingsCount(pm.count120)} · ${s.postMealSpikes(pm.spikes120)}` : s.readingsCount(pm.count120),
+        });
+      }
+      blocks.push({ kind: 'tiles', tiles: pmTiles });
+      if (pm.meals.length > 0) {
+        blocks.push({ kind: 'caption', text: s.postMealMeals });
+        blocks.push({
+          kind: 'pairs',
+          rows: pm.meals.map((m) => ({
+            label: m.label,
+            value: `${Math.round(m.averageMgDl)} mg/dL (${s.readingsCount(m.count)})${m.aboveThreshold ? ` · ${s.postMealHigh2h}` : ''}`,
+          })),
+        });
+      }
+      if (!p.labs.length && !p.bloodPressure) {
+        blocks.push({ kind: 'text', tone: 'muted', text: s.postMealNote });
+      }
+    }
+    sections.push({ title: s.labs, blocks });
   }
 
   // Medication
-  if (p?.medications.length) {
-    const cards = p.medications.map((m) => {
-      const pct = m.adherencePct;
-      const right = m.total && m.total >= 3 && m.taken != null ? s.taken(m.taken, m.total) : pct != null ? s.takenPct(pct) : undefined;
-      return {
-        title: `${m.name}${m.dose ? ` ${m.dose}` : ''}`,
-        detail: `${m.schedule}${m.since ? ` · ${s.since} ${dmy(m.since)}` : ''}`,
-        right, rightTone: (pct != null && pct < 80 ? 'warn' : 'good') as Tone,
-        notes: m.notes ? [`${s.instructions}: ${m.notes}`] : undefined,
-      };
-    });
-    const blocks: ReportBlock[] = [{ kind: 'cards', cards }];
+  if (p && (p.medications.length || p.sideEffects?.length)) {
+    const blocks: ReportBlock[] = [];
+    if (p.medications.length) {
+      const cards = p.medications.map((m) => {
+        const pct = m.adherencePct;
+        const right = m.total && m.total >= 3 && m.taken != null ? s.taken(m.taken, m.total) : pct != null ? s.takenPct(pct) : undefined;
+        return {
+          title: `${m.name}${m.dose ? ` ${m.dose}` : ''}`,
+          detail: `${m.schedule}${m.since ? ` · ${s.since} ${dmy(m.since)}` : ''}`,
+          right, rightTone: (pct != null && pct < 80 ? 'warn' : 'good') as Tone,
+          notes: m.notes ? [`${s.instructions}: ${m.notes}`] : undefined,
+        };
+      });
+      blocks.push({ kind: 'cards', cards });
+    }
     if (p.sideEffects?.length) {
       blocks.push({ kind: 'caption', text: s.sideEffects });
-      blocks.push({ kind: 'pairs', rows: p.sideEffects.map((m) => ({ label: m.medication, value: m.entries.map((e) => `${dmy(e.date)}: ${e.effect} (${e.severity})`).join(' · ') })) });
+      blocks.push({
+        kind: 'pairs',
+        rows: p.sideEffects.map((m) => ({
+          label: m.medication,
+          value: m.entries.map((e) => `${dmy(e.date)}: ${e.effect}${e.severity ? ` (${e.severity})` : ''}`).join(' · '),
+        })),
+      });
     }
     sections.push({ title: s.meds, aside: s.lastRange(rangeDays), blocks });
   }
@@ -372,7 +422,35 @@ export function buildReportDocument(data: ReportData): ReportDoc {
       value: String(x.total),
       sub: i === scores.length - 1 ? s.selfAssessed : undefined,
     }));
-    sections.push({ title: s.hirsutism, aside: s.hirsAside, blocks: [{ kind: 'tiles', tiles }] });
+    const blocks: ReportBlock[] = [{ kind: 'tiles', tiles }];
+    const hasAreas = scores.some((x) => x.areas && FG_AREAS.some((a) => x.areas?.[a.key] != null));
+    if (hasAreas) {
+      const dateW = 0.14;
+      const widths = [1 - scores.length * dateW, ...scores.map(() => dateW)];
+      blocks.push({ kind: 'caption', text: s.hirsByZone });
+      blocks.push({
+        kind: 'table',
+        columns: [s.hirsZoneCol, ...scores.map((x) => dmy(x.date))],
+        widths,
+        rows: FG_AREAS.map((area) => ({
+          cells: [
+            area[data.lang],
+            ...scores.map((x) => {
+              const v = x.areas?.[area.key];
+              return v != null ? `${v}/4` : '—';
+            }),
+          ],
+          tones: [
+            undefined,
+            ...scores.map((x): Tone | undefined => {
+              const v = x.areas?.[area.key];
+              return v == null ? 'muted' : v >= 3 ? 'warn' : undefined;
+            }),
+          ],
+        })),
+      });
+    }
+    sections.push({ title: s.hirsutism, aside: s.hirsAside, blocks });
   }
 
   // Wellbeing

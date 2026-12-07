@@ -9,6 +9,9 @@ import {
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { MEAL_SLOTS, type MealSlot } from '@/lib/planner/week';
 import { buildMealColumns, type MealSelection } from '@/lib/pmos/mealGlucoseEntry';
+import { normalizeMealLabel } from '@/lib/pmos/mealGlucose';
+import { useMealAnalyses, type SavedMealAnalysis } from '@/hooks/useMealAnalyses';
+import { mealTitle, parseMealAnalysis, shortFoodName } from '@/lib/nutrition/mealAnalysis';
 import { loadDay, type MealEntry } from '@/services/plannerService';
 import { Icon } from '@/components/ui/Icon';
 import { INPUT_CLASS, parseNum, todayLocal } from './shared';
@@ -31,6 +34,7 @@ const T = {
     bpNote: 'Con SOMP se recomienda medir la presión al menos una vez al año. Si sale alta en varias mediciones, coméntalo con tu médica.',
     entries: 'Registros', del: 'Eliminar', trend: 'Evolución',
     meal: 'Comida', mealNone: 'Sin indicar', mealFree: 'Otra comida (escribir)', mealText: 'Nombre de la comida', mealSlot: 'Tipo de comida',
+    analyzedPrefix: 'Analizada', viewAnalysis: 'Ver análisis en Nutrición', dayAnalysis: 'Análisis del día',
     slots: { breakfast: 'Desayuno', lunch: 'Almuerzo', snack: 'Snack', dinner: 'Cena' } as Record<MealSlot, string>,
     interval: 'Tiempo después de comer', oneHour: '1 h', twoHours: '2 h',
     errSlot: 'Elige el tipo de comida (desayuno, almuerzo, snack o cena).',
@@ -51,6 +55,7 @@ const T = {
     bpNote: 'With PMOS, checking blood pressure at least once a year is recommended. If several readings are high, talk to your doctor.',
     entries: 'Entries', del: 'Delete', trend: 'Trend',
     meal: 'Meal', mealNone: 'Not specified', mealFree: 'Other meal (type it)', mealText: 'Meal name', mealSlot: 'Meal type',
+    analyzedPrefix: 'Analyzed', viewAnalysis: 'View analysis in Nutrition', dayAnalysis: 'Day’s meal analysis',
     slots: { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snack', dinner: 'Dinner' } as Record<MealSlot, string>,
     interval: 'Time after eating', oneHour: '1 h', twoHours: '2 h',
     errSlot: 'Choose the meal type (breakfast, lunch, snack or dinner).',
@@ -68,13 +73,39 @@ function series(entries: PMOSMetricEntry[], pick: (e: PMOSMetricEntry) => number
   });
 }
 
+function localDateFromIso(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function inferMealSlot(iso: string): MealSlot {
+  const h = new Date(iso).getHours();
+  if (h < 11) return 'breakfast';
+  if (h < 15) return 'lunch';
+  if (h < 18) return 'snack';
+  return 'dinner';
+}
+
+function analysisLabel(item: SavedMealAnalysis, hideNumbers: boolean, isEs: boolean): string {
+  const r = item.result ?? (item.raw ? parseMealAnalysis(item.raw) : null);
+  if (r) {
+    const title = mealTitle(r);
+    if (title) return title;
+    if (r.foods.length) return r.foods.map((f) => shortFoodName(f.name)).join(' · ');
+  }
+  if (hideNumbers) return isEs ? 'Análisis guardado' : 'Saved analysis';
+  return (r?.summary || item.raw || (isEs ? 'Análisis de comida' : 'Meal analysis')).slice(0, 60);
+}
+
 type TileKey = 'fasting' | 'bp' | 'waist' | 'whr' | 'homa';
 type Undo = { kind: 'deleted'; row: PMOSMetricEntry } | { kind: 'patched'; id: string; patch: MetricPatch };
 
 const BodyMetricsSection: React.FC<{ lang?: Lang; /** Changes to a new object each time the form should open. */ openForm?: object | null }> = ({ lang = 'es', openForm }) => {
   const t = T[lang];
+  const isEs = lang === 'es';
   const { hideNumbers } = useDisplayPrefs();
   const { entries, loading, saving, error, mealColumns, add, update, remove } = usePMOSMetrics();
+  const { items: savedAnalyses, available: analysesAvailable } = useMealAnalyses();
   const [date, setDate] = useState(todayLocal());
   const [glucose, setGlucose] = useState('');
   const [context, setContext] = useState<GlucoseContext>('fasting');
@@ -99,6 +130,22 @@ const BodyMetricsSection: React.FC<{ lang?: Lang; /** Changes to a new object ea
     setFormOpen(true);
     sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [openForm]);
+
+  const analysesByDate = useMemo(() => {
+    const map = new Map<string, SavedMealAnalysis[]>();
+    if (!analysesAvailable) return map;
+    for (const item of savedAnalyses) {
+      const day = localDateFromIso(item.created_at);
+      const bucket = map.get(day);
+      if (bucket) bucket.push(item);
+      else map.set(day, [item]);
+    }
+    return map;
+  }, [analysesAvailable, savedAnalyses]);
+  const dayAnalyses = useMemo(() => analysesByDate.get(date) ?? [], [analysesByDate, date]);
+  const selectedAnalysis = mealChoice.startsWith('analysis:')
+    ? dayAnalyses.find((a) => `analysis:${a.id}` === mealChoice) ?? null
+    : null;
 
   const showMeal = mealColumns && context === 'post_meal';
   useEffect(() => {
@@ -193,7 +240,9 @@ const BodyMetricsSection: React.FC<{ lang?: Lang; /** Changes to a new object ea
       const planner = plannerMeals.find((m) => m.id === mealChoice);
       const selection: MealSelection | null = planner
         ? { kind: 'planner', slot: planner.slot, title: planner.title }
-        : mealChoice === 'free' ? { kind: 'free', text: freeText, slot: freeSlot || null } : null;
+        : selectedAnalysis
+          ? { kind: 'free', text: analysisLabel(selectedAnalysis, hideNumbers, isEs), slot: freeSlot || null }
+          : mealChoice === 'free' ? { kind: 'free', text: freeText, slot: freeSlot || null } : null;
       const built = buildMealColumns({ context, selection, interval });
       if (!built.ok) { setFormError(t.errSlot); return; }
       // A glucose-less submit must not carry meal data.
@@ -234,7 +283,17 @@ const BodyMetricsSection: React.FC<{ lang?: Lang; /** Changes to a new object ea
           <form id="body-form" onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-x-6 gap-y-5 rounded-2xl bg-secondary p-4 sm:p-5">
             <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground sm:max-w-56 col-span-full">
               {t.date}
-              <input type="date" value={date} max={todayLocal()} onChange={(ev) => setDate(ev.target.value)} className={INPUT_CLASS} required />
+              <input
+                type="date"
+                value={date}
+                max={todayLocal()}
+                onChange={(ev) => {
+                  setDate(ev.target.value);
+                  if (mealChoice !== 'free') setMealChoice('');
+                }}
+                className={INPUT_CLASS}
+                required
+              />
             </label>
             <fieldset className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4 content-start min-w-0">
               <legend className="text-sm font-semibold text-foreground mb-3">{t.gGlucose}</legend>
@@ -249,9 +308,25 @@ const BodyMetricsSection: React.FC<{ lang?: Lang; /** Changes to a new object ea
                 <>
                   <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
                     {t.meal}
-                    <select value={mealChoice} onChange={(ev) => setMealChoice(ev.target.value)} className={INPUT_CLASS}>
+                    <select
+                      value={mealChoice}
+                      onChange={(ev) => {
+                        const val = ev.target.value;
+                        setMealChoice(val);
+                        if (val.startsWith('analysis:')) {
+                          const picked = dayAnalyses.find((a) => `analysis:${a.id}` === val);
+                          if (picked) setFreeSlot(inferMealSlot(picked.created_at));
+                        }
+                      }}
+                      className={INPUT_CLASS}
+                    >
                       <option value="">{t.mealNone}</option>
                       {plannerMeals.map((m) => <option key={m.id} value={m.id}>{t.slots[m.slot]}: {m.title}</option>)}
+                      {dayAnalyses.map((a) => (
+                        <option key={`analysis:${a.id}`} value={`analysis:${a.id}`}>
+                          {t.analyzedPrefix}: {analysisLabel(a, hideNumbers, isEs)}
+                        </option>
+                      ))}
                       <option value="free">{t.mealFree}</option>
                     </select>
                   </label>
@@ -263,6 +338,24 @@ const BodyMetricsSection: React.FC<{ lang?: Lang; /** Changes to a new object ea
                       <option value="2">{t.twoHours}</option>
                     </select>
                   </label>
+                  {selectedAnalysis && (
+                    <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-3.5 py-2.5 border border-border">
+                      <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                        <span>{t.mealSlot}</span>
+                        <select value={freeSlot} onChange={(ev) => setFreeSlot(ev.target.value as MealSlot | '')} className="min-h-10 rounded-xl bg-secondary px-3 text-sm text-foreground">
+                          <option value="">{t.mealNone}</option>
+                          {MEAL_SLOTS.map((k) => <option key={k} value={k}>{t.slots[k]}</option>)}
+                        </select>
+                      </label>
+                      <Link
+                        href={`/nutrition?tab=analyze&analysis=${selectedAnalysis.id}`}
+                        className="inline-flex items-center gap-1 min-h-10 text-sm font-semibold text-vino hover:underline"
+                      >
+                        {t.viewAnalysis}
+                        <Icon name="arrow_forward" size={15} />
+                      </Link>
+                    </div>
+                  )}
                   {mealChoice === 'free' && (
                     <>
                       <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-foreground">
@@ -341,21 +434,41 @@ const BodyMetricsSection: React.FC<{ lang?: Lang; /** Changes to a new object ea
           <details className="border-t border-border pt-3">
             <summary className="cursor-pointer min-h-10 flex items-center text-sm font-semibold text-foreground">{t.entries} ({listed.length})</summary>
             <ul className="mt-1 flex flex-col divide-y divide-border max-h-64 overflow-y-auto">
-              {[...listed].reverse().map((e) => (
+              {[...listed].reverse().map((e) => {
+                const dayList = e.glucose_context === 'post_meal' ? (analysesByDate.get(e.date) ?? []) : [];
+                const normalizedLabel = normalizeMealLabel(e.meal_label);
+                const matchedAnalysis = normalizedLabel
+                  ? dayList.find((a) => normalizeMealLabel(analysisLabel(a, hideNumbers, isEs)) === normalizedLabel)
+                  : undefined;
+                const linkedAnalyses = matchedAnalysis ? [matchedAnalysis] : dayList.slice(0, 2);
+                return (
                 <li key={e.id} className="flex items-center justify-between gap-3 py-2 text-sm text-muted-foreground">
-                  <span>
-                    <strong className="text-foreground">{e.date}</strong>
-                    {e.glucose_mg_dl != null && ` · ${lang === 'es' ? 'glucosa' : 'glucose'} ${e.glucose_mg_dl} (${t.ctx[e.glucose_context!]})${e.meal_label ? ` · ${e.meal_label}` : ''}${e.minutes_after_meal ? ` · ${e.minutes_after_meal / 60} h` : ''}`}
-                    {e.insulin_uiu_ml != null && ` · ${lang === 'es' ? 'insulina' : 'insulin'} ${e.insulin_uiu_ml}`}
-                    {e.systolic != null && ` · ${e.systolic}/${e.diastolic} mmHg`}
-                    {!hideNumbers && e.waist_cm != null && ` · ${lang === 'es' ? 'cintura' : 'waist'} ${e.waist_cm}`}
-                    {!hideNumbers && e.hip_cm != null && ` · ${lang === 'es' ? 'cadera' : 'hip'} ${e.hip_cm}`}
+                  <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
+                    <span>
+                      <strong className="text-foreground">{e.date}</strong>
+                      {e.glucose_mg_dl != null && ` · ${lang === 'es' ? 'glucosa' : 'glucose'} ${e.glucose_mg_dl} (${t.ctx[e.glucose_context!]})${e.meal_label ? ` · ${e.meal_label}` : ''}${e.minutes_after_meal ? ` · ${e.minutes_after_meal / 60} h` : ''}`}
+                      {e.insulin_uiu_ml != null && ` · ${lang === 'es' ? 'insulina' : 'insulin'} ${e.insulin_uiu_ml}`}
+                      {e.systolic != null && ` · ${e.systolic}/${e.diastolic} mmHg`}
+                      {!hideNumbers && e.waist_cm != null && ` · ${lang === 'es' ? 'cintura' : 'waist'} ${e.waist_cm}`}
+                      {!hideNumbers && e.hip_cm != null && ` · ${lang === 'es' ? 'cadera' : 'hip'} ${e.hip_cm}`}
+                    </span>
+                    {linkedAnalyses.map((a) => (
+                      <Link
+                        key={a.id}
+                        href={`/nutrition?tab=analyze&analysis=${a.id}`}
+                        className="inline-flex items-center gap-1 rounded-full bg-rosa-soft px-2.5 py-0.5 text-xs font-semibold text-vino hover:underline"
+                      >
+                        <span>{matchedAnalysis ? t.viewAnalysis : `${t.dayAnalysis}: ${analysisLabel(a, hideNumbers, isEs)}`}</span>
+                        <Icon name="arrow_forward" size={12} />
+                      </Link>
+                    ))}
                   </span>
                   <button type="button" onClick={() => handleRemove(e)} className="inline-flex items-center min-h-10 px-2 text-sm font-semibold text-destructive hover:underline shrink-0" aria-label={`${t.del} ${e.date}`}>
                     {t.del}
                   </button>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </details>
         )}

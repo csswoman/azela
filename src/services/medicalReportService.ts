@@ -1,6 +1,7 @@
 import type { CycleInfo, DailyLog, PMOSSymptomEntry, Habit, HabitLog } from '@/types';
 import type jsPDF from 'jspdf';
 import type { ReportSections } from '@/lib/reports/sections';
+import type { FGArea } from '@/lib/pmos/wellbeing';
 import { buildReportDocument, type ReportDoc } from '@/lib/reports/reportDocument';
 import { jsPdfMeasure, layoutReport, paintPdf, type ReportPage } from '@/lib/reports/reportLayout';
 
@@ -53,12 +54,22 @@ export function selectReportData(data: ReportData): ReportData {
       labs: s.labs ? p.labs : [],
       homaNeedsInsulin: s.labs ? p.homaNeedsInsulin : false,
       bloodPressure: s.labs ? p.bloodPressure : null,
+      postMealGlucose: s.labs ? p.postMealGlucose : undefined,
       hirsutism: s.hirsutism ? p.hirsutism : null,
       diagnosis: s.history ? p.diagnosis : undefined,
       questions: s.questions ? p.questions : [],
       wellbeing: s.wellbeing ? p.wellbeing : null,
     } : undefined,
   };
+}
+
+export interface PostMealGlucoseReport {
+  count: number;
+  averageMgDl: number;
+  count120: number;
+  average120MgDl: number | null;
+  spikes120: number;
+  meals: { label: string; averageMgDl: number; count: number; aboveThreshold: boolean }[];
 }
 
 /** PMOS follow-up data added to the report (all optional). */
@@ -77,8 +88,10 @@ export interface PMOSReportExtra {
   /** Fasting glucose is logged but insulin is not, so HOMA-IR cannot be calculated. */
   homaNeedsInsulin?: boolean;
   bloodPressure: { value: string; date: string; category: string } | null;
-  /** Latest mFG scores, oldest first (max 4). */
-  hirsutism: { scores: { date: string; total: number }[] } | null;
+  /** Aggregated post-meal glucose for the report range. */
+  postMealGlucose?: PostMealGlucoseReport | null;
+  /** Latest mFG scores, oldest first (max 4), optionally with per-zone ratings (0-4). */
+  hirsutism: { scores: { date: string; total: number; areas?: Partial<Record<FGArea, number>> }[] } | null;
   wellbeing: { date: string; phq2: number | null; gad2: number | null; sleepSigns: number } | null;
   questions: string[];
   /** Diagnosis card as the patient entered it, with ultrasounds and other events. */

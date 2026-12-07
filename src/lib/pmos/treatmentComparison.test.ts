@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareTreatment, shiftDate, validDate, type TreatmentAnchor } from './treatmentComparison';
+import { compareTreatment, parseComparisonWindow, shiftDate, validDate, type TreatmentAnchor } from './treatmentComparison';
 import { scoresFromEntry, validScores } from './symptomCatalog';
 const anchor: TreatmentAnchor = { id: 'm', sourceId: 'm', kind: 'medication', label: 'Test', date: '2026-11-01' };
 const row = (date: string, scores: Record<string, number>) => ({ date, symptom_scores: scores });
@@ -53,5 +53,13 @@ describe('treatment comparisons', () => {
     const product = { ...anchor, kind: 'care' as const, endDate: '2026-11-02' };
     expect(compareTreatment([], product, [product], '2026-11-23')?.afterEnd).toBe('2026-11-02');
     expect(compareTreatment([], anchor, [anchor], '2026-10-31')).toBeNull();
+  });
+  it('validates stored comparison windows and falls back to 28 days', () => {
+    expect(parseComparisonWindow(14)).toBe(14);
+    expect(parseComparisonWindow(28)).toBe(28);
+    expect(parseComparisonWindow(56)).toBe(56);
+    expect(parseComparisonWindow(7)).toBe(28);
+    expect(parseComparisonWindow('14')).toBe(28);
+    expect(parseComparisonWindow(null)).toBe(28);
   });
 });

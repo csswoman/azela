@@ -7,12 +7,13 @@ import type { InsightTone } from '@/lib/pmos/insights';
 import { insightsFromOverview } from '@/lib/pmos/overviewInsights';
 import { ovulationHistory, periodGap, progesteroneOf, type OvulationStatus } from '@/lib/pmos/cycleStatus';
 import { cycleHealthFlags } from '@/lib/cycle/cycleAnalysis';
-import { screeningInputFromOverview, screeningPlan, type ScreeningKey } from '@/lib/pmos/screening';
+import { groupScreeningPlan, screeningInputFromOverview, screeningPlan, type ScreeningItem, type ScreeningKey } from '@/lib/pmos/screening';
 import type { LabMarker } from '@/lib/pmos/metrics';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { parseLocalDate } from '@/lib/medications/schedule';
-import { groupMealGlucose, hasEnoughMealData, SPIKE_THRESHOLD_MG_DL } from '@/lib/pmos/mealGlucose';
-import { LinkArrow, Panel, Progress, fmtShort, whiteBtn, type Lang } from './ui';
+import { groupMealGlucose, hasEnoughMealData, hasEnoughTrendData, SPIKE_THRESHOLD_MG_DL, summarizeMealGlucoseTrends } from '@/lib/pmos/mealGlucose';
+import { MealGlucoseTrendsList } from '@/features/health/components/PostMealGlucoseTrends';
+import { LinkArrow, Panel, Progress, fmtShort, whiteBtn, type Lang, type PanelDisclosure } from './ui';
 
 /** Where "Registrar" sends you: a lab marker, or the blood pressure form. */
 export type LabsTarget = LabMarker | 'bp';
@@ -31,7 +32,7 @@ const TONE: Record<InsightTone, { box: string; icon: string }> = {
 /** Minimum data before the first links can show (matches the thresholds in lib/pmos/insights). */
 const NEED = { cycles: 3, glucose: 4, days: 21 };
 
-export const InsightsCard: React.FC<{ lang: Lang; data: PMOSOverviewData }> = ({ lang, data }) => {
+export const InsightsCard: React.FC<{ lang: Lang; data: PMOSOverviewData; disclosure?: PanelDisclosure }> = ({ lang, data, disclosure }) => {
   const es = lang === 'es';
   const { hideNumbers } = useDisplayPrefs();
   const insights = useMemo(() => insightsFromOverview(data, hideNumbers), [data, hideNumbers]);
@@ -43,8 +44,13 @@ export const InsightsCard: React.FC<{ lang: Lang; data: PMOSOverviewData }> = ({
     { icon: 'edit_note', label: es ? 'Días con registro diario' : 'Days with a daily log', value: logged, max: NEED.days },
   ];
 
+  const insightSummary = insights.length > 0
+    ? (es ? `${insights.length} ${insights.length === 1 ? 'observación' : 'observaciones'}` : `${insights.length} ${insights.length === 1 ? 'observation' : 'observations'}`)
+    : (es ? 'Faltan datos' : 'Needs data');
+
   return (
     <Panel icon="trending_up" title={es ? '¿Funciona mi tratamiento?' : 'Is my treatment working?'}
+      disclosure={disclosure ? { ...disclosure, summary: disclosure.summary ?? insightSummary } : undefined}
       subtitle={es ? 'Cruza lo que ya registras: tratamiento, ciclos, glucosa, síntomas, sueño y actividad.' : 'Links what you already log: treatment, cycles, glucose, symptoms, sleep and activity.'}>
       {insights.length === 0 ? (
         <div className="flex flex-col gap-4">
@@ -92,7 +98,7 @@ const OV_STYLE: Record<OvulationStatus, { cls: string; es: string; en: string }>
   no_data: { cls: 'bg-secondary text-muted-foreground', es: 'Sin datos', en: 'No data' },
 };
 
-export const CycleStatusCard: React.FC<{ lang: Lang; data: PMOSOverviewData }> = ({ lang, data }) => {
+export const CycleStatusCard: React.FC<{ lang: Lang; data: PMOSOverviewData; disclosure?: PanelDisclosure }> = ({ lang, data, disclosure }) => {
   const es = lang === 'es';
   const gap = periodGap(data.periodStarts, data.today, data.pregnancies, { gapsExpected: data.gapsExpected });
   const history = useMemo(() => ovulationHistory(data.periodStarts, data.signs, data.today, 6, progesteroneOf(data.labs)), [data]);
@@ -124,8 +130,11 @@ export const CycleStatusCard: React.FC<{ lang: Lang; data: PMOSOverviewData }> =
       ? (es ? `${confirmed} de ${finished} ciclos con ovulación confirmada` : `${confirmed} of ${finished} cycles with confirmed ovulation`)
       : (es ? 'Ovulación confirmada por cada ciclo' : 'Confirmed ovulation per cycle');
 
+  const cycleSummary = gap ? (es ? `${gap.days} días` : `${gap.days} days`) : undefined;
+
   return (
-    <Panel icon="calendar_month" title={es ? 'Tu ciclo y ovulación' : 'Your cycle and ovulation'} subtitle={subtitle}>
+    <Panel icon="calendar_month" title={es ? 'Tu ciclo y ovulación' : 'Your cycle and ovulation'} subtitle={subtitle}
+      disclosure={disclosure ? { ...disclosure, summary: disclosure.summary ?? cycleSummary } : undefined}>
       {!gap && <p className="text-sm text-muted-foreground">{es ? 'Registra el inicio de tu regla para ver tus ciclos.' : 'Log your period start to see your cycles.'}</p>}
       {warning && (
         <p className={`text-sm text-foreground rounded-2xl p-4 ${gap?.level === 'alert' ? 'bg-destructive/10' : 'bg-durazno-soft'}`}>{warning}</p>
@@ -201,9 +210,10 @@ const SCREEN_TEXT: Record<ScreeningKey, { es: string; en: string; whyEs: string;
     whyEs: 'Porque tomas metformina, que puede bajarla con el tiempo.', whyEn: 'Because you take metformin, which can lower it over time.' },
 };
 
-export const ScreeningCard: React.FC<{ lang: Lang; data: PMOSOverviewData; onOpenLabs: (target?: LabsTarget) => void }> = ({ lang, data, onOpenLabs }) => {
+export const ScreeningCard: React.FC<{ lang: Lang; data: PMOSOverviewData; onOpenLabs: (target?: LabsTarget) => void; disclosure?: PanelDisclosure }> = ({ lang, data, onOpenLabs, disclosure }) => {
   const es = lang === 'es';
   const plan = screeningPlan(screeningInputFromOverview(data), data.today);
+  const groups = groupScreeningPlan(plan);
   const glucoseWhy = (p: (typeof plan)[number]) => {
     if (p.key !== 'glucose') return null;
     if (p.preferOgtt) return es
@@ -217,65 +227,151 @@ export const ScreeningCard: React.FC<{ lang: Lang; data: PMOSOverviewData; onOpe
       : 'Every year until you log your height and weight (then it may be spaced out). Only lab results count.';
   };
 
+  const overdueText = (days: number) => {
+    if (days <= 0) return es ? 'Vence hoy' : 'Due today';
+    return es
+      ? `Vencida hace ${days} ${days === 1 ? 'día' : 'días'}`
+      : `Overdue by ${days} ${days === 1 ? 'day' : 'days'}`;
+  };
+  const soonText = (days: number) => {
+    if (days <= 0) return es ? 'Vence hoy' : 'Due today';
+    if (days === 1) return es ? 'Vence mañana' : 'Due tomorrow';
+    return es ? `Vence en ${days} días` : `Due in ${days} days`;
+  };
+
+  const countsParts = [
+    groups.due.length > 0 && (es ? `${groups.due.length} ${groups.due.length === 1 ? 'vencido' : 'vencidos'}` : `${groups.due.length} overdue`),
+    groups.never.length > 0 && (es ? `${groups.never.length} sin registro` : `${groups.never.length} not logged`),
+    groups.soon.length > 0 && (es ? `${groups.soon.length} ${groups.soon.length === 1 ? 'próximo' : 'próximos'}` : `${groups.soon.length} upcoming`),
+    groups.ok.length > 0 && (es ? `${groups.ok.length} al día` : `${groups.ok.length} up to date`),
+  ].filter(Boolean).join(' · ');
+
+  const summaryBadge = groups.due.length > 0
+    ? (es ? `${groups.due.length} ${groups.due.length === 1 ? 'vencido' : 'vencidos'}` : `${groups.due.length} overdue`)
+    : groups.soon.length > 0
+      ? (es ? `${groups.soon.length} ${groups.soon.length === 1 ? 'próximo' : 'próximos'}` : `${groups.soon.length} upcoming`)
+      : groups.never.length > 0
+        ? (es ? `${groups.never.length} sin registro` : `${groups.never.length} not logged`)
+        : (es ? 'Al día' : 'Up to date');
+
+  const renderItem = (p: ScreeningItem) => {
+    const txt = SCREEN_TEXT[p.key];
+    const upToDate = p.status === 'ok' || p.status === 'soon';
+    return (
+      <li key={p.key} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-secondary p-4">
+        <div className="min-w-0 flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-base font-semibold text-foreground">{txt[lang]}</p>
+            {p.status === 'due' && (
+              <span className="text-xs font-semibold rounded-full px-2.5 py-0.5 bg-durazno-soft text-durazno-ink">
+                {overdueText(p.overdueDays ?? 0)}
+              </span>
+            )}
+            {p.status === 'never' && (
+              <span className="text-xs font-semibold rounded-full px-2.5 py-0.5 bg-card text-muted-foreground">
+                {es ? 'Sin registro' : 'Not logged'}
+              </span>
+            )}
+            {p.status === 'soon' && (
+              <span className="text-xs font-semibold rounded-full px-2.5 py-0.5 bg-rosa-soft text-vino">
+                {soonText(p.daysUntilDue ?? 0)}
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground text-pretty">{glucoseWhy(p) ?? (es ? txt.whyEs : txt.whyEn)}</p>
+          {p.last && (p.status === 'due' || p.status === 'soon') && (
+            <p className="text-xs text-muted-foreground">
+              {es ? `Último: ${fmtShort(p.last, lang)}${p.due ? ` · sugerido para ${fmtShort(p.due, lang)}` : ''}`
+                : `Last: ${fmtShort(p.last, lang)}${p.due ? ` · suggested for ${fmtShort(p.due, lang)}` : ''}`}
+            </p>
+          )}
+        </div>
+        {p.status === 'ok' ? (
+          <span className="self-start sm:self-center shrink-0 text-sm font-semibold rounded-full px-3 py-1.5 bg-verde-soft text-verde-ink">
+            {es ? 'Al día · próximo ' : 'Up to date · next '}{fmtShort(p.due!, lang)}
+          </span>
+        ) : (
+          <button type="button" onClick={() => onOpenLabs(txt.target)} className={`${whiteBtn} self-start sm:self-center shrink-0 min-h-11 px-5`}>
+            <Icon name="add" size={16} /> {upToDate ? (es ? 'Registrar' : 'Log') : (es ? 'Registrar' : 'Log')}
+          </button>
+        )}
+      </li>
+    );
+  };
+
+  const actionNeeded = [...groups.due, ...groups.never];
+
   return (
     <Panel icon="science" title={es ? 'Controles recomendados' : 'Recommended check-ups'}
+      disclosure={disclosure ? { ...disclosure, summary: disclosure.summary ?? summaryBadge } : undefined}
       subtitle={es ? 'Según la guía internacional de SOMP de 2023. Tu médica decide la frecuencia.' : 'Based on the 2023 international PMOS guideline. Your doctor sets the frequency.'}>
-      <ul className="flex flex-col gap-3">
-        {plan.map((p) => {
-          const txt = SCREEN_TEXT[p.key];
-          const upToDate = p.status === 'ok' || p.status === 'soon';
-          return (
-            <li key={p.key} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-secondary p-4">
-              <div className="min-w-0">
-                <p className="text-base font-semibold text-foreground">{txt[lang]}</p>
-                <p className="text-sm text-muted-foreground text-pretty">{glucoseWhy(p) ?? (es ? txt.whyEs : txt.whyEn)}</p>
-                {p.status === 'due' && p.last && (
-                  <p className="text-sm font-semibold text-durazno-ink">{es ? `Toca revisar: el último fue el ${fmtShort(p.last, lang)}` : `Due: last one on ${fmtShort(p.last, lang)}`}</p>
-                )}
-              </div>
-              {upToDate ? (
-                <span className={`self-start sm:self-center shrink-0 text-sm font-semibold rounded-full px-3 py-1.5 ${p.status === 'ok' ? 'bg-verde-soft text-verde-ink' : 'bg-rosa-soft text-vino'}`}>
-                  {p.status === 'ok' ? (es ? 'Al día · próximo ' : 'Up to date · next ') : (es ? 'Pronto · ' : 'Coming up · ')}{fmtShort(p.due!, lang)}
-                </span>
-              ) : (
-                <button type="button" onClick={() => onOpenLabs(txt.target)} className={`${whiteBtn} self-start sm:self-center shrink-0 min-h-11 px-5`}>
-                  <Icon name="add" size={16} /> {es ? 'Registrar' : 'Log'}
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {countsParts && (
+        <p className="text-sm font-semibold text-foreground">{countsParts}</p>
+      )}
+      {actionNeeded.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {es ? 'Por revisar ahora' : 'Action needed'}
+          </h3>
+          <ul className="flex flex-col gap-3">{actionNeeded.map(renderItem)}</ul>
+        </div>
+      )}
+      {groups.soon.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {es ? 'Próximos en 30 días' : 'Coming up in 30 days'}
+          </h3>
+          <ul className="flex flex-col gap-3">{groups.soon.map(renderItem)}</ul>
+        </div>
+      )}
+      {groups.ok.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {es ? 'Al día' : 'Up to date'}
+          </h3>
+          <ul className="flex flex-col gap-3">{groups.ok.map(renderItem)}</ul>
+        </div>
+      )}
     </Panel>
   );
 };
 
 /* ---------------- Meals that raise glucose the most ---------------- */
-export const MealGlucoseCard: React.FC<{ lang: Lang; data: PMOSOverviewData }> = ({ lang, data }) => {
+export const MealGlucoseCard: React.FC<{ lang: Lang; data: PMOSOverviewData; disclosure?: PanelDisclosure }> = ({ lang, data, disclosure }) => {
   const groups = useMemo(() => groupMealGlucose(data.mealReadings ?? []), [data]);
-  if (!hasEnoughMealData(groups)) return null;
+  const trends = useMemo(() => summarizeMealGlucoseTrends(data.mealReadings ?? [], data.today), [data.mealReadings, data.today]);
+  const showGroups = hasEnoughMealData(groups);
+  const showTrends = hasEnoughTrendData(trends);
+  if (!showGroups && !showTrends) return null;
   const es = lang === 'es';
+  const summary = showTrends && trends.overall
+    ? (es ? `${Math.round(trends.overall.currentAvg)} mg/dL esta sem.` : `${Math.round(trends.overall.currentAvg)} mg/dL this wk`)
+    : (es ? `${groups.length} ${groups.length === 1 ? 'comida' : 'comidas'}` : `${groups.length} ${groups.length === 1 ? 'meal' : 'meals'}`);
   return (
     <Panel icon="restaurant" title={es ? 'Comidas que más te suben' : 'Meals that raise your glucose most'}
-      subtitle={es ? 'Promedio de tus lecturas de glucosa después de comer, por comida.' : 'Average of your post-meal glucose readings, by meal.'}>
-      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {groups.map((g) => (
-          <li key={g.key} className="rounded-2xl bg-secondary p-4 flex flex-col gap-1.5">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-base font-semibold text-foreground">{g.label}</span>
-              <span className="text-base font-semibold text-foreground tabular-nums">{Math.round(g.averageMgDl)} <span className="text-sm font-normal text-muted-foreground">mg/dL</span></span>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-              <span>{es ? `${g.count} lecturas` : `${g.count} readings`}</span>
-              {g.aboveThreshold && (
-                <span className="font-semibold rounded-full px-3 py-1 bg-durazno-soft text-durazno-ink">
-                  {es ? `A las 2 h, más de ${SPIKE_THRESHOLD_MG_DL} mg/dL` : `2 h average above ${SPIKE_THRESHOLD_MG_DL} mg/dL`}
-                </span>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+      disclosure={disclosure ? { ...disclosure, summary: disclosure.summary ?? summary } : undefined}
+      subtitle={es ? 'Promedio y evolución semanal de tus lecturas de glucosa después de comer.' : 'Average and weekly trend of your post-meal glucose readings.'}>
+      {showTrends && <MealGlucoseTrendsList lang={lang} trends={trends} />}
+      {showGroups && (
+        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {groups.map((g) => (
+            <li key={g.key} className="rounded-2xl bg-secondary p-4 flex flex-col gap-1.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-base font-semibold text-foreground">{g.label}</span>
+                <span className="text-base font-semibold text-foreground tabular-nums">{Math.round(g.averageMgDl)} <span className="text-sm font-normal text-muted-foreground">mg/dL</span></span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                <span>{es ? `${g.count} lecturas` : `${g.count} readings`}</span>
+                {g.aboveThreshold && (
+                  <span className="font-semibold rounded-full px-3 py-1 bg-durazno-soft text-durazno-ink">
+                    {es ? `A las 2 h, más de ${SPIKE_THRESHOLD_MG_DL} mg/dL` : `2 h average above ${SPIKE_THRESHOLD_MG_DL} mg/dL`}
+                  </span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="text-sm text-muted-foreground">
         {es
           ? 'Es una observación de tus propios datos, no un diagnóstico. Manda el rango de referencia de tu laboratorio.'

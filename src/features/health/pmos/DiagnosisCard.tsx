@@ -12,7 +12,7 @@ import { cycleHealthFlags } from '@/lib/cycle/cycleAnalysis';
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
 import type { LabMarker } from '@/lib/pmos/metrics';
 import { parseLocalDate, toLocalISO } from '@/lib/medications/schedule';
-import { Panel, fmtShort, primaryBtn, type Lang } from './ui';
+import { Panel, fmtShort, primaryBtn, type Lang, type PanelDisclosure } from './ui';
 
 type Kind = 'ultrasound' | 'procedure' | 'other';
 interface HealthEvent { id: string; date: string; kind: Kind; summary: string }
@@ -75,7 +75,7 @@ const T = {
 const inputCls = 'bg-card text-foreground min-h-10 rounded-xl px-3 py-2 text-sm border border-border min-w-0 focus:outline-none focus:ring-2 focus:ring-primary/40';
 
 /** Diagnosis criteria, ruled-out causes and ultrasounds. Hidden when the tables do not exist yet. */
-export const DiagnosisCard: React.FC<{ lang: Lang; data?: PMOSOverviewData | null; onOpenLabs?: (marker: LabMarker) => void }> = ({ lang, data, onOpenLabs }) => {
+export const DiagnosisCard: React.FC<{ lang: Lang; data?: PMOSOverviewData | null; onOpenLabs?: (marker: LabMarker) => void; disclosure?: PanelDisclosure }> = ({ lang, data, onOpenLabs, disclosure }) => {
   const t = T[lang];
   const evidence = useMemo(() => data ? logEvidence({
     cycleFlags: data.gapsExpected ? [] : cycleHealthFlags(data.periodRuns, parseLocalDate(data.today), data.signs, data.pregnancies),
@@ -140,8 +140,11 @@ export const DiagnosisCard: React.FC<{ lang: Lang; data?: PMOSOverviewData | nul
 
   const suggestions = CRITERIA.filter((c) => !dx[c.key] && evidence[c.key]?.length);
 
+  const summaryBadge = p ? t.pheno(p) : (lang === 'es' ? 'Sin completar' : 'Incomplete');
+
   return (
     <Panel icon="verified" title={t.title} subtitle={t.sub}
+      disclosure={disclosure ? { ...disclosure, summary: disclosure.summary ?? summaryBadge } : undefined}
       action={
         <span role="status" aria-live="polite" className={`inline-flex items-center gap-1 text-sm ${saveState === 'saved' ? 'text-verde-ink' : 'text-muted-foreground'}`}>
           {saveState === 'saving' && t.saving}

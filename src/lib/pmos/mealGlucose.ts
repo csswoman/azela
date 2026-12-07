@@ -1,11 +1,13 @@
-import type { MealSlot } from '@/lib/planner/week';
+import { addDays, type MealSlot } from '@/lib/planner/week';
 
 /** mg/dL; applied to the average of the 120-minute readings of a group. */
 export const SPIKE_THRESHOLD_MG_DL = 140;
 export const MIN_READINGS_PER_MEAL = 2;
+export const MIN_TREND_READINGS = 2;
 
 /** The only fields this module reads. */
 export interface MealGlucoseReading {
+  date?: string;
   glucose: number;
   mealLabel: string | null;
   mealSlot: MealSlot | null;
@@ -22,6 +24,27 @@ export interface MealGlucoseGroup {
   /** True only when the group has 120-minute readings and their mean is above the threshold. */
   aboveThreshold: boolean;
 }
+
+export interface MealGlucosePeriodComparison {
+  currentAvg: number;
+  previousAvg: number;
+  /** Rounded percentage change from previousAvg to currentAvg (negative means lower). */
+  deltaPct: number;
+  currentCount: number;
+  previousCount: number;
+}
+
+export interface MealSlotTrend extends MealGlucosePeriodComparison {
+  slot: MealSlot;
+}
+
+export interface MealGlucoseTrends {
+  overall: MealGlucosePeriodComparison | null;
+  slots: MealSlotTrend[];
+}
+
+const SLOT_ORDER: MealSlot[] = ['breakfast', 'lunch', 'snack', 'dinner'];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Trim, strip accents, lowercase, collapse whitespace. */
 export function normalizeMealLabel(label: string | null | undefined): string {
@@ -69,4 +92,110 @@ export function groupMealGlucose(readings: readonly MealGlucoseReading[]): MealG
 /** The card shows from 2 meals with data. */
 export function hasEnoughMealData(groups: readonly MealGlucoseGroup[]): boolean {
   return groups.length >= 2;
+}
+
+function comparePeriod(current: number[], previous: number[]): MealGlucosePeriodComparison | null {
+  if (current.length < MIN_TREND_READINGS || previous.length < MIN_TREND_READINGS) return null;
+  const currentAvg = mean(current);
+  const previousAvg = mean(previous);
+  const deltaPct = previousAvg > 0 ? Math.round(((currentAvg - previousAvg) / previousAvg) * 100) : 0;
+  return {
+    currentAvg,
+    previousAvg,
+    deltaPct,
+    currentCount: current.length,
+    previousCount: previous.length,
+  };
+}
+
+/**
+ * Compares post-meal glucose averages from the last 7 days (`[today-6, today]`)
+ * against the prior 7 days (`[today-13, today-7]`), overall and per meal slot.
+ */
+export function summarizeMealGlucoseTrends(
+  readings: readonly MealGlucoseReading[],
+  todayIso: string,
+): MealGlucoseTrends {
+  if (!DATE_RE.test(todayIso)) return { overall: null, slots: [] };
+  const curStart = addDays(todayIso, -6);
+  const prevStart = addDays(todayIso, -13);
+  const prevEnd = addDays(todayIso, -7);
+
+  const curAll: number[] = [];
+  const prevAll: number[] = [];
+  const bySlot = new Map<MealSlot, { cur: number[]; prev: number[] }>();
+
+  for (const r of readings) {
+    if (!Number.isFinite(r.glucose) || !r.date || !DATE_RE.test(r.date)) continue;
+    const isCur = r.date >= curStart && r.date <= todayIso;
+    const isPrev = r.date >= prevStart && r.date <= prevEnd;
+    if (!isCur && !isPrev) continue;
+
+    if (isCur) curAll.push(r.glucose);
+    else prevAll.push(r.glucose);
+
+    if (r.mealSlot && SLOT_ORDER.includes(r.mealSlot)) {
+      let bucket = bySlot.get(r.mealSlot);
+      if (!bucket) {
+        bucket = { cur: [], prev: [] };
+        bySlot.set(r.mealSlot, bucket);
+      }
+      if (isCur) bucket.cur.push(r.glucose);
+      else bucket.prev.push(r.glucose);
+    }
+  }
+
+  const overall = comparePeriod(curAll, prevAll);
+  const slots: MealSlotTrend[] = [];
+  for (const slot of SLOT_ORDER) {
+    const bucket = bySlot.get(slot);
+    if (!bucket) continue;
+    const cmp = comparePeriod(bucket.cur, bucket.prev);
+    if (cmp) slots.push({ slot, ...cmp });
+  }
+  return { overall, slots };
+}
+
+export function hasEnoughTrendData(trends: MealGlucoseTrends): boolean {
+  return trends.overall !== null || trends.slots.length > 0;
+}
+
+export interface PostMealRangeSummary {
+  count: number;
+  averageMgDl: number;
+  minMgDl: number;
+  maxMgDl: number;
+  count120: number;
+  average120MgDl: number | null;
+  spikes120: number;
+}
+
+/** Aggregated post-meal glucose stats across readings optionally bounded by [fromIso, toIso]. */
+export function summarizePostMealRange(
+  readings: readonly MealGlucoseReading[],
+  fromIso?: string,
+  toIso?: string,
+): PostMealRangeSummary | null {
+  const values: number[] = [];
+  const at120: number[] = [];
+  for (const r of readings) {
+    if (!Number.isFinite(r.glucose)) continue;
+    if (fromIso || toIso) {
+      if (!r.date || !DATE_RE.test(r.date)) continue;
+      if (fromIso && r.date < fromIso) continue;
+      if (toIso && r.date > toIso) continue;
+    }
+    values.push(r.glucose);
+    if (r.minutesAfterMeal === 120) at120.push(r.glucose);
+  }
+  if (values.length === 0) return null;
+  return {
+    count: values.length,
+    averageMgDl: mean(values),
+    minMgDl: Math.min(...values),
+    maxMgDl: Math.max(...values),
+    count120: at120.length,
+    average120MgDl: at120.length > 0 ? mean(at120) : null,
+    spikes120: at120.filter((v) => v > SPIKE_THRESHOLD_MG_DL).length,
+  };
 }

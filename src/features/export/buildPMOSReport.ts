@@ -15,7 +15,8 @@ import {
 } from '@/lib/pmos/metrics';
 import { phenotype, PHENOTYPE_INFO, type DiagnosisCriteria } from '@/lib/pmos/diagnosis';
 import { effectLabel, SEVERITY_LABELS } from '@/lib/pmos/sideEffects';
-import { scoreWellbeing, type WellbeingAnswers } from '@/lib/pmos/wellbeing';
+import { scoreWellbeing, type FGArea, type WellbeingAnswers } from '@/lib/pmos/wellbeing';
+import { groupMealGlucose, summarizePostMealRange } from '@/lib/pmos/mealGlucose';
 
 const BP_TEXT = {
   en: { normal: 'normal', elevated: 'elevated', stage1: 'high (stage 1)', stage2: 'high (stage 2)' },
@@ -45,7 +46,7 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
     return observations ?? [];
   };
   const [hirsutism, wellbeing, questions, bp, dxRows, eventRows, effectRows, observations] = await Promise.all([
-    rows<{ date: string; total: number }>('hirsutism', supabase.from('hirsutism_scores').select('date,total').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(4)),
+    rows<{ date: string; total: number; scores?: Partial<Record<FGArea, number>> | null }>('hirsutism', supabase.from('hirsutism_scores').select('date,total,scores').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(4)),
     includeWellbeing
       ? rows<WellbeingAnswers & { date: string }>('wellbeing', supabase.from('wellbeing_checks').select('*').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(1))
       : Promise.resolve([]),
@@ -111,9 +112,20 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
   } : undefined;
   const sideEffects: PMOSReportExtra['sideEffects'] = data.medications.flatMap((m) => {
     const entries = effectRows.filter((e) => e.medication_id === m.id).slice(0, 8)
-      .map((e) => ({ date: e.date.slice(0, 10), effect: effectLabel(e.effect, lang), severity: SEVERITY_LABELS[e.severity as 1 | 2 | 3]?.[lang] ?? '' }));
+      .map((e) => ({ date: e.date.slice(0, 10), effect: effectLabel(e.effect, lang), severity: SEVERITY_LABELS[Number(e.severity) as 1 | 2 | 3]?.[lang] ?? '' }));
     return entries.length ? [{ medication: m.name, entries }] : [];
   });
+  const fromIso = toLocalISO(from);
+  const inRangeMeals = data.mealReadings.filter((r) => !!r.date && r.date >= fromIso && r.date <= today);
+  const mealSummary = summarizePostMealRange(inRangeMeals, fromIso, today);
+  const postMealGlucose: PMOSReportExtra['postMealGlucose'] = mealSummary
+    ? {
+        ...mealSummary,
+        meals: groupMealGlucose(inRangeMeals).slice(0, 6).map(({ label, averageMgDl, count, aboveThreshold }) => ({
+          label, averageMgDl, count, aboveThreshold,
+        })),
+      }
+    : undefined;
   const w = wellbeing[0];
   const ws = w ? scoreWellbeing(w) : null;
 
@@ -138,7 +150,8 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
     }),
     labs,
     bloodPressure: bp[0] ? { value: `${bp[0].systolic}/${bp[0].diastolic}`, date: bp[0].date, category: BP_TEXT[lang][bloodPressureCategory(bp[0].systolic, bp[0].diastolic)] } : null,
-    hirsutism: hirsutism.length ? { scores: [...hirsutism].reverse() } : null,
+    postMealGlucose,
+    hirsutism: hirsutism.length ? { scores: [...hirsutism].reverse().map((h) => ({ date: h.date, total: h.total, ...(h.scores ? { areas: h.scores } : {}) })) } : null,
     wellbeing: w && ws ? { date: w.date, phq2: ws.phq2, gad2: ws.gad2, sleepSigns: ws.sleepSigns } : null,
     questions: [
       ...questions.map((q) => q.question),

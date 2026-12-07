@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bmi, diabetesRiskFactors, screeningPlan, gestationalGlucosePlan } from './screening';
+import { bmi, diabetesRiskFactors, groupScreeningPlan, screeningPlan, gestationalGlucosePlan } from './screening';
 import { derivedSeries, freeAndrogenIndex, markerInfo, markerStatus } from './metrics';
 import { isOnMetformin } from './metformin';
 
@@ -13,13 +13,31 @@ describe('screeningPlan', () => {
     expect(plan.map((p) => [p.key, p.status])).toEqual([
       ['glucose', 'due'], ['lipids', 'ok'], ['blood_pressure', 'never'],
     ]);
-    expect(plan[0]).toMatchObject({ last: '2025-09-01', due: '2026-09-01' });
+    expect(plan[0]).toMatchObject({ last: '2025-09-01', due: '2026-09-01', overdueDays: 76 });
+    expect(plan[1]).toMatchObject({ daysUntilDue: 420 });
     const withMet = screeningPlan({ labs: [], bloodPressureDates: [], onMetformin: true }, '2026-11-16');
     expect(withMet.at(-1)?.key).toBe('vitamin_b12');
   });
   it('flags a check coming up within 30 days as soon', () => {
     const plan = screeningPlan({ labs: [], bloodPressureDates: ['2025-12-01'], onMetformin: false }, '2026-11-16');
-    expect(plan.find((p) => p.key === 'blood_pressure')?.status).toBe('soon');
+    expect(plan.find((p) => p.key === 'blood_pressure')).toMatchObject({ status: 'soon', daysUntilDue: 15 });
+  });
+  it('groups and orders overdue items before never, upcoming and up-to-date', () => {
+    const plan = screeningPlan({
+      labs: [
+        { date: '2025-10-01', marker: 'hba1c' },
+        { date: '2024-06-01', marker: 'ldl' },
+        { date: '2025-12-05', marker: 'vitamin_b12' },
+      ],
+      bloodPressureDates: [],
+      onMetformin: true,
+    }, '2026-11-16');
+    const grouped = groupScreeningPlan(plan);
+    expect(grouped.due.map((p) => p.key)).toEqual(['lipids', 'glucose']);
+    expect(grouped.due[0].overdueDays).toBeGreaterThan(grouped.due[1].overdueDays!);
+    expect(grouped.never.map((p) => p.key)).toEqual(['blood_pressure']);
+    expect(grouped.soon.map((p) => p.key)).toEqual(['vitamin_b12']);
+    expect(grouped.ok).toEqual([]);
   });
   it('spaces glucose to 3 years only without known risk factors', () => {
     const labs = [{ date: '2025-01-10', marker: 'hba1c', value: 5.2 }];

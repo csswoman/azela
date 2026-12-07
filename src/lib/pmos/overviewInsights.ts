@@ -6,6 +6,8 @@ export function insightsFromOverview(data: PMOSOverviewData, hideNumbers: boolea
   return buildInsights({
     today: data.today,
     periodStarts: data.periodStarts,
+    periodRuns: data.periodRuns,
+    configuredCycleLength: data.configuredCycleLength,
     pregnancies: data.pregnancies,
     medications: data.medications.map((m) => ({ ...m, start: medicationStart(m) })),
     medLogs: data.medLogs,

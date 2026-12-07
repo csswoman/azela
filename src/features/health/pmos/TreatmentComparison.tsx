@@ -1,15 +1,19 @@
 'use client';
-import React, { useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { AccountScope } from '@/components/AccountScope';
 import { Icon } from '@/components/ui/Icon';
 import { useTreatmentAnchors } from '@/hooks/useTreatmentAnchors';
 import { usePMOSSymptoms } from '@/hooks/usePMOSSymptoms';
 import { toISODate } from '@/lib/cycle/cycleEngine';
-import { compareTreatment, type TreatmentAnchor } from '@/lib/pmos/treatmentComparison';
+import {
+  COMPARISON_WINDOWS, compareTreatment, parseComparisonWindow, type ComparisonWindow, type TreatmentAnchor,
+} from '@/lib/pmos/treatmentComparison';
 import { symptomLabel } from '@/lib/pmos/symptomCatalog';
+import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
+import { useAppStore } from '@/stores/appStore';
 
-const DAYS = 28;
+const WINDOW_STORAGE_NAME = 'treatment_comparison_days';
 const MAX_CHIPS = 6;
 
 const Bar = ({ label, value, n, after }: { label: string; value: number | null; n: number; after?: boolean }) => (
@@ -22,6 +26,24 @@ const Bar = ({ label, value, n, after }: { label: string; value: number | null; 
   </div>
 );
 
+function useComparisonWindowPref(): [ComparisonWindow, (next: ComparisonWindow) => void] {
+  const userId = useAppStore((s) => s.user?.id ?? null);
+  const authReady = useAppStore((s) => s.authReady);
+  const [days, setDaysState] = useState<ComparisonWindow>(28);
+
+  useEffect(() => {
+    if (!authReady) return;
+    setDaysState(parseComparisonWindow(readUserJson(userId, WINDOW_STORAGE_NAME)));
+  }, [authReady, userId]);
+
+  const setDays = useCallback((next: ComparisonWindow) => {
+    setDaysState(next);
+    if (authReady) writeUserJson(userId, WINDOW_STORAGE_NAME, next);
+  }, [authReady, userId]);
+
+  return [days, setDays];
+}
+
 export function TreatmentComparisonPanel({ lang, data, initialAnchor }: {
   lang: 'es' | 'en';
   data: ReturnType<typeof useTreatmentAnchors>;
@@ -31,11 +53,12 @@ export function TreatmentComparisonPanel({ lang, data, initialAnchor }: {
   const heading = useId();
   const es = lang === 'es';
   const { entries, loading: symptomsLoading, error: symptomError } = usePMOSSymptoms();
+  const [days, setDays] = useComparisonWindowPref();
   const [requested, setRequested] = useState(initialAnchor ?? '');
   const selected = anchors.some((anchor) => anchor.id === requested) ? requested : anchors[0]?.id ?? '';
   const today = toISODate(new Date());
   const anchor = anchors.find((a) => a.id === selected);
-  const comparison = anchor ? compareTreatment(entries, anchor, anchors, today, DAYS) : null;
+  const comparison = anchor ? compareTreatment(entries, anchor, anchors, today, days) : null;
   const rows = comparison?.rows ?? [];
   const short = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(es ? 'es-MX' : 'en-US', { day: 'numeric', month: 'short' }).replace('.', '');
   const kindIcon = (a: TreatmentAnchor) => a.kind === 'care' ? 'drop' : 'medication';
@@ -44,9 +67,24 @@ export function TreatmentComparisonPanel({ lang, data, initialAnchor }: {
 
   return (
     <section aria-labelledby={heading} className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-4">
-      <div>
-        <h2 id={heading} className="text-foreground text-xl font-semibold tracking-tight">{es ? 'Antes y después de un cambio' : 'Before and after a change'}</h2>
-        <p className="text-sm text-muted-foreground">{es ? `Promedio de tus síntomas ${DAYS / 7} semanas antes y ${DAYS / 7} semanas después` : `Average of your symptoms ${DAYS / 7} weeks before and ${DAYS / 7} weeks after`}</p>
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div>
+          <h2 id={heading} className="text-foreground text-xl font-semibold tracking-tight">{es ? 'Antes y después de un cambio' : 'Before and after a change'}</h2>
+          <p className="text-sm text-muted-foreground">{es ? `Promedio de tus síntomas ${days / 7} semanas antes y ${days / 7} semanas después` : `Average of your symptoms ${days / 7} weeks before and ${days / 7} weeks after`}</p>
+        </div>
+        <div className="inline-flex shrink-0 self-start gap-1 rounded-full bg-secondary p-1" role="group" aria-label={es ? 'Ventana de comparación' : 'Comparison window'}>
+          {COMPARISON_WINDOWS.map((w) => (
+            <button
+              key={w}
+              type="button"
+              aria-pressed={days === w}
+              onClick={() => setDays(w)}
+              className={`min-h-10 px-3.5 rounded-full text-sm font-semibold transition-colors ${days === w ? 'bg-foreground text-background' : 'text-foreground hover:bg-card'}`}
+            >
+              {es ? `${w} días` : `${w} days`}
+            </button>
+          ))}
+        </div>
       </div>
       {(error || symptomError) && <p role="alert" className="text-sm text-destructive">{es ? 'No pudimos cargar todos los datos. Revisa tu conexión.' : 'Could not load all data. Check your connection.'}</p>}
       {loading || symptomsLoading ? <p role="status" className="text-sm text-muted-foreground">{es ? 'Cargando comparación…' : 'Loading comparison…'}</p> : error || symptomError ? null : !anchors.length ? (

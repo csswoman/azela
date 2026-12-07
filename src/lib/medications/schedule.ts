@@ -56,6 +56,26 @@ export interface DoseLog {
 
 export { parseLocalDate, toLocalISO };
 
+/** Shifts a 'YYYY-MM-DD' local date string by `days` calendar days. */
+export function shiftDate(iso: string, days: number): string {
+  const d = parseLocalDate(iso);
+  d.setDate(d.getDate() + days);
+  return toLocalISO(d);
+}
+
+/** Formats when a dose was taken, clarifying if it was logged on a different day. */
+export function formatTakenLabel(takenAtIso: string, scheduledDate: string, lang: 'es' | 'en'): string {
+  const locale = lang === 'es' ? 'es-MX' : 'en-US';
+  const takenDate = new Date(takenAtIso);
+  const loggedDate = toLocalISO(takenDate);
+  if (loggedDate === scheduledDate) {
+    const time = takenDate.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    return lang === 'es' ? `Tomada a las ${time}` : `Taken at ${time}`;
+  }
+  const shortDate = parseLocalDate(loggedDate).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  return lang === 'es' ? `Tomada · reg. ${shortDate}` : `Taken · logged ${shortDate}`;
+}
+
 /** First day the medication is expected to be taken. */
 export function medicationStart(med: SchedulableMedication): string | null {
   if (med.start_date) return med.start_date;

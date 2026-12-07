@@ -34,7 +34,10 @@ export const SummaryStats: React.FC<{
   const { forecast, loading } = usePeriodForecast();
   const gap = periodGap(data.periodStarts, data.today, data.pregnancies, { gapsExpected: data.gapsExpected });
   const plan = useMemo(() => screeningPlan(screeningInputFromOverview(data), data.today), [data]);
-  const pending = plan.filter((p) => p.status === 'never' || p.status === 'due').length;
+  const dueCount = plan.filter((p) => p.status === 'due').length;
+  const neverCount = plan.filter((p) => p.status === 'never').length;
+  const soonCount = plan.filter((p) => p.status === 'soon').length;
+  const pending = dueCount + neverCount;
   const fmt = (d: Date) => d.toLocaleDateString(es ? 'es-MX' : 'en-US', { day: 'numeric', month: 'short' }).replace('.', '');
 
   const longest = forecast?.cycleLengths.length ? Math.max(...forecast.cycleLengths) : null;
@@ -87,6 +90,14 @@ export const SummaryStats: React.FC<{
 
       <Stat label={es ? 'Controles pendientes' : 'Pending check-ups'}>
         <p className="text-foreground"><span className="text-5xl font-semibold tracking-tight tabular-nums">{pending}</span> <span className="text-base text-muted-foreground">{es ? `de ${plan.length}` : `of ${plan.length}`}</span></p>
+        {(dueCount > 0 || soonCount > 0) && (
+          <p className="text-xs text-muted-foreground">
+            {[
+              dueCount > 0 && (es ? `${dueCount} ${dueCount === 1 ? 'vencido' : 'vencidos'}` : `${dueCount} overdue`),
+              soonCount > 0 && (es ? `${soonCount} ${soonCount === 1 ? 'próximo' : 'próximos'}` : `${soonCount} upcoming`),
+            ].filter(Boolean).join(' · ')}
+          </p>
+        )}
         <button type="button" onClick={onOpenVisit} className="self-start text-sm font-semibold text-vino hover:underline">
           <LinkArrow>{pending ? (es ? 'Ver qué llevar' : 'See what to bring') : (es ? 'Ver tu consulta' : 'See your visit')}</LinkArrow>
         </button>

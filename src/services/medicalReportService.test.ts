@@ -91,7 +91,7 @@ describe('medical report sharing choices', () => {
     const selected = selectReportData(data);
     expect(selected.pmos).toEqual({
       cycleLengths: [], cycleStarts: undefined, nextPeriod: null, daysSinceLastPeriod: null, ovulation: [], bleeding: undefined,
-      medications: [], sideEffects: undefined, labs: [], homaNeedsInsulin: false, bloodPressure: null,
+      medications: [], sideEffects: undefined, labs: [], homaNeedsInsulin: false, bloodPressure: null, postMealGlucose: undefined,
       hirsutism: null, diagnosis: undefined, questions: [], wellbeing: null,
     });
     expect(data.pmos?.medications).toHaveLength(1);
@@ -179,5 +179,51 @@ describe('medical report sharing choices', () => {
     const output = render({ ...fixture(), rangeDays: 90, today: '2026-11-30', sections: { ...none, daily: true } });
     expect(output).toContain('Últimos 3 meses · 1 registro');
     expect(output).toContain('Período: 2 de septiembre al 30');
+  });
+
+  it('includes post-meal glucose summary and meal breakdown under labs section', () => {
+    const data = fixture();
+    data.pmos!.labs = [];
+    data.pmos!.bloodPressure = null;
+    data.pmos!.postMealGlucose = {
+      count: 4,
+      averageMgDl: 136,
+      count120: 2,
+      average120MgDl: 145,
+      spikes120: 1,
+      meals: [{ label: 'Arepa con queso', averageMgDl: 145, count: 2, aboveThreshold: true }],
+    };
+    const output = render({ ...data, sections: { ...none, labs: true } });
+    expect(output).toContain('Glucosa post-comida');
+    expect(output).toContain('136 mg/dL');
+    expect(output).toContain('145 mg/dL');
+    expect(output).toContain('Arepa con queso');
+    expect(output).toContain('2 h > 140 mg/dL');
+    expect(render({ ...data, sections: { ...none, daily: true } })).not.toContain('Arepa con queso');
+  });
+
+  it('includes per-zone Ferriman-Gallwey evolution across dates when zone scores are present', () => {
+    const data = fixture();
+    data.pmos!.hirsutism = {
+      scores: [
+        { date: '2026-10-02', total: 14, areas: { upper_lip: 2, chin: 3, upper_abdomen: 2, lower_abdomen: 2, upper_arm: 1, thigh: 2, chest: 1, upper_back: 1, lower_back: 0 } },
+        { date: '2026-11-02', total: 11, areas: { upper_lip: 1, chin: 2, upper_abdomen: 2, lower_abdomen: 2, upper_arm: 1, thigh: 2, chest: 1, upper_back: 0, lower_back: 0 } },
+      ],
+    };
+    const output = render({ ...data, sections: { ...none, hirsutism: true } });
+    expect(output).toContain('Evolución por zona (0 a 4)');
+    expect(output).toContain('Labio superior');
+    expect(output).toContain('Mentón y mandíbula');
+    expect(output).toContain('2/4');
+    expect(output).toContain('1/4');
+  });
+
+  it('includes side effect severity even when no active medications remain', () => {
+    const data = fixture();
+    data.pmos!.medications = [];
+    data.pmos!.sideEffects = [{ medication: 'Metformina', entries: [{ date: '2026-11-20', effect: 'Náuseas', severity: 'Fuerte' }] }];
+    const output = render({ ...data, sections: { ...none, medications: true } });
+    expect(output).toContain('Metformina');
+    expect(output).toContain('Náuseas (Fuerte)');
   });
 });

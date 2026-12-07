@@ -1,11 +1,16 @@
 'use client';
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { AccountScope } from '@/components/AccountScope';
 import { useAppStore } from '@/stores/appStore';
 import { supabase } from '@/lib/supabase';
 import { deleteProgressPhoto, readProgressPhoto, uploadProgressPhoto, recoverProgressPhotoUploads } from '@/services/progressPhotosService';
 import { prepareProgressPhoto } from '@/lib/photos/prepare';
 import { BODY_PHOTO_AREAS, PHOTO_AREAS, PHOTO_VIEWS, PROGRESS_PHOTO_BUCKET, photoFileName, type ProgressPhoto, type PhotoArea, type PhotoView } from '@/lib/photos/progress';
+import { FG_AREAS, fgAreasForPhotoArea, type FGArea } from '@/lib/pmos/wellbeing';
+import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
+import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
 
 /** Body photos only: skin areas are shown in the skincare view, so a photo never appears in both. */
 const BODY_AREAS = new Set<string>(BODY_PHOTO_AREAS);
@@ -18,6 +23,7 @@ const ANGLE_FILTERS = ['all', 'front', 'side', 'back'] as const satisfies readon
 
 type Lang = 'es' | 'en';
 type Photo = Omit<ProgressPhoto, 'path'>;
+interface LatestHirsutism { date: string; total: number; scores: Partial<Record<FGArea, number>> }
 const control = 'min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
 const button = 'min-h-11 rounded-full bg-secondary px-4 text-sm font-semibold text-foreground hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50';
 
@@ -103,9 +109,10 @@ function PhotoTile({ photo, owner, lang, onDelete }: { photo: Photo; owner: stri
   </figure>;
 }
 
-function PhotoPanel({ lang, userId, defaultArea }: { lang: Lang; userId: string | null; defaultArea: PhotoArea }) {
+function PhotoPanel({ lang, userId, defaultArea, showPmos }: { lang: Lang; userId: string | null; defaultArea: PhotoArea; showPmos: boolean }) {
   const es = lang === 'es';
   const id = useId();
+  const revision = useRecordsRevision();
   const [area, setArea] = useState<PhotoArea>(defaultArea);
   const [angle, setAngle] = useState<PhotoView | 'all'>('all');
   const [view, setView] = useState<PhotoView>('unspecified');
@@ -113,6 +120,7 @@ function PhotoPanel({ lang, userId, defaultArea }: { lang: Lang; userId: string 
   const [note, setNote] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const [latestMfg, setLatestMfg] = useState<LatestHirsutism | null>(null);
   const [selected, setSelected] = useState<[string, string]>(['', '']);
   const [all, setAll] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -146,6 +154,71 @@ function PhotoPanel({ lang, userId, defaultArea }: { lang: Lang; userId: string 
     finally { if (own() && token === sequence.current) setLoading(false); }
   }, [userId, own]);
   useEffect(() => { active.current = true; void load(); return () => { active.current = false; ++sequence.current; }; }, [load]);
+  useEffect(() => {
+    if (!userId || !showPmos) { setLatestMfg(null); return; }
+    let live = true;
+    const loadMfg = async () => {
+      const { data, error: err } = await supabase
+        .from('hirsutism_scores')
+        .select('date,total,scores')
+        .eq('user_id', userId)
+        .order('date', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!live) return;
+      if (err || !data) { setLatestMfg(null); return; }
+      setLatestMfg({
+        date: String(data.date).slice(0, 10),
+        total: Number(data.total),
+        scores: (data.scores as Partial<Record<FGArea, number>> | null) ?? {},
+      });
+    };
+    void loadMfg();
+    const onRefresh = () => { void loadMfg(); };
+    window.addEventListener(RECORDS_REFRESH_EVENT, onRefresh);
+    return () => {
+      live = false;
+      window.removeEventListener(RECORDS_REFRESH_EVENT, onRefresh);
+    };
+  }, [userId, showPmos, revision]);
+
+  const matchingFgZones = useMemo(() => fgAreasForPhotoArea(area), [area]);
+  const mfgCard = showPmos && latestMfg && matchingFgZones.length > 0 ? (
+    <aside
+      aria-label={es ? `Puntuación mFG de ${PHOTO_AREAS[area].es.toLowerCase()}` : `mFG score for ${PHOTO_AREAS[area].en.toLowerCase()}`}
+      className="rounded-2xl bg-secondary p-4 flex flex-col gap-2.5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+          <Icon name="spa" size={16} className="text-vino" />
+          {es ? `Escala mFG · ${PHOTO_AREAS[area].es}` : `mFG score · ${PHOTO_AREAS[area].en}`}
+        </span>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {latestMfg.date} · {es ? `Total ${latestMfg.total}/36` : `Total ${latestMfg.total}/36`}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <ul className="flex flex-wrap gap-2">
+          {matchingFgZones.map((zoneKey) => {
+            const meta = FG_AREAS.find((a) => a.key === zoneKey);
+            const raw = latestMfg.scores[zoneKey];
+            const val = raw != null && Number.isFinite(Number(raw)) ? Math.max(0, Math.min(4, Math.round(Number(raw)))) : null;
+            return (
+              <li key={zoneKey} className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1 text-xs font-semibold text-foreground tabular-nums">
+                <span>{meta?.[lang] ?? zoneKey}:</span>
+                <span className="text-vino">{val != null ? `${val}/4` : '—'}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <Link href="/pmos?tab=skin" className="inline-flex items-center gap-1 min-h-10 text-xs font-semibold text-vino hover:underline underline-offset-4">
+          {es ? 'Actualizar en SOMP' : 'Update in PMOS'}
+          <Icon name="arrow_forward" size={13} />
+        </Link>
+      </div>
+    </aside>
+  ) : null;
+
   const filtered = photos.filter((p) => p.area === area && (angle === 'all' || (p.view ?? 'unspecified') === angle));
   const first = filtered.find((p) => p.id === selected[0]) ?? filtered[0];
   const second = filtered.find((p) => p.id === selected[1] && p.id !== first?.id) ?? [...filtered].reverse().find((p) => p.id !== first?.id);
@@ -222,6 +295,7 @@ function PhotoPanel({ lang, userId, defaultArea }: { lang: Lang; userId: string 
     </div>
     {error && <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive"><p>{es ? 'No pudimos cargar tus fotos.' : 'Could not load your photos.'}</p><button type="button" className={button} onClick={() => void load()}>{es ? 'Reintentar' : 'Retry'}</button></div>}
     {saved && <p role="status" className="text-sm text-leaf font-medium">{es ? 'Foto guardada.' : 'Photo saved.'}</p>}
+    {mfgCard}
     {loading ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">{es ? 'Cargando fotos…' : 'Loading photos…'}</p> : !filtered.length ? (adding ? form : <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border-empty px-5 py-10 text-center">
       <Icon name="add_a_photo" size={36} weight="light" className="text-muted-foreground/60" />
       <p className="text-base font-semibold text-foreground">{angle === 'all' ? (es ? `Aún no hay fotos de ${areaName.toLowerCase()}` : `No ${areaName.toLowerCase()} photos yet`) : (es ? `Aún no hay fotos de ${areaName.toLowerCase()} de ${PHOTO_VIEWS[angle][lang].toLowerCase()}` : `No ${PHOTO_VIEWS[angle][lang].toLowerCase()} ${areaName.toLowerCase()} photos yet`)}</p>
@@ -243,6 +317,9 @@ function PhotoPanel({ lang, userId, defaultArea }: { lang: Lang; userId: string 
     <p className="text-sm text-muted-foreground text-pretty">{es ? 'No se comparten con tu pareja ni se incluyen en PDF o IA. Las descargas y capturas quedan fuera de la protección de Azela.' : 'Not shared with your partner or included in PDFs or AI. Downloads and screenshots are outside Azela’s protection.'}</p>
   </section>;
 }
-export const ProgressPhotos: React.FC<{ lang: Lang; defaultArea?: PhotoArea }> = ({ lang, defaultArea = 'abdomen' }) =>
-  <AccountScope>{(userId) => <PhotoPanel lang={lang} userId={userId} defaultArea={defaultArea} />}</AccountScope>;
+export const ProgressPhotos: React.FC<{ lang: Lang; defaultArea?: PhotoArea; showPmos?: boolean }> = ({ lang, defaultArea = 'abdomen', showPmos }) => {
+  const pmosVisible = usePmosToolsVisible();
+  const effectiveShowPmos = showPmos ?? pmosVisible;
+  return <AccountScope>{(userId) => <PhotoPanel lang={lang} userId={userId} defaultArea={defaultArea} showPmos={effectiveShowPmos} />}</AccountScope>;
+};
 export default ProgressPhotos;

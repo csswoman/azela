@@ -1,7 +1,7 @@
 import { todayNutritionTips } from './insights';
 import { describe, it, expect } from 'vitest';
 import { buildInsights, cycleChangeInsights, glucoseInsight, sleepInsights, adherenceSymptomInsight,
-  exerciseInsight, activitySleepInsight, treatmentCheckpoint, phaseSymptomInsight, waistCycleInsight, sideEffectInsights, type InsightInput } from './insights';
+  exerciseInsight, activitySleepInsight, treatmentCheckpoint, phaseSymptomInsight, waistCycleInsight, sideEffectInsights, sideEffectCycleInsights, type InsightInput } from './insights';
 import { periodGap, ovulationHistory } from './cycleStatus';
 import { scoreWellbeing, isCheckDue, fgTotal } from './wellbeing';
 import { emptySign } from '@/lib/cycle/fertilitySigns';
@@ -176,6 +176,44 @@ describe('side effects', () => {
     expect(sideEffectInsights({ ...base, medications: [met2], sideEffects: [eff('2026-10-03')] })).toEqual([]);
     expect(sideEffectInsights({ ...base, medications: [met2], sideEffects: [eff('2026-12-20'), eff('2026-12-21')] })).toEqual([]);
     expect(sideEffectInsights({ ...base, medications: [met2], sideEffects: [{ ...eff('2026-10-03'), medication_id: 'x' }, { ...eff('2026-10-04'), medication_id: 'x' }] })).toEqual([]);
+  });
+  it('correlates side effects with cycle phase and cycle day even outside the initial 8-week window', () => {
+    const metLong = { ...met2, start: '2026-01-01', start_date: '2026-01-01' };
+    const periodStarts = ['2026-08-01', '2026-08-29', '2026-09-26', '2026-10-24'];
+    // Luteal days across two cycles (cycle 2: Aug 29 -> Sep 26, days 21 & 24; cycle 3: Sep 26 -> Oct 24, day 22)
+    const sideEffects = [
+      eff('2026-09-18', 'stomach_pain', 3),
+      eff('2026-09-21', 'nausea', 2),
+      eff('2026-10-17', 'stomach_pain', 2),
+    ];
+    const out = sideEffectCycleInsights({ ...base, medications: [metLong], periodStarts, sideEffects });
+    expect(out).toHaveLength(1);
+    expect(out[0].tone).toBe('attention');
+    expect(out[0].es).toContain('fase lútea');
+    expect(out[0].es).toContain('días 21–24 del ciclo');
+    expect(out[0].es).toContain('3 de 3 molestias');
+  });
+  it('uses confirmed ovulation when available and omits cycle-phase correlation on hormonal contraception or stalled cycles', () => {
+    const periodStarts = ['2026-01-01', '2026-01-29', '2026-02-26'];
+    const signs = ['2026-01-01', '2026-01-29'].flatMap((st) => Array.from({ length: 28 }, (_, i) => {
+      const [y, m, d] = st.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + i);
+      const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      return { ...emptySign(iso), bbtCelsius: i < 14 ? 36.3 + (i % 2) * 0.05 : 36.8 };
+    }));
+    const sideEffects = [eff('2026-01-22', 'headache', 2), eff('2026-02-20', 'headache', 2)];
+    const confirmed = sideEffectCycleInsights({ ...base, today: '2026-03-01', medications: [met2], periodStarts, signs, sideEffects });
+    expect(confirmed).toHaveLength(1);
+    expect(confirmed[0].es).toContain('fase lútea');
+    expect(sideEffectCycleInsights({ ...base, today: '2026-03-01', medications: [met2], periodStarts, signs, sideEffects, hormonal: true })).toEqual([]);
+    // Stalled 60-day cycle with no confirmed ovulation and no next period -> no guessed phase
+    expect(sideEffectCycleInsights({
+      ...base,
+      today: '2026-11-16',
+      medications: [met2],
+      periodStarts: ['2026-09-01'],
+      sideEffects: [eff('2026-10-20', 'headache', 2), eff('2026-10-25', 'headache', 2)],
+    })).toEqual([]);
   });
 });
 

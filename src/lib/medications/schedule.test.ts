@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   isScheduledOn, dosesOn, doseStatus, daySummary, adherence, currentStreak, monthGrid, instructionLabel,
-  packPosition, daysOfStockLeft,
+  packPosition, daysOfStockLeft, shiftDate, formatTakenLabel,
 } from './schedule';
 
 const daily = { id: 'm1', times: ['20:30', '08:30'], start_date: '2026-11-01' };
@@ -96,5 +96,21 @@ describe('instructionLabel', () => {
   it('translates known keys', () => {
     expect(instructionLabel('after_lunch', 'es')).toBe('Después del almuerzo');
     expect(instructionLabel('nope', 'es')).toBeNull();
+  });
+});
+
+describe('shiftDate', () => {
+  it('shifts dates across month boundaries', () => {
+    expect(shiftDate('2026-12-01', -1)).toBe('2026-11-30');
+    expect(shiftDate('2026-11-30', 1)).toBe('2026-12-01');
+  });
+});
+
+describe('formatTakenLabel', () => {
+  it('shows time on the same local day and logged date when retroactive', () => {
+    const sameDayIso = new Date(2026, 11, 5, 8, 5).toISOString();
+    expect(formatTakenLabel(sameDayIso, '2026-12-05', 'es')).toMatch(/^Tomada a las /);
+    expect(formatTakenLabel(sameDayIso, '2026-12-04', 'es')).toMatch(/^Tomada · reg\. /);
+    expect(formatTakenLabel(sameDayIso, '2026-12-04', 'en')).toMatch(/^Taken · logged /);
   });
 });

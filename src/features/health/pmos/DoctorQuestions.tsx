@@ -70,16 +70,21 @@ function useDoctorQuestions(appointmentId: string | null) {
     // The appointment_id column arrives with a later migration; fall back to the old shape.
     if (err && appointmentId) ({ error: err } = await supabase.from('doctor_questions').insert(row));
     setError(!!err);
-    if (!err) await load();
+    if (!err) {
+      await load();
+      window.dispatchEvent(new Event('doctor-questions:changed'));
+    }
     return !err;
   };
   const update = async (id: string, patch: Partial<DoctorQuestion>) => {
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
     await supabase.from('doctor_questions').update(patch).eq('id', id);
+    window.dispatchEvent(new Event('doctor-questions:changed'));
   };
   const remove = async (id: string) => {
     setItems((prev) => prev.filter((i) => i.id !== id));
     await supabase.from('doctor_questions').delete().eq('id', id);
+    window.dispatchEvent(new Event('doctor-questions:changed'));
   };
   return { items, error, add, update, remove };
 }

@@ -96,8 +96,8 @@ export function usePMOSOverview() {
         readDailyLogs(uid, daysAgo(120), daysAgo(0)).then((result) => result.data),
         rows<Record<string, unknown>>(supabase.from('cycle_signs').select('*').eq('user_id', uid).gte('date', daysAgo(220))),
         // Names the new columns on purpose: if the migration is missing this errors and rows() returns [].
-        rows<{ glucose_mg_dl: number | null; meal_label: string | null; meal_slot: MealGlucoseReading['mealSlot']; minutes_after_meal: 60 | 120 | null }>(
-          supabase.from('pmos_metrics').select('glucose_mg_dl,meal_label,meal_slot,minutes_after_meal')
+        rows<{ date: string; glucose_mg_dl: number | null; meal_label: string | null; meal_slot: MealGlucoseReading['mealSlot']; minutes_after_meal: 60 | 120 | null }>(
+          supabase.from('pmos_metrics').select('date,glucose_mg_dl,meal_label,meal_slot,minutes_after_meal')
             .eq('user_id', uid).eq('glucose_context', 'post_meal').not('glucose_mg_dl', 'is', null)),
         Promise.all([
           readWorkoutDates(uid, daysAgo(120), daysAgo(0)),
@@ -162,6 +162,7 @@ export function usePMOSOverview() {
         hirsutism: hirsutism.map((h) => ({ date: String(h.date).slice(0, 10), total: Number(h.total) })),
         waist: metrics.filter((m) => m.waist_cm != null).map((m) => ({ date: String(m.date).slice(0, 10), value: Number(m.waist_cm) })),
         mealReadings: mealRows.map((m) => ({
+          date: m.date ? String(m.date).slice(0, 10) : undefined,
           glucose: Number(m.glucose_mg_dl),
           mealLabel: m.meal_label,
           mealSlot: m.meal_slot,

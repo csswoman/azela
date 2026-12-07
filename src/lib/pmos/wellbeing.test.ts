@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scoreWellbeing, type WellbeingAnswers } from './wellbeing';
+import { fgAreasForPhotoArea, scoreWellbeing, type WellbeingAnswers } from './wellbeing';
 
 const none: WellbeingAnswers = { phq_interest: null, phq_mood: null, gad_nervous: null, gad_worry: null, snoring: null, daytime_tiredness: null, observed_apnea: null };
 
@@ -33,5 +33,14 @@ describe('scoreWellbeing with skipped answers', () => {
   it('scores a fully answered check as before', () => {
     const r = scoreWellbeing({ phq_interest: 2, phq_mood: 1, gad_nervous: 0, gad_worry: 0, snoring: false, daytime_tiredness: false, observed_apnea: false });
     expect(r).toMatchObject({ phq2: 3, gad2: 0, moodFlag: true, anxietyFlag: false, sleepSigns: 0, skipped: { mood: 0, anxiety: 0, sleep: 0 } });
+  });
+});
+
+describe('fgAreasForPhotoArea', () => {
+  it('maps body and skin photo areas to matching Ferriman-Gallwey zones', () => {
+    expect(fgAreasForPhotoArea('abdomen')).toEqual(['upper_abdomen', 'lower_abdomen']);
+    expect(fgAreasForPhotoArea('arms')).toEqual(['upper_arm']);
+    expect(fgAreasForPhotoArea('thighs')).toEqual(['thigh']);
+    expect(fgAreasForPhotoArea('waist')).toEqual([]);
   });
 });

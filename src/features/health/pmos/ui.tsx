@@ -6,33 +6,79 @@ import { Icon } from '@/components/ui/Icon';
 
 export type Lang = 'es' | 'en';
 
+export interface PanelDisclosure {
+  open: boolean;
+  onToggle: () => void;
+  /** Short status shown in the header when collapsed. */
+  summary?: React.ReactNode;
+}
+
 /** White card with an icon bubble, title, optional subtitle and a right-aligned action. */
 export const Panel: React.FC<{
   icon?: string;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   action?: React.ReactNode;
+  disclosure?: PanelDisclosure;
   className?: string;
   bubbleClassName?: string;
   titleId?: string;
   children?: React.ReactNode;
-}> = ({ icon, title, subtitle, action, className = '', bubbleClassName = 'bg-rosa-soft text-rosa', titleId, children }) => (
-  <section aria-labelledby={titleId} className={`bg-card rounded-card p-5 sm:p-7 flex flex-col gap-5 min-w-0 ${className}`}>
-    <div className="flex items-start gap-4">
-      {icon && (
-        <span className={`size-12 shrink-0 rounded-full flex items-center justify-center ${bubbleClassName}`} aria-hidden="true">
-          <Icon name={icon} size={22} />
-        </span>
-      )}
-      <div className="flex-1 min-w-0 flex flex-col gap-0.5 self-center">
-        <h2 id={titleId} className="text-foreground text-xl font-semibold tracking-tight text-balance">{title}</h2>
-        {subtitle && <p className="text-sm text-muted-foreground text-pretty">{subtitle}</p>}
+}> = ({ icon, title, subtitle, action, disclosure, className = '', bubbleClassName = 'bg-rosa-soft text-rosa', titleId, children }) => {
+  const autoId = React.useId();
+  const bodyId = `${autoId}-body`;
+  const isOpen = disclosure ? disclosure.open : true;
+
+  return (
+    <section aria-labelledby={titleId} className={`bg-card rounded-card p-5 sm:p-7 flex flex-col gap-5 min-w-0 ${className}`}>
+      <div className="flex items-start gap-4">
+        {icon && (
+          <span className={`size-12 shrink-0 rounded-full flex items-center justify-center ${bubbleClassName}`} aria-hidden="true">
+            <Icon name={icon} size={22} />
+          </span>
+        )}
+        <div className="flex-1 min-w-0 flex flex-col gap-0.5 self-center">
+          {disclosure ? (
+            <h2 id={titleId} className="text-foreground text-xl font-semibold tracking-tight text-balance">
+              <button
+                type="button"
+                aria-expanded={disclosure.open}
+                aria-controls={bodyId}
+                onClick={disclosure.onToggle}
+                className="w-full min-h-11 flex items-center justify-between gap-3 text-left rounded-2xl -my-1.5 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <span className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span>{title}</span>
+                  {!disclosure.open && disclosure.summary && (
+                    <span className="text-xs font-semibold rounded-full bg-secondary text-muted-foreground px-2.5 py-0.5">
+                      {disclosure.summary}
+                    </span>
+                  )}
+                </span>
+                <Icon
+                  name="expand_more"
+                  size={22}
+                  className={`shrink-0 text-muted-foreground motion-safe:transition-transform ${disclosure.open ? 'rotate-180' : ''}`}
+                />
+              </button>
+            </h2>
+          ) : (
+            <h2 id={titleId} className="text-foreground text-xl font-semibold tracking-tight text-balance">{title}</h2>
+          )}
+          {subtitle && isOpen && <p className="text-sm text-muted-foreground text-pretty">{subtitle}</p>}
+        </div>
+        {action && isOpen && <div className="shrink-0 self-center">{action}</div>}
       </div>
-      {action && <div className="shrink-0 self-center">{action}</div>}
-    </div>
-    {children}
-  </section>
-);
+      {disclosure ? (
+        <div id={bodyId} hidden={!isOpen} className={isOpen ? 'flex flex-col gap-5' : undefined}>
+          {children}
+        </div>
+      ) : (
+        children
+      )}
+    </section>
+  );
+};
 
 /** Soft rounded pill used for neutral badges and small actions. */
 export const pillClass = 'inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full text-sm font-semibold transition-colors';

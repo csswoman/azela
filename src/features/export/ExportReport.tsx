@@ -190,13 +190,18 @@ export default function ExportReport() {
 
   const isLoading = loading || cycleLoading || overviewLoading || !extra;
 
+  const rangeStart = new Date();
+  rangeStart.setDate(rangeStart.getDate() - (range - 1));
+  const rangeStartIso = `${rangeStart.getFullYear()}-${String(rangeStart.getMonth() + 1).padStart(2, '0')}-${String(rangeStart.getDate()).padStart(2, '0')}`;
+  const postMealCount = overview?.mealReadings.filter((m) => !!m.date && m.date >= rangeStartIso).length ?? 0;
+
   const n = {
     cycles: overview?.periodStarts.length ?? 0,
     daily: ranged?.dailyLogs.length ?? 0,
     symptoms: ranged?.pmosEntries.length ?? 0,
     habits: reportData?.habits.length ?? 0,
     meds: overview?.medications.filter((m) => m.active !== false).length ?? 0,
-    labs: (overview?.labs.length ?? 0) + (overview?.latestBloodPressure ? 1 : 0),
+    labs: (overview?.labs.length ?? 0) + (overview?.latestBloodPressure ? 1 : 0) + postMealCount,
     hirsutism: overview?.hirsutism.length ?? 0,
     questions: extra?.questions ?? 0,
     wellbeing: extra?.wellbeing ?? 0,

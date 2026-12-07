@@ -4,7 +4,8 @@
  */
 import { EATING_SYMPTOMS } from './wellbeing';
 import { ovulationHistory } from './cycleStatus';
-import { effectLabel } from './sideEffects';
+import { CYCLE_PHASE_LABELS, effectLabel, locateSideEffectCycle } from './sideEffects';
+import type { PhaseKey } from '@/lib/cycle/patterns';
 import { cyclePairs, type Pregnancy } from '@/lib/cycle/pregnancy';
 import type { CycleSign } from '@/lib/cycle/fertilitySigns';
 import { adherence, daySummary, type DoseLog, type SchedulableMedication } from '@/lib/medications/schedule';
@@ -28,6 +29,8 @@ export interface InsightMedication extends SchedulableMedication {
 export interface InsightInput {
   today: string;
   periodStarts: string[];
+  periodRuns?: { start_date: string; end_date: string | null }[];
+  configuredCycleLength?: number | null;
   /** Pregnancy intervals are not cycles and are left out of cycle statistics. */
   pregnancies?: Pregnancy[];
   medications: InsightMedication[];
@@ -420,6 +423,63 @@ export function sideEffectInsights(input: InsightInput): Insight[] {
   }
   return out;
 }
+
+/** Side effects clustered by cycle phase and cycle day (not limited to the treatment-start window). */
+export function sideEffectCycleInsights(input: InsightInput): Insight[] {
+  if (input.hormonal || !input.periodStarts.length || !input.sideEffects?.length) return [];
+  const out: Insight[] = [];
+  for (const med of input.medications) {
+    const located = input.sideEffects
+      .filter((e) => e.medication_id === med.id)
+      .flatMap((e) => {
+        const loc = locateSideEffectCycle(e.date, {
+          periodStarts: input.periodStarts,
+          periodRuns: input.periodRuns,
+          signs: input.signs,
+          pregnancies: input.pregnancies,
+          configuredCycleLength: input.configuredCycleLength,
+          hormonal: input.hormonal,
+          today: input.today,
+        });
+        return loc?.phase ? [{ ...e, ...loc, phase: loc.phase }] : [];
+      });
+    if (located.length < 2) continue;
+
+    const byPhase = new Map<PhaseKey, typeof located>();
+    for (const item of located) {
+      const list = byPhase.get(item.phase) ?? [];
+      list.push(item);
+      byPhase.set(item.phase, list);
+    }
+    const ranked = [...byPhase.entries()].sort((a, b) => b[1].length - a[1].length);
+    const [topPhase, topItems] = ranked[0];
+    const secondCount = ranked[1]?.[1].length ?? 0;
+    const distinctCycles = new Set(topItems.map((x) => x.cycleStart)).size;
+    if (topItems.length < 2 || topItems.length <= secondCount) continue;
+    if (topItems.length / located.length < 0.6 && distinctCycles < 2) continue;
+
+    const counts = new Map<string, number>();
+    for (const e of topItems) counts.set(e.effect, (counts.get(e.effect) ?? 0) + 1);
+    const topEffects = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2);
+    const names = (lang: 'es' | 'en') => topEffects.map(([k]) => effectLabel(k, lang).toLowerCase()).join(', ');
+    const days = topItems.map((x) => x.cycleDay);
+    const minDay = Math.min(...days);
+    const maxDay = Math.max(...days);
+    const daySpanEs = minDay === maxDay ? `día ${minDay} del ciclo` : `días ${minDay}–${maxDay} del ciclo`;
+    const daySpanEn = minDay === maxDay ? `cycle day ${minDay}` : `cycle days ${minDay}–${maxDay}`;
+    const strong = topItems.some((e) => e.severity >= 3);
+
+    out.push({
+      id: `side-effects-cycle-${med.id}`,
+      tone: strong ? 'attention' : 'neutral',
+      icon: 'healing',
+      es: `Con ${med.name}, ${topItems.length} de ${located.length} molestias (${names('es')}) coincidieron con la ${CYCLE_PHASE_LABELS[topPhase].es} (${daySpanEs}). Es una observación de tu registro; coméntala en tu consulta.`,
+      en: `On ${med.name}, ${topItems.length} of ${located.length} logged side effects (${names('en')}) fell in the ${CYCLE_PHASE_LABELS[topPhase].en} (${daySpanEn}). This is an observation from your log; bring it to your appointment.`,
+    });
+  }
+  return out;
+}
+
 export function buildInsights(input: InsightInput): Insight[] {
   const list = [
     ...cycleChangeInsights(input),
@@ -433,6 +493,7 @@ export function buildInsights(input: InsightInput): Insight[] {
     ...treatmentCheckpoint(input),
     phaseSymptomInsight(input),
     ...sideEffectInsights(input),
+    ...sideEffectCycleInsights(input),
     waistCycleInsight(input),
   ].filter((x): x is Insight => !!x);
   const order: Record<InsightTone, number> = { attention: 0, positive: 1, neutral: 2 };
