@@ -52,6 +52,7 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [periods, setPeriods] = useState<PeriodRow[]>([]);
   const [postMealReadings, setPostMealReadings] = useState<MealGlucoseReading[]>([]);
+  const [fastingByDate, setFastingByDate] = useState<Map<string, number>>(() => new Map());
   const [waistSeries, setWaistSeries] = useState<{ date: string; value: number }[]>([]);
   const [hasLastPeriod, setHasLastPeriod] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -68,16 +69,16 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
       setLoading(true);
       setLoadError(false);
       const since = addDays(new Date(), -(range - 1));
-      const glucoseSince = addDays(new Date(), -(Math.max(range, 14) - 1));
+      const glucoseSince = addDays(new Date(), -(Math.max(range, 28) - 1));
       const [logsRes, periodsRes, configRes, mealRes, waistRes] = await Promise.all([
         readDailyLogs(userId, toISODate(since), toISODate(new Date())),
         supabase.from('periods').select('start_date,end_date').eq('user_id', userId).order('start_date', { ascending: true }),
         supabase.from('cycle_config').select('last_period_start').eq('user_id', userId).maybeSingle(),
         supabase
           .from('pmos_metrics')
-          .select('date,glucose_mg_dl,meal_label,meal_slot,minutes_after_meal')
+          .select('date,glucose_mg_dl,glucose_context,meal_label,meal_slot,minutes_after_meal')
           .eq('user_id', userId)
-          .eq('glucose_context', 'post_meal')
+          .in('glucose_context', ['post_meal', 'fasting'])
           .not('glucose_mg_dl', 'is', null)
           .gte('date', toISODate(glucoseSince))
           .order('date', { ascending: true }),
@@ -96,17 +97,28 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
       setLogs(loadedLogs);
       if (!periodsRes.error) setPeriods((periodsRes.data as PeriodRow[]) ?? []);
       if (!configRes.error) setHasLastPeriod(Boolean(configRes.data?.last_period_start));
-      setPostMealReadings(
-        mealRes.error || !mealRes.data
-          ? []
-          : mealRes.data.map((m) => ({
-              date: m.date ? String(m.date).slice(0, 10) : undefined,
-              glucose: Number(m.glucose_mg_dl),
+      const nextPostMeal: MealGlucoseReading[] = [];
+      const nextFasting = new Map<string, number>();
+      if (!mealRes.error && mealRes.data) {
+        for (const m of mealRes.data) {
+          const date = m.date ? String(m.date).slice(0, 10) : undefined;
+          const glucose = Number(m.glucose_mg_dl);
+          if (!Number.isFinite(glucose)) continue;
+          if (m.glucose_context === 'fasting') {
+            if (date) nextFasting.set(date, glucose);
+          } else {
+            nextPostMeal.push({
+              date,
+              glucose,
               mealLabel: m.meal_label,
               mealSlot: m.meal_slot,
               minutesAfterMeal: m.minutes_after_meal,
-            })),
-      );
+            });
+          }
+        }
+      }
+      setPostMealReadings(nextPostMeal);
+      setFastingByDate(nextFasting);
       setWaistSeries(
         waistRes.error || !waistRes.data
           ? []
@@ -244,16 +256,6 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
 
             {range !== 7 && <WeeklySummaryCard />}
 
-            {!hideNumbers && (
-              <TrendsPostMealGlucoseCard
-                lang={lang}
-                range={range}
-                fromIso={days[0].iso}
-                toIso={days[days.length - 1].iso}
-                readings={postMealReadings}
-              />
-            )}
-
             {waistInsight && (
               <WaistCycleInsightCard
                 insight={waistInsight}
@@ -277,6 +279,17 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
               <SymptomFrequencyCard key={range} tx={tx} lang={lang} symptoms={symptoms} userId={userId} from={days[0].iso} to={days[days.length - 1].iso} weekPrev={symptomsWeekPrev} />
               <CycleLengthCard tx={tx} lang={lang} cycles={cycles} irregular={estimate.irregular} />
             </div>
+
+            {!hideNumbers && (
+              <TrendsPostMealGlucoseCard
+                lang={lang}
+                range={range}
+                fromIso={days[0].iso}
+                toIso={days[days.length - 1].iso}
+                readings={postMealReadings}
+                fastingByDate={fastingByDate}
+              />
+            )}
           </div>
         )}
         {!initialBusy && !(loadError && loggedDays === 0) && (

@@ -6,7 +6,9 @@ import { supabase } from '@/lib/supabase';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import type { PeriodInput } from '@/lib/cycle/cycleEngine';
-import type { BleedingSign } from '@/lib/cycle/bleeding';
+import { lastPeriodBleedingSummary, type BleedingSign, type FlowLevel } from '@/lib/cycle/bleeding';
+import { useLabResults } from '@/hooks/useLabResults';
+import { effectiveRange, formatRange, markerInfo, markerStatus } from '@/lib/pmos/metrics';
 import {
     analyzeCycles, cycleHealthFlags, MAX_REGULAR_DIFFERENCE, MIN_CYCLES_PER_YEAR, NO_PERIOD_DAYS, NORMAL_CYCLE_MAX,
     NORMAL_CYCLE_MIN, NORMAL_PERIOD_MAX, NORMAL_PERIOD_MIN, PROLONGED_BLEEDING_DAYS,
@@ -39,6 +41,24 @@ const copy = {
         addQuestions: 'Añadir a mis preguntas', adding: 'Añadiendo…', added: 'Añadido a tus preguntas',
         viewVisit: (n: number) => `Ver en Mi consulta (${n})`,
         addError: 'No se pudieron guardar las preguntas.',
+        registerFerritin: 'Registrar ferritina',
+        ironBleedingTitle: 'Hierro y sangrado',
+        lastPeriodBleed: 'Sangrado del último periodo',
+        latestFerritin: 'Última ferritina',
+        ongoingPeriod: 'En curso',
+        heavyDaysCount: (n: number) => `${n} ${n === 1 ? 'día muy abundante' : 'días muy abundantes'}`,
+        noFlowLogged: 'Sin intensidad registrada',
+        noFerritinYet: 'Aún no has registrado ferritina.',
+        typicalRange: (r: string) => `Rango típico: ${r}`,
+        ferritinStatus: {
+            ok: 'Dentro del rango típico',
+            low: 'Por debajo del rango típico',
+            high: 'Por encima del rango típico',
+            none: 'Sin rango de referencia',
+        },
+        flow: { light: 'Ligero', medium: 'Medio', heavy: 'Abundante', very_heavy: 'Muy abundante' } as Record<FlowLevel, string>,
+        clotsLabel: 'con coágulos',
+        peakFlowLabel: 'Máx.',
         flags: {
             noPeriod90: `Llevas más de ${NO_PERIOD_DAYS} días sin registrar una regla. Si no es un olvido de registro, conviene revisarlo: las pausas largas sin sangrado pueden necesitar tratamiento para proteger el endometrio.`,
             longCycles: `Varios de tus ciclos recientes duraron más de ${NORMAL_CYCLE_MAX} días.`,
@@ -75,6 +95,24 @@ const copy = {
         addQuestions: 'Add to my questions', adding: 'Adding…', added: 'Added to your questions',
         viewVisit: (n: number) => `View in My visit (${n})`,
         addError: 'Could not save the questions.',
+        registerFerritin: 'Log ferritin',
+        ironBleedingTitle: 'Iron & bleeding',
+        lastPeriodBleed: 'Last period bleeding',
+        latestFerritin: 'Latest ferritin',
+        ongoingPeriod: 'Ongoing',
+        heavyDaysCount: (n: number) => `${n} very heavy ${n === 1 ? 'day' : 'days'}`,
+        noFlowLogged: 'No flow intensity logged',
+        noFerritinYet: 'No ferritin logged yet.',
+        typicalRange: (r: string) => `Typical range: ${r}`,
+        ferritinStatus: {
+            ok: 'Within typical range',
+            low: 'Below typical range',
+            high: 'Above typical range',
+            none: 'No reference range',
+        },
+        flow: { light: 'Light', medium: 'Medium', heavy: 'Heavy', very_heavy: 'Very heavy' } as Record<FlowLevel, string>,
+        clotsLabel: 'with clots',
+        peakFlowLabel: 'Peak',
         flags: {
             noPeriod90: `It has been more than ${NO_PERIOD_DAYS} days since you logged a period. If that is not a missed entry, get it checked: long gaps without bleeding may need treatment to protect the uterine lining.`,
             longCycles: `Several of your recent cycles lasted more than ${NORMAL_CYCLE_MAX} days.`,
@@ -153,10 +191,19 @@ interface Props {
 }
 
 const GAP_FLAGS: CycleFlag[] = ['noPeriod90', 'fewPeriodsYear', 'longCycles'];
+const FERRITIN_HREF = '/pmos?tab=labs&marker=ferritin';
+const fmtIsoDate = (iso: string, lang: 'es' | 'en') => {
+    const [y, m, d] = iso.slice(0, 10).split('-');
+    return lang === 'es' ? `${d}/${m}/${y}` : `${m}/${d}/${y}`;
+};
 
 export const CycleAnalysisCard: React.FC<Props> = ({ periods, signs = [], pregnancies = [], expectsLongGaps = false, aside, onQuestionsAdded }) => {
     const { language } = useLanguage();
-    const c = copy[language === 'es' ? 'es' : 'en'];
+    const lang = language === 'es' ? 'es' : 'en';
+    const c = copy[lang];
+    const { results: labResults } = useLabResults();
+    const latestFerritin = useMemo(() => labResults.filter((r) => r.marker === 'ferritin').at(-1) ?? null, [labResults]);
+    const ferritinMeta = markerInfo('ferritin');
     // Re-render every minute so day-based flags update when the day changes.
     const [now, setNow] = useState(() => new Date());
     useEffect(() => {
@@ -168,6 +215,8 @@ export const CycleAnalysisCard: React.FC<Props> = ({ periods, signs = [], pregna
         () => cycleHealthFlags(periods, now, signs, pregnancies).filter((f) => !expectsLongGaps || !GAP_FLAGS.includes(f)),
         [periods, now, signs, pregnancies, expectsLongGaps],
     );
+    const hasBleedingFlag = flags.includes('longBleeding') || flags.includes('heavyBleeding');
+    const bleedSummary = useMemo(() => lastPeriodBleedingSummary(periods, signs), [periods, signs]);
     const [questions, setQuestions] = useState<'idle' | 'saving' | 'done' | 'error'>('idle');
     const [pendingQuestionsCount, setPendingQuestionsCount] = useState<number | null>(null);
 
@@ -318,8 +367,19 @@ export const CycleAnalysisCard: React.FC<Props> = ({ periods, signs = [], pregna
                             <ul className="flex flex-col gap-2.5">
                                 {flags.map((f) => (
                                     <li key={f} className="flex items-start gap-3 rounded-2xl bg-card px-4 py-3.5 text-[15px] leading-relaxed text-foreground">
-                                        <Icon name={FLAG_ICONS[f]} size={20} className="mt-0.5 text-durazno" />
-                                        <span>{c.flags[f]}</span>
+                                        <Icon name={FLAG_ICONS[f]} size={20} className="mt-0.5 shrink-0 text-durazno" />
+                                        <div className="flex flex-col items-start gap-1.5 min-w-0">
+                                            <span>{c.flags[f]}</span>
+                                            {(f === 'longBleeding' || f === 'heavyBleeding') && (
+                                                <Link
+                                                    href={FERRITIN_HREF}
+                                                    className="inline-flex items-center gap-1 text-sm font-semibold text-vino underline underline-offset-4 hover:opacity-80"
+                                                >
+                                                    {c.registerFerritin}
+                                                    <Icon name="arrow_forward" size={15} />
+                                                </Link>
+                                            )}
+                                        </div>
                                     </li>
                                 ))}
                             </ul>
@@ -348,6 +408,88 @@ export const CycleAnalysisCard: React.FC<Props> = ({ periods, signs = [], pregna
                         </div>
                     )}
                     {aside}
+                </div>
+            )}
+
+            {(hasBleedingFlag || latestFerritin !== null) && (
+                <div className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                            <Icon name="water_drop" size={22} className="text-rosa" />
+                            <h3 className="font-semibold tracking-tight text-foreground text-lg">{c.ironBleedingTitle}</h3>
+                        </div>
+                        {hasBleedingFlag && (
+                            <Link
+                                href={FERRITIN_HREF}
+                                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-rosa-soft px-4 text-sm font-semibold text-vino transition-opacity hover:opacity-85"
+                            >
+                                <Icon name="science" size={16} />
+                                {c.registerFerritin}
+                            </Link>
+                        )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="rounded-2xl bg-secondary p-4 flex flex-col gap-1.5">
+                            <span className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">{c.lastPeriodBleed}</span>
+                            {bleedSummary ? (
+                                <>
+                                    <p className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                                        {bleedSummary.days !== null ? `${bleedSummary.days} ${c.days}` : c.ongoingPeriod}
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">
+                                        {fmtIsoDate(bleedSummary.startDate, lang)}
+                                        {bleedSummary.peakFlow
+                                            ? ` · ${c.peakFlowLabel}: ${c.flow[bleedSummary.peakFlow]}${bleedSummary.hasClots ? ` (${c.clotsLabel})` : ''}`
+                                            : ` · ${c.noFlowLogged}`}
+                                    </p>
+                                    {bleedSummary.heavyDays > 0 && (
+                                        <p className="text-xs font-semibold text-vino">{c.heavyDaysCount(bleedSummary.heavyDays)}</p>
+                                    )}
+                                </>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">{c.notEnough}</p>
+                            )}
+                        </div>
+                        <div className="rounded-2xl bg-secondary p-4 flex flex-col gap-1.5">
+                            <span className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">{c.latestFerritin}</span>
+                            {latestFerritin ? (() => {
+                                const labRange = { low: latestFerritin.ref_low, high: latestFerritin.ref_high };
+                                const range = effectiveRange(ferritinMeta, labRange);
+                                const rangeText = formatRange(range.low, range.high, ferritinMeta.unit, lang);
+                                const status = markerStatus(ferritinMeta, latestFerritin.value, labRange);
+                                return (
+                                    <>
+                                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                            <p className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                                                {Number(latestFerritin.value.toFixed(2))}{' '}
+                                                <span className="text-sm font-medium text-muted-foreground">{ferritinMeta.unit}</span>
+                                            </p>
+                                            {status !== 'none' && (
+                                                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status === 'ok' ? 'bg-verde-soft text-verde-ink' : 'bg-durazno-soft text-durazno-ink'}`}>
+                                                    {c.ferritinStatus[status]}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-sm text-muted-foreground">
+                                            {fmtIsoDate(latestFerritin.date, lang)}
+                                            {rangeText ? ` · ${c.typicalRange(rangeText)}` : ''}
+                                        </p>
+                                    </>
+                                );
+                            })() : (
+                                <>
+                                    <p className="text-sm text-muted-foreground">{c.noFerritinYet}</p>
+                                    <Link
+                                        href={FERRITIN_HREF}
+                                        className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-vino underline underline-offset-4 hover:opacity-80"
+                                    >
+                                        {c.registerFerritin}
+                                        <Icon name="arrow_forward" size={15} />
+                                    </Link>
+                                </>
+                            )}
+                        </div>
+                    </div>
                 </div>
             )}
         </section>

@@ -63,3 +63,31 @@ export function periodBleedingDays(signs: BleedingSign[], period: BleedingPeriod
     .filter((s) => s.date >= start && s.date <= end && (s.flow || s.clots || s.pain != null))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
+
+export interface LastPeriodBleedingSummary {
+  startDate: string;
+  days: number | null;
+  heavyDays: number;
+  peakFlow: FlowLevel | null;
+  hasClots: boolean;
+}
+
+/** Bleeding intensity and duration summary for the most recent period. */
+export function lastPeriodBleedingSummary(periods: BleedingPeriod[], signs: BleedingSign[]): LastPeriodBleedingSummary | null {
+  const last = [...periods].sort((a, b) => a.start_date.localeCompare(b.start_date)).at(-1);
+  if (!last) return null;
+  const entries = periodBleedingDays(signs, last);
+  let peakFlow: FlowLevel | null = null;
+  for (const e of entries) {
+    if (e.flow && (!peakFlow || FLOW_LEVELS.indexOf(e.flow) > FLOW_LEVELS.indexOf(peakFlow))) {
+      peakFlow = e.flow;
+    }
+  }
+  return {
+    startDate: last.start_date.slice(0, 10),
+    days: last.end_date ? daysBetween(parseLocalDate(last.start_date), parseLocalDate(last.end_date)) + 1 : null,
+    heavyDays: heavyBleedingDays(signs, last).length,
+    peakFlow,
+    hasClots: entries.some((e) => !!e.clots),
+  };
+}

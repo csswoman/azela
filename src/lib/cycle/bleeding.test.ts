@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { heavyAfterGap, heavyBleedingDays, heavyPeriods, isHeavyDay, periodBleedingDays, type BleedingSign } from './bleeding';
+import { heavyAfterGap, heavyBleedingDays, heavyPeriods, isHeavyDay, lastPeriodBleedingSummary, periodBleedingDays, type BleedingSign } from './bleeding';
 const sign = (date: string, flow: BleedingSign['flow'], clots = false, pain: number | null = null): BleedingSign => ({ date, flow, clots, pain });
 describe('isHeavyDay', () => {
   it('counts very heavy, and heavy only with clots', () => {
@@ -51,5 +51,38 @@ describe('periodBleedingDays', () => {
   it('lists days with flow or pain in order', () => {
     const signs = [sign('2026-03-03', 'light', false, 4), sign('2026-03-02', 'heavy'), { date: '2026-03-04', flow: null, clots: false, pain: null }];
     expect(periodBleedingDays(signs, { start_date: '2026-03-01', end_date: '2026-03-05' }).map((s) => s.date)).toEqual(['2026-03-02', '2026-03-03']);
+  });
+});
+describe('lastPeriodBleedingSummary', () => {
+  it('returns null when there are no periods', () => {
+    expect(lastPeriodBleedingSummary([], [])).toBeNull();
+  });
+  it('summarizes duration, peak flow, heavy days and clots for the latest period', () => {
+    const periods = [
+      { start_date: '2026-01-01', end_date: '2026-01-04' },
+      { start_date: '2026-03-01', end_date: '2026-03-06' },
+    ];
+    const signs = [
+      sign('2026-01-02', 'very_heavy'),
+      sign('2026-03-01', 'medium'),
+      sign('2026-03-02', 'very_heavy', true),
+      sign('2026-03-03', 'heavy', true),
+    ];
+    expect(lastPeriodBleedingSummary(periods, signs)).toEqual({
+      startDate: '2026-03-01',
+      days: 6,
+      heavyDays: 2,
+      peakFlow: 'very_heavy',
+      hasClots: true,
+    });
+  });
+  it('returns null days for an ongoing period', () => {
+    expect(lastPeriodBleedingSummary([{ start_date: '2026-03-10' }], [])).toEqual({
+      startDate: '2026-03-10',
+      days: null,
+      heavyDays: 0,
+      peakFlow: null,
+      hasClots: false,
+    });
   });
 });
