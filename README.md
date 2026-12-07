@@ -4,8 +4,6 @@ Azela es un diario de salud para registrar cómo te sientes, observar cambios y 
 
 [Conoce Azela](https://csswoman-azela.vercel.app/)
 
-![Vista de Azela](https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6)
-
 ## Tu salud, en contexto
 
 Azela reúne el ciclo, los síntomas y las rutinas en un mismo lugar. Las predicciones del ciclo son estimaciones: el registro sigue siendo útil si tus ciclos son irregulares o no conoces tu fase.
