@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { compareTreatment, parseComparisonWindow, shiftDate, validDate, type TreatmentAnchor } from './treatmentComparison';
+import { compareTreatment, compareTreatmentByPhase, parseComparisonWindow, shiftDate, validDate, type TreatmentAnchor } from './treatmentComparison';
 import { scoresFromEntry, validScores } from './symptomCatalog';
+import type { PhaseKey } from '@/lib/cycle/patterns';
 const anchor: TreatmentAnchor = { id: 'm', sourceId: 'm', kind: 'medication', label: 'Test', date: '2026-11-01' };
 const row = (date: string, scores: Record<string, number>) => ({ date, symptom_scores: scores });
 
@@ -61,5 +62,108 @@ describe('treatment comparisons', () => {
     expect(parseComparisonWindow(7)).toBe(28);
     expect(parseComparisonWindow('14')).toBe(28);
     expect(parseComparisonWindow(null)).toBe(28);
+  });
+});
+
+describe('compareTreatmentByPhase', () => {
+  const medAnchor: TreatmentAnchor = {
+    id: 'med:metformin-1',
+    sourceId: 'med:metformin-1',
+    kind: 'medication',
+    label: 'Metformina',
+    date: '2026-09-01',
+  };
+  const phaseByDate = (map: Record<string, PhaseKey | null>) => (date: string) => map[date] ?? null;
+
+  it('compares pre-treatment baseline to multi-month treatment averages per cycle phase', () => {
+    const phases: Record<string, PhaseKey | null> = {
+      '2026-08-10': 'follicular',
+      '2026-08-22': 'luteal',
+      '2026-08-24': 'luteal',
+      '2026-09-20': 'luteal',
+      '2026-10-20': 'luteal',
+      '2026-11-20': 'luteal',
+      '2026-11-25': null,
+    };
+    const entries = [
+      row('2026-08-10', { cravings: 0 }),
+      row('2026-08-22', { cravings: 2 }),
+      row('2026-08-24', { cravings: 2 }),
+      row('2026-09-20', { cravings: 1 }),
+      row('2026-10-20', { cravings: 1 }),
+      row('2026-11-20', { cravings: 1 }),
+      row('2026-11-25', { cravings: 3 }),
+    ];
+    const res = compareTreatmentByPhase(entries, [], medAnchor, [medAnchor], '2026-12-01', phaseByDate(phases))!;
+    const cravings = res.symptomRows.find((r) => r.key === 'cravings')!;
+    expect(cravings.phases.luteal).toEqual({
+      before: { n: 2, average: 2 },
+      after: { n: 3, average: 1 },
+      delta: -1,
+    });
+    expect(cravings.phases.follicular).toEqual({
+      before: { n: 1, average: 0 },
+      after: { n: 0, average: null },
+      delta: null,
+    });
+  });
+
+  it('groups reported medication side effects by phase and overlays mapped symptom baseline', () => {
+    const phases: Record<string, PhaseKey | null> = {
+      '2026-08-05': 'menstrual',
+      '2026-08-20': 'luteal',
+      '2026-09-05': 'menstrual',
+      '2026-09-20': 'luteal',
+      '2026-10-05': 'menstrual',
+    };
+    const entries = [
+      row('2026-08-05', { fatigue: 2, mood_swings: 1 }),
+      row('2026-08-20', { fatigue: 1, mood_swings: 2 }),
+    ];
+    const sideEffects = [
+      { medication_id: 'metformin-1', date: '2026-09-05', effect: 'fatigue', severity: 3 },
+      { medication_id: 'metformin-1', date: '2026-09-20', effect: 'mood_changes', severity: 1 },
+      { medication_id: 'metformin-1', date: '2026-10-05', effect: 'nausea', severity: 2 },
+      { medication_id: 'other-med', date: '2026-09-05', effect: 'nausea', severity: 3 },
+    ];
+    const res = compareTreatmentByPhase(entries, sideEffects, medAnchor, [medAnchor], '2026-12-01', phaseByDate(phases))!;
+    const fatigue = res.sideEffectRows.find((r) => r.effect === 'fatigue')!;
+    expect(fatigue.mappedSymptom).toBe('fatigue');
+    expect(fatigue.phases.menstrual).toEqual({
+      baseline: { n: 1, average: 2 },
+      reported: { n: 1, average: 3 },
+      delta: 1,
+    });
+    const mood = res.sideEffectRows.find((r) => r.effect === 'mood_changes')!;
+    expect(mood.mappedSymptom).toBe('mood_swings');
+    expect(mood.phases.luteal.delta).toBe(-1);
+    const nausea = res.sideEffectRows.find((r) => r.effect === 'nausea')!;
+    expect(nausea.mappedSymptom).toBeNull();
+    expect(nausea.phases.menstrual).toEqual({
+      baseline: { n: 0, average: null },
+      reported: { n: 1, average: 2 },
+      delta: null,
+    });
+  });
+
+  it('stops at next dose change and ignores future dates', () => {
+    const nextDose: TreatmentAnchor = {
+      id: 'dose:2',
+      sourceId: 'med:metformin-1',
+      kind: 'dose',
+      label: 'Metformina · 850 mg',
+      date: '2026-10-01',
+    };
+    const phases: Record<string, PhaseKey | null> = {
+      '2026-09-15': 'luteal',
+      '2026-10-15': 'luteal',
+    };
+    const sideEffects = [
+      { medication_id: 'metformin-1', date: '2026-09-15', effect: 'nausea', severity: 2 },
+      { medication_id: 'metformin-1', date: '2026-10-15', effect: 'nausea', severity: 3 },
+    ];
+    const res = compareTreatmentByPhase([], sideEffects, medAnchor, [medAnchor, nextDose], '2026-12-01', phaseByDate(phases))!;
+    expect(res.afterEnd).toBe('2026-09-30');
+    expect(res.sideEffectRows[0].phases.luteal.reported).toEqual({ n: 1, average: 2 });
   });
 });

@@ -186,10 +186,10 @@ export const DoctorQuestions: React.FC<{ lang: Lang; data?: PMOSOverviewData | n
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.75fr)] gap-6 items-start">
       <div className="flex flex-col gap-6 min-w-0">
         {appts.available && <NextAppointmentCard lang={lang} today={today} appts={appts} />}
-        <AccountScope>{(userId) => userId ? <VisitObservations userId={userId} lang={lang}
-          onPendingChange={(pending) => setPendingWrites((count) => count + (pending ? 1 : -1))} /> : null}</AccountScope>
         {appts.available && <AfterVisitCard lang={lang} today={today} appts={appts} />}
         <QuestionsCard lang={lang} data={showPmos ? data : null} q={q} showPmos={showPmos} />
+        <AccountScope>{(userId) => userId ? <VisitObservations userId={userId} lang={lang}
+          onPendingChange={(pending) => setPendingWrites((count) => count + (pending ? 1 : -1))} /> : null}</AccountScope>
       </div>
       <div className="flex flex-col gap-6 min-w-0">
         {showPmos && <BringCard lang={lang} data={data} questions={q.items} onOpenLabs={onOpenLabs} />}

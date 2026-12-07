@@ -3,9 +3,13 @@ import {
   groupMealGlucose,
   hasEnoughMealData,
   hasEnoughTrendData,
+  MIN_POST_MEAL_TRENDS_ENTRIES,
   normalizeMealLabel,
+  summarizeFourWeekMealGlucoseTrends,
   summarizeMealGlucoseTrends,
+  summarizePostMealBySlot,
   summarizePostMealRange,
+  topElevatingMeals,
   type MealGlucoseReading,
 } from './mealGlucose';
 
@@ -118,5 +122,107 @@ describe('summarizePostMealRange', () => {
       spikes120: 1,
     });
     expect(summarizePostMealRange(readings, '2026-12-10', '2026-12-15')).toBeNull();
+  });
+});
+
+describe('summarizePostMealBySlot', () => {
+  it('computes average and count per slot in canonical order, skipping empty or null slots', () => {
+    const readings: MealGlucoseReading[] = [
+      { glucose: 140, mealLabel: 'Cena', mealSlot: 'dinner', minutesAfterMeal: 120 },
+      { glucose: 120, mealLabel: 'Almuerzo', mealSlot: 'lunch', minutesAfterMeal: 120 },
+      { glucose: 130, mealLabel: 'Almuerzo 2', mealSlot: 'lunch', minutesAfterMeal: 60 },
+      { glucose: 110, mealLabel: 'Desayuno', mealSlot: 'breakfast', minutesAfterMeal: 120 },
+      { glucose: 150, mealLabel: 'Sin slot', mealSlot: null, minutesAfterMeal: 120 },
+    ];
+    expect(summarizePostMealBySlot(readings)).toEqual([
+      { slot: 'breakfast', averageMgDl: 110, count: 1 },
+      { slot: 'lunch', averageMgDl: 125, count: 2 },
+      { slot: 'dinner', averageMgDl: 140, count: 1 },
+    ]);
+  });
+});
+
+describe('summarizeFourWeekMealGlucoseTrends', () => {
+  const dated = (
+    date: string,
+    glucose: number,
+    mealSlot: MealGlucoseReading['mealSlot'] = 'lunch',
+  ): MealGlucoseReading => ({
+    date,
+    glucose,
+    mealLabel: 'Comida',
+    mealSlot,
+    minutesAfterMeal: 120,
+  });
+
+  it('compares recent 14 days vs prior 14 days overall and by slot', () => {
+    const today = '2026-12-06';
+    const trends = summarizeFourWeekMealGlucoseTrends([
+      // Recent 14 days: 2026-11-23 .. 2026-12-06
+      dated('2026-12-05', 120, 'lunch'),
+      dated('2026-11-25', 130, 'lunch'),
+      // Prior 14 days: 2026-11-09 .. 2026-11-22
+      dated('2026-11-20', 150, 'lunch'),
+      dated('2026-11-10', 150, 'lunch'),
+    ], today);
+
+    expect(hasEnoughTrendData(trends)).toBe(true);
+    expect(trends.overall).toMatchObject({
+      currentAvg: 125,
+      previousAvg: 150,
+      deltaPct: -17,
+      currentCount: 2,
+      previousCount: 2,
+    });
+    expect(trends.slots).toEqual([
+      {
+        slot: 'lunch',
+        currentAvg: 125,
+        previousAvg: 150,
+        deltaPct: -17,
+        currentCount: 2,
+        previousCount: 2,
+      },
+    ]);
+  });
+});
+
+describe('topElevatingMeals', () => {
+  it('ranks top 5 meals by pre/post delta when same-day fasting exists, otherwise by average', () => {
+    expect(MIN_POST_MEAL_TRENDS_ENTRIES).toBe(5);
+    const fasting = new Map<string, number>([
+      ['2026-12-01', 90],
+      ['2026-12-02', 95],
+      ['2026-12-03', 85],
+    ]);
+    const readings: MealGlucoseReading[] = [
+      { date: '2026-12-01', glucose: 160, mealLabel: 'Pasta', mealSlot: 'lunch', minutesAfterMeal: 120 }, // +70
+      { date: '2026-12-02', glucose: 140, mealLabel: 'Avena', mealSlot: 'breakfast', minutesAfterMeal: 120 }, // +45
+      { date: '2026-12-03', glucose: 150, mealLabel: 'Arroz', mealSlot: 'lunch', minutesAfterMeal: 120 }, // +65
+      { date: '2026-12-01', glucose: 110, mealLabel: 'Ensalada', mealSlot: 'dinner', minutesAfterMeal: 120 }, // +20
+      { date: '2026-12-02', glucose: 125, mealLabel: 'Yogur', mealSlot: 'snack', minutesAfterMeal: 60 }, // +30
+      { date: '2026-12-03', glucose: 100, mealLabel: 'Caldo', mealSlot: 'dinner', minutesAfterMeal: 120 }, // +15
+    ];
+
+    const top = topElevatingMeals(readings, fasting, 5);
+    expect(top.map((m) => [m.label, m.avgDeltaMgDl, m.aboveThreshold])).toEqual([
+      ['Pasta', 70, true],
+      ['Arroz', 65, true],
+      ['Avena', 45, false],
+      ['Yogur', 30, false],
+      ['Ensalada', 20, false],
+    ]);
+  });
+
+  it('falls back to post-meal average when no fasting baseline is provided', () => {
+    const readings: MealGlucoseReading[] = [
+      { date: '2026-12-01', glucose: 130, mealLabel: 'Avena', mealSlot: 'breakfast', minutesAfterMeal: 120 },
+      { date: '2026-12-02', glucose: 155, mealLabel: 'Pasta', mealSlot: 'lunch', minutesAfterMeal: 120 },
+    ];
+    const top = topElevatingMeals(readings);
+    expect(top.map((m) => [m.label, m.avgDeltaMgDl, m.averageMgDl])).toEqual([
+      ['Pasta', null, 155],
+      ['Avena', null, 130],
+    ]);
   });
 });

@@ -22,7 +22,7 @@ import PMOSHeader from './PMOSHeader';
 import PMOSArticles from './PMOSArticles';
 import { useConfiguredSymptoms } from './useConfiguredSymptoms';
 import { PMOS_SYMPTOM_CONFIGS } from './symptomFaqData';
-import type { LabMarker } from '@/lib/pmos/metrics';
+import { LAB_MARKERS, type LabMarker } from '@/lib/pmos/metrics';
 import { InductionCycleCard, PregnancyGlucoseCard, PregnancyMedicationCard, PreconceptionCard } from '@/features/pregnancy/PregnancyCards';
 import { activePregnancy, predictionsPaused } from '@/lib/cycle/pregnancy';
 import type { Lang, PanelDisclosure } from './ui';
@@ -131,8 +131,13 @@ const MemberContent: React.FC<{ lang: Lang }> = ({ lang }) => {
   const { disclosureFor, setAll, allOpen } = useSummarySectionPrefs();
 
   useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get('tab');
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get('tab');
     if (TABS.some((t) => t.id === requested)) setTab(requested as Tab);
+    const requestedMarker = params.get('marker');
+    if (requestedMarker && LAB_MARKERS.some((m) => m.key === requestedMarker)) {
+      setLabsFocus({ marker: requestedMarker as LabMarker });
+    }
   }, []);
 
   const go = (next: Tab, scroll = false) => {

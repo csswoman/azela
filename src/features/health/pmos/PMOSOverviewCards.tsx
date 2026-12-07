@@ -235,8 +235,8 @@ export const ScreeningCard: React.FC<{ lang: Lang; data: PMOSOverviewData; onOpe
   };
   const soonText = (days: number) => {
     if (days <= 0) return es ? 'Vence hoy' : 'Due today';
-    if (days === 1) return es ? 'Vence mañana' : 'Due tomorrow';
-    return es ? `Vence en ${days} días` : `Due in ${days} days`;
+    if (days === 1) return es ? 'Próximo mañana' : 'Due tomorrow';
+    return es ? `Próximo en ${days} días` : `Due in ${days} days`;
   };
 
   const countsParts = [
@@ -256,7 +256,6 @@ export const ScreeningCard: React.FC<{ lang: Lang; data: PMOSOverviewData; onOpe
 
   const renderItem = (p: ScreeningItem) => {
     const txt = SCREEN_TEXT[p.key];
-    const upToDate = p.status === 'ok' || p.status === 'soon';
     return (
       <li key={p.key} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-secondary p-4">
         <div className="min-w-0 flex flex-col gap-1">
@@ -292,7 +291,7 @@ export const ScreeningCard: React.FC<{ lang: Lang; data: PMOSOverviewData; onOpe
           </span>
         ) : (
           <button type="button" onClick={() => onOpenLabs(txt.target)} className={`${whiteBtn} self-start sm:self-center shrink-0 min-h-11 px-5`}>
-            <Icon name="add" size={16} /> {upToDate ? (es ? 'Registrar' : 'Log') : (es ? 'Registrar' : 'Log')}
+            <Icon name="check" size={16} /> {es ? 'Marcar como realizada' : 'Mark as done'}
           </button>
         )}
       </li>
@@ -302,7 +301,7 @@ export const ScreeningCard: React.FC<{ lang: Lang; data: PMOSOverviewData; onOpe
   const actionNeeded = [...groups.due, ...groups.never];
 
   return (
-    <Panel icon="science" title={es ? 'Controles recomendados' : 'Recommended check-ups'}
+    <Panel icon="science" title={es ? 'Controles pendientes' : 'Pending check-ups'}
       disclosure={disclosure ? { ...disclosure, summary: disclosure.summary ?? summaryBadge } : undefined}
       subtitle={es ? 'Según la guía internacional de SOMP de 2023. Tu médica decide la frecuencia.' : 'Based on the 2023 international PMOS guideline. Your doctor sets the frequency.'}>
       {countsParts && (
