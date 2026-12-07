@@ -1,9 +1,14 @@
 'use client';
 
 import ProgressPhotos from '@/features/health/pmos/ProgressPhotos';
+import { WaistCycleInsightCard } from '@/features/health/pmos/WaistCycleInsightCard';
 import React, { useMemo, useState } from 'react';
 import type { PMOSMetricEntry } from '@/lib/pmos/metrics';
 import type { useBodyData } from '@/hooks/useBodyData';
+import { useCycleHistory } from '@/hooks/useCycleHistory';
+import { usePregnancies } from '@/hooks/usePregnancies';
+import { waistCycleInsight } from '@/lib/pmos/insights';
+import { toLocalISO } from '@/lib/medications/schedule';
 import { BODY_KEYS, hasBodyMeasure, measureSeries, progressSummary, weightRate, type MeasureKey } from '@/lib/body/progress';
 import { weightGoalProgress } from '@/lib/body/goals';
 import { Icon } from '@/components/ui/Icon';
@@ -30,11 +35,28 @@ export const BodyProgress: React.FC<BodyProgressProps> = ({ data, showPmos }) =>
   const isEn = language === 'en';
   const [editing, setEditing] = useState<PMOSMetricEntry | null>(null);
   const [goalRequest, setGoalRequest] = useState<{ what: 'goal' | 'start'; n: number } | null>(null);
+  const { periods } = useCycleHistory();
+  const { pregnancies } = usePregnancies();
 
   const series = useMemo(
     () => Object.fromEntries(BODY_KEYS.map((k) => [k, k === 'weight_kg' ? weights : measureSeries(entries, k)])) as Record<MeasureKey, ReturnType<typeof measureSeries>>,
     [entries, weights]
   );
+  const waistInsight = useMemo(() => {
+    if (!showPmos) return null;
+    return waistCycleInsight({
+      today: toLocalISO(new Date()),
+      periodStarts: periods.map((p) => p.start_date.slice(0, 10)).sort(),
+      pregnancies,
+      waist: series.waist_cm,
+      medications: [],
+      medLogs: [],
+      symptomTotals: [],
+      fastingGlucose: [],
+      dailyLogs: [],
+      hideNumbers: false,
+    });
+  }, [showPmos, periods, pregnancies, series.waist_cm]);
   const profileStart = profile.startWeightKg && profile.startDate ? { date: profile.startDate, value: profile.startWeightKg } : null;
   const weight = progressSummary(series.weight_kg, profileStart);
   const waist = progressSummary(series.waist_cm);
@@ -184,8 +206,16 @@ export const BodyProgress: React.FC<BodyProgressProps> = ({ data, showPmos }) =>
                   showPmos={showPmos}
                 />
               </div>
-              <div className="order-4 min-w-0 flex flex-col">
-                <ProgressPhotos lang={isEn ? 'en' : 'es'} defaultArea="abdomen" />
+              <div className="order-4 min-w-0 flex flex-col gap-4 sm:gap-6">
+                {waistInsight && (
+                  <WaistCycleInsightCard
+                    insight={waistInsight}
+                    lang={isEn ? 'en' : 'es'}
+                    href="/trends"
+                    linkLabel={isEn ? 'View cycle patterns' : 'Ver patrones de ciclos'}
+                  />
+                )}
+                <ProgressPhotos lang={isEn ? 'en' : 'es'} defaultArea="abdomen" showPmos={showPmos} />
               </div>
             </div>
             <div className="contents lg:flex lg:flex-col lg:gap-6 lg:min-w-0">

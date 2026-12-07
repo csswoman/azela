@@ -24,7 +24,8 @@ import {
   queryExercises,
 } from '@/services/exercisesService';
 import phaseData from '@/data/phaseExercises.json';
-import { PHASE_WHY, pick } from '../phaseTabCopy';
+import { effortPhaseFallback, type Effort } from '@/lib/exercise/weeklyActivity';
+import { resolvePhaseTabWhy } from '../phaseTabCopy';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { exerciseDisplayName } from '@/data/exerciseNamesEs';
 
@@ -155,6 +156,8 @@ const ExerciseHoverThumb: React.FC<{ gifUrl?: string; name: string }> = ({ gifUr
 
 interface Props {
   phaseKey: string;
+  effort?: Effort;
+  hasEnergy?: boolean;
   onSaved: () => void;
   onOpenCalculator?: () => void;
   /** A saved routine being edited; saving updates it instead of creating a new one. */
@@ -162,7 +165,7 @@ interface Props {
   onCancelEdit?: () => void;
 }
 
-const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phaseKey, onSaved, onOpenCalculator, editing, onCancelEdit, userId }) => {
+const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phaseKey, effort = 'moderate', hasEnergy = false, onSaved, onOpenCalculator, editing, onCancelEdit, userId }) => {
   const { language } = useLanguage();
   const isEn = language === 'en';
   const bodyPartLabel = (bp: string) => formatBodyPartLocalized(bp, language);
@@ -273,16 +276,23 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
     patch(ex.id, toFields(suggest(ex, goal, testSet)));
   };
 
+  const effectivePhaseKey = phaseKey || effortPhaseFallback(effort);
   const loadPhaseTemplate = () => {
     try {
-      const pData = (phaseData as any)[phaseKey];
+      const pData = (phaseData as any)[effectivePhaseKey];
       if (pData?.exerciseIds) {
         const exList = getExercisesByIds(pData.exerciseIds.slice(0, 3));
         if (exList.length > 0) {
           const withSug = exList.map((ex) => ({ ...ex, ...toFields(suggest(ex, goal)) }));
           setSelected(withSug);
           if (!name) {
-            setName(isEn ? `${pData.label} Routine` : `Rutina ${pData.label}`);
+            setName(
+              phaseKey
+                ? (isEn ? `${pData.label} Routine` : `Rutina ${pData.label}`)
+                : hasEnergy
+                  ? (isEn ? 'Energy-based routine' : 'Rutina según tu energía')
+                  : (isEn ? 'Suggested routine' : 'Rutina sugerida')
+            );
           }
           setMessage(isEn ? 'Template loaded! You can adjust sets, reps, or add more exercises.' : '¡Plantilla cargada! Puedes ajustar series, repeticiones o añadir más ejercicios.');
         }
@@ -338,16 +348,16 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
   };
 
   const dayList = (days: number[]) => days.map((d) => (isEn ? WEEKDAY_SHORT_EN : WEEKDAY_SHORT_ES)[d].toLowerCase()).join(', ');
-  const phaseCopy = PHASE_WHY[phaseKey] ? pick(PHASE_WHY[phaseKey], language) : '';
+  const phaseCopy = resolvePhaseTabWhy({ phaseKey, effort, hasEnergy, lang: language });
   const chip = (active: boolean) => `min-h-10 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer ${active ? 'bg-foreground text-background' : 'bg-secondary text-foreground hover:bg-segmented'}`;
   const label = 'text-xs font-bold tracking-wider uppercase text-verde-ink';
   const goalCopy = (isEn ? GOAL_COPY_EN : GOAL_COPY_ES)[goal];
   const weekdayLetters = isEn ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-  const showSuggested = !!phaseKey && !text && macroZone === 'all' && !bodyPart;
+  const showSuggested = !text && macroZone === 'all' && !bodyPart;
   const suggested = useMemo(() => {
-    const ids = (phaseData as any)[phaseKey]?.exerciseIds as string[] | undefined;
+    const ids = (phaseData as any)[effectivePhaseKey]?.exerciseIds as string[] | undefined;
     return showSuggested && ids ? getExercisesByIds(ids.slice(0, 4)) : [];
-  }, [phaseKey, showSuggested]);
+  }, [effectivePhaseKey, showSuggested]);
   const move = (i: number, dir: -1 | 1) => setSelected((prev) => {
     const j = i + dir;
     if (j < 0 || j >= prev.length) return prev;
@@ -385,7 +395,7 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
         {editing && (
           <button type="button" onClick={onCancelEdit} className="min-h-10 px-4 rounded-full bg-secondary text-sm font-semibold hover:bg-segmented cursor-pointer">{isEn ? 'Cancel edit' : 'Cancelar edición'}</button>
         )}
-        {phaseKey && !editing && (
+        {!editing && (
           <button type="button" onClick={loadPhaseTemplate} title={phaseCopy || undefined} className="min-h-10 px-4 rounded-full bg-secondary text-sm font-semibold hover:bg-segmented cursor-pointer">{isEn ? 'Use template' : 'Usar plantilla'}</button>
         )}
         {onOpenCalculator && (
@@ -546,7 +556,13 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
             <div className="max-h-96 overflow-y-auto overscroll-contain flex flex-col gap-3 pr-1">
               {suggested.length > 0 && (
                 <div className="flex flex-col gap-2">
-                  <p className="text-xs font-semibold text-verde-ink">{isEn ? 'Suggested for your phase' : 'Sugeridos para tu fase'}</p>
+                  <p className="text-xs font-semibold text-verde-ink">
+                    {phaseKey
+                      ? (isEn ? 'Suggested for your phase' : 'Sugeridos para tu fase')
+                      : hasEnergy
+                        ? (isEn ? 'Suggested for today’s energy' : 'Sugeridos según tu energía de hoy')
+                        : (isEn ? 'Suggested for today' : 'Sugeridos para hoy')}
+                  </p>
                   <ul className="flex flex-col gap-2">{suggested.map(pickerRow)}</ul>
                 </div>
               )}

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { addDays, parseLocalDate, toISODate } from '@/lib/cycle/cycleEngine';
+import { db } from '@/lib/offlineDb';
 import {
   BBT_HIGH_READINGS,
   BBT_LOW_READINGS,
@@ -94,6 +95,7 @@ const copy = {
     save: 'Guardar signos',
     saving: 'Guardando…',
     saved: 'Guardado',
+    savedOffline: 'Guardado sin conexión',
     saveError: 'No pudimos guardar estos signos. Intenta de nuevo.',
     close: 'Cerrar',
     chartTitle: 'Tu temperatura en este ciclo',
@@ -193,6 +195,7 @@ const copy = {
     save: 'Save signs',
     saving: 'Saving…',
     saved: 'Saved',
+    savedOffline: 'Saved offline',
     saveError: 'Could not save these signs. Try again.',
     close: 'Close',
     chartTitle: 'Your temperature this cycle',
@@ -344,7 +347,7 @@ const BodySignsPanel: React.FC<Props> = ({
   const [draft, setDraft] = useState<CycleSign>(() => signFor(date));
   const [tempText, setTempText] = useState('');
   const [dirty, setDirty] = useState(false);
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'offline' | 'error'>('idle');
   const [activeTile, setActiveTile] = useState<BodySectionKey | null>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [bleedOpen, setBleedOpen] = useState(false);
@@ -352,6 +355,11 @@ const BodySignsPanel: React.FC<Props> = ({
   const [confirming, setConfirming] = useState(false);
   const { active: activePreg, start: startPregnancy } = usePregnancies();
   const [pregState, setPregState] = useState<'idle' | 'error'>('idle');
+  const prevDateRef = useRef(date);
+  const dirtyRef = useRef(false);
+  dirtyRef.current = dirty;
+  const savingRef = useRef(false);
+  const ownSaveRef = useRef(false);
 
   useEffect(() => {
     setFertMode(readUserJson(userId, FERT_MODE_KEY) === true);
@@ -364,12 +372,21 @@ const BodySignsPanel: React.FC<Props> = ({
   };
 
   useEffect(() => {
+    const dateChanged = prevDateRef.current !== date;
+    prevDateRef.current = date;
+    if (!dateChanged && (dirtyRef.current || savingRef.current)) return;
+    if (!dateChanged && ownSaveRef.current) {
+      ownSaveRef.current = false;
+      return;
+    }
     const s = signFor(date);
     setDraft(s);
     setTempText(s.bbtCelsius != null ? String(s.bbtCelsius) : '');
     setDirty(false);
-    setStatus('idle');
-    setBleedOpen(false);
+    if (dateChanged) {
+      setStatus('idle');
+      setBleedOpen(false);
+    }
   }, [date, signFor]);
 
   useEffect(() => {
@@ -381,14 +398,15 @@ const BodySignsPanel: React.FC<Props> = ({
     onSignedDatesChange(new Set(signs.filter((s) => !isEmptySign(s)).map((s) => s.date)));
   }, [signs, onSignedDatesChange]);
 
+  const tempValue = parseTemperature(tempText);
+  const tempInvalid = tempText.trim() !== '' && tempValue == null;
+
   const update = (patch: Partial<CycleSign>) => {
     setDraft((d) => ({ ...d, ...patch }));
     setDirty(true);
-    setStatus('idle');
+    setStatus(tempInvalid ? 'idle' : 'saving');
   };
 
-  const tempValue = parseTemperature(tempText);
-  const tempInvalid = tempText.trim() !== '' && tempValue == null;
   const lastTemp = useMemo(
     () => [...signs].reverse().find((s) => s.bbtCelsius != null && s.date < date)?.bbtCelsius ?? null,
     [signs, date],
@@ -399,17 +417,45 @@ const BodySignsPanel: React.FC<Props> = ({
     if (next < 34 || next > 40) return;
     setTempText(fmtTemp(next));
     setDirty(true);
-    setStatus('idle');
+    setStatus('saving');
   };
 
   const onSave = useCallback(async (): Promise<boolean> => {
-    if (tempInvalid) return false;
+    if (tempInvalid || savingRef.current) return false;
+    savingRef.current = true;
+    ownSaveRef.current = true;
     setStatus('saving');
-    const ok = await saveSign({ ...draft, bbtCelsius: tempValue, notes: draft.notes?.trim() || null });
-    setStatus(ok ? 'saved' : 'error');
-    if (ok) setDirty(false);
-    return ok;
-  }, [draft, saveSign, tempInvalid, tempValue]);
+    try {
+      const ok = await saveSign({ ...draft, bbtCelsius: tempValue, notes: draft.notes?.trim() || null });
+      if (!ok) {
+        ownSaveRef.current = false;
+        setStatus('error');
+        return false;
+      }
+      setDirty(false);
+      let isSynced = typeof navigator === 'undefined' || navigator.onLine;
+      if (userId) {
+        try {
+          const row = await db.cycleSigns.where('[userId+date]').equals([userId, date]).first();
+          if (row) isSynced = row.synced;
+        } catch {
+          // Fall back to navigator.onLine if local read fails.
+        }
+      }
+      setStatus(isSynced ? 'saved' : 'offline');
+      return true;
+    } finally {
+      savingRef.current = false;
+    }
+  }, [date, draft, saveSign, tempInvalid, tempValue, userId]);
+
+  useEffect(() => {
+    if (!dirty || tempInvalid) return;
+    const timer = window.setTimeout(() => {
+      void onSave();
+    }, 750);
+    return () => window.clearTimeout(timer);
+  }, [dirty, tempInvalid, onSave]);
 
   useImperativeHandle(
     panelRef,
@@ -493,9 +539,30 @@ const BodySignsPanel: React.FC<Props> = ({
     <section className="flex flex-col gap-4" aria-labelledby="log-body-title">
       {/* Header + Mode Segmented Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="log-body-title" className="text-lg font-semibold text-foreground tracking-[-0.015em]">
-          {c.title}
-        </h2>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 id="log-body-title" className="text-lg font-semibold text-foreground tracking-[-0.015em]">
+            {c.title}
+          </h2>
+          {status !== 'idle' && (
+            <span
+              role="status"
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${
+                status === 'error'
+                  ? 'bg-destructive/10 text-destructive'
+                  : status === 'offline'
+                    ? 'bg-durazno-soft text-durazno-ink'
+                    : status === 'saved'
+                      ? 'bg-verde-soft text-verde-ink'
+                      : 'bg-muted text-text-tertiary'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                {status === 'error' ? 'warning' : status === 'offline' ? 'wifi_off' : status === 'saved' ? 'check_circle' : 'sync'}
+              </span>
+              {status === 'error' ? c.saveError : status === 'offline' ? c.savedOffline : status === 'saved' ? c.saved : c.saving}
+            </span>
+          )}
+        </div>
         {!hormonal && (
           <div className="inline-flex items-center rounded-full bg-segmented p-1 gap-1" role="radiogroup" aria-label={c.title}>
             <button
@@ -686,7 +753,13 @@ const BodySignsPanel: React.FC<Props> = ({
                     placeholder="36,__"
                     aria-label={c.bbtTitle}
                     value={tempText}
-                    onChange={(e) => { setTempText(e.target.value); setDirty(true); setStatus('idle'); }}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      const validNext = next.trim() === '' || parseTemperature(next) != null;
+                      setTempText(next);
+                      setDirty(true);
+                      setStatus(validNext ? 'saving' : 'idle');
+                    }}
                     aria-invalid={tempInvalid}
                   />
                   <span className="text-sm font-semibold text-muted-foreground">°C</span>
@@ -916,7 +989,15 @@ const BodySignsPanel: React.FC<Props> = ({
               <p className="text-xs font-medium text-destructive" role="alert">{c.saveError}</p>
             ) : (
               <span className="text-xs text-text-tertiary">
-                {status === 'saved' ? c.saved : dirty ? (es ? 'Cambios sin guardar' : 'Unsaved changes') : ''}
+                {status === 'saved'
+                  ? c.saved
+                  : status === 'offline'
+                    ? c.savedOffline
+                    : status === 'saving'
+                      ? c.saving
+                      : dirty
+                        ? (es ? 'Cambios sin guardar' : 'Unsaved changes')
+                        : ''}
               </span>
             )}
             <div className="flex items-center gap-2 ml-auto">

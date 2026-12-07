@@ -33,6 +33,8 @@ export interface CycleOverview {
   paused: boolean;
   /** Date of the last period start (YYYY-MM-DD), used as the default start of a pregnancy. */
   lastPeriodStart: string | null;
+  /** Height in cm from cycle_config when set, used for BMI-based screening intervals. */
+  heightCm: number | null;
   /** Leaves pregnancy mode (sets the end date) and refreshes the overview. */
   endPregnancy: (endDate: string) => Promise<boolean>;
   answers: OnboardingAnswers;
@@ -46,10 +48,11 @@ export function useCycleOverview(): CycleOverview {
   const { pregnancies, active: pregnancy, loading: pregLoading, end: endPregnancy } = usePregnancies();
 
   return useMemo(() => {
+    const heightCm = config?.height_cm != null && Number(config.height_cm) > 0 ? Number(config.height_cm) : null;
     const lastStart = resolveLastPeriodStart(periods.map((period) => period.start_date), config?.last_period_start);
     const hasHistory = lastStart !== null;
     if (!lastStart) {
-      return { info: null, estimate: null, next: null, daysToPeriod: null, daysLate: 0, flags: [], daysToOvulation: null, hasHistory, pregnancy, paused: !!pregnancy, lastPeriodStart: null, endPregnancy, answers, loading: loading || pregLoading };
+      return { info: null, estimate: null, next: null, daysToPeriod: null, daysLate: 0, flags: [], daysToOvulation: null, hasHistory, pregnancy, paused: !!pregnancy, lastPeriodStart: null, heightCm, endPregnancy, answers, loading: loading || pregLoading };
     }
     const cfg: CycleConfig = config ?? {
       id: '', user_id: '', cycle_length: 28, last_period_start: null,
@@ -69,7 +72,7 @@ export function useCycleOverview(): CycleOverview {
     const paused = predictionsPaused(lastStart, pregnancies, toISODate(today));
     return {
       info, estimate, next: paused ? null : next, daysToPeriod: paused ? null : daysToPeriod, daysLate: info.daysLate ?? 0, flags,
-      daysToOvulation: paused ? null : daysToOvulation, hasHistory, pregnancy, paused, lastPeriodStart: lastStart, endPregnancy, answers, loading: loading || pregLoading,
+      daysToOvulation: paused ? null : daysToOvulation, hasHistory, pregnancy, paused, lastPeriodStart: lastStart, heightCm, endPregnancy, answers, loading: loading || pregLoading,
     };
   }, [config, periods, answers, loading, pregnancies, pregnancy, pregLoading, endPregnancy]);
 }

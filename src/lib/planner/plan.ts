@@ -43,6 +43,8 @@ export interface PlanRequest {
   videos: CandidateVideo[];
   /** Foods she avoids. */
   avoid?: string[];
+  /** Declared allergies/intolerances (hard safety restriction). */
+  allergies?: string[];
   /** When set, only these meal slots are planned (the rest were already filled from her recipes). */
   onlySlots?: { day: number; slot: MealSlot }[];
 }
@@ -62,6 +64,7 @@ export function buildPlanPrompt(req: PlanRequest): string {
       'Reuse ingredients across the week to keep shopping simple.',
       req.pantry.length ? `Prefer using these ingredients she already has: ${req.pantry.join(', ')}.` : '',
       req.dietary.length ? `Dietary preferences/restrictions: ${req.dietary.join(', ')}.` : '',
+      req.allergies?.length ? `HARD ALLERGY / INTOLERANCE RESTRICTION (SAFETY CRITICAL): NEVER include these ingredients or their derivatives: ${req.allergies.join(', ')}.` : '',
       req.avoid?.length ? `She dislikes or avoids: ${req.avoid.join(', ')}. Never use them.` : '',
       'Each meal is a short, complete recipe: title, a 1 sentence description, readyInMinutes, servings, 2 to 8 ingredients each with an amount (e.g. "200 g de lentejas"), 3 to 6 short steps, and tags.',
       `Tags: exactly one meal type matching the slot (${req.language === 'es' ? 'Desayuno, Almuerzo, Cena, Snack' : 'Breakfast, Lunch, Dinner, Snack'}).`,

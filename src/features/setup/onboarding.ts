@@ -153,6 +153,22 @@ export function showsPmosTools(answers: OnboardingAnswers): boolean {
   return cycleProfile(answers) === 'pmos';
 }
 
+/**
+ * True when an already-configured profile showed the PMOS kit and the updated
+ * answers would hide it from the sidebar (e.g. switching goal from PMOS to
+ * wellness or fertility without a PMOS diagnosis or explicit 'show' override).
+ */
+export function hidesPreviouslyVisiblePmosTools(
+  previous: OnboardingAnswers | undefined,
+  next: OnboardingAnswers,
+): boolean {
+  if (!previous) return false;
+  const wasConfigured = Boolean(
+    previous.answeredAt || previous.goal || previous.diagnosis || previous.pmosTools,
+  );
+  return wasConfigured && showsPmosTools(previous) && !showsPmosTools(next);
+}
+
 /** Days after which the questionnaire is offered again, since cycles change (postpartum, stopping the pill...). */
 export const PROFILE_REVIEW_DAYS = 180;
 

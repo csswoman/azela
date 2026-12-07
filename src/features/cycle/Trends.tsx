@@ -8,9 +8,14 @@ import { useCycleInfo } from '@/hooks/useCycleInfo';
 import { scoresFromEntry } from '@/lib/pmos/symptomCatalog';
 import { usePMOSSymptoms } from '@/hooks/usePMOSSymptoms';
 import { usePregnancies } from '@/hooks/usePregnancies';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { AccountScope } from '@/components/AccountScope';
 import { WeeklySummaryCard } from '@/features/dashboard/components/WeeklySummaryCard';
+import { TrendsPostMealGlucoseCard } from '@/features/health/components/PostMealGlucoseTrends';
+import { WaistCycleInsightCard } from '@/features/health/pmos/WaistCycleInsightCard';
+import { waistCycleInsight } from '@/lib/pmos/insights';
+import type { MealGlucoseReading } from '@/lib/pmos/mealGlucose';
 import { Icon } from '@/components/ui/Icon';
 import type { DailyLog } from '@/types';
 import { addDays, cyclesFromStarts, estimateCycle, toISODate } from '@/lib/cycle/cycleEngine';
@@ -46,6 +51,8 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
   const [range, setRange] = useState<Range>(30);
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [periods, setPeriods] = useState<PeriodRow[]>([]);
+  const [postMealReadings, setPostMealReadings] = useState<MealGlucoseReading[]>([]);
+  const [waistSeries, setWaistSeries] = useState<{ date: string; value: number }[]>([]);
   const [hasLastPeriod, setHasLastPeriod] = useState(false);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -53,6 +60,7 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
   const [retryKey, setRetryKey] = useState(0);
   const { entries: symptomEntries, loading: symptomsLoading } = usePMOSSymptoms(range);
   const { pregnancies } = usePregnancies();
+  const { hideNumbers } = useDisplayPrefs();
 
   useEffect(() => {
     let cancelled = false;
@@ -60,10 +68,25 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
       setLoading(true);
       setLoadError(false);
       const since = addDays(new Date(), -(range - 1));
-      const [logsRes, periodsRes, configRes] = await Promise.all([
+      const glucoseSince = addDays(new Date(), -(Math.max(range, 14) - 1));
+      const [logsRes, periodsRes, configRes, mealRes, waistRes] = await Promise.all([
         readDailyLogs(userId, toISODate(since), toISODate(new Date())),
         supabase.from('periods').select('start_date,end_date').eq('user_id', userId).order('start_date', { ascending: true }),
         supabase.from('cycle_config').select('last_period_start').eq('user_id', userId).maybeSingle(),
+        supabase
+          .from('pmos_metrics')
+          .select('date,glucose_mg_dl,meal_label,meal_slot,minutes_after_meal')
+          .eq('user_id', userId)
+          .eq('glucose_context', 'post_meal')
+          .not('glucose_mg_dl', 'is', null)
+          .gte('date', toISODate(glucoseSince))
+          .order('date', { ascending: true }),
+        supabase
+          .from('pmos_metrics')
+          .select('date,waist_cm')
+          .eq('user_id', userId)
+          .not('waist_cm', 'is', null)
+          .order('date', { ascending: true }),
       ]);
       if (cancelled) return;
       const loadedLogs = (logsRes.data as DailyLog[]) ?? [];
@@ -73,6 +96,25 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
       setLogs(loadedLogs);
       if (!periodsRes.error) setPeriods((periodsRes.data as PeriodRow[]) ?? []);
       if (!configRes.error) setHasLastPeriod(Boolean(configRes.data?.last_period_start));
+      setPostMealReadings(
+        mealRes.error || !mealRes.data
+          ? []
+          : mealRes.data.map((m) => ({
+              date: m.date ? String(m.date).slice(0, 10) : undefined,
+              glucose: Number(m.glucose_mg_dl),
+              mealLabel: m.meal_label,
+              mealSlot: m.meal_slot,
+              minutesAfterMeal: m.minutes_after_meal,
+            })),
+      );
+      setWaistSeries(
+        waistRes.error || !waistRes.data
+          ? []
+          : waistRes.data.map((w) => ({
+              date: String(w.date).slice(0, 10),
+              value: Number(w.waist_cm),
+            })),
+      );
       setLoading(false);
       setHasLoaded(true);
     }
@@ -105,6 +147,21 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
   }, [symptomEntries, days, logs, range]);
   const cycles = useMemo(() => cycleBars(cyclesFromStarts(starts, pregnancies)), [starts, pregnancies]);
   const insights = useMemo(() => buildInsights(averages, symptoms, cycles), [averages, symptoms, cycles]);
+  const waistInsight = useMemo(
+    () => waistCycleInsight({
+      today: toISODate(new Date()),
+      periodStarts: starts,
+      pregnancies,
+      waist: waistSeries,
+      medications: [],
+      medLogs: [],
+      symptomTotals: [],
+      fastingGlucose: [],
+      dailyLogs: [],
+      hideNumbers,
+    }),
+    [starts, pregnancies, waistSeries, hideNumbers],
+  );
 
   const hasCycle = periods.length > 0 || hasLastPeriod;
   const phaseKey: PhaseKey | null = hasCycle && cycleInfo ? (cycleInfo.phase.toLowerCase() as PhaseKey) : null;
@@ -186,6 +243,25 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
             />
 
             {range !== 7 && <WeeklySummaryCard />}
+
+            {!hideNumbers && (
+              <TrendsPostMealGlucoseCard
+                lang={lang}
+                range={range}
+                fromIso={days[0].iso}
+                toIso={days[days.length - 1].iso}
+                readings={postMealReadings}
+              />
+            )}
+
+            {waistInsight && (
+              <WaistCycleInsightCard
+                insight={waistInsight}
+                lang={lang}
+                href="/progress"
+                linkLabel={lang === 'es' ? 'Ver medidas en Mi progreso' : 'View measurements in My progress'}
+              />
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4 sm:gap-6">
               <PhaseBarChart tx={tx} lang={lang} days={days} range={range} />

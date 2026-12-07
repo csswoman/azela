@@ -10,9 +10,60 @@ import { fertileNow, type FertileNow } from '@/lib/pmos/cycleStatus';
 import { gestationalGlucosePlan } from '@/lib/pmos/screening';
 import type { CycleOverview } from '@/hooks/useCycleOverview';
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
+import type { PanelDisclosure } from '@/features/health/pmos/ui';
 type Lang = 'es' | 'en';
 const shell = 'bg-card rounded-[28px] border border-border p-6 sm:p-7 flex flex-col gap-4';
 const panel = 'bg-card rounded-[28px] border border-border p-5 sm:p-6 flex flex-col gap-4';
+
+function CollapsibleHeader({
+  icon, title, subtitle, disclosure, bodyId,
+}: {
+  icon: string;
+  title: string;
+  subtitle?: string;
+  disclosure?: PanelDisclosure;
+  bodyId: string;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <div className="size-10 shrink-0 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary" aria-hidden="true">
+        <Icon name={icon} size={20} />
+      </div>
+      <div className="flex-1 min-w-0">
+        {disclosure ? (
+          <h3 className="text-foreground text-lg font-bold">
+            <button
+              type="button"
+              aria-expanded={disclosure.open}
+              aria-controls={bodyId}
+              onClick={disclosure.onToggle}
+              className="w-full min-h-11 flex items-center justify-between gap-2 text-left rounded-xl -my-1.5 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <span className="min-w-0 flex-1 flex flex-wrap items-center gap-2">
+                <span>{title}</span>
+                {!disclosure.open && disclosure.summary && (
+                  <span className="text-xs font-semibold rounded-full bg-secondary text-muted-foreground px-2.5 py-0.5">
+                    {disclosure.summary}
+                  </span>
+                )}
+              </span>
+              <Icon
+                name="expand_more"
+                size={20}
+                className={`shrink-0 text-muted-foreground motion-safe:transition-transform ${disclosure.open ? 'rotate-180' : ''}`}
+              />
+            </button>
+          </h3>
+        ) : (
+          <h3 className="text-foreground text-lg font-bold">{title}</h3>
+        )}
+        {subtitle && (!disclosure || disclosure.open) && (
+          <p className="text-xs sm:text-sm text-muted-foreground">{subtitle}</p>
+        )}
+      </div>
+    </div>
+  );
+}
 const fmt = (iso: string, lang: Lang) =>
   new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(parseLocalDate(iso));
 
@@ -155,8 +206,9 @@ export const FertilityWindowCard: React.FC<{ overview: CycleOverview; lang: Lang
 };
 
 /* ---------------- PMOS summary: preconception list ---------------- */
-export const PreconceptionCard: React.FC<{ lang: Lang; data: PMOSOverviewData }> = ({ lang, data }) => {
+export const PreconceptionCard: React.FC<{ lang: Lang; data: PMOSOverviewData; disclosure?: PanelDisclosure }> = ({ lang, data, disclosure }) => {
   const es = lang === 'es';
+  const bodyId = React.useId();
   const glucose = gestationalGlucosePlan({
     goal: data.goal, gestationalWeeks: null, pregnancyStart: null, today: data.today, labs: data.labs,
   });
@@ -169,24 +221,28 @@ export const PreconceptionCard: React.FC<{ lang: Lang; data: PMOSOverviewData }>
     { done: glucose[0].done, es: 'Control de glucosa de laboratorio en el último año (de preferencia curva de tolerancia).', en: 'Lab glucose check in the last year (ideally a glucose tolerance test).' },
     { done: bp, es: 'Presión arterial en el último año.', en: 'Blood pressure in the last year.' },
   ];
+  const open = disclosure ? disclosure.open : true;
+  const doneCount = items.filter((i) => i.done === true).length;
   return (
     <section className={panel}>
-      <div className="flex items-start gap-3">
-        <div className="size-10 shrink-0 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary"><Icon name="checklist" size={20} /></div>
-        <div>
-          <h3 className="text-foreground text-lg font-bold">{es ? 'Antes de buscar embarazo' : 'Before trying to conceive'}</h3>
-          <p className="text-xs sm:text-sm text-muted-foreground">{es ? 'Para comentar con tu médica. No sustituye su indicación.' : 'To discuss with your doctor. It does not replace their advice.'}</p>
-        </div>
+      <CollapsibleHeader
+        icon="checklist"
+        title={es ? 'Antes de buscar embarazo' : 'Before trying to conceive'}
+        subtitle={es ? 'Para comentar con tu médica. No sustituye su indicación.' : 'To discuss with your doctor. It does not replace their advice.'}
+        disclosure={disclosure ? { ...disclosure, summary: disclosure.summary ?? `${doneCount}/2 ${es ? 'controles' : 'checks'}` } : undefined}
+        bodyId={bodyId}
+      />
+      <div id={bodyId} hidden={!open} className={open ? 'flex flex-col gap-4' : undefined}>
+        <ul className="flex flex-col gap-2">
+          {items.map((it) => (
+            <li key={it.en} className="flex items-start gap-2.5 rounded-xl border border-border p-3 text-sm text-foreground">
+              <Icon name={it.done === null ? 'radio_button_unchecked' : it.done ? 'check_circle' : 'schedule'} size={18}
+                className={it.done ? 'text-leaf shrink-0 mt-0.5' : 'text-muted-foreground shrink-0 mt-0.5'} />
+              <span>{es ? it.es : it.en}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul className="flex flex-col gap-2">
-        {items.map((it) => (
-          <li key={it.en} className="flex items-start gap-2.5 rounded-xl border border-border p-3 text-sm text-foreground">
-            <Icon name={it.done === null ? 'radio_button_unchecked' : it.done ? 'check_circle' : 'schedule'} size={18}
-              className={it.done ? 'text-leaf shrink-0 mt-0.5' : 'text-muted-foreground shrink-0 mt-0.5'} />
-            <span>{es ? it.es : it.en}</span>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 };
@@ -223,8 +279,9 @@ export const PregnancyGlucoseCard: React.FC<{ lang: Lang; data: PMOSOverviewData
 };
 
 /* ---------------- PMOS summary: induction cycle on one screen ---------------- */
-export const InductionCycleCard: React.FC<{ lang: Lang; data: PMOSOverviewData }> = ({ lang, data }) => {
+export const InductionCycleCard: React.FC<{ lang: Lang; data: PMOSOverviewData; disclosure?: PanelDisclosure }> = ({ lang, data, disclosure }) => {
   const es = lang === 'es';
+  const bodyId = React.useId();
   const med = data.medications.find((m) => m.active && m.is_ovulation_induction && m.induction_cycle_days?.length);
   const cycleStart = data.periodStarts.filter((s) => s <= data.today).at(-1) ?? null;
   const rows = useMemo(() => {
@@ -234,45 +291,46 @@ export const InductionCycleCard: React.FC<{ lang: Lang; data: PMOSOverviewData }
   }, [med, cycleStart, data]);
   if (!med || !cycleStart) return null;
   const yn = (v: 'negative' | 'positive' | null) => (v ? (v === 'positive' ? (es ? 'Positiva' : 'Positive') : (es ? 'Negativa' : 'Negative')) : '–');
+  const open = disclosure ? disclosure.open : true;
   return (
     <section className={panel}>
-      <div className="flex items-start gap-3">
-        <div className="size-10 shrink-0 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary"><Icon name="timeline" size={20} /></div>
-        <div>
-          <h3 className="text-foreground text-lg font-bold">{es ? 'Ciclo de inducción' : 'Induction cycle'}</h3>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            {es ? `${med.name} · ciclo iniciado el ${fmt(cycleStart, lang)}` : `${med.name} · cycle started ${fmt(cycleStart, lang)}`}
-          </p>
-        </div>
-      </div>
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{es ? 'Aún no hay días para mostrar.' : 'No days to show yet.'}</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                <th className="py-1.5 pr-3 font-semibold">{es ? 'Día' : 'Day'}</th>
-                <th className="py-1.5 pr-3 font-semibold">{es ? 'Medicación' : 'Medication'}</th>
-                <th className="py-1.5 pr-3 font-semibold">{es ? 'Temp.' : 'Temp.'}</th>
-                <th className="py-1.5 pr-3 font-semibold">LH</th>
-                <th className="py-1.5 font-semibold">{es ? 'Embarazo' : 'Pregnancy'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.date} className="border-t border-border text-foreground">
-                  <td className="py-1.5 pr-3">{r.cycleDay} <span className="text-xs text-muted-foreground">{fmt(r.date, lang)}</span></td>
-                  <td className="py-1.5 pr-3">{r.scheduled ? (r.taken ? (es ? 'Tomada' : 'Taken') : (es ? 'Pautada' : 'Scheduled')) : '–'}</td>
-                  <td className="py-1.5 pr-3">{r.bbtCelsius != null ? `${r.bbtCelsius.toFixed(2)} °C` : '–'}</td>
-                  <td className="py-1.5 pr-3">{yn(r.lhTest)}</td>
-                  <td className="py-1.5">{yn(r.pregnancyTest)}</td>
+      <CollapsibleHeader
+        icon="timeline"
+        title={es ? 'Ciclo de inducción' : 'Induction cycle'}
+        subtitle={es ? `${med.name} · ciclo iniciado el ${fmt(cycleStart, lang)}` : `${med.name} · cycle started ${fmt(cycleStart, lang)}`}
+        disclosure={disclosure ? { ...disclosure, summary: disclosure.summary ?? med.name } : undefined}
+        bodyId={bodyId}
+      />
+      <div id={bodyId} hidden={!open} className={open ? 'flex flex-col gap-4' : undefined}>
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{es ? 'Aún no hay días para mostrar.' : 'No days to show yet.'}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-muted-foreground">
+                  <th className="py-1.5 pr-3 font-semibold">{es ? 'Día' : 'Day'}</th>
+                  <th className="py-1.5 pr-3 font-semibold">{es ? 'Medicación' : 'Medication'}</th>
+                  <th className="py-1.5 pr-3 font-semibold">{es ? 'Temp.' : 'Temp.'}</th>
+                  <th className="py-1.5 pr-3 font-semibold">LH</th>
+                  <th className="py-1.5 font-semibold">{es ? 'Embarazo' : 'Pregnancy'}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.date} className="border-t border-border text-foreground">
+                    <td className="py-1.5 pr-3">{r.cycleDay} <span className="text-xs text-muted-foreground">{fmt(r.date, lang)}</span></td>
+                    <td className="py-1.5 pr-3">{r.scheduled ? (r.taken ? (es ? 'Tomada' : 'Taken') : (es ? 'Pautada' : 'Scheduled')) : '–'}</td>
+                    <td className="py-1.5 pr-3">{r.bbtCelsius != null ? `${r.bbtCelsius.toFixed(2)} °C` : '–'}</td>
+                    <td className="py-1.5 pr-3">{yn(r.lhTest)}</td>
+                    <td className="py-1.5">{yn(r.pregnancyTest)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </section>
   );
 };

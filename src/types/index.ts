@@ -26,6 +26,7 @@ export interface ChatMessage {
   role: 'user' | 'model';
   text: string;
   isLoading?: boolean;
+  createdAt?: string;
 }
 
 export enum AssistantTab {
@@ -58,6 +59,7 @@ export interface CycleConfig {
   workout_prefs: string[];
   dietary_prefs: string[];
   archetype: string | null;
+  height_cm?: number | null;
   created_at: string;
   updated_at: string;
 }

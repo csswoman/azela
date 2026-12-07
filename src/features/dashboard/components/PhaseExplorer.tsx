@@ -1,11 +1,13 @@
 'use client';
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useGuest } from '@/hooks/useGuest';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
 import { CyclePhase } from '@/types';
 import type { OnboardingAnswers } from '@/features/setup/onboarding';
+import { hasPmosExplorerContext } from '../todaySummary';
 import { PhaseRecommendations } from './PhaseRecommendations';
 import { dashboardText, phaseKey } from '../dashboardText';
 
@@ -28,6 +30,10 @@ const COPY = {
         play: 'Reproducir animación',
         today: 'Hoy',
         stripBody: 'Con tu última regla, la línea se ajusta a ti.',
+        stripBodyPmos: 'Si tienes regla, al registrarla ajustaremos esta guía a tus ciclos reales.',
+        pmosTitle: 'Con SOMP no necesitas una fase para empezar',
+        pmosBody: 'Con SOMP es común no tener ciclos regulares ni ovulación. Este ejemplo de 28 días es solo una guía: puedes registrar síntomas, energía y hábitos cada día sin saber en qué fase estás.',
+        pmosLogCta: 'Registrar hoy sin fase',
         cta: 'Registrar mi última regla',
     },
     en: {
@@ -40,6 +46,10 @@ const COPY = {
         play: 'Play animation',
         today: 'Today',
         stripBody: 'With your last period, the line adjusts to you.',
+        stripBodyPmos: 'If you get a period, logging it adjusts this guide to your real cycles.',
+        pmosTitle: 'With PMOS you don’t need a phase to start',
+        pmosBody: 'With PMOS it is common not to have regular cycles or ovulation. This 28-day example is only a guide: you can log symptoms, energy, and habits any day without knowing your phase.',
+        pmosLogCta: 'Log today without a phase',
         cta: 'Log my last period',
     },
 };
@@ -54,7 +64,7 @@ const phaseOfDay = (day: number) => PHASES.find((x) => day >= x.days[0] && day <
  * tour of the four phases, an unsaved "what phase would I be in" preview, and the
  * same phase suggestions a tracked user gets, for whichever phase is selected.
  */
-export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.ReactNode }> = ({ answers, lead }) => {
+export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.ReactNode; showRecommendations?: boolean }> = ({ answers, lead, showRecommendations = true }) => {
     const { language } = useLanguage();
     const lang = language === 'es' ? 'es' : 'en';
     const text = dashboardText[lang];
@@ -75,15 +85,36 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.
     const current = PHASES.find((p) => p.phase === selected) ?? PHASES[1];
     const phaseCopy = text.phases[phaseKey(selected)];
     const todayPhase = phaseOfDay(SAMPLE_DAY).phase;
+    const pmos = hasPmosExplorerContext(answers);
 
 
     return (
-        <div className="grid gap-4 sm:gap-6 xl:grid-cols-2 xl:items-start">
+        <div className={`grid gap-4 sm:gap-6 ${showRecommendations || lead ? 'xl:grid-cols-2 xl:items-start' : ''}`}>
             <section aria-labelledby="phase-explorer-title" data-phase={current.tone} className="relative isolate overflow-hidden bg-card rounded-[28px] p-4 sm:p-6 flex flex-col gap-4 sm:gap-5">
                 <header>
                     <h2 id="phase-explorer-title" className="text-foreground text-xl font-semibold tracking-tight text-balance">{copy.title}</h2>
                     <p className="text-foreground/80 text-sm max-w-2xl text-pretty">{copy.subtitle}</p>
                 </header>
+
+                {pmos && (
+                    <div className="rounded-2xl bg-rosa-soft/70 border border-border px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                            <Icon name="info" size={18} className="text-vino shrink-0 mt-0.5" />
+                            <div className="min-w-0">
+                                <p className="text-sm font-semibold text-foreground text-pretty">{copy.pmosTitle}</p>
+                                <p className="text-xs sm:text-sm text-muted-foreground text-pretty mt-0.5">{copy.pmosBody}</p>
+                            </div>
+                        </div>
+                        {!isGuest && (
+                            <Link
+                                href="/log"
+                                className="shrink-0 inline-flex items-center justify-center px-4 min-h-10 rounded-full bg-card border border-border text-sm font-semibold text-foreground hover:bg-segmented transition-colors"
+                            >
+                                {copy.pmosLogCta}
+                            </Link>
+                        )}
+                    </div>
+                )}
 
                 {/* Phase selector: one segment per phase, sized by its reference length. */}
                 <div role="tablist" aria-label={copy.title} className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -156,7 +187,7 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.
                         </div>
                     </div>
                     <div className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border/50 pt-3">
-                        <p className="text-sm text-muted-foreground text-pretty">{copy.stripBody}</p>
+                        <p className="text-sm text-muted-foreground text-pretty">{pmos ? copy.stripBodyPmos : copy.stripBody}</p>
                         {/* Guests already have the sign-up pill at the top of the page. */}
                         {!isGuest && (
                             <button
@@ -171,7 +202,7 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.
                 </div>
             </section>
             {lead}
-            <PhaseRecommendations phase={selected} answers={answers} />
+            {showRecommendations && <PhaseRecommendations phase={selected} answers={answers} />}
         </div>
     );
 };

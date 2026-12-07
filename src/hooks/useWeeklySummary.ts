@@ -6,15 +6,17 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { computeCycleInfo } from '@/hooks/useCycleInfo';
 import { addDays, parseISODate, toISODate } from '@/lib/planner/week';
-import { buildWeeklySummary, type Adherence, type WeeklySummary } from '@/lib/summary/weekly';
+import { buildWeeklySummary, type Adherence, type PostMealSummaryReading, type WeeklySummary } from '@/lib/summary/weekly';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 import { usesHormonalContraception, type OnboardingAnswers } from '@/features/setup/onboarding';
 import { legacySymptomKey, scoresFromEntry, symptomLabel } from '@/lib/pmos/symptomCatalog';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import type { CycleConfig, Period } from '@/types';
 
 /** Summary of the last 7 days built from the user's own logs. null while loading or when signed out. */
 export function useWeeklySummary(language: 'en' | 'es') {
   const recordsRevision = useRecordsRevision();
+  const { hideNumbers } = useDisplayPrefs();
   const [summary, setSummary] = useState<WeeklySummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [partial, setPartial] = useState(false);
@@ -31,7 +33,7 @@ export function useWeeklySummary(language: 'en' | 'es') {
         const from = addDays(endDate, -13);
         const weekStart = addDays(endDate, -6);
 
-        const [cfgRes, periodsRes, logsRes, mealsRes, workoutsRes, moveLogsRes, movePlanRes, symptomsRes] = await Promise.all([
+        const [cfgRes, periodsRes, logsRes, mealsRes, workoutsRes, moveLogsRes, movePlanRes, symptomsRes, postMealRes] = await Promise.all([
           supabase.from('cycle_config').select('*').eq('user_id', userId).maybeSingle(),
           supabase.from('periods').select('*').eq('user_id', userId).order('start_date', { ascending: false }).limit(30),
           // '*' so the check-in columns come along once their migration is applied.
@@ -41,6 +43,16 @@ export function useWeeklySummary(language: 'en' | 'es') {
           readWorkoutDates(userId, from, endDate),
           supabase.from('workout_plan_entries').select('plan_date, kind').eq('user_id', userId).eq('done', true).gte('plan_date', from).lte('plan_date', endDate),
           readPMOSSymptoms(userId, from, endDate),
+          hideNumbers
+            ? Promise.resolve({ data: [], error: null })
+            : supabase
+                .from('pmos_metrics')
+                .select('date,glucose_mg_dl,minutes_after_meal')
+                .eq('user_id', userId)
+                .eq('glucose_context', 'post_meal')
+                .not('glucose_mg_dl', 'is', null)
+                .gte('date', from)
+                .lte('date', endDate),
         ]);
 
         const config: CycleConfig = (cfgRes.data as CycleConfig | null) ?? {
@@ -70,6 +82,16 @@ export function useWeeklySummary(language: 'en' | 'es') {
         const answers = ((cfgRes.data as any)?.onboarding_answers ?? {}) as OnboardingAnswers;
         const phaseReliable = !!(periods.length || config.last_period_start) && !phaseIsUnreliable({ ...nowInfo, hormonal: usesHormonalContraception(answers) });
 
+        const postMealGlucose: PostMealSummaryReading[] = hideNumbers || postMealRes.error
+          ? []
+          : ((postMealRes.data ?? []) as { date: string; glucose_mg_dl: number; minutes_after_meal?: number | null }[])
+              .map((row) => ({
+                date: String(row.date).slice(0, 10),
+                glucose: Number(row.glucose_mg_dl),
+                minutesAfterMeal: row.minutes_after_meal ?? null,
+              }))
+              .filter((row) => Number.isFinite(row.glucose));
+
         const logs = new Map(logsRes.data.map((log) => [log.date.slice(0, 10), log]));
         const ratings = new Map(symptomsRes.data.map((row) => [row.date.slice(0, 10), scoresFromEntry(row)]));
         const dates = new Set([...logs.keys(), ...ratings.keys()]);
@@ -96,6 +118,7 @@ export function useWeeklySummary(language: 'en' | 'es') {
           }),
           moveDates: Array.from(moveDates),
           phaseReliable,
+          postMealGlucose,
           endDate,
           phaseOf,
           adherence,
@@ -114,7 +137,7 @@ export function useWeeklySummary(language: 'en' | 'es') {
     return () => {
       cancelled = true;
     };
-  }, [language, recordsRevision]);
+  }, [hideNumbers, language, recordsRevision]);
 
   return { summary, loading, partial };
 }

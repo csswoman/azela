@@ -59,6 +59,44 @@ const CONFIDENCE_LABEL: Record<'es' | 'en', Record<'low' | 'medium' | 'high', st
 };
 
 type DailyField = 'mood' | 'energyLevel' | 'sleepHours' | 'sleepQuality' | 'stress' | 'notes';
+type CardSaveStatus = 'idle' | 'saving' | 'saved' | 'offline' | 'error';
+
+function SaveStatusPill({ status, es, withRole = true }: { status: CardSaveStatus; es: boolean; withRole?: boolean }) {
+  if (status === 'idle') return null;
+  const label =
+    status === 'error'
+      ? (es ? 'Error al guardar' : 'Could not save')
+      : status === 'offline'
+        ? (es ? 'Guardado sin conexión' : 'Saved offline')
+        : status === 'saved'
+          ? (es ? 'Guardado' : 'Saved')
+          : (es ? 'Guardando…' : 'Saving…');
+  const tone =
+    status === 'error'
+      ? 'bg-destructive/10 text-destructive'
+      : status === 'offline'
+        ? 'bg-durazno-soft text-durazno-ink'
+        : status === 'saved'
+          ? 'bg-verde-soft text-verde-ink'
+          : 'bg-muted text-text-tertiary';
+  const icon =
+    status === 'error'
+      ? 'warning'
+      : status === 'offline'
+        ? 'wifi_off'
+        : status === 'saved'
+          ? 'check_circle'
+          : 'sync';
+  return (
+    <span
+      role={withRole ? (status === 'error' ? 'alert' : 'status') : undefined}
+      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium shrink-0 ${tone}`}
+    >
+      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">{icon}</span>
+      <span>{label}</span>
+    </span>
+  );
+}
 
 const DailyLog: React.FC = () => {
   const recordsRevision = useRecordsRevision();
@@ -97,6 +135,8 @@ const DailyLog: React.FC = () => {
   symptomDraft.current = dirtySymptoms;
 
   const [bodyDirty, setBodyDirty] = useState(false);
+  const bodyDraft = useRef(false);
+  bodyDraft.current = bodyDirty;
   const [signedBodyDates, setSignedBodyDates] = useState<Set<string>>(() => new Set());
   const bodyPanelRef = useRef<BodySignsHandle>(null);
 
@@ -105,6 +145,8 @@ const DailyLog: React.FC = () => {
   const [saved, setSaved] = useState(false);
   const [pendingSync, setPendingSync] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [dailyCardStatus, setDailyCardStatus] = useState<CardSaveStatus>('idle');
+  const [symptomCardStatus, setSymptomCardStatus] = useState<CardSaveStatus>('idle');
 
   const [weekLoggedDates, setWeekLoggedDates] = useState<Set<string>>(() => new Set());
   const [monthOpen, setMonthOpen] = useState(false);
@@ -271,7 +313,13 @@ const DailyLog: React.FC = () => {
       if (!user || !active) return;
 
       const subscription = liveQuery(() => getLocalDailyLog(user.id, selectedDate)).subscribe({
-        next: (row) => setPendingSync(Boolean(row && (!row.synced || row.dirtyFields?.length))),
+        next: (row) => {
+          const pending = Boolean(row && (!row.synced || row.dirtyFields?.length));
+          setPendingSync(pending);
+          if (!pending) {
+            setDailyCardStatus((prev) => (prev === 'offline' ? 'saved' : prev));
+          }
+        },
         error: () => setSaveError(true),
       });
       unsubscribe = () => subscription.unsubscribe();
@@ -313,6 +361,7 @@ const DailyLog: React.FC = () => {
     setChangedFields((prev) => (prev.includes(field) ? prev : [...prev, field]));
     setDirtyDaily(true);
     setSaved(false);
+    setDailyCardStatus('saving');
   };
 
   // Unified save (for selectedDate)
@@ -354,14 +403,24 @@ const DailyLog: React.FC = () => {
         setDirtyDaily(false);
         setChangedFields([]);
         setPendingSync(true);
-        if (navigator.onLine) void syncDailyLogQueue();
+        if (navigator.onLine) await syncDailyLogQueue();
+        const savedDaily = await getLocalDailyLog(user.id, targetDate);
+        const dailySynced = savedDaily ? (savedDaily.synced && !savedDaily.dirtyFields?.length) : navigator.onLine;
+        setPendingSync(!dailySynced);
+        setDailyCardStatus(dailySynced ? 'saved' : 'offline');
       }
 
       if (needSymptoms) {
         // Skin areas and notes are edited in Skin care; omitting them keeps the saved ones.
         const ok = await savePmosForDate(targetDate, symptomScores);
-        if (!ok) setSaveError(true);
-        else setDirtySymptoms(false);
+        if (!ok) {
+          setSaveError(true);
+          setSymptomCardStatus('error');
+        } else {
+          setDirtySymptoms(false);
+          const savedPmos = await db.pcosEntries.where('[userId+date]').equals([user.id, targetDate]).first();
+          setSymptomCardStatus(savedPmos ? (savedPmos.synced ? 'saved' : 'offline') : (navigator.onLine ? 'saved' : 'offline'));
+        }
       }
 
       if (needBody && bodyPanelRef.current) {
@@ -374,6 +433,8 @@ const DailyLog: React.FC = () => {
       void refreshWeekIndicators();
     } catch (err) {
       setSaveError(true);
+      if (needDaily) setDailyCardStatus('error');
+      if (needSymptoms) setSymptomCardStatus('error');
       console.error('Error saving daily log:', err);
     } finally {
       savingRef.current = false;
@@ -407,6 +468,32 @@ const DailyLog: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [dirtyDaily, dirtySymptoms, flushSave]);
 
+  // Warn before closing/reloading if edits have not materialized yet, and flush on hide
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (dailyDraft.current || symptomDraft.current || bodyDraft.current || savingRef.current) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    const flushNow = () => {
+      if ((dailyDraft.current || symptomDraft.current || bodyDraft.current) && !savingRef.current) {
+        void flushSave({ includeBody: true });
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('pagehide', flushNow);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [flushSave]);
+
   const handleSelectDate = async (nextDate: string) => {
     if (nextDate === selectedDate || nextDate > todayIso) return;
     if (dirtyDaily || dirtySymptoms || bodyDirty) {
@@ -415,6 +502,8 @@ const DailyLog: React.FC = () => {
     const parsed = parseLocalDate(nextDate);
     setCalendarMonth(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
     setSelectedDate(nextDate);
+    setDailyCardStatus('idle');
+    setSymptomCardStatus('idle');
     setMonthOpen(false);
   };
 
@@ -856,6 +945,7 @@ const DailyLog: React.FC = () => {
               <MoodSelector
                 lang={lang}
                 selectedMood={selectedMood}
+                statusSlot={<SaveStatusPill status={dailyCardStatus} es={es} />}
                 onMoodSelect={(m) => {
                   setSelectedMood(m);
                   markDailyChanged('mood');
@@ -918,15 +1008,18 @@ const DailyLog: React.FC = () => {
                       <label htmlFor="log-daily-notes" className="text-sm font-semibold text-foreground">
                         {es ? 'Notas del día' : 'Daily notes'}
                       </label>
-                      {(!dailyNotes || dailyNotes.trim().length === 0) && (
-                        <button
-                          type="button"
-                          onClick={() => setNotesOpen(false)}
-                          className="text-xs font-medium text-text-tertiary hover:text-foreground cursor-pointer"
-                        >
-                          {es ? 'Ocultar' : 'Hide'}
-                        </button>
-                      )}
+                      <div className="flex items-center gap-2">
+                        <SaveStatusPill status={dailyCardStatus} es={es} withRole={false} />
+                        {(!dailyNotes || dailyNotes.trim().length === 0) && (
+                          <button
+                            type="button"
+                            onClick={() => setNotesOpen(false)}
+                            className="text-xs font-medium text-text-tertiary hover:text-foreground cursor-pointer"
+                          >
+                            {es ? 'Ocultar' : 'Hide'}
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <textarea
                       id="log-daily-notes"
@@ -950,12 +1043,13 @@ const DailyLog: React.FC = () => {
             </div>
 
             {/* Card 2: Síntomas */}
-            <div id="log-card-symptoms" className="bg-card border border-border rounded-[28px] p-5 sm:p-6">
+            <div id="log-card-symptoms" className="bg-card border border-border rounded-[28px] p-5 sm:p-6 flex flex-col gap-3">
               <SymptomGrid
                 lang={lang}
                 scores={symptomScores}
                 configured={configuredSymptoms}
                 onConfiguredChange={setConfiguredSymptoms}
+                statusSlot={<SaveStatusPill status={symptomCardStatus} es={es} />}
                 onScoreChange={(key: SymptomKey, next: Severity | null) => {
                   setSymptomScores((prev) => {
                     const updated = { ...prev };
@@ -965,8 +1059,14 @@ const DailyLog: React.FC = () => {
                   });
                   setDirtySymptoms(true);
                   setSaved(false);
+                  setSymptomCardStatus('saving');
                 }}
               />
+              {symptomCardStatus !== 'idle' && (
+                <div className="flex items-center justify-end pt-1">
+                  <SaveStatusPill status={symptomCardStatus} es={es} withRole={false} />
+                </div>
+              )}
             </div>
 
             {/* Card 3: Cuerpo y fertilidad */}

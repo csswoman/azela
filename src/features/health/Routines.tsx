@@ -10,7 +10,7 @@ import { supabase } from '@/lib/supabase';
 import { useCycleInfo } from '@/hooks/useCycleInfo';
 import { toISODate } from '@/lib/cycle/cycleEngine';
 import { useWorkoutLogs } from '@/hooks/useWorkoutLogs';
-import { suggestEffort, summarizeWeek, weekStartOf, type Effort } from '@/lib/exercise/weeklyActivity';
+import { effortPhaseFallback, suggestEffort, summarizeWeek, weekStartOf, type Effort } from '@/lib/exercise/weeklyActivity';
 import LogWorkoutModal from './components/LogWorkoutModal';
 import EditSessionModal from './components/EditSessionModal';
 import TrainingLogView from './components/TrainingLogView';
@@ -18,7 +18,7 @@ import type { HistoryItem } from '@/lib/exercise/trainingStats';
 import { RoutinePlayer, type RoutinePlay } from './components/RoutinePlayer';
 import { daysPatch, routineDays } from '@/lib/exercise/routineDays';
 import { addDays, dayTotals, groupHistory, lastSetsFor } from '@/lib/exercise/trainingStats';
-import { PHASE_WHY, COPY, pick } from './phaseTabCopy';
+import { PHASE_WHY, COPY, pick, resolvePhaseTabWhy } from './phaseTabCopy';
 import RoutineBuilder from './components/RoutineBuilder';
 import { ProgramsExplorer } from './components/ProgramsExplorer';
 import { ExerciseCard, VideoCard, VideoModal } from './components/RoutinesComponents';
@@ -221,8 +221,6 @@ const Routines: React.FC = () => {
   // the follicular phase as an example.
   const phaseKey = !isGuest && cycleInfo ? PHASE_KEY_MAP[cycleInfo.phase] || 'follicular' : 'follicular';
   const phaseNames = isEs ? PHASE_NAMES_ES : PHASE_NAMES_EN;
-  const viewKey = explorePhase ?? phaseKey;
-
   const today = toISODate(new Date());
   const trainingDays = useMemo(() => dayTotals(workoutLogs.logs), [workoutLogs.logs]);
   const week = useMemo(() => summarizeWeek(workoutLogs.logs), [workoutLogs.logs]);
@@ -232,6 +230,13 @@ const Routines: React.FC = () => {
   const suggestion = suggestEffort(phaseReliable ? phaseKey : '', energyToday, periodLate);
   const effortId = effortPick ?? suggestion.effort;
   const eff = EFFORT_COPY[effortId];
+  const usesPhaseContext = isGuest || phaseReliable;
+  const viewKey = explorePhase ?? (usesPhaseContext ? phaseKey : effortPhaseFallback(effortId));
+  const todayContextEyebrow = usesPhaseContext
+    ? `${isEs ? 'Para tu fase' : 'For your phase'} · ${phaseNames[phaseKey]}`
+    : energyToday != null
+      ? (isEs ? 'Según tu energía de hoy' : 'Based on today’s energy')
+      : (isEs ? 'Según cómo te sientes hoy' : 'Based on how you feel today');
   // Saved routines carry a weekday (0 = Monday).
   const inRoutineIds = useMemo(() => new Set(userRoutines.flatMap((r) => r.exercises.map((e) => e.id))), [userRoutines]);
   const todayFormatted = new Date().toLocaleDateString(isEs ? 'es' : 'en', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -361,7 +366,7 @@ const Routines: React.FC = () => {
 
   const startRoutine = (r: Routine) => (isGuest ? promptSignup() : setPlay({ title: r.name, eyebrow: isEs ? 'Mi rutina' : 'My routine', exercises: r.exercises, refId: r.id, source: 'routine' }));
   const carouselRef = useRef<HTMLOListElement>(null);
-  const startPhaseSession = () => (isGuest ? promptSignup() : setPlay({ title: eff.label[isEs ? 'es' : 'en'], eyebrow: isEs ? 'Para tu fase' : 'For your phase', exercises: sessionExercises, refId: null, source: 'free' }));
+  const startPhaseSession = () => (isGuest ? promptSignup() : setPlay({ title: eff.label[isEs ? 'es' : 'en'], eyebrow: todayContextEyebrow, exercises: sessionExercises, refId: null, source: 'free' }));
   const sessionExercises = recommendedExercises.slice(0, eff.count);
 
   const activityLabel = (id: string) => FREE_ACTIVITIES.find((a) => a.id === id)![isEs ? 'es' : 'en'];
@@ -486,7 +491,7 @@ const Routines: React.FC = () => {
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                   <div className="min-w-0">
                     <p className="text-xs font-bold tracking-wider uppercase text-verde-ink">
-                      {isEs ? 'Para tu fase' : 'For your phase'} · {phaseNames[phaseKey]}{!isGuest && !phaseReliable ? ` · ${isEs ? 'confianza baja' : 'low confidence'}` : ''}
+                      {todayContextEyebrow}
                     </p>
                     <h2 className="text-2xl font-semibold tracking-tight text-foreground mt-1">{eff.label[isEs ? 'es' : 'en']}</h2>
                     <p className="text-sm text-muted-foreground mt-1 max-w-xl">{eff.examples[isEs ? 'es' : 'en']}</p>
@@ -662,7 +667,7 @@ const Routines: React.FC = () => {
             </div>
             {section !== 'programs' && (
               <div role="group" aria-label={isEs ? 'Fase' : 'Phase'} className="flex flex-wrap gap-2">
-                <button type="button" aria-pressed={explorePhase === null} onClick={() => { setExplorePhase(null); setShowAllPhaseEx(false); }} className={chip(explorePhase === null)}>{section === 'exercises' && phaseReliable ? (isEs ? 'Mi fase' : 'My phase') : (isEs ? 'Todas' : 'All')}</button>
+                <button type="button" aria-pressed={explorePhase === null} onClick={() => { setExplorePhase(null); setShowAllPhaseEx(false); }} className={chip(explorePhase === null)}>{section === 'exercises' ? (phaseReliable ? (isEs ? 'Mi fase' : 'My phase') : !isGuest ? (energyToday != null ? (isEs ? 'Según mi energía' : 'By my energy') : (isEs ? 'Sugeridos hoy' : 'Suggested today')) : (isEs ? 'Todas' : 'All')) : (isEs ? 'Todas' : 'All')}</button>
                 {Object.keys(phaseNames).map((k) => (
                   <button key={k} type="button" aria-pressed={explorePhase === k} onClick={() => { setExplorePhase(k); setShowAllPhaseEx(false); }} className={chip(explorePhase === k)}>{phaseNames[k]}</button>
                 ))}
@@ -740,15 +745,23 @@ const Routines: React.FC = () => {
 
           {section === 'exercises' && (
             <section className="flex flex-col gap-4">
-              {!isGuest && !phaseReliable && <p className="text-sm text-muted-foreground px-1">{isEs ? 'Tu fase actual no se puede determinar con suficiente confianza. Elige según cómo te sientes.' : 'Your current phase cannot be determined with enough confidence. Choose by how you feel.'}</p>}
+              {!isGuest && !phaseReliable && (
+                <p className="text-sm text-muted-foreground px-1">
+                  {energyToday != null
+                    ? (isEs ? 'Sin fase estimada del ciclo: adaptamos estas sugerencias según tu energía de hoy. También puedes explorar cualquier fase.' : 'No estimated cycle phase: we adapted these suggestions to today’s energy. You can also explore any phase.')
+                    : (isEs ? 'Sin fase estimada del ciclo: elige según cómo te sientes hoy o explora cualquier fase.' : 'No estimated cycle phase: choose by how you feel today or explore any phase.')}
+                </p>
+              )}
               {!loading && recommendedExercises.length > 0 && (
                 <div className="flex items-center justify-between gap-3 rounded-card bg-card p-4 sm:px-6">
                   <p className="text-sm font-semibold text-foreground">{pick(COPY.session, language)} · {recommendedExercises.length} {pick(COPY.exercises, language)}</p>
                   <button
                     type="button"
                     onClick={() => openAddToRoutine({
-                      label: phaseNames[viewKey],
-                      suggestedName: language === 'en' ? `Routine ${viewKey}` : `Rutina ${phaseNames[viewKey]}`,
+                      label: explorePhase || usesPhaseContext ? phaseNames[viewKey] : eff.label[isEs ? 'es' : 'en'],
+                      suggestedName: explorePhase || usesPhaseContext
+                        ? (language === 'en' ? `Routine ${viewKey}` : `Rutina ${phaseNames[viewKey]}`)
+                        : eff.label[isEs ? 'es' : 'en'],
                       exercises: recommendedExercises.map((ex) => ({ ...ex, name: exerciseDisplayName(ex, language) })),
                     })}
                     className={`${primaryBtn} shrink-0`}
@@ -769,10 +782,14 @@ const Routines: React.FC = () => {
                         exercise={ex}
                         variant="horizontal"
                         added={inRoutineIds.has(ex.id)}
-                        note={PHASE_WHY[viewKey] ? pick(PHASE_WHY[viewKey], language) : undefined}
+                        note={explorePhase || usesPhaseContext
+                          ? (PHASE_WHY[viewKey] ? pick(PHASE_WHY[viewKey], language) : undefined)
+                          : resolvePhaseTabWhy({ phaseKey: '', effort: effortId, hasEnergy: energyToday != null, lang: language })}
                         onSave={() => openAddToRoutine({
                           label: exerciseDisplayName(ex, language),
-                          suggestedName: language === 'en' ? `Routine ${viewKey}` : `Rutina ${phaseNames[viewKey]}`,
+                          suggestedName: explorePhase || usesPhaseContext
+                            ? (language === 'en' ? `Routine ${viewKey}` : `Rutina ${phaseNames[viewKey]}`)
+                            : eff.label[isEs ? 'es' : 'en'],
                           exercises: [{ ...ex, name: exerciseDisplayName(ex, language) }],
                         })}
                       />
@@ -855,7 +872,7 @@ const Routines: React.FC = () => {
             </div>
 
             <section id="routine-builder" className={`${card} scroll-mt-4`}>
-              <RoutineBuilder phaseKey={phaseReliable ? phaseKey : ''} editing={editingRoutine} onCancelEdit={() => setEditingRoutine(null)} onSaved={() => { void fetchUserRoutines(); setEditingRoutine(null); }} onOpenCalculator={() => setCalculadoraOpen(true)} />
+              <RoutineBuilder phaseKey={phaseReliable ? phaseKey : ''} effort={effortId} hasEnergy={energyToday != null} editing={editingRoutine} onCancelEdit={() => setEditingRoutine(null)} onSaved={() => { void fetchUserRoutines(); setEditingRoutine(null); }} onOpenCalculator={() => setCalculadoraOpen(true)} />
             </section>
             {calculadoraOpen && (
               <div role="dialog" aria-modal="true" aria-labelledby="rm-calc-heading" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm" onClick={() => setCalculadoraOpen(false)}>

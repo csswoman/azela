@@ -37,6 +37,7 @@ interface SymptomGridProps {
   configured: string[];
   onConfiguredChange: (next: string[]) => void;
   lang?: 'es' | 'en';
+  statusSlot?: React.ReactNode;
 }
 
 const CHIP_SHORT_ES: Partial<Record<SymptomKey, string>> = {
@@ -62,6 +63,7 @@ export const SymptomGrid: React.FC<SymptomGridProps> = ({
   configured,
   onConfiguredChange,
   lang = 'es',
+  statusSlot,
 }) => {
   const es = lang === 'es';
   const [picking, setPicking] = useState(false);
@@ -88,19 +90,22 @@ export const SymptomGrid: React.FC<SymptomGridProps> = ({
             </p>
           </InfoTooltip>
         </div>
-        <button
-          type="button"
-          aria-expanded={picking}
-          onClick={() => setPicking((v) => !v)}
-          className={`inline-flex items-center gap-2 min-h-10 px-4 rounded-full border text-sm font-medium transition-colors cursor-pointer ${
-            picking
-              ? 'bg-foreground text-background border-foreground'
-              : 'bg-card text-foreground border-border-separator hover:bg-muted'
-          }`}
-        >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
-          {es ? 'Elegir síntomas' : 'Choose symptoms'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {statusSlot}
+          <button
+            type="button"
+            aria-expanded={picking}
+            onClick={() => setPicking((v) => !v)}
+            className={`inline-flex items-center gap-2 min-h-10 px-4 rounded-full border text-sm font-medium transition-colors cursor-pointer ${
+              picking
+                ? 'bg-foreground text-background border-foreground'
+                : 'bg-card text-foreground border-border-separator hover:bg-muted'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
+            {es ? 'Elegir síntomas' : 'Choose symptoms'}
+          </button>
+        </div>
       </div>
 
       <p className="text-xs text-text-tertiary">

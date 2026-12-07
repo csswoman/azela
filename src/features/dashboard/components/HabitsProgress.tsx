@@ -9,6 +9,8 @@ import { Icon } from '@/components/ui/Icon';
 import { Stem, type StemHead } from '@/components/ui/Botanical';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useGuest } from '@/hooks/useGuest';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
+import { qualitativeHabitStatus } from '@/features/dashboard/todaySummary';
 import type { Habit } from '@/types';
 
 const HABIT_ICONS: Record<string, string> = {
@@ -105,6 +107,11 @@ const COPY = {
     weekSample: 'Datos de ejemplo.',
     cardio: 'Actividad',
     strengthLegend: 'Fuerza',
+    noActivity: 'Sin registro',
+    goalMet: 'Meta cumplida',
+    inProgress: 'En curso',
+    tapToLog: 'Toca para registrar',
+    stepLabel: (name: string) => `${name}: avanzar`,
     names: { water: 'Agua', sleep: 'Sueño', mindfulness: 'Mindfulness' } as Record<string, string>,
     units: { glasses: 'vasos', hours: 'h', minutes: 'min' } as Record<string, string>,
     reach: (name: string, n: number, unit: string) => `${name}: llegar a ${n} ${unit}`.trim(),
@@ -136,6 +143,11 @@ const COPY = {
     weekSample: 'Sample data.',
     cardio: 'Activity',
     strengthLegend: 'Strength',
+    noActivity: 'No activity',
+    goalMet: 'Goal met',
+    inProgress: 'In progress',
+    tapToLog: 'Tap to log',
+    stepLabel: (name: string) => `${name}: step forward`,
     names: { water: 'Water', sleep: 'Sleep', mindfulness: 'Mindfulness' } as Record<string, string>,
     units: { glasses: 'glasses', hours: 'h', minutes: 'min' } as Record<string, string>,
     reach: (name: string, n: number, unit: string) => `${name}: reach ${n} ${unit}`.trim(),
@@ -155,8 +167,10 @@ function segmentSize(habit: Habit, step: number): number {
 export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const router = useRouter();
   const { language } = useLanguage();
+  const lang = language === 'es' ? 'es' : 'en';
   const { isGuest, promptSignup } = useGuest();
-  const copy = COPY[language === 'es' ? 'es' : 'en'];
+  const { hideNumbers } = useDisplayPrefs();
+  const copy = COPY[lang];
   const { habits, loading, getLogForHabit, dailyProgress, logHabit } = useHabits();
 
   const setValue = (habit: Habit, value: number) => {
@@ -223,16 +237,26 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       {/* Summary strip: overall ring, done count and the link to the full habits page. */}
       <div className="rounded-2xl bg-leaf-soft/60 border border-leaf/15 px-3 py-2 flex items-center gap-3">
         <ProgressRing value={dailyProgress / 100} size={44} color="var(--leaf)">
-          <span className="text-xs font-semibold tabular-nums text-foreground">
-            {dailyProgress}<span className="text-[0.65rem] font-medium text-foreground/60">%</span>
-          </span>
+          {hideNumbers ? (
+            <Icon name={doneCount === visible.length ? 'check' : 'eco'} size={18} className="text-leaf" />
+          ) : (
+            <span className="text-xs font-semibold tabular-nums text-foreground">
+              {dailyProgress}<span className="text-[0.65rem] font-medium text-foreground/60">%</span>
+            </span>
+          )}
         </ProgressRing>
         <div className="flex-1 min-w-0">
           <p className="text-sm text-foreground/85">{copy.summary}</p>
-          <p className="flex items-baseline gap-1 leading-tight">
-            <span className="text-xl font-semibold tracking-tight tabular-nums text-foreground">{doneCount}</span>
-            <span className="text-sm font-medium text-foreground/80 tabular-nums">/ {visible.length} {copy.habitsWord}</span>
-          </p>
+          {hideNumbers ? (
+            <p className="text-base font-semibold tracking-tight leading-tight text-foreground">
+              {doneCount === visible.length ? copy.done : doneCount > 0 ? copy.inProgress : copy.pendingLabel}
+            </p>
+          ) : (
+            <p className="flex items-baseline gap-1 leading-tight">
+              <span className="text-xl font-semibold tracking-tight tabular-nums text-foreground">{doneCount}</span>
+              <span className="text-sm font-medium text-foreground/80 tabular-nums">/ {visible.length} {copy.habitsWord}</span>
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -278,10 +302,16 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
               {step ? (
                 <>
-                  <p className="flex items-baseline gap-1 leading-none">
-                    <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">{current}</span>
-                    <span className="text-sm font-medium text-muted-foreground tabular-nums">/ {goal} {unit}</span>
-                  </p>
+                  {hideNumbers ? (
+                    <p className="text-xl font-semibold tracking-tight leading-none text-foreground">
+                      {qualitativeHabitStatus(current, goal, lang)}
+                    </p>
+                  ) : (
+                    <p className="flex items-baseline gap-1 leading-none">
+                      <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">{current}</span>
+                      <span className="text-sm font-medium text-muted-foreground tabular-nums">/ {goal} {unit}</span>
+                    </p>
+                  )}
                   <div role="group" aria-label={name} className="flex gap-1 min-w-0 -my-1.5">
                     {Array.from({ length: segments }, (_, i) => {
                       const target = (i + 1) * size;
@@ -293,7 +323,7 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                           key={i}
                           type="button"
                           aria-pressed={on}
-                          aria-label={undo ? copy.clear(name) : copy.reach(name, target, unit)}
+                          aria-label={undo ? copy.clear(name) : hideNumbers ? copy.stepLabel(name) : copy.reach(name, target, unit)}
                           onClick={() => setValue(habit, undo ? target - size : target)}
                           className="group flex-1 min-w-0 h-6 flex items-center cursor-pointer active:scale-95 transition-transform duration-150 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                         >
@@ -306,7 +336,9 @@ export const HabitsProgress: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                       );
                     })}
                   </div>
-                  <p className="text-sm text-muted-foreground tabular-nums">{copy.goalPct(pct)}</p>
+                  <p className="text-sm text-muted-foreground tabular-nums">
+                    {hideNumbers ? (isComplete ? copy.goalMet : copy.tapToLog) : copy.goalPct(pct)}
+                  </p>
                 </>
               ) : (
                 <>
@@ -389,7 +421,7 @@ function weekDays(logs: ReturnType<typeof useWorkoutLogs>['logs'], lang: string)
   });
 }
 /** KPI tile for a weekly goal: big number, goal and a thin bar. */
-export const WeekKpi: React.FC<{ icon: string; tint: string; label: string; value: number; goal: number; unit?: string; done: boolean; fill: string }> = ({ icon, tint, label, value, goal, unit, done, fill }) => {
+export const WeekKpi: React.FC<{ icon: string; tint: string; label: string; value: number; goal: number; unit?: string; done: boolean; fill: string; hideNumbers?: boolean; statusLabel?: string }> = ({ icon, tint, label, value, goal, unit, done, fill, hideNumbers, statusLabel }) => {
   const pct = Math.min(100, Math.round((value / goal) * 100));
   return (
     <div className="rounded-xl sm:rounded-2xl border border-border/70 bg-secondary/40 px-3 py-2.5 flex flex-col gap-2">
@@ -398,11 +430,15 @@ export const WeekKpi: React.FC<{ icon: string; tint: string; label: string; valu
         <span className="text-sm font-medium text-foreground/80 leading-tight sm:truncate flex-1">{label}</span>
         {done && <Icon name="check_circle" size={18} weight="fill" className="text-leaf shrink-0" />}
       </div>
-      <p className="flex items-baseline gap-1 leading-none">
-        <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">{value}</span>
-        <span className="text-sm font-medium text-muted-foreground tabular-nums">/ {goal}{unit ? ` ${unit}` : ''}</span>
-      </p>
-      <div role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="h-1.5 rounded-full bg-secondary overflow-hidden">
+      {hideNumbers ? (
+        <p className="text-base font-semibold tracking-tight leading-none text-foreground">{statusLabel}</p>
+      ) : (
+        <p className="flex items-baseline gap-1 leading-none">
+          <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">{value}</span>
+          <span className="text-sm font-medium text-muted-foreground tabular-nums">/ {goal}{unit ? ` ${unit}` : ''}</span>
+        </p>
+      )}
+      <div role="progressbar" aria-label={label} aria-valuenow={hideNumbers ? undefined : pct} aria-valuemin={hideNumbers ? undefined : 0} aria-valuemax={hideNumbers ? undefined : 100} aria-valuetext={hideNumbers ? statusLabel : undefined} className="h-1.5 rounded-full bg-secondary overflow-hidden">
         <div className="h-full rounded-full transition-[width] duration-700 ease-out" style={{ width: `${pct}%`, background: fill }} />
       </div>
     </div>
@@ -412,10 +448,12 @@ export const WeekKpi: React.FC<{ icon: string; tint: string; label: string; valu
 /** Weekly activity: the two weekly goals as KPI tiles, then a Monday-to-Sunday chart of what was logged. */
 // Guest sample week (Mon..Sun): minutes and strength days, so the chart shows what it tracks.
 const SAMPLE_WEEK = [{ m: 30, s: true }, { m: 20, s: false }, { m: 0, s: false }, { m: 45, s: true }, { m: 25, s: false }, { m: 50, s: false }, { m: 0, s: false }];
-export const WeekActivity: React.FC = () => {
+export const WeekActivity: React.FC<{ hideNumbers?: boolean }> = ({ hideNumbers: hideNumbersProp }) => {
   const { language } = useLanguage();
   const copy = COPY[language === 'es' ? 'es' : 'en'];
   const { isGuest, promptSignup } = useGuest();
+  const { hideNumbers: prefHide } = useDisplayPrefs();
+  const hideNumbers = hideNumbersProp ?? prefHide;
   const workoutLogs = useWorkoutLogs();
   const realWeek = useMemo(() => summarizeWeek(workoutLogs.logs), [workoutLogs.logs]);
   const realDays = useMemo(() => weekDays(workoutLogs.logs, language === 'es' ? 'es' : 'en'), [workoutLogs.logs, language]);
@@ -429,6 +467,7 @@ export const WeekActivity: React.FC = () => {
         return { ...realWeek, minutes, strengthDays, minutesGoalMet: minutes >= WEEKLY_MINUTES_GOAL, strengthGoalMet: strengthDays >= STRENGTH_DAYS_GOAL };
       })()
     : realWeek;
+  const qualStatus = (val: number, met: boolean) => (met ? copy.goalMet : val > 0 ? copy.inProgress : copy.noActivity);
   return (
     <div className="flex flex-col gap-3 h-full">
       <h4 className="sr-only">{copy.week}</h4>
@@ -439,8 +478,8 @@ export const WeekActivity: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3">
-          <WeekKpi icon="schedule" tint="text-leaf" label={copy.weekMinutes} value={week.minutes} goal={WEEKLY_MINUTES_GOAL} unit="min" done={week.minutesGoalMet} fill="var(--leaf-fresh)" />
-          <WeekKpi icon="fitness_center" tint="text-leaf" label={copy.weekStrength} value={week.strengthDays} goal={STRENGTH_DAYS_GOAL} done={week.strengthGoalMet} fill="var(--leaf)" />
+          <WeekKpi icon="schedule" tint="text-leaf" label={copy.weekMinutes} value={week.minutes} goal={WEEKLY_MINUTES_GOAL} unit="min" done={week.minutesGoalMet} fill="var(--leaf-fresh)" hideNumbers={hideNumbers} statusLabel={qualStatus(week.minutes, week.minutesGoalMet)} />
+          <WeekKpi icon="fitness_center" tint="text-leaf" label={copy.weekStrength} value={week.strengthDays} goal={STRENGTH_DAYS_GOAL} done={week.strengthGoalMet} fill="var(--leaf)" hideNumbers={hideNumbers} statusLabel={qualStatus(week.strengthDays, week.strengthGoalMet)} />
         </div>
       )}
 
@@ -460,7 +499,9 @@ export const WeekActivity: React.FC = () => {
                   className={`relative overflow-hidden w-full max-w-8 rounded-md origin-bottom transition-[height] duration-500 ease-out motion-safe:animate-bar-grow ${d.strength ? 'bg-leaf' : 'bg-[var(--leaf-fresh)]'}`}
                   style={{ height: d.active ? `${Math.max(12, Math.min(100, (d.minutes / DAY_MAX_MIN) * 100))}%` : '4px', opacity: d.active ? 1 : 0.25, animationDelay: `${i * 60}ms` }}
                   role="img"
-                  aria-label={`${d.label}: ${d.minutes} min${d.strength ? ` · ${copy.strength}` : ''}`}
+                  aria-label={hideNumbers
+                    ? `${d.label}: ${d.active ? (d.strength ? copy.strengthLegend : copy.cardio) : copy.noActivity}`
+                    : `${d.label}: ${d.minutes} min${d.strength ? ` · ${copy.strength}` : ''}`}
                 >
                   {/* A soft light band rises through each filled bar. */}
                   {d.active && (

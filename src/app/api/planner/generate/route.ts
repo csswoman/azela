@@ -6,6 +6,7 @@ import { buildPlanPrompt, parsePlanJson, type CandidateVideo } from '@/lib/plann
 import { MEAL_SLOTS, type MealSlot } from '@/lib/planner/week';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { saveCatalogRecipes } from '@/lib/recipes/catalog.server';
+import { allergensIn, entriesToNames } from '@/lib/nutrition/foodPreferences';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Nothing to generate' }, { status: 400 });
   }
 
-  const auth = await requireAiUser();
+  const auth = await requireAiUser('food');
   if (auth.response) return auth.response;
 
   const onlySlots = (Array.isArray(body?.onlySlots) ? body.onlySlots : [])
@@ -57,6 +58,7 @@ export async function POST(request: Request) {
       }));
     }
 
+    const allergies = cleanList(body?.allergies, 40, 40);
     const text = await generateJson(
       buildPlanPrompt({
         language,
@@ -67,10 +69,19 @@ export async function POST(request: Request) {
         includeWorkouts,
         videos,
         avoid: cleanList(body?.avoid, 40, 40),
+        allergies: entriesToNames(allergies, language),
         onlySlots: onlySlots.length ? onlySlots : undefined,
       }),
     );
     const plan = parsePlanJson(text, new Set(videos.map((v) => v.id)), language, onlySlots.length ? onlySlots : undefined);
+    if (allergies.length > 0) {
+      plan.meals = plan.meals.filter((m) =>
+        allergensIn(
+          m.recipe ?? { title: m.title, ingredients: m.ingredients },
+          allergies,
+        ).length === 0,
+      );
+    }
     if (plan.meals.length === 0 && plan.workouts.length === 0) {
       return NextResponse.json({ error: 'The AI did not return a valid plan. Try again.' }, { status: 502 });
     }

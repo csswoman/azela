@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import catalog from '@/data/catalogRecipes.json';
-import { toPhaseKey, rankRecipesForPhase, scoreRecipeForPhase, pendingPhaseHabits, PHASE_HABITS } from './phaseSuggestions';
+import {
+  toPhaseKey,
+  rankRecipesForPhase,
+  scoreRecipeForPhase,
+  buildSymptomFoodFocus,
+  rankRecipesForSymptoms,
+  pendingPhaseHabits,
+  PHASE_HABITS,
+} from './phaseSuggestions';
 
 const recipe = (title: string, ingredients: string[], tags: string[] = []) => ({ title, ingredients, tags });
 
@@ -57,5 +65,43 @@ describe('pendingPhaseHabits', () => {
     const pending = pendingPhaseHabits('luteal', [first.name.en.toUpperCase()]);
     expect(pending.find((p) => p.id === first.id)).toBeUndefined();
     expect(pending.length).toBe(PHASE_HABITS.luteal.length - 1);
+  });
+});
+
+describe('buildSymptomFoodFocus & rankRecipesForSymptoms', () => {
+  const recipes = catalog as { title: string; ingredients: string[]; tags: string[] }[];
+
+  it('builds a symptom-specific focus when intense cravings were logged this week', () => {
+    const focus = buildSymptomFoodFocus({
+      today: '2026-12-06',
+      lang: 'es',
+      entries: [
+        { date: '2026-12-05', symptom_scores: { cravings: 3, fatigue: 1 } },
+        { date: '2026-11-20', symptom_scores: { cramps: 3 } }, // outside 7-day window
+      ],
+    });
+    expect(focus.id).toBe('cravings');
+    expect(focus.hasSymptoms).toBe(true);
+    expect(focus.badge).toContain('Antojos');
+    expect(focus.why).toContain('antojos intensos');
+
+    const ranked = rankRecipesForSymptoms(recipes, focus, 'es', 6);
+    expect(ranked.length).toBe(6);
+    expect(ranked.every((m) => m.reasons.length > 0)).toBe(true);
+  });
+
+  it('falls back to a steady-glucose baseline when no recent symptoms were logged', () => {
+    const focus = buildSymptomFoodFocus({
+      today: '2026-12-06',
+      lang: 'es',
+      entries: [],
+      showPmos: true,
+    });
+    expect(focus.id).toBe('baseline');
+    expect(focus.hasSymptoms).toBe(false);
+    expect(focus.badge).toContain('SOMP');
+
+    const ranked = rankRecipesForSymptoms(recipes, focus, 'es', 6);
+    expect(ranked.length).toBe(6);
   });
 });

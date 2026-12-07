@@ -713,3 +713,12 @@ select option:checked { background-color: var(--blossom-soft); color: var(--fore
     animation: none;
   }
 }
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

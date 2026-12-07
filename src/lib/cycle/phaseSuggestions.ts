@@ -8,6 +8,9 @@
  */
 
 import { tagLabel } from '@/lib/nutrition/recipeTags';
+import type { PMOSSymptomEntry } from '@/types';
+import { scoresFromEntry, type SymptomKey } from '@/lib/pmos/symptomCatalog';
+import type { TodayCheckin } from '@/lib/today/dailyPlan';
 
 export type PhaseKey = 'menstrual' | 'follicular' | 'ovulation' | 'luteal';
 type Lang = 'es' | 'en';
@@ -177,19 +180,25 @@ function hasStem(text: string, stem: string): boolean {
   return new RegExp(`(^|[^a-z])${escaped}(s|es|y|ies)?([^a-z]|$)`).test(text);
 }
 
-export function scoreRecipeForPhase<R extends RecipeLike>(recipe: R, phase: PhaseKey, lang: Lang): RecipeMatch<R> {
-  const focus = FOOD_FOCUS[phase];
+interface ScoreCriteria {
+  tags: readonly string[];
+  foods: readonly { stem: string; label: Text }[];
+  phaseTag?: string;
+  otherPhaseTags?: readonly string[];
+}
+
+function scoreRecipeByCriteria<R extends RecipeLike>(recipe: R, criteria: ScoreCriteria, lang: Lang): RecipeMatch<R> {
   const tags = [...recipe.tags, ...(recipe.myTags ?? [])].map(normalize);
   const ingredientText = normalize([recipe.title, ...recipe.ingredients].join(' | '));
   let score = 0;
   const reasons: string[] = [];
 
-  const phaseTag = `fase ${phase === 'ovulation' ? 'ovulatoria' : phase === 'luteal' ? 'lutea' : phase === 'follicular' ? 'folicular' : 'menstrual'}`;
-  const otherPhaseTags = ['fase menstrual', 'fase folicular', 'fase ovulatoria', 'fase lutea'].filter((t) => t !== phaseTag);
-  if (tags.includes(phaseTag)) score += 4;
-  if (tags.some((t) => otherPhaseTags.includes(t)) && !tags.includes(phaseTag)) score -= 2;
+  if (criteria.phaseTag) {
+    if (tags.includes(criteria.phaseTag)) score += 4;
+    if (criteria.otherPhaseTags?.some((t) => tags.includes(t)) && !tags.includes(criteria.phaseTag)) score -= 2;
+  }
 
-  for (const tag of focus.tags) {
+  for (const tag of criteria.tags) {
     if (tag.startsWith('fase ')) continue;
     if (tags.includes(tag)) {
       score += 2;
@@ -199,7 +208,7 @@ export function scoreRecipeForPhase<R extends RecipeLike>(recipe: R, phase: Phas
   }
 
   const seen = new Set<string>();
-  for (const food of focus.foods) {
+  for (const food of criteria.foods) {
     const label = food.label[lang];
     if (seen.has(label)) continue;
     if (hasStem(ingredientText, food.stem)) {
@@ -216,13 +225,334 @@ export function scoreRecipeForPhase<R extends RecipeLike>(recipe: R, phase: Phas
   return { recipe, score, reasons: Array.from(new Set(reasons)).slice(0, 3) };
 }
 
-/** Best recipes for the phase, highest score first; recipes with no match are left out. */
-export function rankRecipesForPhase<R extends RecipeLike>(recipes: R[], phase: PhaseKey, lang: Lang, limit = 6): RecipeMatch<R>[] {
+function rankByCriteria<R extends RecipeLike>(recipes: R[], criteria: ScoreCriteria, lang: Lang, limit: number): RecipeMatch<R>[] {
   return recipes
-    .map((r) => scoreRecipeForPhase(r, phase, lang))
+    .map((r) => scoreRecipeByCriteria(r, criteria, lang))
     .filter((m) => m.score >= 2)
     .sort((a, b) => b.score - a.score || a.recipe.title.localeCompare(b.recipe.title))
     .slice(0, limit);
+}
+
+export function scoreRecipeForPhase<R extends RecipeLike>(recipe: R, phase: PhaseKey, lang: Lang): RecipeMatch<R> {
+  const focus = FOOD_FOCUS[phase];
+  const phaseTag = `fase ${phase === 'ovulation' ? 'ovulatoria' : phase === 'luteal' ? 'lutea' : phase === 'follicular' ? 'folicular' : 'menstrual'}`;
+  const otherPhaseTags = ['fase menstrual', 'fase folicular', 'fase ovulatoria', 'fase lutea'].filter((t) => t !== phaseTag);
+  return scoreRecipeByCriteria(recipe, { tags: focus.tags, foods: focus.foods, phaseTag, otherPhaseTags }, lang);
+}
+
+/** Best recipes for the phase, highest score first; recipes with no match are left out. */
+export function rankRecipesForPhase<R extends RecipeLike>(recipes: R[], phase: PhaseKey, lang: Lang, limit = 6): RecipeMatch<R>[] {
+  const focus = FOOD_FOCUS[phase];
+  const phaseTag = `fase ${phase === 'ovulation' ? 'ovulatoria' : phase === 'luteal' ? 'lutea' : phase === 'follicular' ? 'folicular' : 'menstrual'}`;
+  const otherPhaseTags = ['fase menstrual', 'fase folicular', 'fase ovulatoria', 'fase lutea'].filter((t) => t !== phaseTag);
+  return rankByCriteria(recipes, { tags: focus.tags, foods: focus.foods, phaseTag, otherPhaseTags }, lang, limit);
+}
+
+// ---------------------------------------------------------------------------
+// Symptom-based food suggestions (used when cycle phase is unknown/unreliable)
+// ---------------------------------------------------------------------------
+
+export type SymptomBucketId = 'cravings' | 'fatigue' | 'digestion' | 'pain' | 'skin' | 'mood' | 'baseline';
+
+export interface SymptomFoodFocus {
+  id: SymptomBucketId;
+  hasSymptoms: boolean;
+  badge: string;
+  heading: string;
+  cardTitle: string;
+  why: string;
+  nutrients: Text[];
+  tags: string[];
+  foods: { stem: string; label: Text }[];
+}
+
+interface SymptomBucketSpec {
+  id: Exclude<SymptomBucketId, 'baseline'>;
+  keys: readonly SymptomKey[];
+  badgeLabel: Text;
+  cardTitle: Text;
+  whyNormal: Text;
+  whyIntense: Text;
+  nutrients: Text[];
+  tags: string[];
+  foods: { stem: string; label: Text }[];
+}
+
+const SYMPTOM_BUCKETS: readonly SymptomBucketSpec[] = [
+  {
+    id: 'cravings',
+    keys: ['cravings'],
+    badgeLabel: { es: 'Antojos', en: 'Cravings' },
+    cardTitle: { es: 'Estabilidad para tus antojos', en: 'Steadier energy for cravings' },
+    whyNormal: {
+      es: 'Esta semana registraste antojos; aquí hay recetas con fibra, proteína y bajo índice glucémico que ayudan.',
+      en: 'This week you logged cravings; here are recipes with fiber, protein and low GI that help.',
+    },
+    whyIntense: {
+      es: 'Esta semana registraste antojos intensos; aquí hay recetas con magnesio, fibra y proteína que ayudan.',
+      en: 'This week you logged strong cravings; here are recipes with magnesium, fiber and protein that help.',
+    },
+    nutrients: [
+      { es: 'Magnesio', en: 'Magnesium' },
+      { es: 'Fibra', en: 'Fiber' },
+      { es: 'Índice glucémico bajo', en: 'Low GI' },
+      { es: 'Proteína', en: 'Protein' },
+    ],
+    tags: ['bajo ig', 'low gi', 'fibra', 'fiber', 'alta-proteina', 'alta proteina', 'alto en proteina', 'pmos', 'sin-azucar', 'magnesio', 'magnesium'],
+    foods: [
+      ...FOOD_FOCUS.luteal.foods,
+      f('yogur', 'yogur', 'yogurt'),
+      f('huevo', 'huevo', 'eggs'),
+      f('quinoa', 'quinoa', 'quinoa'),
+    ],
+  },
+  {
+    id: 'fatigue',
+    keys: ['fatigue', 'brain_fog', 'sleep_difficulty'],
+    badgeLabel: { es: 'Cansancio', en: 'Fatigue' },
+    cardTitle: { es: 'Proteína, hierro y energía estable', en: 'Protein, iron and steady energy' },
+    whyNormal: {
+      es: 'Esta semana registraste cansancio o falta de descanso; prioriza proteína, hierro y comidas que sostienen tu energía.',
+      en: 'This week you logged fatigue or poor sleep; prioritize protein, iron and meals that support steady energy.',
+    },
+    whyIntense: {
+      es: 'Esta semana registraste cansancio intenso; aquí tienes recetas ricas en hierro, proteína y carbohidratos con fibra.',
+      en: 'This week you logged heavy fatigue; here are recipes rich in iron, protein and fiber-rich carbs.',
+    },
+    nutrients: [
+      { es: 'Hierro', en: 'Iron' },
+      { es: 'Proteína', en: 'Protein' },
+      { es: 'Vitamina C', en: 'Vitamin C' },
+      { es: 'Energía estable', en: 'Steady energy' },
+    ],
+    tags: ['hierro', 'iron', 'vitamina c', 'energia natural', 'alta-proteina', 'alta proteina', 'alto en proteina', 'bajo ig', 'pmos'],
+    foods: [
+      ...FOOD_FOCUS.menstrual.foods,
+      f('huevo', 'huevo', 'eggs'),
+      f('avena', 'avena', 'oats'),
+      f('quinoa', 'quinoa', 'quinoa'),
+    ],
+  },
+  {
+    id: 'digestion',
+    keys: ['bloating', 'constipation', 'diarrhea'],
+    badgeLabel: { es: 'Digestión', en: 'Digestion' },
+    cardTitle: { es: 'Comidas ligeras y digestivas', en: 'Gentle, gut-friendly meals' },
+    whyNormal: {
+      es: 'Esta semana registraste hinchazón o molestias digestivas; aquí tienes recetas suaves con fibra e hidratación.',
+      en: 'This week you logged bloating or digestive discomfort; here are gentle recipes with fiber and hydration.',
+    },
+    whyIntense: {
+      es: 'Esta semana registraste hinchazón intensa; prioriza platos ligeros, jengibre, fermentados y buena hidratación.',
+      en: 'This week you logged strong bloating; prioritize light meals, ginger, fermented foods and hydration.',
+    },
+    nutrients: [
+      { es: 'Digestión suave', en: 'Gentle digestion' },
+      { es: 'Fibra', en: 'Fiber' },
+      { es: 'Hidratación', en: 'Hydration' },
+      { es: 'Antiinflamatorio', en: 'Anti-inflammatory' },
+    ],
+    tags: ['digestion', 'digestiva', 'fibra', 'fiber', 'hidratacion', 'antiinflamatorio', 'antiinflamatoria', 'diuretico natural'],
+    foods: [
+      f('jengibre', 'jengibre', 'ginger'), f('ginger', 'jengibre', 'ginger'),
+      f('pepino', 'pepino', 'cucumber'), f('cucumber', 'pepino', 'cucumber'),
+      f('yogur', 'yogur', 'yogurt'), f('yogurt', 'yogur', 'yogurt'), f('kefir', 'kéfir', 'kefir'),
+      f('avena', 'avena', 'oats'), f('oat', 'avena', 'oats'),
+      f('caldo', 'caldo', 'broth'), f('sopa', 'sopa', 'soup'), f('soup', 'sopa', 'soup'),
+      f('calabacin', 'calabacín', 'zucchini'), f('espinaca', 'espinaca', 'spinach'),
+    ],
+  },
+  {
+    id: 'pain',
+    keys: ['cramps', 'pelvic_pain', 'headache', 'breast_tenderness', 'hot_flushes'],
+    badgeLabel: { es: 'Alivio físico', en: 'Physical relief' },
+    cardTitle: { es: 'Opciones antiinflamatorias y cálidas', en: 'Anti-inflammatory, comforting meals' },
+    whyNormal: {
+      es: 'Esta semana registraste cólicos o molestias físicas; aquí hay recetas antiinflamatorias y reconfortantes.',
+      en: 'This week you logged cramps or physical discomfort; here are anti-inflammatory, comforting recipes.',
+    },
+    whyIntense: {
+      es: 'Esta semana registraste molestias físicas intensas; prioriza omega 3, magnesio y platos calientes.',
+      en: 'This week you logged strong physical discomfort; prioritize omega 3, magnesium and warm meals.',
+    },
+    nutrients: [
+      { es: 'Omega 3', en: 'Omega 3' },
+      { es: 'Magnesio', en: 'Magnesium' },
+      { es: 'Antiinflamatorio', en: 'Anti-inflammatory' },
+      { es: 'Comidas calientes', en: 'Warm meals' },
+    ],
+    tags: ['antiinflamatorio', 'antiinflamatoria', 'anti-inflammatory', 'omega 3', 'hierro', 'salud cardiovascular'],
+    foods: FOOD_FOCUS.menstrual.foods,
+  },
+  {
+    id: 'skin',
+    keys: ['acne', 'oily_skin', 'skin_irritation', 'acanthosis', 'hirsutism', 'hair_loss', 'dry_skin', 'post_acne_marks', 'itching'],
+    badgeLabel: { es: 'Piel y equilibrio', en: 'Skin & balance' },
+    cardTitle: { es: 'Bajo índice glucémico y omega 3', en: 'Low GI and omega-3 balance' },
+    whyNormal: {
+      es: 'Esta semana registraste cambios en tu piel; recetas de bajo índice glucémico y ricas en omega 3 pueden acompañar.',
+      en: 'This week you logged skin changes; low-GI and omega-3-rich recipes can help support your balance.',
+    },
+    whyIntense: {
+      es: 'Esta semana registraste brotes o cambios intensos en la piel; prioriza bajo índice glucémico, antioxidantes y omega 3.',
+      en: 'This week you logged strong skin flares; prioritize low GI, antioxidants and omega 3.',
+    },
+    nutrients: [
+      { es: 'Índice glucémico bajo', en: 'Low GI' },
+      { es: 'Omega 3', en: 'Omega 3' },
+      { es: 'Antioxidantes', en: 'Antioxidants' },
+      { es: 'Fibra', en: 'Fiber' },
+    ],
+    tags: ['bajo ig', 'low gi', 'antiinflamatorio', 'antiinflamatoria', 'antioxidante', 'antioxidantes', 'omega 3', 'pmos', 'sin-azucar'],
+    foods: [
+      f('salmon', 'salmón', 'salmon'), f('sardina', 'sardinas', 'sardines'), f('aguacate', 'aguacate', 'avocado'),
+      f('nuez', 'nueces', 'walnuts'), f('semillas de calabaza', 'semillas de calabaza', 'pumpkin seeds'),
+      f('arandano', 'arándanos', 'blueberries'), f('fresa', 'fresas', 'strawberries'),
+      f('brocoli', 'brócoli', 'broccoli'), f('espinaca', 'espinaca', 'spinach'), f('lenteja', 'lentejas', 'lentils'),
+    ],
+  },
+  {
+    id: 'mood',
+    keys: ['mood_swings', 'anxiety', 'low_mood'],
+    badgeLabel: { es: 'Ánimo', en: 'Mood' },
+    cardTitle: { es: 'Comidas que acompañan tu ánimo', en: 'Meals to steady mood and energy' },
+    whyNormal: {
+      es: 'Esta semana registraste cambios de ánimo o ansiedad; comidas con omega 3, magnesio y fibra ayudan a dar estabilidad.',
+      en: 'This week you logged mood changes or anxiety; meals with omega 3, magnesium and fiber support steadiness.',
+    },
+    whyIntense: {
+      es: 'Esta semana registraste días difíciles de ánimo o ansiedad; aquí tienes recetas con magnesio, omega 3 y carbohidratos complejos.',
+      en: 'This week you logged intense mood changes or anxiety; here are recipes with magnesium, omega 3 and complex carbs.',
+    },
+    nutrients: [
+      { es: 'Omega 3', en: 'Omega 3' },
+      { es: 'Magnesio', en: 'Magnesium' },
+      { es: 'Carbohidratos complejos', en: 'Complex carbs' },
+      { es: 'Fibra', en: 'Fiber' },
+    ],
+    tags: ['omega 3', 'bajo ig', 'low gi', 'salud cardiovascular', 'fibra', 'fiber', 'pmos', 'antiinflamatorio'],
+    foods: [
+      ...FOOD_FOCUS.luteal.foods,
+      f('salmon', 'salmón', 'salmon'),
+      f('huevo', 'huevo', 'eggs'),
+    ],
+  },
+];
+
+function localIsoOffset(baseIso: string, deltaDays: number): string {
+  const [y, m, d] = baseIso.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, (d || 1) + deltaDays);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+}
+
+function todayLocalIso(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * Picks a nutrition focus from the last 7 days of PMOS symptom logs (and today's quick check-in)
+ * when a cycle phase cannot be estimated reliably. Falls back to steady-glucose / PMOS basics.
+ */
+export function buildSymptomFoodFocus(input: {
+  entries?: readonly Partial<PMOSSymptomEntry>[];
+  today?: string;
+  checkin?: TodayCheckin | null;
+  lang: Lang;
+  showPmos?: boolean;
+}): SymptomFoodFocus {
+  const lang = input.lang;
+  const today = input.today ?? todayLocalIso();
+  const cutoff = localIsoOffset(today, -6);
+  const recent = (input.entries ?? []).filter((e) => !e.date || (e.date >= cutoff && e.date <= today));
+
+  const keyStats = new Map<SymptomKey, { sum: number; max: number }>();
+  for (const entry of recent) {
+    const scores = scoresFromEntry(entry);
+    for (const [k, v] of Object.entries(scores)) {
+      if (typeof v !== 'number' || v <= 0) continue;
+      const key = k as SymptomKey;
+      const prev = keyStats.get(key) ?? { sum: 0, max: 0 };
+      keyStats.set(key, { sum: prev.sum + v, max: Math.max(prev.max, v) });
+    }
+  }
+
+  // Incorporate today's quick check-in signals if not already stronger in daily symptom scores.
+  if (input.checkin) {
+    if (input.checkin.cravings.length > 0) {
+      const intensity = Math.max(1, Math.min(3, input.checkin.cravingIntensity ?? 2));
+      const prev = keyStats.get('cravings');
+      if (!prev) keyStats.set('cravings', { sum: intensity, max: intensity });
+      else keyStats.set('cravings', { sum: prev.sum, max: Math.max(prev.max, intensity) });
+    }
+    if (input.checkin.energy != null && input.checkin.energy <= 3 && !keyStats.has('fatigue')) {
+      keyStats.set('fatigue', { sum: 2, max: 2 });
+    }
+  }
+
+  let best: { spec: SymptomBucketSpec; sum: number; max: number } | null = null;
+  for (const spec of SYMPTOM_BUCKETS) {
+    let sum = 0;
+    let max = 0;
+    for (const k of spec.keys) {
+      const st = keyStats.get(k);
+      if (!st) continue;
+      sum += st.sum;
+      if (st.max > max) max = st.max;
+    }
+    if (sum <= 0) continue;
+    if (!best || max > best.max || (max === best.max && sum > best.sum)) {
+      best = { spec, sum, max };
+    }
+  }
+
+  if (best) {
+    const intense = best.max >= 2;
+    return {
+      id: best.spec.id,
+      hasSymptoms: true,
+      badge: lang === 'es' ? `Según tus síntomas · ${best.spec.badgeLabel.es}` : `Based on symptoms · ${best.spec.badgeLabel.en}`,
+      heading: lang === 'es' ? 'Para tus síntomas de esta semana' : 'For this week’s symptoms',
+      cardTitle: best.spec.cardTitle[lang],
+      why: (intense ? best.spec.whyIntense : best.spec.whyNormal)[lang],
+      nutrients: best.spec.nutrients,
+      tags: best.spec.tags,
+      foods: best.spec.foods,
+    };
+  }
+
+  const pmos = input.showPmos ?? true;
+  return {
+    id: 'baseline',
+    hasSymptoms: false,
+    badge: pmos
+      ? (lang === 'es' ? 'Enfoque SOMP · glucosa estable' : 'PMOS focus · steady glucose')
+      : (lang === 'es' ? 'Energía y glucosa estables' : 'Steady energy & blood sugar'),
+    heading: lang === 'es' ? 'Recetas para equilibrar tu energía' : 'Recipes to steady your energy',
+    cardTitle: lang === 'es' ? 'Proteína, fibra y glucosa estable' : 'Protein, fiber and steady glucose',
+    why: pmos
+      ? (lang === 'es'
+        ? 'Sin una fase estimada del ciclo, priorizamos recetas ricas en proteína, fibra y bajo índice glucémico para acompañar tu SOMP.'
+        : 'Without an estimated cycle phase, we prioritize protein, fiber and low-GI recipes to support your PMOS.')
+      : (lang === 'es'
+        ? 'Sin una fase estimada del ciclo, priorizamos recetas equilibradas con proteína, fibra y bajo índice glucémico.'
+        : 'Without an estimated cycle phase, we prioritize balanced recipes with protein, fiber and low GI.'),
+    nutrients: [
+      { es: 'Proteína', en: 'Protein' },
+      { es: 'Fibra', en: 'Fiber' },
+      { es: 'Índice glucémico bajo', en: 'Low GI' },
+      { es: 'Antiinflamatorio', en: 'Anti-inflammatory' },
+    ],
+    tags: ['bajo ig', 'low gi', 'alta-proteina', 'alta proteina', 'alto en proteina', 'fibra', 'fiber', 'pmos', 'antiinflamatorio', 'antiinflamatoria'],
+    foods: [...FOOD_FOCUS.luteal.foods.slice(0, 8), ...FOOD_FOCUS.follicular.foods.slice(0, 6)],
+  };
+}
+
+/** Best recipes for the active symptom/baseline focus, highest score first. */
+export function rankRecipesForSymptoms<R extends RecipeLike>(recipes: R[], focus: Pick<SymptomFoodFocus, 'tags' | 'foods'>, lang: Lang, limit = 6): RecipeMatch<R>[] {
+  return rankByCriteria(recipes, { tags: focus.tags, foods: focus.foods }, lang, limit);
 }
 
 // ---------------------------------------------------------------------------

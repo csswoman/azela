@@ -3,21 +3,27 @@
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { useWeeklySummary } from '@/hooks/useWeeklySummary';
 
 export function WeeklySummaryCard({ embedded = false }: { embedded?: boolean }) {
   const { language } = useLanguage();
   const es = language === 'es';
+  const { hideNumbers } = useDisplayPrefs();
   const { summary, loading, partial } = useWeeklySummary(es ? 'es' : 'en');
   const number = new Intl.NumberFormat(es ? 'es' : 'en', { maximumFractionDigits: 1 });
   const entries = (count: number) =>
     es ? `${count} ${count === 1 ? 'registro' : 'registros'}` : `${count} ${count === 1 ? 'entry' : 'entries'}`;
+  const readingsLabel = (count: number) =>
+    es ? `${count} ${count === 1 ? 'lectura' : 'lecturas'}` : `${count} ${count === 1 ? 'reading' : 'readings'}`;
 
   const wrapperClass = embedded
     ? 'scroll-mt-4 flex flex-col gap-4'
     : 'scroll-mt-4 bg-card rounded-[28px] p-5 sm:p-7 flex flex-col gap-5';
 
-  const hasMetrics = summary && (summary.avgEnergy != null || summary.avgSleep != null);
+  const hasPostMeal = !hideNumbers && summary?.avgPostMealGlucose != null;
+  const hasMetrics = summary && (summary.avgEnergy != null || summary.avgSleep != null || hasPostMeal);
+  const metricCount = (summary?.avgEnergy != null ? 1 : 0) + (summary?.avgSleep != null ? 1 : 0) + (hasPostMeal ? 1 : 0);
   const needsComparisonNote =
     summary && summary.avgEnergy != null && (summary.energyCount < 2 || summary.previousEnergyCount < 2);
 
@@ -63,9 +69,9 @@ export function WeeklySummaryCard({ embedded = false }: { embedded?: boolean }) 
             </p>
           )}
 
-          <div className={`grid grid-cols-1 ${hasMetrics && !embedded ? 'lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]' : ''} gap-4 items-stretch`}>
+          <div className={`grid grid-cols-1 ${hasMetrics && !embedded ? (metricCount >= 3 ? 'lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]') : ''} gap-4 items-stretch`}>
             {hasMetrics && (
-              <dl className="grid grid-cols-2 gap-3">
+              <dl className={`grid ${metricCount >= 3 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'} gap-3`}>
                 {summary.avgEnergy != null && (
                   <div className="rounded-2xl bg-secondary px-4 py-3.5 flex flex-col justify-between gap-1.5 min-w-0">
                     <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
@@ -93,6 +99,21 @@ export function WeeklySummaryCard({ embedded = false }: { embedded?: boolean }) 
                         <span className="text-sm font-medium text-muted-foreground"> h</span>
                       </span>
                       <span className="text-xs text-muted-foreground tabular-nums mt-0.5">{entries(summary.sleepCount)}</span>
+                    </dd>
+                  </div>
+                )}
+                {hasPostMeal && summary.avgPostMealGlucose != null && (
+                  <div className="rounded-2xl bg-secondary px-4 py-3.5 flex flex-col justify-between gap-1.5 min-w-0 col-span-2 sm:col-span-1">
+                    <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                      <Icon name="glucose" size={15} className="text-durazno-ink shrink-0" />
+                      <span>{es ? 'Glucosa post-comida' : 'Post-meal glucose'}</span>
+                    </dt>
+                    <dd className="flex flex-col">
+                      <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground leading-tight">
+                        {number.format(summary.avgPostMealGlucose)}
+                        <span className="text-sm font-medium text-muted-foreground"> mg/dL</span>
+                      </span>
+                      <span className="text-xs text-muted-foreground tabular-nums mt-0.5">{readingsLabel(summary.postMealGlucoseCount)}</span>
                     </dd>
                   </div>
                 )}

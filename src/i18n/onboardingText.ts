@@ -20,6 +20,13 @@ export interface OnboardingText {
     questions: Record<string, { title: string; hint: string }>;
     options: Record<string, OnboardingOption>;
     notes: { hormonalContraception: string; irregular: string; suspect: string; noPeriodUnknown: string };
+    pmosHideConfirm: {
+      title: string;
+      body: string;
+      keep: string;
+      hide: string;
+      cancel: string;
+    };
   };
   setup: {
     stepOf: (step: number, total: number, name: string) => string;
@@ -133,6 +140,13 @@ const en: OnboardingText = {
       irregular: 'With irregular cycles, estimates have a wider margin. The more history you add, the better they get.',
       suspect: 'Azela does not diagnose, but it will show you the PMOS tools and questions to take to your doctor.',
       noPeriodUnknown: 'Going 3 months or more without a period (when not pregnant or breastfeeding) is worth checking with a doctor.',
+    },
+    pmosHideConfirm: {
+      title: 'Hide the PMOS kit from the menu?',
+      body: 'With your new goal, the PMOS kit will no longer appear in the sidebar menu. Your historical lab results, measurements, medication and diagnosis stay saved, and you can show the kit again anytime in Settings → Your goal and profile.',
+      keep: 'Keep PMOS kit visible',
+      hide: 'Hide for now',
+      cancel: 'Review answers',
     },
   },
   setup: {
@@ -255,6 +269,13 @@ const es: OnboardingText = {
       irregular: 'Con ciclos irregulares las estimaciones tienen un margen mayor. Mientras más historial agregues, mejores serán.',
       suspect: 'Azela no diagnostica, pero te mostrará las herramientas de SOMP y preguntas para llevar a tu consulta.',
       noPeriodUnknown: 'Pasar 3 meses o más sin regla (sin embarazo ni lactancia) es algo que vale la pena revisar con tu médica.',
+    },
+    pmosHideConfirm: {
+      title: '¿Ocultar el Kit de SOMP del menú?',
+      body: 'Con tu nuevo objetivo, el Kit de SOMP dejará de mostrarse en el menú lateral. Tus análisis de laboratorio, mediciones, medicación y diagnóstico siguen guardados, y puedes volver a mostrarlo cuando quieras en Ajustes → Tu objetivo y perfil.',
+      keep: 'Mantener Kit de SOMP visible',
+      hide: 'Ocultar por ahora',
+      cancel: 'Revisar respuestas',
     },
   },
   setup: {

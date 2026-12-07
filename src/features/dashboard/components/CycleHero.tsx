@@ -5,7 +5,7 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { bloomTone } from '@/lib/cycle/bloom';
-import { usesHormonalContraception } from '@/features/setup/onboarding';
+import { showsPmosTools, usesHormonalContraception } from '@/features/setup/onboarding';
 import { useGuest } from '@/hooks/useGuest';
 import type { CycleOverview } from '@/hooks/useCycleOverview';
 import { dashboardText, phaseKey } from '../dashboardText';
@@ -458,19 +458,38 @@ export const CycleHero: React.FC<{
             );
         }
         return (
-            <div data-phase="follicular" className="bg-card rounded-[28px] border border-border p-5 sm:p-8 flex flex-col">
+            <div className="bg-card rounded-[28px] border border-border p-5 sm:p-8 flex flex-col">
                 <div className="flex flex-col gap-4 sm:gap-5 my-auto">
                     <div className="flex flex-col gap-1">
-                        <h2 className="text-foreground text-xl sm:text-3xl font-semibold tracking-tight text-balance">{text.noDataTitle}</h2>
-                        <p className="text-muted-foreground text-sm sm:text-base mt-1 max-w-xl">{text.noDataBody}</p>
+                        <h2 className="text-foreground text-xl sm:text-3xl font-semibold tracking-tight text-balance">
+                            {showsPmosTools(answers) || answers.regularity === 'none' || answers.regularity === 'irregular'
+                                ? (lang === 'es' ? 'Tu seguimiento no depende de tu regla' : 'Your tracking does not depend on your period')
+                                : text.noDataTitle}
+                        </h2>
+                        <p className="text-muted-foreground text-sm sm:text-base mt-1 max-w-xl">
+                            {showsPmosTools(answers) || answers.regularity === 'none' || answers.regularity === 'irregular'
+                                ? (lang === 'es'
+                                    ? 'Puedes registrar síntomas, energía, medicación y rutinas cada día sin ciclos regulares. Si tienes periodos, añádelos cuando quieras.'
+                                    : 'You can log symptoms, energy, medication and routines every day without regular cycles. If you get periods, add them whenever you want.')
+                                : text.noDataBody}
+                        </p>
                     </div>
-                    <button
-                        type="button"
-                        onClick={() => router.push('/period-history')}
-                        className="w-full sm:w-auto sm:self-start px-6 min-h-11 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 cursor-pointer transition-colors"
-                    >
-                        {text.noDataCta}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                            type="button"
+                            onClick={() => router.push('/log#log-card-symptoms')}
+                            className="w-full sm:w-auto px-6 min-h-11 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 cursor-pointer transition-colors"
+                        >
+                            {lang === 'es' ? 'Registrar síntomas hoy' : 'Log symptoms today'}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => router.push('/period-history')}
+                            className="w-full sm:w-auto px-5 min-h-11 rounded-full bg-muted text-foreground text-sm font-semibold hover:bg-segmented cursor-pointer transition-colors"
+                        >
+                            {text.noDataCta}
+                        </button>
+                    </div>
                 </div>
             </div>
         );

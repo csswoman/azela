@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/components/ui/Icon';
 import { useBodyData } from '@/hooks/useBodyData';
 import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { calculateNutritionTargets } from '@/lib/nutrition/targets';
 import { useLanguage } from '@/i18n/LanguageContext';
@@ -542,6 +543,7 @@ const WeeklyPlanner: React.FC = () => {
         });
         if (!res.ok) return tx.glucoseSaveError;
         if (res.mealColumnsMissing) setMealCols(false);
+        window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));
         return null;
     };
     const saveGlucose = async (m: MealEntry) => {
@@ -698,6 +700,7 @@ const WeeklyPlanner: React.FC = () => {
                 phase,
                 pantry: pantry.map((p) => p.name),
                 avoid: entriesToNames(foodPrefs.prefs.avoid, lang),
+                allergies: foodPrefs.prefs.allergies ?? [],
                 includeMeals,
                 includeWorkouts,
                 onlySlots,
@@ -722,7 +725,7 @@ const WeeklyPlanner: React.FC = () => {
             const result = await planMealsFromLibrary(weekStart, {
                 language: lang,
                 pantry: pantry.map((p) => p.name),
-                avoid: foodPrefs.prefs.avoid,
+                avoid: [...foodPrefs.prefs.avoid, ...(foodPrefs.prefs.allergies ?? [])],
                 likes: foodPrefs.prefs.likes,
                 taken,
             });

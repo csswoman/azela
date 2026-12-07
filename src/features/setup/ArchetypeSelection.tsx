@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { onboardingText } from '@/i18n/onboardingText';
 import { Bloom } from '@/components/ui/Bloom';
 import { Flower } from '@/components/ui/Flower';
 import { GardenCorner } from '@/components/ui/Botanical';
+import { Icon } from '@/components/ui/Icon';
 import {
-  activeQuestions, isQuestionAnswered, usesHormonalContraception,
+  activeQuestions, hidesPreviouslyVisiblePmosTools, isQuestionAnswered, usesHormonalContraception,
   type OnboardingAnswers,
 } from './onboarding';
 
@@ -21,6 +22,18 @@ const ArchetypeSelection: React.FC<ArchetypeSelectionProps> = ({ onComplete, ini
   const text = onboardingText[language].archetype;
   const [answers, setAnswers] = useState<OnboardingAnswers>(initialAnswers ?? {});
   const [index, setIndex] = useState(0);
+  const [confirmHideOpen, setConfirmHideOpen] = useState(false);
+  const confirmDialogRef = useRef<HTMLDialogElement>(null);
+  const confirmTitleId = useId();
+  useEffect(() => {
+    const dialog = confirmDialogRef.current;
+    if (!dialog) return;
+    if (confirmHideOpen) {
+      if (!dialog.open) dialog.showModal();
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [confirmHideOpen]);
   // Conditional questions (e.g. why there is no period) appear only when they apply.
   const questions = activeQuestions(answers);
   const question = questions[Math.min(index, questions.length - 1)];
@@ -43,8 +56,19 @@ const ArchetypeSelection: React.FC<ArchetypeSelectionProps> = ({ onComplete, ini
     : question.id === 'noPeriodReason' && answers.noPeriodReason === 'unknown' ? text.notes.noPeriodUnknown
     : null;
   const handleNext = () => {
-    if (isLast) void onComplete(answers);
-    else setIndex(index + 1);
+    if (!isLast) {
+      setIndex(index + 1);
+      return;
+    }
+    if (hidesPreviouslyVisiblePmosTools(initialAnswers, answers)) {
+      setConfirmHideOpen(true);
+      return;
+    }
+    void onComplete(answers);
+  };
+  const finishWithPmos = (keepVisible: boolean) => {
+    setConfirmHideOpen(false);
+    void onComplete(keepVisible ? { ...answers, pmosTools: 'show' } : answers);
   };
 
   const total = questions.length;
@@ -164,6 +188,59 @@ const ArchetypeSelection: React.FC<ArchetypeSelectionProps> = ({ onComplete, ini
           </div>
         </div>
       </div>
+
+      <dialog
+        ref={confirmDialogRef}
+        aria-labelledby={confirmTitleId}
+        onClose={() => {
+          if (confirmDialogRef.current) confirmDialogRef.current.returnValue = '';
+          setConfirmHideOpen(false);
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-[28px] border border-border bg-card text-foreground p-6 backdrop:bg-black/50"
+      >
+        <div className="flex flex-col gap-4">
+          <div className="flex items-start gap-3">
+            <span className="size-11 shrink-0 rounded-2xl bg-rosa-soft text-vino inline-flex items-center justify-center" aria-hidden="true">
+              <Icon name="spa" size={22} />
+            </span>
+            <div className="min-w-0">
+              <h1 id={confirmTitleId} className="text-lg font-semibold leading-snug text-foreground">
+                {text.pmosHideConfirm.title}
+              </h1>
+              <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed text-pretty">
+                {text.pmosHideConfirm.body}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2 pt-1">
+            <button
+              type="button"
+              autoFocus
+              disabled={saving}
+              onClick={() => finishWithPmos(true)}
+              className="w-full min-h-11 px-5 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary-hover transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {text.pmosHideConfirm.keep}
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => finishWithPmos(false)}
+              className="w-full min-h-11 px-5 rounded-full bg-secondary text-foreground text-sm font-semibold hover:bg-segmented transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {text.pmosHideConfirm.hide}
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => setConfirmHideOpen(false)}
+              className="w-full min-h-10 px-4 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            >
+              {text.pmosHideConfirm.cancel}
+            </button>
+          </div>
+        </div>
+      </dialog>
     </div>
   );
 };

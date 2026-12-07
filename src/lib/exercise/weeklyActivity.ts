@@ -109,3 +109,10 @@ export function suggestEffort(phaseKey: string, energy: number | null, periodLat
   if (periodLate) return { effort: 'moderate', reason: 'latePeriod' };
   return { effort: PHASE_DEFAULT[phaseKey] ?? 'moderate', reason: 'phase' };
 }
+
+/** Maps a suggested effort level to a representative exercise template key when phase is unknown. */
+export function effortPhaseFallback(effort: Effort): 'menstrual' | 'luteal' | 'follicular' {
+  if (effort === 'gentle') return 'menstrual';
+  if (effort === 'strong') return 'follicular';
+  return 'luteal';
+}

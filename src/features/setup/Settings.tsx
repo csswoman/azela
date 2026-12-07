@@ -3,7 +3,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
-import { hasAiConsent, AI_CONSENT_REVOKED_EVENT } from '@/lib/ai/consent';
+import { getAiConsents, AI_CONSENT_CHANGED_EVENT, AI_CONSENT_REVOKED_EVENT } from '@/lib/ai/consent';
+import { AI_CONSENT_SCOPES, type AiConsentState } from '@/lib/ai/consentKey';
 import { Icon } from '@/components/ui/Icon';
 import {
     SettingsPanel, FormField, StatusText, Segmented, SwitchRow, btnPrimary, btnSoft, inputCls, type Status,
@@ -70,7 +71,7 @@ const Settings: React.FC = () => {
     const [profileMsg, setProfileMsg] = useState<Status>(null);
     const [passwordMsg, setPasswordMsg] = useState<Status>(null);
     const [signedIn, setSignedIn] = useState<boolean | null>(null);
-    const [aiConsent, setAiConsent] = useState<boolean | null>(null);
+    const [aiConsents, setAiConsents] = useState<AiConsentState | null>(null);
     const [tab, setTab] = useState<TabId>('profile');
     const fileInputRef = useRef<HTMLInputElement>(null);
     const navRef = useRef<HTMLDivElement>(null);
@@ -139,10 +140,18 @@ const Settings: React.FC = () => {
             }
         };
         getUserData();
-        void hasAiConsent().then(setAiConsent).catch(() => setAiConsent(false));
-        const revoked = () => setAiConsent(false);
+        void getAiConsents().then(setAiConsents).catch(() => setAiConsents({ food: false, labs: false, media: false, chat: false, wellbeing: false }));
+        const changed = (e: Event) => {
+            const detail = (e as CustomEvent<AiConsentState>).detail;
+            if (detail) setAiConsents(detail);
+        };
+        const revoked = () => setAiConsents({ food: false, labs: false, media: false, chat: false, wellbeing: false });
+        window.addEventListener(AI_CONSENT_CHANGED_EVENT, changed);
         window.addEventListener(AI_CONSENT_REVOKED_EVENT, revoked);
-        return () => window.removeEventListener(AI_CONSENT_REVOKED_EVENT, revoked);
+        return () => {
+            window.removeEventListener(AI_CONSENT_CHANGED_EVENT, changed);
+            window.removeEventListener(AI_CONSENT_REVOKED_EVENT, revoked);
+        };
     }, []);
 
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -306,7 +315,7 @@ const Settings: React.FC = () => {
                                         >
                                             <Icon name={item.icon} size={20} />
                                             <span className="whitespace-nowrap">{es ? item.es : item.en}</span>
-                                            {item.id === 'privacy' && aiConsent && (
+                                            {item.id === 'privacy' && aiConsents && AI_CONSENT_SCOPES.some((s) => aiConsents[s]) && (
                                                 <span className={`hidden lg:inline ml-auto rounded-full px-2.5 py-0.5 text-sm font-semibold ${active ? 'bg-background/15 text-background' : 'bg-verde-soft text-verde-ink'}`}>
                                                     {es ? 'IA activa' : 'AI on'}
                                                 </span>
@@ -522,7 +531,7 @@ const Settings: React.FC = () => {
                         </div>
 
                         <div {...panelProps('privacy')}>
-                            <PrivacySettings aiConsent={aiConsent} onAiConsentChange={setAiConsent} />
+                            <PrivacySettings aiConsents={aiConsents} onAiConsentsChange={setAiConsents} />
                         </div>
                     </div>
                 </div>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { signOutAndClearDevice } from '@/lib/signOut';
+import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useTheme } from '@/lib/theme';
 import { useAppStore } from '@/stores/appStore';
@@ -37,12 +38,13 @@ interface NavItemProps {
   href: string;
   label: string;
   icon: string;
+  badge?: number;
   locked?: boolean;
   onClose?: () => void;
   collapsed?: boolean;
 }
 
-const NavItem: React.FC<NavItemProps> = ({ href, label, icon, locked, onClose, collapsed }) => {
+const NavItem: React.FC<NavItemProps> = ({ href, label, icon, badge, locked, onClose, collapsed }) => {
   const pathname = usePathname();
   const setSignupPromptOpen = useAppStore((s) => s.setSignupPromptOpen);
   const isActive = pathname === href || pathname.startsWith(href + '/');
@@ -58,6 +60,19 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, locked, onClose, c
         className={isActive ? 'text-primary-foreground' : 'text-muted-foreground group-hover:text-foreground'}
       />
       {!collapsed && <span className={`text-sm flex-1 ${isActive ? 'font-bold' : 'font-medium'}`}>{label}</span>}
+      {!locked && badge != null && badge > 0 && (
+        <span
+          className={
+            collapsed
+              ? 'absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold grid place-items-center tabular-nums'
+              : `min-w-5 h-5 px-1.5 rounded-full text-xs font-semibold grid place-items-center tabular-nums ${
+                  isActive ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-rosa-soft text-vino'
+                }`
+          }
+        >
+          {badge > 99 ? '99+' : badge}
+        </span>
+      )}
       {locked && <Icon name="lock" size={collapsed ? 10 : 16} className={collapsed ? 'absolute top-1 right-1' : ''} />}
     </>
   );
@@ -90,6 +105,34 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
 
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
+  const [visitBadge, setVisitBadge] = useState(0);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setVisitBadge(0);
+      return;
+    }
+    let active = true;
+    const loadQuestionsCount = async () => {
+      try {
+        const { count } = await supabase
+          .from('doctor_questions')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', user.id)
+          .eq('done', false);
+        if (active && typeof count === 'number') setVisitBadge(count);
+      } catch {
+        // Ignore network errors for sidebar badge
+      }
+    };
+    void loadQuestionsCount();
+    const onChanged = () => { void loadQuestionsCount(); };
+    window.addEventListener('doctor-questions:changed', onChanged);
+    return () => {
+      active = false;
+      window.removeEventListener('doctor-questions:changed', onChanged);
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!profileMenuOpen) return;
@@ -154,7 +197,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
           { href: '/pmos', label: t.pmosToolkit, icon: 'spa' },
           { href: '/log#log-card-meds', label: language === 'es' ? 'Medicación' : 'Medication', icon: 'medication' },
         ] : []),
-        { href: '/visit', label: language === 'es' ? 'Mi consulta' : 'My visit', icon: 'event' },
+        { href: '/visit', label: language === 'es' ? 'Mi consulta' : 'My visit', icon: 'event', badge: visitBadge },
         { href: '/progress', label: t.myProgress, icon: 'show_chart' },
         { href: '/skincare', label: t.skincare, icon: 'skincare' },
         { href: '/articles', label: t.articles, icon: 'menu_book' },

@@ -24,7 +24,7 @@ const Progress: React.FC = () => {
       <div className="w-full max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 flex flex-col gap-4 sm:gap-6 pb-32">
         <SyncNotice name="body_profile" language={language} />
         {hideNumbers ? (
-          <NumbersHidden isEn={isEn} />
+          <NumbersHidden isEn={isEn} showPmos={showPmos} />
         ) : (
           <BodyProgress data={data} showPmos={showPmos} />
         )}
@@ -34,7 +34,7 @@ const Progress: React.FC = () => {
 };
 
 /** No-numbers mode: no weight or measurements, but photos still show change. */
-const NumbersHidden: React.FC<{ isEn: boolean }> = ({ isEn }) => (
+const NumbersHidden: React.FC<{ isEn: boolean; showPmos: boolean }> = ({ isEn, showPmos }) => (
   <>
     <header className="flex flex-col gap-1">
       <h1 className="text-2xl sm:text-[32px] font-semibold leading-tight tracking-[-0.025em] text-foreground">
@@ -65,7 +65,7 @@ const NumbersHidden: React.FC<{ isEn: boolean }> = ({ isEn }) => (
           {isEn ? 'Change in settings' : 'Cambiar en configuración'}
         </Link>
       </section>
-      <ProgressPhotos lang={isEn ? 'en' : 'es'} defaultArea="abdomen" />
+      <ProgressPhotos lang={isEn ? 'en' : 'es'} defaultArea="abdomen" showPmos={showPmos} />
     </div>
   </>
 );

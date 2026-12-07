@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useHabits } from '@/hooks/useHabits';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
+import { qualitativeHabitStatus } from '@/features/dashboard/todaySummary';
 import { AccountScope } from '@/components/AccountScope';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
@@ -37,6 +39,7 @@ const STANDARD = {
 
 function TodayStrip({ lang, habits }: { lang: Lang; habits: Habits }) {
   const es = lang === 'es';
+  const { hideNumbers } = useDisplayPrefs();
   const { habits: list, loading, getLogForHabit, logHabit } = habits;
   const done = list.filter((h) => getLogForHabit(h.id)?.completed).length;
   const pct = list.length ? done / list.length : 0;
@@ -53,7 +56,7 @@ function TodayStrip({ lang, habits }: { lang: Lang; habits: Habits }) {
               strokeDasharray={2 * Math.PI * r} strokeDashoffset={2 * Math.PI * r * (1 - pct)} />
           </svg>
           <span className="absolute inset-0 flex items-center justify-center text-base font-bold tabular-nums text-foreground">
-            {loading ? '…' : `${done}/${list.length}`}
+            {loading ? '…' : hideNumbers ? <Icon name={list.length > 0 && done === list.length ? 'check' : 'eco'} size={22} className="text-rosa" /> : `${done}/${list.length}`}
           </span>
         </div>
         <div>
@@ -78,7 +81,11 @@ function TodayStrip({ lang, habits }: { lang: Lang; habits: Habits }) {
               : h.type !== 'custom' ? STANDARD[lang].names[h.type] : h.name;
             const unit = STANDARD[lang].units[h.unit as keyof (typeof STANDARD)['es']['units']] ?? h.unit ?? '';
             const toggle = goal <= 1;
-            const sub = toggle ? (complete ? (es ? 'Hecha' : 'Done') : (es ? 'Pendiente' : 'Pending')) : `${value} / ${goal} ${unit}`;
+            const sub = toggle
+              ? (complete ? (es ? 'Hecha' : 'Done') : (es ? 'Pendiente' : 'Pending'))
+              : hideNumbers
+                ? qualitativeHabitStatus(value, goal, lang)
+                : `${value} / ${goal} ${unit}`;
             const act = () => toggle
               ? logHabit(h.id, complete ? 0 : 1, !complete)
               : logHabit(h.id, value + 1, value + 1 >= goal);
@@ -91,13 +98,17 @@ function TodayStrip({ lang, habits }: { lang: Lang; habits: Habits }) {
                 </div>
                 {!toggle && value > 0 && (
                   <button type="button" onClick={() => void logHabit(h.id, value - 1, value - 1 >= goal)}
-                    aria-label={`${name}: -1`}
+                    aria-label={hideNumbers ? `${name}: ${es ? 'quitar' : 'remove'}` : `${name}: -1`}
                     className="size-10 shrink-0 rounded-full flex items-center justify-center bg-card text-muted-foreground hover:text-foreground hover:bg-segmented transition-colors cursor-pointer">
                     <Icon name="remove" size={18} />
                   </button>
                 )}
                 <button type="button" onClick={() => void act()}
-                  aria-label={toggle ? `${name}: ${complete ? (es ? 'marcar pendiente' : 'mark pending') : (es ? 'marcar hecha' : 'mark done')}` : `${name}: +1`}
+                  aria-label={toggle
+                    ? `${name}: ${complete ? (es ? 'marcar pendiente' : 'mark pending') : (es ? 'marcar hecha' : 'mark done')}`
+                    : hideNumbers
+                      ? `${name}: ${es ? 'sumar' : 'add'}`
+                      : `${name}: +1`}
                   aria-pressed={toggle ? complete : undefined}
                   className={`size-11 shrink-0 rounded-full flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${toggle && complete ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-segmented'}`}>
                   <Icon name={toggle ? (complete ? 'check' : 'radio_button_unchecked') : 'add'} size={20} weight={toggle && complete ? 'bold' : 'regular'} />

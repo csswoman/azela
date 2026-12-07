@@ -117,4 +117,24 @@ describe('buildWeeklySummary', () => {
     const s = buildWeeklySummary({ logs, endDate: end, language: 'es', phaseOf: () => 'Luteal' });
     expect(s.insights.join(' ')).not.toContain('intensidad moderada o alta');
   });
+
+  it('aggregates post-meal glucose for the week and adds trend and 2h spike insights', () => {
+    const s = buildWeeklySummary({
+      logs: [log('2026-04-20', 6, 7), log('2026-04-22', 6, 7), log('2026-04-24', 6, 7)],
+      endDate: end,
+      language: 'es',
+      phaseOf: () => 'Luteal',
+      postMealGlucose: [
+        { date: '2026-04-21', glucose: 120, minutesAfterMeal: 120 },
+        { date: '2026-04-25', glucose: 150, minutesAfterMeal: 120 },
+        { date: '2026-04-14', glucose: 160, minutesAfterMeal: 120 },
+        { date: '2026-04-16', glucose: 160, minutesAfterMeal: 120 },
+      ],
+    });
+    expect(s.avgPostMealGlucose).toBe(135);
+    expect(s.postMealGlucoseCount).toBe(2);
+    expect(s.insights.join(' ')).toContain('135 mg/dL');
+    expect(s.insights.join(' ')).toContain('160 mg/dL');
+    expect(s.insights.join(' ')).toContain('por encima de 140 mg/dL');
+  });
 });

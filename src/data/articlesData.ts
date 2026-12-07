@@ -30,7 +30,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Learn how menstruation, the follicular phase, ovulation, and the luteal phase unfold, key disruptors like PMOS, and when to seek medical care.',
       keyTakeaway: 'Every menstrual cycle is unique. What is typical for you might differ from someone else. Becoming familiar with your four phases and typical duration helps you spot potential issues early.',
       regularCycleTips: 'In an average 28-day cycle, the follicular phase lasts ~16 days (range 11-27) and the luteal phase ~14 days (range 11-17). Ovulation lasts ~24 hours, but the fertile window opens up to 5 days prior due to sperm survival.',
-      pmosTips: 'In Polyendocrine Metabolic Ovarian Syndrome (PMOS / PCOS), follicles halt synchronous maturation, prolonging the follicular phase for weeks or months and leading to delayed ovulation or irregular anovulatory cycles.',
+      pmosTips: 'In Polyendocrine Metabolic Ovarian Syndrome (PMOS), follicles halt synchronous maturation, prolonging the follicular phase for weeks or months and leading to delayed ovulation or irregular anovulatory cycles.',
       appAction: 'Log bleeding duration, cervical fluid quality, and whether cycles stay between 21 and 35 days in your Daily Log to build your clinical summary.',
       fullText: [
         'During each menstrual cycle, an egg develops and is released from the ovaries while the uterine lining (endometrium) thickens to prepare for pregnancy. If pregnancy does not occur, the uterine lining sheds during your menstrual period, and the cycle begins anew.',
@@ -38,7 +38,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
         '2) Follicular phase: Starts on day 1 of your period (overlapping with the menstrual phase) and ends with ovulation (averaging 16 days, ranging from 11 to 27 days). The pituitary gland releases follicle-stimulating hormone (FSH), stimulating ovaries to produce 5 to 20 small sacs called follicles. The healthiest follicle matures while the rest are reabsorbed, generating an estrogen surge that thickens the uterine lining with nutrients.',
         '3) Ovulation phase: Rising estrogen triggers the pituitary to release luteinizing hormone (LH), prompting the ovary to release a mature egg down the fallopian tube. In a 28-day cycle, this happens around day 14 and lasts about 24 hours. Notable signs include a slight rise in basal body temperature and stretchy cervical discharge resembling egg whites. Keep in mind that sperm can live up to 5 days in fertile cervical fluid, meaning intercourse up to 5 days before ovulation can result in pregnancy.',
         '4) Luteal phase: After releasing its egg, the ruptured follicle transforms into the corpus luteum, releasing progesterone and estrogen to keep the uterine lining thick. If pregnancy occurs, the body produces human chorionic gonadotropin (hCG). If not, the corpus luteum dissolves, hormone levels plunge, and your period arrives. Premenstrual syndrome (PMS) symptoms like bloating, breast pain, food cravings, and sleep difficulties can arise. The luteal phase typically lasts 14 days (ranging 11 to 17 days).',
-        'Common factors that alter your cycle: Hormonal birth control (which may lighten, shorten, or stop bleeding), pregnancy, Polyendocrine Metabolic Ovarian Syndrome (PMOS, formerly PCOS, which disrupts egg development and causes missed periods), uterine fibroids, and eating disorders or severe energy deficits.',
+        'Common factors that alter your cycle: Hormonal birth control (which may lighten, shorten, or stop bleeding), pregnancy, Polyendocrine Metabolic Ovarian Syndrome (PMOS, which disrupts egg development and causes missed periods), uterine fibroids, and eating disorders or severe energy deficits.',
         'Signs of a menstrual cycle problem to discuss with a healthcare professional: Skipped or completely halted periods; chronically irregular cycles; bleeding lasting longer than 7 days; cycles less than 21 days or more than 35 days apart; or bleeding between periods heavier than mild spotting.'
       ]
     }
@@ -107,7 +107,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       fullText: [
         'In a standard textbook cycle, the follicular phase sees rising estradiol supporting tissue repair and insulin sensitivity. Upon follicle rupture during ovulation, the corpus luteum produces progesterone.',
         'Progesterone gently raises basal body temperature by 0.3°C to 0.5°C, slightly speeds resting metabolic rate, and can moderate muscle recovery speed.',
-        'For individuals with PMOS/PCOS, follicular maturation may pause. Understanding that your body operates on its own physiological timeline avoids the stress of trying to fit rigid templates.'
+        'For individuals with PMOS, follicular maturation may pause. Understanding that your body operates on its own physiological timeline avoids the stress of trying to fit rigid templates.'
       ]
     }
   },
@@ -610,14 +610,14 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       ]
     },
     en: {
-      title: 'PMOS / PCOS: What Changes in Tracking Your Health',
+      title: 'PMOS: What Changes in Tracking Your Health',
       summary: 'Polyendocrine Metabolic Ovarian Syndrome extends far beyond the ovaries. Discover which daily metrics truly make an impact.',
       keyTakeaway: 'PMOS is not just about ovarian cysts: it is an overarching endocrine, metabolic, and low-grade inflammatory condition.',
       regularCycleTips: 'Understanding PMOS expands health literacy and helps you support friends or spot early metabolic shifts in your own body.',
       pmosTips: 'Log hair shedding, acne flare-ups, waist circumference, sugar cravings, and post-meal energy alongside menstrual bleeding.',
       appAction: 'Explore the "PMOS Toolkit" in Azela for metabolic risk assessments, lab result tracking, and specialized tools.',
       fullText: [
-        'The conventional label Polycystic Ovary Syndrome (PCOS) is frequently misleading: the "cysts" are actually small, arrested follicles paused in development.',
+        'The older "polycystic ovary" label is frequently misleading: the "cysts" are actually small, arrested follicles paused in development.',
         'This is why modern clinicians increasingly favor PMOS (Polyendocrine Metabolic Ovarian Syndrome), reflecting its roots in insulin resistance, adrenal hyperresponsiveness, and systemic low-grade inflammation.',
         'Valuable daily tracking metrics include: glycemic stability, restorative sleep duration, waist-to-hip ratio, and strength training response. Addressing whole-body lifestyle transforms outcomes.'
       ]
@@ -1395,7 +1395,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       ]
     },
     en: {
-      title: 'PMOS / PCOS: Associated Risks and How It Is Treated',
+      title: 'PMOS: Associated Risks and How It Is Treated',
       summary: 'PMOS has a genetic component and is linked to fertility, skin, and metabolic issues. Lifestyle is the foundation of treatment, and some medications can complement it.',
       keyTakeaway: 'Daily movement and strength training improve insulin sensitivity, and for many women that alone helps regulate hormones and ease symptoms. Medications are always decided with your doctor.',
       regularCycleTips: 'If someone in your family has PMOS and you notice cycles longer than 35 days, persistent acne, or excess hair growth, mention it at your next appointment.',
@@ -2311,18 +2311,18 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       ]
     },
     en: {
-      title: 'How PCOS Is Diagnosed: The Rotterdam Criteria and the Cyst Myth',
-      summary: 'A PCOS diagnosis does not require visible "cysts". Understand how the Rotterdam Criteria evaluate ovulation, androgens, and ovarian morphology.',
-      keyTakeaway: 'To diagnose PCOS under official medical guidelines, you must meet at least 2 of the 3 Rotterdam criteria after ruling out other conditions. Having normal-appearing ovaries does not rule out PCOS.',
+      title: 'How PMOS Is Diagnosed: The Rotterdam Criteria and the Cyst Myth',
+      summary: 'A PMOS diagnosis does not require visible "cysts". Understand how the Rotterdam Criteria evaluate ovulation, androgens, and ovarian morphology.',
+      keyTakeaway: 'To diagnose PMOS under official medical guidelines, you must meet at least 2 of the 3 Rotterdam criteria after ruling out other conditions. Having normal-appearing ovaries does not rule out PMOS.',
       regularCycleTips: 'If your cycles are regular (24-35 days) with no signs of androgen elevation or metabolic disruption, your ovulatory physiology is generally well-balanced.',
       pmosTips: 'The so-called "cysts" are actually small, arrested follicles paused in maturation. They are not tumors and do not require surgical removal.',
       appAction: 'Track your cycle length in your Daily Log and record your ultrasounds and lab work in the PMOS module for your next doctor visit.',
       fullText: [
-        'The Rotterdam criteria: Established in 2003 by international consensus, diagnosing Polycystic Ovary Syndrome (PCOS / PMOS) requires meeting at least 2 of 3 core features, once other endocrine conditions (such as thyroid disorders or hyperprolactinemia) have been excluded.',
+        'The Rotterdam criteria: Established in 2003 by international consensus, diagnosing Polyendocrine Metabolic Ovarian Syndrome (PMOS) requires meeting at least 2 of 3 core features, once other endocrine conditions (such as thyroid disorders or hyperprolactinemia) have been excluded.',
         '1) Oligo-ovulation or anovulation: Infrequent, delayed cycles (longer than 35 days apart) or absent periods, demonstrating that ovulation is not taking place on a regular schedule.',
         '2) Clinical or biochemical hyperandrogenism: Elevated androgen levels confirmed via blood work (free testosterone, DHEA-S, androstenedione) or physical signs (excess facial/body terminal hair, cystic acne, or male-pattern scalp hair thinning).',
         '3) Polycystic ovarian morphology on ultrasound: An ultrasound showing 20 or more small antral follicles (2-9 mm) per ovary or an enlarged ovarian volume (>10 mL), commonly creating a "string of pearls" appearance.',
-        'The myth about cysts: The name PCOS is notoriously misleading. These are not true ovarian cysts or tumors; they are normal follicles whose maturation paused before releasing an egg. You can have PCOS without visible ultrasound changes (if you meet criteria 1 and 2), and you can have temporary multifollicular ovaries without having the metabolic syndrome.',
+        'The myth about cysts: The older "polycystic" name is notoriously misleading. These are not true ovarian cysts or tumors; they are normal follicles whose maturation paused before releasing an egg. You can have PMOS without visible ultrasound changes (if you meet criteria 1 and 2), and you can have temporary multifollicular ovaries without having the metabolic syndrome.',
         'Why an accurate diagnosis matters: Receiving an accurate evaluation helps tailor care toward the underlying metabolic and hormonal mechanisms, protecting cardiovascular, bone, and metabolic health rather than masking individual symptoms.'
       ]
     }
@@ -2339,7 +2339,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       summary: 'Aproximadamente el 70-80% de las personas con SOP tienen resistencia a la insulina. Descubre por qué la insulina alta bloquea la ovulación y eleva los andrógenos.',
       keyTakeaway: 'La insulina no solo gestiona el azúcar en sangre: en niveles elevados, estimula directamente a los ovarios a producir más testosterona y reduce la proteína que la neutraliza (SHBG), impidiendo que el óvulo madure.',
       regularCycleTips: 'Mantener la glucosa estable combinando carbohidratos con fibra y proteína previene picos de insulina y ayuda a sostener una energía constante a lo largo de todo tu ciclo.',
-      pmosTips: 'Incluso con peso normal (SOP no fenotípico de sobrepeso o "lean PCOS"), puede existir resistencia a la insulina a nivel celular. Mejorar la masa muscular es la intervención más potente para absorber glucosa.',
+      pmosTips: 'Incluso con peso normal (SOMP sin sobrepeso o fenotipo delgado), puede existir resistencia a la insulina a nivel celular. Mejorar la masa muscular es la intervención más potente para absorber glucosa.',
       appAction: 'Revisa tus registros de glucosa posprandial en la sección SOMP y asegúrate de incluir una fuente de proteína en cada comida de tu planificador.',
       fullText: [
         'Qué es la resistencia a la insulina: Cuando comes carbohidratos, el cuerpo los transforma en glucosa y el páncreas secreta insulina para permitir que entre en las células y se use como energía. En la resistencia a la insulina, las células de los músculos y del hígado no responden eficientemente a la señal, obligando al páncreas a bombear más y más insulina para mantener el azúcar bajo control.',
@@ -2350,11 +2350,11 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       ]
     },
     en: {
-      title: 'Insulin Resistance in PCOS: The Silent Engine Driving Symptoms',
-      summary: 'Around 70-80% of people with PCOS experience insulin resistance. Learn how high insulin halts ovulation and triggers excess androgens.',
+      title: 'Insulin Resistance in PMOS: The Silent Engine Driving Symptoms',
+      summary: 'Around 70-80% of people with PMOS experience insulin resistance. Learn how high insulin halts ovulation and triggers excess androgens.',
       keyTakeaway: 'Insulin is more than a blood sugar regulator: elevated insulin directly prompts the ovaries to produce testosterone while suppressing SHBG, stalling egg maturation.',
       regularCycleTips: 'Balancing carbohydrates with dietary fiber and protein stabilizes blood sugar surges and supports steady, all-day vitality across every phase of your cycle.',
-      pmosTips: 'Even at a lower or average body weight ("lean PCOS"), cellular insulin resistance can still be present. Building skeletal muscle is the most potent intervention to clear glucose.',
+      pmosTips: 'Even at a lower or average body weight ("lean PMOS"), cellular insulin resistance can still be present. Building skeletal muscle is the most potent intervention to clear glucose.',
       appAction: 'Log post-meal glucose in your PMOS metrics and verify that each meal in your weekly meal planner includes an adequate protein anchor.',
       fullText: [
         'Understanding insulin resistance: When you digest carbohydrates, glucose enters the bloodstream and the pancreas releases insulin to unlock cellular doors for energy. In insulin resistance, muscle and liver cells become less responsive, forcing the pancreas to pump out ever-higher amounts of insulin to maintain blood sugar balance.',
@@ -2388,16 +2388,16 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       ]
     },
     en: {
-      title: 'Fertility, Pregnancy, and PCOS: Debunking the Infertility Myth',
-      summary: 'A PCOS diagnosis is not a verdict of permanent infertility. Understand how irregular ovulation impacts conception timing and what options exist.',
-      keyTakeaway: 'PCOS causes subfertility due to irregular ovulation, not absolute sterility. Many people with PCOS conceive spontaneously or with straightforward medical guidance once ovulation resumes.',
+      title: 'Fertility, Pregnancy, and PMOS: Debunking the Infertility Myth',
+      summary: 'A PMOS diagnosis is not a verdict of permanent infertility. Understand how irregular ovulation impacts conception timing and what options exist.',
+      keyTakeaway: 'PMOS causes subfertility due to irregular ovulation, not absolute sterility. Many people with PMOS conceive spontaneously or with straightforward medical guidance once ovulation resumes.',
       regularCycleTips: 'Tracking cervical fluid (egg-white consistency) and basal body temperature pinpoints your natural fertile window with scientific precision.',
       pmosTips: 'If you are not currently trying to conceive, do not rely on irregular periods as natural birth control: spontaneous ovulation can occur at any unexpected time.',
       appAction: 'Track fertility signs (cervical fluid, basal body temperature, LH strips) in your Daily Log to map your actual ovulatory patterns.',
       fullText: [
-        'The most distressing myth: One of the biggest fears following a PCOS diagnosis is the belief that pregnancy is impossible. Long-term medical research demonstrates that individuals with PCOS have cumulative lifetime pregnancy rates comparable to those without the condition, even if conception takes more time or requires lifestyle adjustments.',
-        'Why predicting the fertile window is challenging: In an average 28-day cycle, ovulation happens near day 14. In PCOS, where cycles might span 45, 60, or 90 days, ovulation could occur on day 31 or day 74. Generic calendar math fails, but the released egg remains entirely viable for fertilization.',
-        'The contraception pitfall: Believing they cannot get pregnant, many individuals with PCOS skip barrier methods or contraception when not seeking pregnancy. Because an egg can mature and release unexpectedly, dependable birth control remains essential if pregnancy is not currently desired.',
+        'The most distressing myth: One of the biggest fears following a PMOS diagnosis is the belief that pregnancy is impossible. Long-term medical research demonstrates that individuals with PMOS have cumulative lifetime pregnancy rates comparable to those without the condition, even if conception takes more time or requires lifestyle adjustments.',
+        'Why predicting the fertile window is challenging: In an average 28-day cycle, ovulation happens near day 14. In PMOS, where cycles might span 45, 60, or 90 days, ovulation could occur on day 31 or day 74. Generic calendar math fails, but the released egg remains entirely viable for fertilization.',
+        'The contraception pitfall: Believing they cannot get pregnant, many individuals with PMOS skip barrier methods or contraception when not seeking pregnancy. Because an egg can mature and release unexpectedly, dependable birth control remains essential if pregnancy is not currently desired.',
         'Strategies to restore ovulation: Improving insulin sensitivity via progressive resistance training and nutrient-dense nutrition is the foundational first step. When cycles remain anovulatory, reproductive endocrinologists frequently prescribe simple oral ovulatory inductors (such as letrozole or clomiphene citrate) with high clinical success.',
         'Proactive preconception wellness: Optimizing metabolic health, glycemic balance, and micronutrient status before pregnancy significantly lowers gestational diabetes and hypertension risks, ensuring a healthier pregnancy for parent and baby.'
       ]
@@ -2426,16 +2426,16 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       ]
     },
     en: {
-      title: 'Mental Health and PCOS: Why Anxiety and Low Mood Are Not Your Fault',
-      summary: 'Individuals with PCOS face up to a 3-fold higher risk of anxiety and depression. Learn the neurobiological links between hormones, inflammation, and mood.',
-      keyTakeaway: 'Mood shifts and anxiety in PCOS have real biological drivers: androgen shifts, insulin resistance, and low-grade inflammation, combined with the emotional strain of chronic symptoms.',
+      title: 'Mental Health and PMOS: Why Anxiety and Low Mood Are Not Your Fault',
+      summary: 'Individuals with PMOS face up to a 3-fold higher risk of anxiety and depression. Learn the neurobiological links between hormones, inflammation, and mood.',
+      keyTakeaway: 'Mood shifts and anxiety in PMOS have real biological drivers: androgen shifts, insulin resistance, and low-grade inflammation, combined with the emotional strain of chronic symptoms.',
       regularCycleTips: 'The premenstrual dip in estrogen can heighten fatigue or mood sensitivity; noticing the timing helps you prioritize restorative rest without self-criticism.',
-      pmosTips: 'If you experience persistent low mood or heightened anxiety, discuss it with your medical team. Emotional wellbeing is an integral component of PCOS care.',
+      pmosTips: 'If you experience persistent low mood or heightened anxiety, discuss it with your medical team. Emotional wellbeing is an integral component of PMOS care.',
       appAction: 'Track your mood, stress levels, and sleep quality in the Daily Log to uncover the connection between daily rhythms and your emotional state.',
       fullText: [
-        'A documented medical reality: International clinical guidelines formally acknowledge that individuals living with PCOS experience significantly higher rates of anxiety and depressive symptoms compared to peers. It is never a lack of willpower or emotional resilience.',
+        'A documented medical reality: International clinical guidelines formally acknowledge that individuals living with PMOS experience significantly higher rates of anxiety and depressive symptoms compared to peers. It is never a lack of willpower or emotional resilience.',
         'Neurobiological drivers: Chronic low-grade systemic inflammation elevates pro-inflammatory cytokines that can interfere with normal neurotransmitter pathways like serotonin and dopamine. Furthermore, glycemic instability and brain insulin resistance can mimic or trigger acute panic and irritability.',
-        'The stress axis and cortisol: Many individuals with PCOS exhibit an overreactive hypothalamic-pituitary-adrenal (HPA) axis, resulting in exaggerated cortisol responses to everyday stressors that disrupt sleep architecture and heighten baseline tension.',
+        'The stress axis and cortisol: Many individuals with PMOS exhibit an overreactive hypothalamic-pituitary-adrenal (HPA) axis, resulting in exaggerated cortisol responses to everyday stressors that disrupt sleep architecture and heighten baseline tension.',
         'The psychological weight of chronic symptoms: Navigating cystic acne, hirsutism, hair shedding, weight fluctuations, and fertility uncertainties places an ongoing toll on self-esteem and body image.',
         'Holistic tools for mental wellbeing: Moderate resistance training boosts endorphins while steadying glucose, diaphragmatic breathing activates parasympathetic tone, and trauma-informed psychological support equips you with compassionate coping strategies.'
       ]
@@ -2464,16 +2464,16 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       ]
     },
     en: {
-      title: 'Ovulation Tracking with Irregular Cycles and PCOS: Cross-Confirmation and the 90-Day Rule',
+      title: 'Ovulation Tracking with Irregular Cycles and PMOS: Cross-Confirmation and the 90-Day Rule',
       summary: 'Generic calendar math and single LH test strips fall short in irregular cycles. Learn cross-confirmation tracking and why follicles require a 90-day window.',
-      keyTakeaway: 'Multiple LH surges without immediate ovulation are common in PCOS. Reliably confirming ovulation requires cross-tracking: LH (attempt), fertile cervical fluid (window), and sustained basal body temperature rise (progesterone confirmation).',
+      keyTakeaway: 'Multiple LH surges without immediate ovulation are common in PMOS. Reliably confirming ovulation requires cross-tracking: LH (attempt), fertile cervical fluid (window), and sustained basal body temperature rise (progesterone confirmation).',
       regularCycleTips: 'In a regular 28-32 day cycle, an LH surge reliably precedes ovulation by 24-36 hours, followed promptly by a distinct basal temperature shift.',
       pmosTips: 'Ovarian follicles require roughly 90 days to complete maturation. Nutrition and lifestyle improvements made today influence the eggs maturing over the next 2 to 3 months.',
       appAction: 'Log cervical mucus observations and morning waking temperature in your Daily Log to reveal your cycle\'s biphasic temperature shift.',
       fullText: [
-        'The breakdown of calendar apps: Most cycle trackers assume an average 28-day cycle with ovulation occurring precisely on day 14. In PCOS, where cycles can stretch from 35 to over 60 days, mathematical algorithms fail to pinpoint true ovulatory timing.',
+        'The breakdown of calendar apps: Most cycle trackers assume an average 28-day cycle with ovulation occurring precisely on day 14. In PMOS, where cycles can stretch from 35 to over 60 days, mathematical algorithms fail to pinpoint true ovulatory timing.',
         'The 90 to 180-day biological window: An ovarian follicle requires approximately three months (~90 days) to progress through its entire maturation continuum before release. Consequently, nutritional adjustments, blood sugar balance, resistance training, and stress reduction require 3 to 6 months of consistency to translate into regular ovulatory patterns.',
-        'Multiple and false LH surges: With PCOS, baseline Luteinizing Hormone (LH) is frequently elevated, or ovaries may make multiple attempts to ovulate, causing secondary LH peaks before an egg successfully releases. Relying solely on a single positive test strip can lead to premature conclusions.',
+        'Multiple and false LH surges: With PMOS, baseline Luteinizing Hormone (LH) is frequently elevated, or ovaries may make multiple attempts to ovulate, causing secondary LH peaks before an egg successfully releases. Relying solely on a single positive test strip can lead to premature conclusions.',
         'The cross-confirmation method (3 steps): For dependable confirmation, triangulate three physiological signals: 1) Predictive marker: LH trends tracking the hormonal attempt. 2) Real-time fertile marker: Stretchy, clear, lubricative cervical fluid reflecting peak follicular estrogen. 3) Confirmatory marker: Basal Body Temperature (BBT), which rises 0.2 °C to 0.5 °C and stays elevated for at least 3 consecutive days once progesterone is released by the corpus luteum.',
         'When to seek clinical care: If your cycle exceeds 90 consecutive days without bleeding (prolonged amenorrhea), consult your healthcare provider to examine endometrial thickness and determine whether inducing a withdrawal bleed is recommended to safeguard uterine health.'
       ]

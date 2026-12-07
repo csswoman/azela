@@ -1,4 +1,5 @@
 import { addDays } from '@/lib/planner/week';
+import { SPIKE_THRESHOLD_MG_DL } from '@/lib/pmos/mealGlucose';
 
 export interface SummaryLog {
   date: string; // YYYY-MM-DD
@@ -20,6 +21,12 @@ export interface Adherence {
   workoutsPlanned: number;
 }
 
+export interface PostMealSummaryReading {
+  date: string; // YYYY-MM-DD
+  glucose: number;
+  minutesAfterMeal?: number | null;
+}
+
 export interface WeeklySummary {
   /** Days with a log in the last 7 days. */
   loggedDays: number;
@@ -28,6 +35,8 @@ export interface WeeklySummary {
   energyCount: number;
   previousEnergyCount: number;
   sleepCount: number;
+  avgPostMealGlucose: number | null;
+  postMealGlucoseCount: number;
   insights: string[];
 }
 
@@ -55,9 +64,10 @@ export function buildWeeklySummary(params: {
   moveDates?: string[];
   /** False with irregular cycles, hormonal contraception or low confidence: no phase patterns then. */
   phaseReliable?: boolean;
+  postMealGlucose?: PostMealSummaryReading[];
   language: 'en' | 'es';
 }): WeeklySummary {
-  const { logs, endDate, phaseOf, adherence, moveDates, phaseReliable = true, language } = params;
+  const { logs, endDate, phaseOf, adherence, moveDates, phaseReliable = true, postMealGlucose = [], language } = params;
   const es = language === 'es';
   const phaseName = (p: string) => (es ? PHASE_ES : PHASE_EN)[p] ?? p;
 
@@ -211,6 +221,29 @@ export function buildWeeklySummary(params: {
     insights.push(es ? `Cumpliste ${parts.join(' y ')} de tu plan.` : `You completed ${parts.join(' and ')} of your plan.`);
   }
 
+  // 8. Post-meal glucose
+  const curPostMeal = postMealGlucose.filter((r) => r.date >= weekStart && r.date <= endDate && Number.isFinite(r.glucose));
+  const prevPostMeal = postMealGlucose.filter((r) => r.date >= prevStart && r.date <= prevEnd && Number.isFinite(r.glucose));
+  const postMealAvg = avg(curPostMeal.map((r) => r.glucose));
+  const prevPostMealAvg = avg(prevPostMeal.map((r) => r.glucose));
+  if (postMealAvg != null && prevPostMealAvg != null && curPostMeal.length >= 2 && prevPostMeal.length >= 2 && Math.abs(postMealAvg - prevPostMealAvg) >= 5) {
+    const curRound = Math.round(postMealAvg);
+    const prevRound = Math.round(prevPostMealAvg);
+    insights.push(
+      es
+        ? `Tu glucosa post-comida promedió ${curRound} mg/dL esta semana (${curPostMeal.length} lecturas), frente a ${prevRound} mg/dL la semana anterior.`
+        : `Your post-meal glucose averaged ${curRound} mg/dL this week (${curPostMeal.length} readings), versus ${prevRound} mg/dL last week.`,
+    );
+  }
+  const spikes120 = curPostMeal.filter((r) => r.minutesAfterMeal === 120 && r.glucose > SPIKE_THRESHOLD_MG_DL).length;
+  if (spikes120 > 0) {
+    insights.push(
+      es
+        ? `Tuviste ${spikes120} ${spikes120 === 1 ? 'lectura' : 'lecturas'} de glucosa a las 2 h por encima de ${SPIKE_THRESHOLD_MG_DL} mg/dL esta semana.`
+        : `You had ${spikes120} 2 h post-meal glucose ${spikes120 === 1 ? 'reading' : 'readings'} above ${SPIKE_THRESHOLD_MG_DL} mg/dL this week.`,
+    );
+  }
+
   return {
     loggedDays: recordedThisWeek.length,
     avgEnergy: e1 != null ? r1(e1) : null,
@@ -218,6 +251,8 @@ export function buildWeeklySummary(params: {
     energyCount: currentEnergy.length,
     previousEnergyCount: previousEnergy.length,
     sleepCount: sleep.length,
+    avgPostMealGlucose: postMealAvg == null ? null : Math.round(postMealAvg),
+    postMealGlucoseCount: curPostMeal.length,
     insights,
   };
 }

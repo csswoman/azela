@@ -82,6 +82,8 @@ const COPY = {
     loadError: 'No pudimos cargar tus datos de salud.',
     offline: 'Sin conexión. Tus datos de salud se cargarán al volver.',
     retry: 'Reintentar',
+    logManually: 'Registrar a mano',
+    hcNoResponse: 'Health Connect no ha enviado datos hoy todavía.',
   },
   en: {
     steps: { unit: 'steps', placeholder: '8000', hint: "Today's steps" },
@@ -96,6 +98,8 @@ const COPY = {
     loadError: 'We could not load your health data.',
     offline: 'Offline. Your health data will load when you reconnect.',
     retry: 'Retry',
+    logManually: 'Log by hand',
+    hcNoResponse: 'Health Connect has not sent data today yet.',
   },
 };
 
@@ -293,7 +297,7 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
           {showSync && (
             <span className="flex items-center gap-1.5 text-xs text-leaf font-medium bg-leaf/10 px-2.5 py-1 rounded-full tabular-nums">
               <span className="size-1.5 rounded-full bg-leaf animate-pulse" />
-              {new Date(summary!.synced_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              Health Connect · {new Date(summary!.synced_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
           )}
           {!bare && <button
@@ -326,6 +330,33 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
           <Icon name={loadError === 'offline' ? 'cloud_off' : 'error'} size={18} className="text-sun-ink shrink-0" />
           <p className="flex-1 min-w-0 text-pretty">{loadError === 'offline' ? guestCopy.offline : guestCopy.loadError}</p>
           {loadError === 'failed' && (
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => void fetchSummary()}
+                disabled={syncing}
+                className="font-semibold text-blossom hover:underline min-h-10 cursor-pointer disabled:opacity-50"
+              >
+                {guestCopy.retry}
+              </button>
+              {!manual && (
+                <button
+                  type="button"
+                  onClick={() => setManual(true)}
+                  className="font-semibold text-foreground hover:underline min-h-10 cursor-pointer"
+                >
+                  {guestCopy.logManually}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {!isGuest && tokenConfigured === true && !loadError && !summary && !stepsToday && !sleepSeconds && !activityMinutes && !manual && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-secondary/50 px-4 py-2 text-sm text-muted-foreground">
+          <Icon name="watch_off" size={18} className="text-muted-foreground shrink-0" />
+          <p className="flex-1 min-w-0 text-pretty">{guestCopy.hcNoResponse}</p>
+          <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={() => void fetchSummary()}
@@ -334,7 +365,14 @@ const HealthConnectWidget: React.FC<{ quiet?: boolean; bare?: boolean; footerSta
             >
               {guestCopy.retry}
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => setManual(true)}
+              className="font-semibold text-foreground hover:underline min-h-10 cursor-pointer"
+            >
+              {guestCopy.logManually}
+            </button>
+          </div>
         </div>
       )}
 

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
-  activeQuestions, cycleProfile, deriveArchetype, expectsLongGaps, isQuestionAnswered, profileNeedsReview, profileNudge,
-  pruneAnswers, showsPmosTools, usesHormonalContraception, ONBOARDING_QUESTIONS,
+  activeQuestions, cycleProfile, deriveArchetype, expectsLongGaps, hidesPreviouslyVisiblePmosTools,
+  isQuestionAnswered, profileNeedsReview, profileNudge, pruneAnswers, showsPmosTools,
+  usesHormonalContraception, ONBOARDING_QUESTIONS,
 } from './onboarding';
 
 describe('onboarding', () => {
@@ -32,6 +33,21 @@ describe('onboarding', () => {
     expect(showsPmosTools({ diagnosis: 'no', regularity: 'irregular' })).toBe(false);
     expect(showsPmosTools({ diagnosis: 'no', regularity: 'regular', pmosTools: 'show' })).toBe(true);
     expect(showsPmosTools({ diagnosis: 'yes', pmosTools: 'hide' })).toBe(false);
+  });
+  it('detects when updating a configured profile would hide previously visible PMOS tools', () => {
+    expect(hidesPreviouslyVisiblePmosTools({}, { goal: 'wellness', diagnosis: 'no', regularity: 'regular' })).toBe(false);
+    expect(hidesPreviouslyVisiblePmosTools(
+      { goal: 'pmos', diagnosis: 'no', regularity: 'irregular', answeredAt: '2026-10-01T00:00:00Z' },
+      { goal: 'wellness', diagnosis: 'no', regularity: 'irregular' },
+    )).toBe(true);
+    expect(hidesPreviouslyVisiblePmosTools(
+      { goal: 'pmos', diagnosis: 'no', regularity: 'regular' },
+      { goal: 'fertility', diagnosis: 'private', regularity: 'regular', pmosTools: 'show' },
+    )).toBe(false);
+    expect(hidesPreviouslyVisiblePmosTools(
+      { goal: 'wellness', diagnosis: 'no', regularity: 'regular' },
+      { goal: 'fertility', diagnosis: 'no', regularity: 'regular' },
+    )).toBe(false);
   });
   it('asks why there is no period only when it applies, and drops stale answers', () => {
     const ids = (a: object) => activeQuestions(a).map((q) => q.id);

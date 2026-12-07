@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { getInAppArticleById } from '@/services/articlesService';
@@ -183,7 +184,7 @@ export default function ArticlesCatalog() {
               </span>
               {activeArticle.targetAudience === 'pmos' && (
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-leaf/20 text-leaf">
-                  SOMP / SOP
+                  {language === 'es' ? 'SOMP / SOP' : 'PMOS'}
                 </span>
               )}
               <span className="inline-flex items-center gap-1">
@@ -226,7 +227,7 @@ export default function ArticlesCatalog() {
                   {activeArticle[language].keyTakeaway}
                 </p>
               </div>
-              <div className="hidden lg:flex p-5 rounded-2xl bg-card border border-border/80 flex-col gap-2">
+              <div className="hidden lg:flex p-5 rounded-2xl bg-card border border-border/80 flex-col gap-3">
                 <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
                   <span aria-hidden="true" className="material-symbols-outlined text-xl text-blossom">touch_app</span>
                   {t.actionInApp}
@@ -234,6 +235,20 @@ export default function ArticlesCatalog() {
                 <p className="text-base text-muted-foreground leading-relaxed text-pretty">
                   {activeArticle[language].appAction}
                 </p>
+                <div className="pt-3 border-t border-border/50 space-y-2">
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {language === 'es'
+                      ? 'En tu panel de hoy traducimos esto en sugerencias prácticas según tu energía y tus síntomas.'
+                      : 'On your Today dashboard, we turn this into practical suggestions based on your energy and symptoms.'}
+                  </p>
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex items-center gap-1.5 min-h-10 text-sm font-semibold text-primary hover:underline"
+                  >
+                    <span>{language === 'es' ? 'Ir a mi panel de hoy' : 'Go to Today’s dashboard'}</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-base">arrow_forward</span>
+                  </Link>
+                </div>
               </div>
             </aside>
 
@@ -281,11 +296,25 @@ export default function ArticlesCatalog() {
                 <div className="size-10 rounded-full bg-blossom-soft grid place-items-center shrink-0">
                   <span aria-hidden="true" className="material-symbols-outlined text-xl text-blossom">touch_app</span>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-2">
                   <h2 className="text-base font-bold text-foreground">{t.actionInApp}</h2>
                   <p className="text-base text-muted-foreground leading-relaxed text-pretty">
                     {activeArticle[language].appAction}
                   </p>
+                  <div className="pt-2 border-t border-border/50 space-y-1">
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      {language === 'es'
+                        ? 'En tu panel de hoy traducimos esto en sugerencias prácticas según tu energía y tus síntomas.'
+                        : 'On your Today dashboard, we turn this into practical suggestions based on your energy and symptoms.'}
+                    </p>
+                    <Link
+                      href="/dashboard"
+                      className="inline-flex items-center gap-1.5 min-h-10 text-sm font-semibold text-primary hover:underline"
+                    >
+                      <span>{language === 'es' ? 'Ir a mi panel de hoy' : 'Go to Today’s dashboard'}</span>
+                      <span aria-hidden="true" className="material-symbols-outlined text-base">arrow_forward</span>
+                    </Link>
+                  </div>
                 </div>
               </section>
 

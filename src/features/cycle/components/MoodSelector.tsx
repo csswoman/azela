@@ -5,6 +5,7 @@ interface MoodSelectorProps {
   selectedMood: Mood | null;
   onMoodSelect: (mood: Mood | null) => void;
   lang?: 'es' | 'en';
+  statusSlot?: React.ReactNode;
 }
 
 export const MOOD_LABELS: Record<'es' | 'en', Record<Mood, string>> = {
@@ -33,18 +34,21 @@ const MOOD_OPTIONS = [
 ] as const;
 
 /** Mood picker rendered as five soft tiles inside the daily check-in card. */
-export const MoodSelector: React.FC<MoodSelectorProps> = ({ selectedMood, onMoodSelect, lang = 'en' }) => {
+export const MoodSelector: React.FC<MoodSelectorProps> = ({ selectedMood, onMoodSelect, lang = 'en', statusSlot }) => {
   const es = lang === 'es';
   const title = es ? '¿Cómo te sientes hoy?' : 'How are you feeling today?';
   const hint = es ? 'Toca una opción; puedes cambiarla después' : 'Tap an option; you can change it later';
 
   return (
     <section className="flex flex-col gap-4" aria-labelledby="log-mood-title">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="log-mood-title" className="text-lg font-semibold text-foreground tracking-[-0.015em]">
-          {title}
-        </h2>
-        <span className="text-xs text-text-tertiary">{hint}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <h2 id="log-mood-title" className="text-lg font-semibold text-foreground tracking-[-0.015em]">
+            {title}
+          </h2>
+          <span className="text-xs text-text-tertiary">{hint}</span>
+        </div>
+        {statusSlot}
       </div>
       <div role="group" aria-labelledby="log-mood-title" className="grid grid-cols-5 gap-2 sm:gap-3">
         {MOOD_OPTIONS.map((option) => {

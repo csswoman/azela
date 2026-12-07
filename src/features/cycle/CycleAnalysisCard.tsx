@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { Pregnancy } from '@/lib/cycle/pregnancy';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
@@ -36,6 +37,7 @@ const copy = {
         flagsTitle: 'Para comentar en tu consulta',
         flagsBody: 'Son patrones de tu registro según guías sobre ciclo menstrual (SOMP 2023 y FIGO). No son un diagnóstico.',
         addQuestions: 'Añadir a mis preguntas', adding: 'Añadiendo…', added: 'Añadido a tus preguntas',
+        viewVisit: (n: number) => `Ver en Mi consulta (${n})`,
         addError: 'No se pudieron guardar las preguntas.',
         flags: {
             noPeriod90: `Llevas más de ${NO_PERIOD_DAYS} días sin registrar una regla. Si no es un olvido de registro, conviene revisarlo: las pausas largas sin sangrado pueden necesitar tratamiento para proteger el endometrio.`,
@@ -71,6 +73,7 @@ const copy = {
         flagsTitle: 'Worth raising at your appointment',
         flagsBody: 'These are patterns in your log based on menstrual cycle guidelines (PMOS 2023 and FIGO). They are not a diagnosis.',
         addQuestions: 'Add to my questions', adding: 'Adding…', added: 'Added to your questions',
+        viewVisit: (n: number) => `View in My visit (${n})`,
         addError: 'Could not save the questions.',
         flags: {
             noPeriod90: `It has been more than ${NO_PERIOD_DAYS} days since you logged a period. If that is not a missed entry, get it checked: long gaps without bleeding may need treatment to protect the uterine lining.`,
@@ -166,6 +169,33 @@ export const CycleAnalysisCard: React.FC<Props> = ({ periods, signs = [], pregna
         [periods, now, signs, pregnancies, expectsLongGaps],
     );
     const [questions, setQuestions] = useState<'idle' | 'saving' | 'done' | 'error'>('idle');
+    const [pendingQuestionsCount, setPendingQuestionsCount] = useState<number | null>(null);
+
+    useEffect(() => {
+        let active = true;
+        const loadCount = async () => {
+            try {
+                const { data: { session } } = await supabase.auth.getSession();
+                const uid = session?.user?.id;
+                if (!uid || !active) return;
+                const { count } = await supabase
+                    .from('doctor_questions')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('user_id', uid)
+                    .eq('done', false);
+                if (active && typeof count === 'number') setPendingQuestionsCount(count);
+            } catch {
+                // Ignore count fetch failures
+            }
+        };
+        void loadCount();
+        const onChanged = () => { void loadCount(); };
+        window.addEventListener('doctor-questions:changed', onChanged);
+        return () => {
+            active = false;
+            window.removeEventListener('doctor-questions:changed', onChanged);
+        };
+    }, []);
 
     // Copies the flags into the doctor questions list, skipping any already there.
     const addToQuestions = async () => {
@@ -185,7 +215,14 @@ export const CycleAnalysisCard: React.FC<Props> = ({ periods, signs = [], pregna
                 const { error } = await supabase.from('doctor_questions').insert(rows);
                 if (error) throw error;
             }
+            const { count } = await supabase
+                .from('doctor_questions')
+                .select('id', { count: 'exact', head: true })
+                .eq('user_id', uid)
+                .eq('done', false);
+            if (typeof count === 'number') setPendingQuestionsCount(count);
             setQuestions('done');
+            window.dispatchEvent(new Event('doctor-questions:changed'));
             onQuestionsAdded?.();
         } catch {
             setQuestions('error');
@@ -297,6 +334,15 @@ export const CycleAnalysisCard: React.FC<Props> = ({ periods, signs = [], pregna
                                     <Icon name={questions === 'done' ? 'check' : 'note_add'} size={18} />
                                     {questions === 'saving' ? c.adding : questions === 'done' ? c.added : c.addQuestions}
                                 </button>
+                                {(questions === 'done' || (pendingQuestionsCount ?? 0) > 0) && (
+                                    <Link
+                                        href="/visit"
+                                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-durazno-ink underline underline-offset-4 hover:opacity-80"
+                                    >
+                                        {c.viewVisit(pendingQuestionsCount ?? flags.length)}
+                                        <Icon name="arrow_forward" size={16} />
+                                    </Link>
+                                )}
                                 {questions === 'error' && <p role="alert" className="text-sm font-medium text-destructive">{c.addError}</p>}
                             </div>
                         </div>

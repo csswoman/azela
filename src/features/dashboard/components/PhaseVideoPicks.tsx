@@ -7,6 +7,7 @@ import { parseYouTubeId, youtubeThumbnailUrl } from '@/lib/youtube';
 import { displayVideoTitle } from '@/data/videoTitleOverrides';
 import { PROGRAMS } from '@/lib/planner/programs';
 import type { PhaseKey } from '@/lib/cycle/phaseSuggestions';
+import type { Effort } from '@/lib/exercise/weeklyActivity';
 
 interface RawVideo {
     url: string;
@@ -59,23 +60,31 @@ function pickPrograms(lowActivity: boolean) {
     return out;
 }
 
+const EFFORT_INTENSITY: Record<Effort, Array<RawVideo['intensity']>> = {
+    gentle: ['low'],
+    moderate: ['low', 'medium'],
+    strong: ['high', 'medium'],
+};
+
 /**
- * A few catalog videos for the phase, with YouTube thumbnails, read from the bundled
- * list so it works for guests and offline. The pick rotates daily.
+ * A few catalog videos for the phase (or effort level when phase is unknown), with YouTube
+ * thumbnails, read from the bundled list so it works for guests and offline.
  */
-export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; lowActivity?: boolean; count?: number; showPrograms?: boolean; carousel?: boolean }> = ({ phase, lang, lowActivity = false, count = 3, showPrograms = true, carousel = false }) => {
+export const PhaseVideoPicks: React.FC<{ phase?: PhaseKey | null; effort?: Effort | null; lang: 'es' | 'en'; lowActivity?: boolean; count?: number; showPrograms?: boolean; carousel?: boolean }> = ({ phase = null, effort = null, lang, lowActivity = false, count = 3, showPrograms = true, carousel = false }) => {
     const listRef = React.useRef<HTMLUListElement>(null);
     const [activeIdx, setActiveIdx] = React.useState(0);
     const picks = useMemo(() => {
         const all = workoutVideos as RawVideo[];
+        const targetIntensity = phase ? PHASE_INTENSITY[phase] : EFFORT_INTENSITY[effort ?? 'moderate'];
         const byIntensity = (allowed: Array<RawVideo['intensity']>) =>
             all.flatMap((v) => {
-                if (!(v.phases.includes(phase) || v.phases.includes('any')) || !allowed.includes(v.intensity)) return [];
+                const phaseOk = !phase || v.phases.includes(phase) || v.phases.includes('any');
+                if (!phaseOk || !allowed.includes(v.intensity)) return [];
                 const id = parseYouTubeId(v.url);
                 return id ? [{ ...v, id }] : [];
             });
-        let pool = byIntensity(lowActivity ? ['low'] : PHASE_INTENSITY[phase]);
-        if (pool.length === 0 && lowActivity) pool = byIntensity(PHASE_INTENSITY[phase]);
+        let pool = byIntensity(lowActivity ? ['low'] : targetIntensity);
+        if (pool.length === 0 && lowActivity) pool = byIntensity(targetIntensity);
         if (pool.length === 0) pool = byIntensity(['low', 'medium', 'high']);
         if (pool.length === 0) return [];
         // Prefer different categories so the three rows are not all the same kind of class.
@@ -92,7 +101,7 @@ export const PhaseVideoPicks: React.FC<{ phase: PhaseKey; lang: 'es' | 'en'; low
             if (!out.includes(v)) out.push(v);
         }
         return out;
-    }, [phase, lowActivity, count]);
+    }, [phase, effort, lowActivity, count]);
 
     const programs = useMemo(() => (showPrograms ? pickPrograms(lowActivity) : []), [lowActivity, showPrograms]);
     const pc = PROGRAMS_COPY[lang];

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { isStrengthLog, suggestEffort, summarizeWeek, weekStartOf, type ActivityLog } from './weeklyActivity';
+import { effortPhaseFallback, isStrengthLog, suggestEffort, summarizeWeek, weekStartOf, type ActivityLog } from './weeklyActivity';
+import { EFFORT_WHY, NO_PHASE_WHY, PHASE_WHY, pick, resolvePhaseTabWhy } from '@/features/health/phaseTabCopy';
 
 const log = (date: string, over: Partial<ActivityLog> = {}): ActivityLog => ({
   date, exercise: 'Caminata', sets: null, weightKg: null, durationMinutes: 30, ...over,
@@ -64,5 +65,25 @@ describe('suggestEffort', () => {
   });
   it('does not use the phase when the period is late', () => {
     expect(suggestEffort('luteal', 5, true)).toEqual({ effort: 'moderate', reason: 'latePeriod' });
+  });
+});
+
+describe('effortPhaseFallback & resolvePhaseTabWhy', () => {
+  it('maps effort levels to representative exercise template keys', () => {
+    expect(effortPhaseFallback('gentle')).toBe('menstrual');
+    expect(effortPhaseFallback('moderate')).toBe('luteal');
+    expect(effortPhaseFallback('strong')).toBe('follicular');
+  });
+
+  it('never returns empty copy when phase is empty', () => {
+    expect(resolvePhaseTabWhy({ phaseKey: 'menstrual', effort: 'strong', hasEnergy: true, lang: 'es' })).toBe(
+      pick(PHASE_WHY.menstrual, 'es'),
+    );
+    expect(resolvePhaseTabWhy({ phaseKey: '', effort: 'gentle', hasEnergy: true, lang: 'es' })).toBe(
+      pick(EFFORT_WHY.gentle, 'es'),
+    );
+    expect(resolvePhaseTabWhy({ phaseKey: '', effort: 'moderate', hasEnergy: false, lang: 'en' })).toBe(
+      pick(NO_PHASE_WHY, 'en'),
+    );
   });
 });

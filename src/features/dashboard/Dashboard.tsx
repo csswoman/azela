@@ -11,13 +11,17 @@ import { PhaseRecommendations } from './components/PhaseRecommendations';
 import { AppointmentBanner } from './components/AppointmentBanner';
 import { ProfileNudge } from './components/ProfileNudge';
 import { PmosTodayBar } from './components/PmosTodayBar';
+import { PmosDailySummaryCard } from './components/PmosDailySummaryCard';
 import { FertilityWindowCard, PregnancyHero } from '@/features/pregnancy/PregnancyCards';
 import { PhaseExplorer } from './components/PhaseExplorer';
 import { useGuest } from '@/hooks/useGuest';
+import { useProfileLoaded } from '@/hooks/useOnboardingAnswers';
 import { getPendingSyncCount } from '@/lib/offlineHelpers';
 import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 import { TODAY_CHANGED_EVENT } from '@/hooks/useTodayCheckin';
 import { useAppStore } from '@/stores/appStore';
+import { showsPmosTools, usesHormonalContraception } from '@/features/setup/onboarding';
+import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 import { dashboardText } from './dashboardText';
 
 
@@ -75,6 +79,8 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
     const gc = GUEST_CHECKIN_COPY[lang];
     const overview = useCycleOverview();
     const { isGuest, promptSignup } = useGuest();
+    const profileLoaded = useProfileLoaded();
+    const showPmos = profileLoaded && showsPmosTools(overview.answers);
     const userId = useAppStore((s) => s.user?.id);
     const [previewPhase, setPreviewPhase] = useState<PhaseName | null>(null);
     const [guestCheckinOpen, setGuestCheckinOpen] = useState(false);
@@ -83,9 +89,13 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
     const [guestSaved, setGuestSaved] = useState<{ mood: string; energy: number; energyLabel: string } | null>(null);
     const [online, setOnline] = useState(true);
     const [pendingSync, setPendingSync] = useState(0);
-    // Guests see the sample luteal phase; accounts without a period logged yet get the phase explorer instead.
+    // Guests see the sample luteal phase; signed-in accounts without a reliable phase get symptom/energy guidance instead.
+    const phaseReliable = !!overview.info && !overview.paused && !phaseIsUnreliable({
+        ...overview.info,
+        hormonal: usesHormonalContraception(overview.answers),
+    });
     const phase = overview.info?.phase ?? (isGuest ? CyclePhase.LUTEAL : null);
-    const activePhase = previewPhase ?? phase;
+    const activePhase = previewPhase ?? (phaseReliable || isGuest ? phase : null);
     const explore = !overview.loading && !overview.paused && !overview.info;
     // Formatted after mount: server and client timezones differ, which caused hydration error #418.
     const [now, setNow] = useState<Date | null>(null);
@@ -112,9 +122,9 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
     const today = now ? new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long' }).format(now) : '';
     const logLabel = lang === 'es' ? 'Registrar cómo te sientes hoy' : 'Log how you feel today';
     const syncLabel = !online
-        ? (lang === 'es' ? 'Sin conexión · guardado en tu dispositivo' : 'Offline · saved on this device')
+        ? (lang === 'es' ? 'Sin conexión · tus registros guardados aquí' : 'Offline · your logs saved here')
         : pendingSync > 0
-            ? (lang === 'es' ? `${pendingSync} ${pendingSync === 1 ? 'cambio pendiente' : 'cambios pendientes'} de sincronizar` : `${pendingSync} pending to sync`)
+            ? (lang === 'es' ? `${pendingSync} ${pendingSync === 1 ? 'registro tuyo pendiente' : 'registros tuyos pendientes'} de subir` : `${pendingSync} of your ${pendingSync === 1 ? 'log' : 'logs'} pending upload`)
             : null;
 
     return (
@@ -207,6 +217,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                 <AppointmentBanner />
                 <ProfileNudge overview={overview} lang={lang} />
                 {!overview.paused && <PmosTodayBar onOpenGuestCheckin={() => setGuestCheckinOpen(true)} />}
+                {!overview.paused && showPmos && <PmosDailySummaryCard heightCm={overview.heightCm} />}
                 <div className="grid gap-6 lg:grid-cols-2">
                     <div className="flex flex-col gap-6 min-w-0 [&>*:first-child]:flex-1">
                         {overview.paused
@@ -216,9 +227,12 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                     </div>
                     <TodayNumbers guestTodayEnergy={guestSaved?.energy ?? null} phase={activePhase} />
                 </div>
-                {overview.paused ? null : activePhase ? (
-                    <div className="grid gap-6 lg:grid-cols-2"><PhaseRecommendations phase={activePhase} answers={overview.answers} /></div>
-                ) : explore ? <PhaseExplorer answers={overview.answers} /> : null}
+                {!overview.paused && (
+                    <div className="grid gap-6 lg:grid-cols-2">
+                        <PhaseRecommendations phase={activePhase} answers={overview.answers} todayEnergy={guestSaved?.energy ?? null} />
+                    </div>
+                )}
+                {explore && <PhaseExplorer answers={overview.answers} showRecommendations={false} />}
                 <footer className="pt-2 text-center">
                     <p className="text-xs text-muted-foreground mx-auto text-pretty">{text.disclaimer}</p>
                 </footer>

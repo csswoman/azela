@@ -229,13 +229,14 @@ export async function requestPlan(body: {
     includeMeals: boolean;
     includeWorkouts: boolean;
     avoid?: string[];
+    allergies?: string[];
     onlySlots?: { day: number; slot: MealSlot }[];
 }): Promise<GeneratedPlan & { savedRecipes?: number }> {
     const res = await aiFetch('/api/planner/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-    });
+    }, "food");
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `Plan generation failed (${res.status})`);
     return data as GeneratedPlan & { savedRecipes?: number };
