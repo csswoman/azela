@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { ChatMessage } from '@/types';
 import { Icon } from '@/components/ui/Icon';
@@ -55,6 +55,17 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   const lang = language === 'es' ? 'es' : 'en';
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const copyReply = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
+    } catch {
+      // clipboard blocked
+    }
+  };
 
   useEffect(() => {
     if (chatContainerRef.current) {
@@ -109,15 +120,30 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                 {isUser ? (
                   msg.text
                 ) : (
-                  <ReactMarkdown
-                    components={{
-                      a: ({ node: _node, ...props }) => (
-                        <a {...props} target="_blank" rel="noopener noreferrer" />
-                      ),
-                    }}
-                  >
-                    {msg.text}
-                  </ReactMarkdown>
+                  <>
+                    <ReactMarkdown
+                      components={{
+                        a: ({ node: _node, ...props }) => (
+                          <a {...props} target="_blank" rel="noopener noreferrer" />
+                        ),
+                      }}
+                    >
+                      {msg.text}
+                    </ReactMarkdown>
+                    {msg.id !== '1' && (
+                      <div className="mt-1.5 flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void copyReply(msg.id, msg.text)}
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground hover:bg-background/60 transition-colors"
+                          aria-label={lang === 'es' ? 'Copiar respuesta' : 'Copy reply'}
+                        >
+                          <Icon name={copiedId === msg.id ? 'check' : 'content_copy'} size={13} />
+                          <span>{copiedId === msg.id ? (lang === 'es' ? 'Copiado' : 'Copied') : (lang === 'es' ? 'Copiar' : 'Copy')}</span>
+                        </button>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>

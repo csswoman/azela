@@ -69,6 +69,27 @@ describe('formatUserContext', () => {
     expect(text).toContain('acne 2/3');
     expect(text).not.toContain('fatigue');
   });
+
+  it('formats active daily symptoms, stress and skin notes in Spanish', () => {
+    const text = formatUserContext({
+      ...empty,
+      today: '2026-12-06',
+      logs: [{ date: '2026-12-06', symptoms: ['Headache'], stress: 3 }],
+      pcos: {
+        date: '2026-12-06',
+        symptoms: { headache: 3, breast_tenderness: 2 },
+        skinAreas: ['neck', 'face'],
+        skinNotes: 'Brote leve en mentón',
+      },
+    }, 'es');
+    expect(text).toContain('Fecha actual: 2026-12-06');
+    expect(text).toContain('estrés 3/3');
+    expect(text).toContain('Dolor de cabeza');
+    expect(text).toContain('Dolor de cabeza 3/3');
+    expect(text).toContain('Sensibilidad en los senos 2/3');
+    expect(text).toContain('zonas de piel: Cuello, Cara');
+    expect(text).toContain('notas de piel: "Brote leve en mentón"');
+  });
 });
 
 const rawEmpty: ClinicalRaw = {
@@ -129,6 +150,18 @@ describe('clinical context', () => {
     expect(text).toContain('2026-04-15 muy abundante, 2 días muy abundantes, dolor máx 7/10');
     expect(text).toContain('regla abundante tras 90 días o más sin sangrado');
   });
+  it('includes recent daily pain even outside period rows', () => {
+    const text = formatUserContext({
+      ...empty,
+      today: '2026-12-06',
+      ...buildClinicalContext({
+        ...rawEmpty,
+        today: '2026-12-06',
+        bleedingSigns: [{ date: '2026-12-06', flow: null, clots: false, pain: 8 }],
+      }),
+    }, 'es');
+    expect(text).toContain('dolor y sangrado recientes: 2026-12-06 dolor 8/10');
+  });
   it('tells the assistant about an active pregnancy and drops the phase and period count', () => {
     const ctx = buildClinicalContext({ ...full, pregnancies: [{ start_date: '2026-09-01', end_date: null }] });
     const text = formatUserContext({ ...empty, phase: 'Luteal', cycleDay: 10, ...ctx }, 'es');
@@ -159,15 +192,18 @@ describe('clinical context', () => {
     expect(tables).toEqual(['cycle_config']);
     expect(selects.cycle_config).toEqual(['display_prefs']);
   });
-  it('includes imported sleep and expanded symptoms only with the symptoms category', async () => {
+  it('includes imported sleep, expanded symptoms and skin notes only with the symptoms category', async () => {
     const { supabase } = spySupabase({
-      daily_logs: [{ date: '2026-11-16', sleep_hours: null, symptoms: [] }],
+      daily_logs: [{ date: '2026-11-16', sleep_hours: null, symptoms: [], stress: 2 }],
       health_data: [{ date: '2026-11-16', sleep_duration_seconds: 27000 }],
-      pcos_symptoms: [{ date: '2026-11-16', symptom_scores: { headache: 2 } }],
+      pcos_symptoms: [{ date: '2026-11-16', symptom_scores: { headache: 2 }, skin_areas: ['neck'], skin_notes: 'Zona seca' }],
     });
     const context = await loadUserContext(supabase, 'u1', { today: '2026-11-16' }, ['symptoms']);
     expect(context.logs[0].sleepHours).toBe(7.5);
+    expect(context.logs[0].stress).toBe(2);
     expect(context.pcos?.symptoms).toEqual({ headache: 2 });
+    expect(context.pcos?.skinAreas).toEqual(['neck']);
+    expect(context.pcos?.skinNotes).toBe('Zona seca');
   });
   it.each(CONTEXT_CATEGORIES.map((c) => [c]))('reads only its own tables for %s', async (cat) => {
     const { tables, selects, supabase } = spySupabase();

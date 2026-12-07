@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { User } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
-import { AI_CONSENT_KEY } from '@/lib/ai/consentKey';
+import { missingAiConsentScopes, type AiConsentScope } from '@/lib/ai/consentKey';
 
 type Guard = { user: User; response?: never } | { user?: never; response: NextResponse };
 
@@ -25,19 +25,25 @@ export async function requireUser(): Promise<Guard> {
 
 /**
  * For routes that send user data to Google Gemini: the user must be logged in,
- * must have accepted the AI data notice, and must be under the daily quota.
+ * must have accepted the AI data notice for the requested scope(s), and must be under the daily quota.
  */
-export async function requireAiUser(): Promise<Guard> {
+export async function requireAiUser(required: AiConsentScope | AiConsentScope[] = 'chat'): Promise<Guard> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
     return { response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
   }
-  if (!user.user_metadata?.[AI_CONSENT_KEY]) {
+  const missingScopes = missingAiConsentScopes(user.user_metadata, required);
+  if (missingScopes.length > 0) {
     return {
       response: NextResponse.json(
-        { error: 'AI consent required', code: 'ai_consent_required' },
+        {
+          error: 'AI consent required',
+          code: 'ai_consent_required',
+          scope: missingScopes[0],
+          missingScopes,
+        },
         { status: 403 }
       ),
     };

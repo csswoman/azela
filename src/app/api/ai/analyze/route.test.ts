@@ -3,13 +3,15 @@ import { NextResponse } from 'next/server';
 
 const h = vi.hoisted(() => ({
   authCalls: 0,
+  scopes: [] as any[],
   auth: { user: { id: 'u1' } } as any,
   analyze: vi.fn(),
   genJson: vi.fn(),
 }));
 vi.mock('@/lib/api/requireUser', () => ({
-  requireAiUser: async () => {
+  requireAiUser: async (scope: any) => {
     h.authCalls += 1;
+    h.scopes.push(scope);
     return h.auth;
   },
   missingKey: () => NextResponse.json({ error: 'missing' }, { status: 500 }),
@@ -24,6 +26,7 @@ const validImage = 'data:image/jpeg;base64,/9j/4AAQ';
 
 beforeEach(() => {
   h.authCalls = 0;
+  h.scopes = [];
   h.auth = { user: { id: 'u1' } };
   h.analyze.mockReset().mockResolvedValue('ok');
   h.genJson.mockReset().mockResolvedValue('{"ok":true}');
@@ -44,10 +47,12 @@ describe('POST /api/ai/analyze', () => {
     expect(h.analyze).not.toHaveBeenCalled();
   });
 
-  it('routes json format to generateJson and text to analyzeMedia', async () => {
+  it('routes json format to generateJson with food scope and text to analyzeMedia with media scope', async () => {
     expect((await post({ media: validImage, format: 'json', prompt: 'parse' })).status).toBe(200);
     expect(h.genJson).toHaveBeenCalledWith('parse', validImage);
+    expect(h.scopes.at(-1)).toBe('food');
     expect((await post({ media: validImage, prompt: 'describe' })).status).toBe(200);
     expect(h.analyze).toHaveBeenCalledWith(validImage, 'describe');
+    expect(h.scopes.at(-1)).toBe('media');
   });
 });

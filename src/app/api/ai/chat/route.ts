@@ -35,7 +35,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'invalid contextCategories' }, { status: 400 });
   }
 
-  const auth = await requireAiUser();
+  const requiredScopes = selection.value.includes('wellbeing') ? (['chat', 'wellbeing'] as const) : (['chat'] as const);
+  const auth = await requireAiUser([...requiredScopes]);
   if (auth.response) return auth.response;
   try {
     // Personal context is optional: if loading it fails the chat still answers.

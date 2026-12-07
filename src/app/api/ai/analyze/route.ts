@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'media must be a base64 image or video data URL' }, { status: 400 });
   }
 
-  const auth = await requireAiUser();
+  const auth = await requireAiUser(body?.format === 'json' ? 'food' : 'media');
   if (auth.response) return auth.response;
 
   try {

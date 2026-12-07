@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextResponse } from 'next/server';
 
-const h = vi.hoisted(() => ({ tables: [] as string[], auth: { user: { id: 'u1' } } as any, chat: vi.fn() }));
+const h = vi.hoisted(() => ({ tables: [] as string[], auth: { user: { id: 'u1' } } as any, chat: vi.fn(), scopes: [] as any[] }));
 vi.mock('@/lib/api/requireUser', () => ({
-  requireAiUser: async () => h.auth,
+  requireAiUser: async (scope: any) => { h.scopes.push(scope); return h.auth; },
   missingKey: () => NextResponse.json({ error: 'missing' }, { status: 500 }),
 }));
 vi.mock('@/lib/ai/gemini.server', () => ({ chat: h.chat }));
@@ -25,6 +25,7 @@ const post = (body: unknown) => POST(new Request('http://x/api/ai/chat', { metho
 
 beforeEach(() => {
   h.tables = [];
+  h.scopes = [];
   h.auth = { user: { id: 'u1' } };
   h.chat.mockReset().mockResolvedValue('ok');
   process.env.GEMINI_API_KEY = 'k';
@@ -52,9 +53,13 @@ describe('POST /api/ai/chat', () => {
     expect(h.chat).not.toHaveBeenCalled();
     expect(h.tables).toEqual([]);
   });
-  it('reads only the selected categories', async () => {
+  it('reads only the selected categories and requires wellbeing consent when wellbeing is attached', async () => {
     expect((await post({ message: 'hi', contextCategories: ['labs'] })).status).toBe(200);
     expect(h.tables.sort()).toEqual(['cycle_config', 'lab_results']);
+    expect(h.scopes.at(-1)).toEqual(['chat']);
+
+    expect((await post({ message: 'hi', contextCategories: ['wellbeing'] })).status).toBe(200);
+    expect(h.scopes.at(-1)).toEqual(['chat', 'wellbeing']);
   });
   it('does not expose provider errors', async () => {
     h.chat.mockRejectedValue(new Error('secret detail'));

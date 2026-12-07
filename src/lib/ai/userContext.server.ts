@@ -12,18 +12,28 @@ import type { ContextCategory } from '@/lib/ai/contextSelection';
 import { scoreWellbeing, type WellbeingAnswers } from '@/lib/pmos/wellbeing';
 import { adherence, medicationStart, toLocalISO, type DoseLog, type SchedulableMedication } from '@/lib/medications/schedule';
 import { resolveSleepSeconds, weightSeries } from '@/lib/health/dailyMeasurements';
-import { scoresFromEntry } from '@/lib/pmos/symptomCatalog';
+import { scoresFromEntry, SKIN_AREAS, symptomLabel, legacySymptomKey } from '@/lib/pmos/symptomCatalog';
+import type { SkinZone } from '@/lib/skincare/skincare';
 import { entriesToNames, parseFoodPreferences } from '@/lib/nutrition/foodPreferences';
 
 // Server-only: reads the signed-in user's own rows (RLS applies) to give the chat assistant context.
+
+export interface PcosDayContext {
+  date: string;
+  symptoms: Record<string, number>;
+  skinAreas?: string[];
+  skinNotes?: string;
+}
 
 export interface UserContextData {
   phase?: string;
   cycleDay?: number;
   dietary: string[];
   avoidFoods?: string[];
-  logs: { date: string; mood?: string | null; energy?: number | null; sleepHours?: number | null; symptoms: string[]; cravings?: string[]; motivation?: number | null }[];
-  pcos: { date: string; symptoms: Record<string, number> } | null;
+  allergyFoods?: string[];
+  logs: { date: string; mood?: string | null; energy?: number | null; sleepHours?: number | null; symptoms: string[]; cravings?: string[]; motivation?: number | null; stress?: number | null }[];
+  pcos: PcosDayContext | null;
+  pcosRecent?: PcosDayContext[];
   medications: { name: string; dose?: string | null; times: string[] }[];
   pantry: string[];
   today?: string;
@@ -46,6 +56,8 @@ export interface CycleContext {
   flags: string[];
   /** Last periods with logged flow or pain (never sexual activity). */
   bleeding?: { start: string; flow: string | null; heavyDays: number; maxPain: number | null }[];
+  /** Recent daily bleeding/pain entries (last 5 days, never sexual activity). */
+  recentSigns?: { date: string; flow: string | null; pain: number | null; clots: boolean }[];
 }
 export interface LabContext { label: string; value: number; unit: string; date: string; status: 'low' | 'high' | 'ok' | 'none' }
 export interface MeasuresContext {
@@ -108,6 +120,7 @@ export function formatUserContext(d: UserContextData, language: 'en' | 'es', sel
       : `Current cycle phase: ${d.phase}${d.cycleDay ? ` (day ${d.cycleDay})` : ''}.`);
   }
   if (d.dietary.length) lines.push((es ? 'Preferencias alimentarias: ' : 'Dietary preferences: ') + d.dietary.join(', ') + '.');
+  if (d.allergyFoods?.length) lines.push((es ? 'Alergias o intolerancias (NUNCA recomendar): ' : 'Allergies or intolerances (NEVER recommend): ') + entriesToNames(d.allergyFoods, language).join(', ') + '.');
   if (d.avoidFoods?.length) lines.push((es ? 'Alimentos que evita: ' : 'Foods to avoid: ') + entriesToNames(d.avoidFoods, language).join(', ') + '.');
 
   if (d.logs.length) {
@@ -117,16 +130,33 @@ export function formatUserContext(d: UserContextData, language: 'en' | 'es', sel
         l.energy != null ? `${es ? 'energía' : 'energy'} ${l.energy}/10` : '',
         l.sleepHours != null ? `${es ? 'sueño' : 'sleep'} ${l.sleepHours}h` : '',
         l.mood ? `${es ? 'ánimo' : 'mood'} ${clip(l.mood, 30)}` : '',
-        l.symptoms.length ? `${es ? 'síntomas' : 'symptoms'}: ${l.symptoms.map((s) => clip(s, 30)).join(', ')}` : '',
+        l.stress != null ? `${es ? 'estrés' : 'stress'} ${l.stress}/3` : '',
+        l.symptoms.length ? `${es ? 'síntomas' : 'symptoms'}: ${l.symptoms.map((s) => clip(symptomLabel(legacySymptomKey(s), language), 40)).join(', ')}` : '',
         l.cravings?.length ? `${es ? 'antojos' : 'cravings'}: ${l.cravings.map((c) => clip(c, 12)).join(', ')}` : '',
         l.motivation != null ? `${es ? 'ganas de moverse' : 'motivation to move'} ${l.motivation}/3` : '',
       ].filter(Boolean);
       if (bits.length) lines.push(`- ${l.date}: ${bits.join('; ')}`);
     }
   }
-  if (d.pcos) {
-    const active = Object.entries(d.pcos.symptoms).filter(([, v]) => v > 0).map(([k, v]) => `${k} ${v}/3`);
-    if (active.length) lines.push(`${es ? 'Síntomas SOP' : 'PCOS symptoms'} (${d.pcos.date}): ${active.join(', ')}.`);
+  const pcosEntries = d.pcosRecent?.length ? d.pcosRecent : d.pcos ? [d.pcos] : [];
+  for (const entry of pcosEntries) {
+    const active = Object.entries(entry.symptoms)
+      .filter(([, v]) => v > 0)
+      .map(([k, v]) => `${es ? symptomLabel(k, 'es') : symptomLabel(k, 'en').toLowerCase()} ${v}/3`);
+    const areas = (entry.skinAreas ?? [])
+      .map((a) => SKIN_AREAS[a as SkinZone]?.[language] ?? clip(a, 30))
+      .filter(Boolean);
+    const skinNotes = clip(entry.skinNotes, 400);
+    const parts = [
+      active.length ? active.join(', ') : '',
+      areas.length ? `${es ? 'zonas de piel' : 'skin areas'}: ${areas.join(', ')}` : '',
+      skinNotes ? `${es ? 'notas de piel' : 'skin notes'}: "${skinNotes}"` : '',
+    ].filter(Boolean);
+    if (parts.length) {
+      const label = es ? 'Síntomas y piel' : 'PCOS symptoms & skin';
+      const isToday = d.today && entry.date === d.today;
+      lines.push(`${label} (${entry.date}${isToday ? (es ? ', hoy' : ', today') : ''}): ${parts.join('; ')}.`);
+    }
   }
   if (d.medications.length) {
     lines.push((es ? 'Medicamentos activos: ' : 'Active medications: ') +
@@ -143,6 +173,7 @@ export function formatUserContext(d: UserContextData, language: 'en' | 'es', sel
 
   lines.push(...clinicalLines(d, es));
   if (lines.length === 0) return '';
+  if (d.today) lines.unshift(es ? `Fecha actual: ${d.today}.` : `Today's date: ${d.today}.`);
   const header = es
     ? 'Contexto privado de la usuaria (úsalo solo cuando ayude a responder; no lo repitas entero ni lo menciones si no viene al caso). Al explicar un valor, compáralo con su rango de referencia, aclara que manda el rango de su laboratorio y cita el valor y la fecha reales. Si no hay registros de algo, dilo en vez de suponerlo. No diagnostiques ni cambies dosis de medicamentos; para eso recomienda consultar a su profesional de salud.'
     : "The user's private context (use it only when it helps the answer; do not recite it or mention it when irrelevant). When explaining a value, compare it with its reference range, note that her lab's own range takes priority, and quote the real value and date. If there are no records for something, say so instead of guessing. Do not diagnose or change medication doses; refer her to her healthcare professional for that.";
@@ -191,7 +222,7 @@ function pushLine(out: string[], title: string, bits: string[]) {
 function clinicalLines(d: UserContextData, es: boolean): string[] {
   const out: string[] = [];
   const L = (esText: string, enText: string) => (es ? esText : enText);
-  if (d.cycle && (d.cycle.lengths.length || d.cycle.daysSinceLastPeriod != null)) {
+  if (d.cycle && (d.cycle.lengths.length || d.cycle.daysSinceLastPeriod != null || d.cycle.recentSigns?.length)) {
     const bits: string[] = [];
     if (d.cycle.lengths.length) bits.push(L(`últimas duraciones ${d.cycle.lengths.join(', ')} días`, `recent lengths ${d.cycle.lengths.join(', ')} days`));
     if (d.cycle.daysSinceLastPeriod != null) bits.push(L(`${d.cycle.daysSinceLastPeriod} días desde la última regla`, `${d.cycle.daysSinceLastPeriod} days since last period`));
@@ -202,6 +233,14 @@ function clinicalLines(d: UserContextData, es: boolean): string[] {
           b.flow ? (FLOW_TEXT[b.flow]?.[es ? 'es' : 'en'] ?? b.flow) : '',
           b.heavyDays ? L(`${b.heavyDays} días muy abundantes`, `${b.heavyDays} very heavy days`) : '',
           b.maxPain != null ? L(`dolor máx ${b.maxPain}/10`, `max pain ${b.maxPain}/10`) : '',
+        ].filter(Boolean).join(', ')}`).join('; '));
+    }
+    if (d.cycle.recentSigns?.length) {
+      bits.push(L('dolor y sangrado recientes: ', 'recent bleeding/pain: ') + d.cycle.recentSigns.map((s) =>
+        `${s.date} ${[
+          s.flow ? (FLOW_TEXT[s.flow]?.[es ? 'es' : 'en'] ?? s.flow) : '',
+          s.clots ? L('coágulos', 'clots') : '',
+          s.pain != null ? L(`dolor ${s.pain}/10`, `pain ${s.pain}/10`) : '',
         ].filter(Boolean).join(', ')}`).join('; '));
     }
     pushLine(out, L('Ciclo', 'Cycle'), bits);
@@ -280,22 +319,31 @@ export function buildClinicalContext(raw: ClinicalRaw): Pick<UserContextData, 'c
   const pregnancy: UserContextData['pregnancy'] = activePreg
     ? { state: 'active', weeks: gestationalAge(activePreg, today)?.weeks ?? null }
     : predictionsPaused(starts[starts.length - 1] ?? null, pregnancies, today) ? { state: 'after', weeks: null } : null;
-  const cycle: CycleContext | null = starts.length
+  const d5 = toLocalISO(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 5));
+  const recentSigns = (raw.bleedingSigns ?? [])
+    .filter((s) => s.date >= d5 && s.date <= today && (s.pain != null || s.flow != null || s.clots))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 5)
+    .map((s) => ({ date: s.date.slice(0, 10), flow: s.flow, pain: s.pain, clots: s.clots }));
+  const cycle: CycleContext | null = starts.length || recentSigns.length
     ? {
-        lengths: cycleLengthsFromStarts(starts, pregnancies).slice(-6),
-        daysSinceLastPeriod: pregnancy ? null : Math.max(0, daysBetween(parseLocalDate(starts[starts.length - 1]), now)),
-        flags: cycleHealthFlags(raw.periods, now, raw.bleedingSigns ?? [], pregnancies),
-        bleeding: [...raw.periods]
-          .sort((a, b) => a.start_date.localeCompare(b.start_date))
-          .slice(-3)
-          .map((p) => {
-            const days = periodBleedingDays(raw.bleedingSigns ?? [], p);
-            const order = ['light', 'medium', 'heavy', 'very_heavy'];
-            const top = days.reduce<string | null>((m, s) => (s.flow && order.indexOf(s.flow) > (m ? order.indexOf(m) : -1) ? s.flow : m), null);
-            const pains = days.map((s) => s.pain).filter((v): v is number => v != null);
-            return { start: p.start_date.slice(0, 10), flow: top, heavyDays: heavyBleedingDays(days, p).length, maxPain: pains.length ? Math.max(...pains) : null };
-          })
-          .filter((b) => b.flow || b.maxPain != null),
+        lengths: starts.length ? cycleLengthsFromStarts(starts, pregnancies).slice(-6) : [],
+        daysSinceLastPeriod: starts.length && !pregnancy ? Math.max(0, daysBetween(parseLocalDate(starts[starts.length - 1]), now)) : null,
+        flags: starts.length ? cycleHealthFlags(raw.periods, now, raw.bleedingSigns ?? [], pregnancies) : [],
+        bleeding: starts.length
+          ? [...raw.periods]
+              .sort((a, b) => a.start_date.localeCompare(b.start_date))
+              .slice(-3)
+              .map((p) => {
+                const days = periodBleedingDays(raw.bleedingSigns ?? [], p);
+                const order = ['light', 'medium', 'heavy', 'very_heavy'];
+                const top = days.reduce<string | null>((m, s) => (s.flow && order.indexOf(s.flow) > (m ? order.indexOf(m) : -1) ? s.flow : m), null);
+                const pains = days.map((s) => s.pain).filter((v): v is number => v != null);
+                return { start: p.start_date.slice(0, 10), flow: top, heavyDays: heavyBleedingDays(days, p).length, maxPain: pains.length ? Math.max(...pains) : null };
+              })
+              .filter((b) => b.flow || b.maxPain != null)
+          : [],
+        recentSigns: recentSigns.length ? recentSigns : undefined,
       }
     : null;
   // Latest value per known marker.
@@ -392,7 +440,7 @@ export async function loadUserContext(
   const own = (table: string, cols: string) => supabase.from(table).select(cols).eq('user_id', userId);
   // daily_logs holds both physical symptoms and mood: ask only for the columns of the selected categories.
   const logCols = [
-    ...(has('symptoms') ? ['energy_level', 'sleep_hours', 'symptoms', 'cravings', 'motivation'] : []),
+    ...(has('symptoms') ? ['energy_level', 'sleep_hours', 'symptoms', 'cravings', 'motivation', 'stress'] : []),
     ...(has('wellbeing') ? ['mood'] : []),
   ].join(', ');
   const cfgCols = [
@@ -404,7 +452,7 @@ export async function loadUserContext(
   const [cfgRow, logs, pcos, medRows, pantry, meals, workout, periods, bleedingRows, labRows, metricRows, wellbeingRows, fgRows, medLogRows, pregnancyRows, healthSleep, healthWeight, foodPrefs] = await Promise.all([
     soft(own('cycle_config', cfgCols).maybeSingle()),
     logCols ? soft(own('daily_logs', `date, ${logCols}`).order('date', { ascending: false }).limit(5)) : Promise.resolve(null),
-    when('symptoms', () => own('pcos_symptoms', 'date, acne, fatigue, hirsutism, hair_loss, mood_swings, bloating, symptom_scores').order('date', { ascending: false }).limit(1)),
+    when('symptoms', () => own('pcos_symptoms', 'date, acne, fatigue, hirsutism, hair_loss, mood_swings, bloating, symptom_scores, skin_areas, skin_notes').order('date', { ascending: false }).limit(5)),
     when('medications', () => own('medications', 'id, name, dose, times, days_of_week, start_date, created_at, pack_active_days, pack_break_days, pack_start_date').eq('active', true).limit(20)),
     when('nutrition', () => own('pantry_items', 'name').order('name').limit(60)),
     today ? when('nutrition', () => own('meal_plan_entries', 'slot, title, done').eq('plan_date', today)) : Promise.resolve(null),
@@ -420,11 +468,17 @@ export async function loadUserContext(
     when('pregnancy', () => own('pregnancies', 'start_date, end_date').limit(10)),
     when('symptoms', () => own('health_data', 'date,sleep_duration_seconds').gte('date', since(30)).order('date', { ascending: false }).limit(30)),
     when('metrics', () => own('health_data', 'date,weight_kg').gte('date', since(90)).not('weight_kg', 'is', null).order('date', { ascending: false }).limit(100)),
-    when('nutrition', () => own('user_food_preferences', 'likes,avoid,sun,activity').maybeSingle()),
+    when('nutrition', () => own('user_food_preferences', 'likes,avoid,allergies,sun,activity').maybeSingle()),
   ]);
 
-  const pcosRow: any = (pcos as any[] | null)?.[0];
-  const first = <T,>(rows: unknown): T | null => ((rows as T[] | null) ?? [])[0] ?? null;
+  const rows = (v: unknown) => (v as any[] | null) ?? [];
+  const pcosEntries: PcosDayContext[] = rows(pcos).map((r) => ({
+    date: String(r.date).slice(0, 10),
+    symptoms: scoresFromEntry(r),
+    skinAreas: Array.isArray(r.skin_areas) ? (r.skin_areas as string[]) : [],
+    skinNotes: typeof r.skin_notes === 'string' ? r.skin_notes : '',
+  }));
+  const first = <T,>(list: unknown): T | null => ((list as T[] | null) ?? [])[0] ?? null;
   const wb = first<any>(wellbeingRows);
   const cfg = cfgRow as any;
   const clinical = buildClinicalContext({
@@ -454,7 +508,6 @@ export async function loadUserContext(
   const sleepByDate = new Map(((healthSleep as any[] | null) ?? []).map((row) => [String(row.date).slice(0, 10), row.sleep_duration_seconds]));
   // Derived values can mix sources (HOMA-IR uses metrics, pregnancy needs periods): keep only the selected categories.
   const pregnancy = has('pregnancy') ? clinical.pregnancy : null;
-  const rows = (v: unknown) => (v as any[] | null) ?? [];
   const logByDate = new Map(rows(logs).map((row) => [String(row.date).slice(0, 10), row]));
   if (has('symptoms')) {
     for (const row of rows(healthSleep)) {
@@ -476,6 +529,7 @@ export async function loadUserContext(
     today,
     dietary: (has('nutrition') ? (cfg?.dietary_prefs ?? []) : []) as string[],
     avoidFoods: parseFoodPreferences(foodPrefs).avoid,
+    allergyFoods: parseFoodPreferences(foodPrefs).allergies,
     logs: [...logByDate.values()].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5).map((l) => ({
       date: String(l.date).slice(0, 10),
       mood: has('wellbeing') ? l.mood : undefined,
@@ -484,13 +538,10 @@ export async function loadUserContext(
       symptoms: (has('symptoms') ? l.symptoms ?? [] : []) as string[],
       cravings: (has('symptoms') ? l.cravings ?? [] : []) as string[],
       motivation: has('symptoms') ? (l.motivation ?? null) as number | null : null,
+      stress: has('symptoms') ? (l.stress ?? null) as number | null : null,
     })),
-    pcos: pcosRow
-      ? {
-          date: String(pcosRow.date).slice(0, 10),
-          symptoms: scoresFromEntry(pcosRow),
-        }
-      : null,
+    pcos: pcosEntries[0] ?? null,
+    pcosRecent: pcosEntries.length ? pcosEntries : undefined,
     medications: rows(medRows).map((m) => ({ name: m.name, dose: m.dose, times: (m.times ?? []) as string[] })),
     pantry: rows(pantry).map((p) => p.name as string),
     plannedMeals: rows(meals).map((m) => ({ slot: m.slot, title: m.title, done: !!m.done })),

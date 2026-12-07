@@ -3,7 +3,8 @@ import React, { useRef, useState } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { supabase } from '@/lib/supabase';
 import { db } from '@/lib/offlineDb';
-import { revokeAiConsent } from '@/lib/ai/consent';
+import { revokeAiConsent, updateAiConsents } from '@/lib/ai/consent';
+import { AI_CONSENT_SCOPES, AI_CONSENT_SCOPE_META, type AiConsentScope, type AiConsentState } from '@/lib/ai/consentKey';
 import { Icon } from '@/components/ui/Icon';
 import { SettingsPanel, SwitchRow, btnMuted, btnPrimary, btnSoft, inputCls } from './components/SettingsComponents';
 import { PIN_CHANGED_EVENT } from '@/components/layout/PinLock';
@@ -29,11 +30,13 @@ type Area = 'pin' | 'ai' | 'export' | 'delete';
 
 interface PrivacySettingsProps {
   /** null while loading. Owned by the page so the menu can show "AI on". */
-  aiConsent: boolean | null;
-  onAiConsentChange: (allowed: boolean) => void;
+  aiConsents: AiConsentState | null;
+  onAiConsentsChange: (next: AiConsentState) => void;
 }
 
-const PrivacySettings: React.FC<PrivacySettingsProps> = ({ aiConsent, onAiConsentChange }) => {
+const EMPTY_AI_CONSENTS: AiConsentState = { food: false, labs: false, media: false, chat: false, wellbeing: false };
+
+const PrivacySettings: React.FC<PrivacySettingsProps> = ({ aiConsents, onAiConsentsChange }) => {
   const { language } = useLanguage();
   const es = language === 'es';
   const [hasPin, setHasPin] = useState(() => loadPinRecord() !== null);
@@ -53,12 +56,32 @@ const PrivacySettings: React.FC<PrivacySettingsProps> = ({ aiConsent, onAiConsen
       <p role={msg.ok ? 'status' : 'alert'} className={`text-sm font-medium ${msg.ok ? 'text-leaf' : 'text-destructive'}`}>{msg.text}</p>
     ) : null;
 
+  const [savingAi, setSavingAi] = useState(false);
+
+  const activeAiCount = aiConsents ? AI_CONSENT_SCOPES.filter((s) => aiConsents[s]).length : 0;
+  const anyAiActive = activeAiCount > 0;
+
+  const toggleAiScope = async (scope: AiConsentScope, enabled: boolean) => {
+    setSavingAi(true);
+    setMsg(null);
+    const ok = await updateAiConsents({ [scope]: enabled });
+    if (ok) {
+      onAiConsentsChange({ ...(aiConsents ?? EMPTY_AI_CONSENTS), [scope]: enabled });
+      setMsg({ area: 'ai', ok: true, text: es ? 'Preferencia de IA actualizada.' : 'AI preference updated.' });
+    } else {
+      setMsg({ area: 'ai', ok: false, text: es ? 'No se pudo actualizar el permiso. Inténtalo de nuevo.' : 'Could not update the permission. Try again.' });
+    }
+    setSavingAi(false);
+  };
+
   const withdrawAi = async () => {
+    setSavingAi(true);
     const ok = await revokeAiConsent();
-    if (ok) onAiConsentChange(false);
+    if (ok) onAiConsentsChange(EMPTY_AI_CONSENTS);
     setMsg(ok
-      ? { area: 'ai', ok: true, text: es ? 'Permiso de IA retirado.' : 'AI permission withdrawn.' }
+      ? { area: 'ai', ok: true, text: es ? 'Permisos de IA retirados.' : 'AI permissions withdrawn.' }
       : { area: 'ai', ok: false, text: es ? 'No se pudo retirar el permiso. Inténtalo de nuevo.' : 'Could not withdraw the permission. Try again.' });
+    setSavingAi(false);
   };
 
   const savePin = async (e: React.FormEvent) => {
@@ -150,10 +173,6 @@ const PrivacySettings: React.FC<PrivacySettingsProps> = ({ aiConsent, onAiConsen
     }
   };
 
-  const aiUses = es
-    ? [['chat_dots', 'El asistente: tus mensajes'], ['science', 'Lectura de análisis: tus archivos'], ['photo_camera', 'Análisis de fotos y videos'], ['restaurant', 'Recetas y planes: un resumen de tus registros']]
-    : [['chat_dots', 'The assistant: your messages'], ['science', 'Lab reading: your files'], ['photo_camera', 'Photo and video analysis'], ['restaurant', 'Recipes and plans: a summary of your records']];
-
   const pinOn = hasPin || pinFormOpen;
 
   return (
@@ -202,30 +221,45 @@ const PrivacySettings: React.FC<PrivacySettingsProps> = ({ aiConsent, onAiConsen
         </div>
       </SettingsPanel>
 
-      <SettingsPanel icon="sparkle" title={es ? 'Funciones con IA (Google Gemini)' : 'AI features (Google Gemini)'}>
+      <SettingsPanel
+        icon="sparkle"
+        title={es ? 'Funciones con IA (Google Gemini)' : 'AI features (Google Gemini)'}
+        description={es
+          ? 'Activa o retira permisos según el tipo de consulta. Nunca se envían tu actividad sexual ni tus fotos de progreso.'
+          : 'Enable or withdraw permissions per query type. Your sexual activity and progress photos are never sent.'}
+      >
         <div className="flex flex-col gap-4">
-          <div className={`rounded-3xl px-5 sm:px-6 py-4 flex flex-wrap items-center gap-3 ${aiConsent ? 'bg-verde-soft' : 'bg-secondary'}`}>
-            <span className={`flex items-center gap-3 font-bold flex-1 min-w-[10rem] ${aiConsent ? 'text-verde-ink' : 'text-foreground'}`}>
-              <Icon name={aiConsent ? 'check_circle' : 'block'} size={22} className={aiConsent ? '' : 'text-muted-foreground'} />
-              {aiConsent === null ? '…' : aiConsent ? (es ? 'Permiso concedido' : 'Permission granted') : (es ? 'Sin permiso' : 'No permission')}
+          <div className={`rounded-3xl px-5 sm:px-6 py-4 flex flex-wrap items-center gap-3 ${anyAiActive ? 'bg-verde-soft' : 'bg-secondary'}`}>
+            <span className={`flex items-center gap-3 font-bold flex-1 min-w-[10rem] ${anyAiActive ? 'text-verde-ink' : 'text-foreground'}`}>
+              <Icon name={anyAiActive ? 'check_circle' : 'block'} size={22} className={anyAiActive ? '' : 'text-muted-foreground'} />
+              {aiConsents === null
+                ? '…'
+                : anyAiActive
+                  ? (es ? `${activeAiCount} de ${AI_CONSENT_SCOPES.length} permisos activos` : `${activeAiCount} of ${AI_CONSENT_SCOPES.length} permissions active`)
+                  : (es ? 'Sin permisos activos' : 'No active permissions')}
             </span>
-            {aiConsent && <button type="button" onClick={() => void withdrawAi()} className={btnSoft}>{es ? 'Retirar permiso' : 'Withdraw permission'}</button>}
+            {anyAiActive && (
+              <button type="button" disabled={savingAi} onClick={() => void withdrawAi()} className={btnSoft}>
+                {es ? 'Retirar todos' : 'Withdraw all'}
+              </button>
+            )}
           </div>
           <Msg area="ai" />
-          <h3 className="mt-1 text-sm font-bold text-foreground">{es ? 'Qué se envía cuando usas la IA' : 'What is sent when you use AI'}</h3>
-          <ul className="list-none grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            {aiUses.map(([icon, text]) => (
-              <li key={text} className="flex items-center gap-3 rounded-2xl bg-secondary px-4 py-3 text-sm text-foreground">
-                <Icon name={icon} size={20} className="text-lila-ink shrink-0" />
-                {text}
-              </li>
-            ))}
-          </ul>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            {aiConsent === false
-              ? (es ? 'Te pediremos permiso antes de usar la IA.' : 'We will ask for permission before using AI.')
-              : (es ? 'Si retiras el permiso, te lo volveremos a pedir antes de usar la IA.' : 'If you withdraw permission, we will ask again before using AI.')}
-          </p>
+          <div className="flex flex-col gap-3">
+            {AI_CONSENT_SCOPES.map((scope) => {
+              const copy = es ? AI_CONSENT_SCOPE_META[scope].es : AI_CONSENT_SCOPE_META[scope].en;
+              return (
+                <SwitchRow
+                  key={scope}
+                  title={copy.title}
+                  description={copy.desc}
+                  checked={Boolean(aiConsents?.[scope])}
+                  disabled={aiConsents === null || savingAi}
+                  onChange={(checked) => void toggleAiScope(scope, checked)}
+                />
+              );
+            })}
+          </div>
         </div>
       </SettingsPanel>
 
