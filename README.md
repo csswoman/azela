@@ -11,12 +11,14 @@ Azela es un diario de salud para registrar cómo te sientes, observar cambios y 
 Azela reúne el ciclo, los síntomas y las rutinas en un mismo lugar. Las predicciones del ciclo son estimaciones: el registro sigue siendo útil si tus ciclos son irregulares o no conoces tu fase.
 
 - **Ciclo y bienestar:** registra periodos, síntomas, estado de ánimo, energía, sueño y otros cambios diarios. Consulta tu calendario y la evolución de tus registros.
-- **Seguimiento del SOMP:** registra síntomas, resultados de laboratorio, medicación y efectos secundarios. Revisa observaciones antes y después de cambios, sin interpretarlas como prueba de causalidad.
-- **Consultas médicas:** guarda preguntas y citas, y genera un informe PDF con las secciones que elijas para compartirlo cuando quieras.
-- **Nutrición y movimiento:** explora recetas y rutinas, organiza comidas y entrenamientos, y lleva un registro de tus hábitos.
+- **Seguimiento del SOMP:** registra síntomas, resultados de laboratorio, medicación y efectos secundarios. Revisa correlaciones entre síntomas, fase del ciclo y medicación, y compara observaciones antes y después de cambios, sin interpretarlas como prueba de causalidad.
+- **Gráficas de laboratorio:** visualiza la evolución de marcadores como glucosa, andrógenos e índice HOMA-IR en el tiempo para llegar mejor preparada a tus consultas con especialistas.
+- **Consultas médicas:** guarda preguntas y observaciones estructuradas por tipo (diagnóstico, ajuste de tratamiento, resultado de examen, entre otros), y genera un informe PDF con las secciones que elijas para compartirlo cuando quieras.
+- **Nutrición y movimiento:** explora recetas, consulta tendencias de glucosa después de las comidas, organiza comidas y entrenamientos, y lleva un registro de tus hábitos.
 - **Cuidado personal:** registra, de forma opcional, rutinas y productos, cambios en la piel y fotos privadas de progreso.
 - **Compartir con tu pareja:** elige si quieres compartir una tarjeta de bienestar, periodos desde una fecha determinada o fechas íntimas seleccionadas. Puedes retirar el acceso.
 - **Asistente con IA:** consulta sobre tus registros y utiliza herramientas de análisis con consentimiento previo.
+- **Modo sin números:** actívalo si prefieres no ver cifras de registro en ninguna pantalla ni en el PDF, pensado para quienes manejan ansiedad alimentaria.
 
 Azela está disponible en español e inglés, se puede instalar como aplicación web y permite guardar algunos registros sin conexión para sincronizarlos después. Algunas funciones requieren conexión.
 
