@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   EMPTY_FOOD_PREFERENCES,
   parseFoodPreferences,
+  setAllergy,
   setFoodState,
   type ActivityLevel,
   type FoodPreferences,
@@ -17,7 +18,8 @@ import { readUserJson, removeLegacyGlobalKeys, writeUserJson } from '@/lib/priva
 import { decideOnLoad, parseEnvelope, type Envelope, type FoodConflict } from '@/lib/sync/foodMerge';
 import { useAppStore } from '@/stores/appStore';
 const STORAGE_NAME = 'food_preferences';
-const hasData = (p: FoodPreferences) => p.likes.length + p.avoid.length > 0 || p.sun !== null || p.activity !== null;
+const hasData = (p: FoodPreferences) =>
+  p.likes.length + p.avoid.length + (p.allergies?.length ?? 0) > 0 || p.sun !== null || p.activity !== null;
 const same = (a: FoodPreferences, b: FoodPreferences) => JSON.stringify(a) === JSON.stringify(b);
 interface OpenConflict { conflicts: FoodConflict[]; remote: { value: FoodPreferences; updatedAt: string | null } }
 /**
@@ -168,8 +170,13 @@ export function useFoodPreferences() {
     (entry: string, state: FoodState) => update((p) => setFoodState(p, entry, state)),
     [update]
   );
+  const toggleAllergy = useCallback(
+    (entry: string, active?: boolean) =>
+      update((p) => setAllergy(p, entry, active ?? !(p.allergies ?? []).includes(entry.trim().slice(0, 40)))),
+    [update]
+  );
   const setSun = useCallback((sun: SunExposure | null) => update((p) => ({ ...p, sun })), [update]);
   const setActivity = useCallback((activity: ActivityLevel | null) => update((p) => ({ ...p, activity })), [update]);
   const clearFoods = useCallback(() => update((p) => ({ ...p, likes: [], avoid: [] })), [update]);
-  return { prefs, loaded, unsynced, conflict, resolveConflict, setFood, setSun, setActivity, clearFoods };
+  return { prefs, loaded, unsynced, conflict, resolveConflict, setFood, setAllergy: toggleAllergy, setSun, setActivity, clearFoods };
 }

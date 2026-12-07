@@ -1,5 +1,6 @@
 export type RecipeSource = 'gemini' | 'pdf' | 'custom';
 export type RecipeLanguage = 'es' | 'en';
+export type RecipeBudget = 'low' | 'medium' | 'high';
 
 export interface NutritionInfo {
     calories?: number;
@@ -32,6 +33,7 @@ export interface Recipe {
     country?: string;
     region?: string;
     nutrition?: NutritionInfo;
+    budget?: RecipeBudget;
     tags: string[];
     createdAt: string;
 }
@@ -53,5 +55,6 @@ export interface NewRecipe {
     ingredients: string[];
     steps: string[];
     nutrition?: NutritionInfo | null;
+    budget?: RecipeBudget | null;
     tags: string[];
 }

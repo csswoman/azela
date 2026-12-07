@@ -1,4 +1,5 @@
 import type { NewRecipe, NutritionInfo, RecipeLanguage } from '../../types/recipes';
+import { parseRecipeBudget } from '../nutrition/recipeBudget';
 
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -45,6 +46,7 @@ export function sanitizeRecipe(raw: any, language: RecipeLanguage): NewRecipe | 
     ingredients,
     steps,
     nutrition: cleanNutrition(raw?.nutrition),
+    budget: parseRecipeBudget(raw?.budget) ?? null,
     tags: Array.from(new Set(strList(raw?.tags, 10, 40))),
   };
 }

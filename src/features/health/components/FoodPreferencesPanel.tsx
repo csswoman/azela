@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { getFoodImageUrl } from '@/data/nutritionFoods';
 import {
+  ALLERGEN_CATALOG,
   FOOD_CATALOG,
   FOOD_CATEGORIES,
   FOOD_CATEGORY_LABELS,
@@ -29,6 +30,7 @@ interface Props {
   prefs: FoodPreferences;
   language: 'es' | 'en';
   onSetFood: (entry: string, state: FoodState) => void;
+  onSetAllergy?: (entry: string, active?: boolean) => void;
   onSetSun: (sun: SunExposure | null) => void;
   onSetActivity: (activity: ActivityLevel | null) => void;
   onClearFoods: () => void;
@@ -118,6 +120,7 @@ export const FoodPreferencesPanel: React.FC<Props> = ({
   prefs,
   language,
   onSetFood,
+  onSetAllergy,
   onSetSun,
   onSetActivity,
   onClearFoods,
@@ -127,6 +130,9 @@ export const FoodPreferencesPanel: React.FC<Props> = ({
   const isEs = language === 'es';
   const t = (es: string, en: string) => (isEs ? es : en);
   const [custom, setCustom] = useState('');
+  const [customAllergy, setCustomAllergy] = useState('');
+  const allergies = prefs.allergies ?? [];
+  const customAllergies = allergies.filter((a) => !ALLERGEN_CATALOG.some((opt) => opt.id === a));
   const hasFoods = prefs.likes.length + prefs.avoid.length > 0;
   // Until the user picks a mode, the catalog shows when nothing is chosen yet (prefs may load
   // after mount) and the summary otherwise. The first tap pins the current mode.
@@ -366,6 +372,90 @@ export const FoodPreferencesPanel: React.FC<Props> = ({
           </button>
         </div>
       </section>
+
+      {/* Allergies & intolerances (hard exclusions) */}
+      {onSetAllergy && (
+        <section aria-labelledby="allergies-title" className={card}>
+          <div>
+            <h3 id="allergies-title" className="text-foreground text-xl font-semibold tracking-tight flex items-center gap-2">
+              <Icon name="warning" size={20} className="text-destructive shrink-0" />
+              {t('Alergias e intolerancias', 'Allergies & intolerances')}
+            </h3>
+            <p className="text-muted-foreground text-sm mt-1 text-pretty">
+              {t(
+                'Se excluyen de forma estricta de las recetas del catálogo y del generador con IA.',
+                'Strictly excluded from the recipe catalog and the AI generator.'
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {ALLERGEN_CATALOG.map((item) => {
+              const active = allergies.includes(item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onSetAllergy(item.id, !active)}
+                  className={`inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full text-sm font-medium border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-destructive/15 border-destructive/40 text-destructive font-semibold'
+                      : 'bg-secondary border-transparent text-foreground hover:border-border'
+                  }`}
+                >
+                  <Icon name={active ? 'block' : 'add'} size={15} />
+                  {item[language]}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex gap-2">
+            <input
+              aria-label={t('Otra alergia o intolerancia', 'Other allergy or intolerance')}
+              value={customAllergy}
+              onChange={(e) => setCustomAllergy(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && customAllergy.trim()) {
+                  e.preventDefault();
+                  onSetAllergy(customAllergy.trim(), true);
+                  setCustomAllergy('');
+                }
+              }}
+              maxLength={40}
+              className="flex-1 min-w-0 px-4 min-h-11 bg-secondary rounded-full text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              placeholder={t('Otra alergia (ej. apio, kiwi, sulfitos...)', 'Other allergy (e.g. celery, kiwi, sulfites...)')}
+            />
+            <button
+              type="button"
+              disabled={!customAllergy.trim()}
+              onClick={() => {
+                if (!customAllergy.trim()) return;
+                onSetAllergy(customAllergy.trim(), true);
+                setCustomAllergy('');
+              }}
+              className="min-h-11 px-4 rounded-full bg-secondary text-foreground text-sm font-semibold hover:bg-accent disabled:opacity-50"
+            >
+              {t('Añadir', 'Add')}
+            </button>
+          </div>
+          {customAllergies.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {customAllergies.map((entry) => (
+                <button
+                  key={entry}
+                  type="button"
+                  onClick={() => onSetAllergy(entry, false)}
+                  aria-label={t(`Quitar alergia ${entry}`, `Remove allergy ${entry}`)}
+                  className="inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full bg-destructive/15 border border-destructive/40 text-destructive text-sm font-semibold"
+                >
+                  {entry}
+                  <Icon name="close" size={14} weight="bold" />
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Habits */}
       <section aria-labelledby="habits-title" className={card}>

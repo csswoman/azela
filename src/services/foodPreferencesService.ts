@@ -10,17 +10,34 @@ async function currentUserId(): Promise<string | null> {
   }
 }
 
+const isMissingColumnError = (error: unknown) => {
+  const code = (error as { code?: string; message?: string } | null)?.code;
+  const msg = String((error as { message?: string } | null)?.message ?? '');
+  return code === '42703' || code === 'PGRST204' || msg.includes('allergies');
+};
+
 /**
  * The saved preferences of `userId`, or null when none are saved yet.
  * Throws when the read fails or the session is no longer that user's, so a failure is never taken for "no preferences".
  */
 export async function fetchRemoteFoodPreferences(userId: string): Promise<{ value: FoodPreferences; updatedAt: string | null } | null> {
   if ((await currentUserId()) !== userId) throw new Error('session changed');
-  const { data, error } = await supabase
+  const first = await supabase
     .from('user_food_preferences')
-    .select('likes, avoid, sun, activity, updated_at')
+    .select('likes, avoid, allergies, sun, activity, updated_at')
     .eq('user_id', userId)
     .maybeSingle();
+  let data = first.data;
+  let error = first.error;
+  if (error && isMissingColumnError(error)) {
+    const fallback = await supabase
+      .from('user_food_preferences')
+      .select('likes, avoid, sun, activity, updated_at')
+      .eq('user_id', userId)
+      .maybeSingle();
+    data = fallback.data as typeof data;
+    error = fallback.error;
+  }
   if (error) throw error;
   return data ? { value: parseFoodPreferences(data), updatedAt: typeof data.updated_at === 'string' ? data.updated_at : null } : null;
 }
@@ -35,23 +52,29 @@ export type SaveResult = { status: 'saved'; updatedAt: string } | { status: 'sta
  */
 export async function saveRemoteFoodPreferences(userId: string, prefs: FoodPreferences, baseAt: string | null): Promise<SaveResult> {
   if ((await currentUserId()) !== userId) return { status: 'failed' };
-  const row = { likes: prefs.likes, avoid: prefs.avoid, sun: prefs.sun, activity: prefs.activity };
-  const table = supabase.from('user_food_preferences');
-  if (baseAt) {
-    const { data, error } = await table.update(row).eq('user_id', userId).eq('updated_at', baseAt).select('updated_at');
-    if (error) {
-      console.warn('Could not save food preferences:', error);
-      return { status: 'failed' };
+  const baseRow = { likes: prefs.likes, avoid: prefs.avoid, sun: prefs.sun, activity: prefs.activity };
+  const fullRow = { ...baseRow, allergies: prefs.allergies ?? [] };
+
+  const writeRow = async (row: typeof baseRow | typeof fullRow) => {
+    const table = supabase.from('user_food_preferences');
+    if (baseAt) {
+      const { data, error } = await table.update(row).eq('user_id', userId).eq('updated_at', baseAt).select('updated_at');
+      return { data, error, isUpdate: true };
     }
-    return data?.length ? { status: 'saved', updatedAt: data[0].updated_at } : { status: 'stale' };
+    const { data, error } = await table.insert({ user_id: userId, ...row }).select('updated_at').single();
+    return { data: data ? [data] : null, error, isUpdate: false };
+  };
+
+  let res = await writeRow(fullRow);
+  if (res.error && isMissingColumnError(res.error)) {
+    res = await writeRow(baseRow);
   }
-  const { data, error } = await table.insert({ user_id: userId, ...row }).select('updated_at').single();
-  if (error) {
-    if (error.code === '23505') return { status: 'stale' }; // a row appeared since the last read
-    console.warn('Could not save food preferences:', error);
+  if (res.error) {
+    if (!res.isUpdate && (res.error as { code?: string }).code === '23505') return { status: 'stale' };
+    console.warn('Could not save food preferences:', res.error);
     return { status: 'failed' };
   }
-  return { status: 'saved', updatedAt: data.updated_at };
+  return res.data?.length ? { status: 'saved', updatedAt: res.data[0].updated_at } : { status: 'stale' };
 }
 /** Debounced saver bound to one user: a timer created for A can never write as B. */
 export function createFoodPreferencesSaver(

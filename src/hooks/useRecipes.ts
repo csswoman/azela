@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppStore } from '@/stores/appStore';
-import type { LibraryRecipe, NewRecipe } from '@/types/recipes';
-import { avoidedIn, likedIn, type FoodPreferences } from '@/lib/nutrition/foodPreferences';
+import type { LibraryRecipe, NewRecipe, RecipeBudget } from '@/types/recipes';
+import { allergensIn, avoidedIn, likedIn, type FoodPreferences } from '@/lib/nutrition/foodPreferences';
+import { resolveRecipeBudget } from '@/lib/nutrition/recipeBudget';
 import {
     listLibrary,
     saveUserState,
@@ -23,6 +24,10 @@ export interface RecipeFilters {
     category?: string;
     /** Catalog origin slug (e.g. 'peru'); undefined shows all. */
     country?: string;
+    /** Maximum readyInMinutes (e.g. 15, 30, 45); undefined shows all. */
+    maxMinutes?: number;
+    /** Estimated or explicit budget tier; undefined shows all. */
+    budget?: RecipeBudget;
     /** Sorting order */
     sortBy: RecipeSortOption;
     /** Hide recipes that contain a food the user avoids. */
@@ -38,6 +43,8 @@ export const EMPTY_RECIPE_FILTERS: RecipeFilters = {
     tags: [],
     category: undefined,
     country: undefined,
+    maxMinutes: undefined,
+    budget: undefined,
     sortBy: 'recommended',
     skipAvoided: false,
     withLiked: false,
@@ -48,7 +55,7 @@ import { tagKey, tagLabel } from '@/lib/nutrition/recipeTags';
 const allTagsOf = (r: LibraryRecipe) => [...r.tags, ...r.myTags];
 
 export function useRecipes(
-    foods: Pick<FoodPreferences, 'likes' | 'avoid'> = { likes: [], avoid: [] },
+    foods: Pick<FoodPreferences, 'likes' | 'avoid' | 'allergies'> = { likes: [], avoid: [], allergies: [] },
     lang: 'es' | 'en' = 'es'
 ) {
     const [recipes, setRecipes] = useState<LibraryRecipe[]>([]);
@@ -137,15 +144,18 @@ export function useRecipes(
         () => Array.from(new Set(recipes.map((r) => r.country).filter((c): c is string => !!c))).sort(),
         [recipes]
     );
-    const { likes, avoid } = foods;
+    const { likes, avoid, allergies = [] } = foods;
     const filtered = useMemo(() => {
         const text = filters.text.trim().toLowerCase();
         const base = recipes.filter((r) => {
+            if (allergies.length > 0 && allergensIn(r, allergies).length > 0) return false;
             if (filters.favoritesOnly && !r.isFavorite) return false;
             if (filters.mineOnly && r.ownerId === null) return false;
             if (filters.skipAvoided && avoidedIn(r, avoid).length > 0) return false;
             if (filters.withLiked && likedIn(r, likes).length === 0) return false;
             if (filters.country && r.country !== filters.country) return false;
+            if (filters.maxMinutes && (r.readyInMinutes == null || r.readyInMinutes > filters.maxMinutes)) return false;
+            if (filters.budget && resolveRecipeBudget(r) !== filters.budget) return false;
             if (filters.category) {
                 const rTags = allTagsOf(r).map((t) => tagKey(t));
                 if (!rTags.includes(tagKey(filters.category))) return false;
@@ -219,7 +229,7 @@ export function useRecipes(
 
             return 0;
         });
-    }, [recipes, filters, likes, avoid, lang]);
+    }, [recipes, filters, likes, avoid, allergies, lang]);
 
     return {
         recipes,

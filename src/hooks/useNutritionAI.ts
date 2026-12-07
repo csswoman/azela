@@ -83,7 +83,7 @@ export function useNutritionAI(hideNumbers = false, pmos = true) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ description, language, pmos, hideNumbers }),
-      });
+      }, 'food');
       const data = await response.json();
       if (!response.ok || !data.result) throw new Error(data.error || fallback);
       const result: MealAnalysis = data.result;

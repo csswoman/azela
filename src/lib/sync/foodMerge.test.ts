@@ -31,6 +31,18 @@ describe('mergeFoodPreferences', () => {
     const r = mergeFoodPreferences(null, P(['res']), P(['pollo']));
     expect(r.ok && r.value.likes.sort()).toEqual(['pollo', 'res']);
   });
+  it('merges allergies independently and strips them from likes', () => {
+    const r = mergeFoodPreferences(
+      { ...P(['huevo']), allergies: [] },
+      { ...P(['huevo']), allergies: ['lacteos'] },
+      { ...P(['huevo']), allergies: ['huevo'] },
+    );
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.value.allergies?.slice().sort()).toEqual(['huevo', 'lacteos']);
+      expect(r.value.likes).toEqual([]);
+    }
+  });
 });
 
 describe('decideOnLoad', () => {

@@ -101,6 +101,73 @@ export const FOOD_CATALOG: CatalogFood[] = [
 
 const CATALOG_BY_ID = new Map(FOOD_CATALOG.map((f) => [f.id, f]));
 
+export interface AllergenOption {
+  id: string;
+  es: string;
+  en: string;
+  /** Keywords (Spanish + English, accent-free) identifying the allergen and common derivatives. */
+  keywords: string[];
+}
+
+export const ALLERGEN_CATALOG: AllergenOption[] = [
+  {
+    id: 'gluten',
+    es: 'Gluten / trigo',
+    en: 'Gluten / wheat',
+    keywords: ['gluten', 'trigo', 'wheat', 'cebada', 'barley', 'centeno', 'rye', 'pan', 'bread', 'pasta', 'espagueti', 'spaghetti', 'harina de trigo', 'wheat flour', 'cuscus', 'couscous', 'seitan', 'tortilla de harina', 'galleta', 'cracker', 'avena'],
+  },
+  {
+    id: 'lacteos',
+    es: 'Lácteos / lactosa',
+    en: 'Dairy / lactose',
+    keywords: ['lacteo', 'lactosa', 'dairy', 'lactose', 'leche', 'milk', 'queso', 'cheese', 'yogur', 'yogurt', 'mantequilla', 'butter', 'crema', 'cream', 'nata', 'kefir', 'suero', 'whey', 'ricota', 'ricotta', 'requeson', 'cottage', 'mozzarella', 'parmesano', 'feta'],
+  },
+  {
+    id: 'huevo',
+    es: 'Huevo',
+    en: 'Eggs',
+    keywords: ['huevo', 'egg', 'clara', 'yema', 'mayonesa', 'mayonnaise', 'omelette'],
+  },
+  {
+    id: 'mani',
+    es: 'Maní / cacahuate',
+    en: 'Peanuts',
+    keywords: ['mani', 'cacahuate', 'cacahuete', 'peanut', 'crema de mani', 'peanut butter'],
+  },
+  {
+    id: 'frutos-secos',
+    es: 'Frutos secos',
+    en: 'Tree nuts',
+    keywords: ['nuez', 'nueces', 'almendra', 'almond', 'avellana', 'hazelnut', 'anacardo', 'maranon', 'cashew', 'pistacho', 'pistachio', 'pecana', 'pecan', 'macadamia', 'pinon', 'pine nut', 'walnut'],
+  },
+  {
+    id: 'pescado',
+    es: 'Pescado',
+    en: 'Fish',
+    keywords: ['pescado', 'salmon', 'atun', 'sardina', 'trucha', 'bacalao', 'merluza', 'tilapia', 'caballa', 'anchoa', 'fish', 'tuna', 'cod', 'sardine', 'mackerel', 'trout'],
+  },
+  {
+    id: 'mariscos',
+    es: 'Mariscos',
+    en: 'Shellfish',
+    keywords: ['marisco', 'camaron', 'langostino', 'pulpo', 'calamar', 'mejillon', 'cangrejo', 'langosta', 'almeja', 'ostra', 'shrimp', 'prawn', 'squid', 'mussel', 'crab', 'lobster', 'clam', 'oyster', 'seafood', 'shellfish'],
+  },
+  {
+    id: 'soya',
+    es: 'Soya / soja',
+    en: 'Soy',
+    keywords: ['soya', 'soja', 'soy', 'tofu', 'tempeh', 'edamame', 'miso', 'tamari', 'salsa de soya', 'soy sauce'],
+  },
+  {
+    id: 'sesamo',
+    es: 'Sésamo / ajonjolí',
+    en: 'Sesame',
+    keywords: ['sesamo', 'ajonjoli', 'sesame', 'tahini'],
+  },
+];
+
+const ALLERGEN_BY_ID = new Map(ALLERGEN_CATALOG.map((a) => [a.id, a]));
+
 export const getCatalogFood = (id: string): CatalogFood | undefined => CATALOG_BY_ID.get(id);
 
 export type SunExposure = 'daily' | 'sometimes' | 'rarely';
@@ -111,14 +178,18 @@ export interface FoodPreferences {
   likes: string[];
   /** Catalog ids or free text the user wants to avoid. */
   avoid: string[];
+  /** Allergen catalog ids or free text: hard exclusion for AI and catalog. */
+  allergies?: string[];
   sun: SunExposure | null;
   activity: ActivityLevel | null;
 }
 
-export const EMPTY_FOOD_PREFERENCES: FoodPreferences = { likes: [], avoid: [], sun: null, activity: null };
+export const EMPTY_FOOD_PREFERENCES: FoodPreferences = { likes: [], avoid: [], allergies: [], sun: null, activity: null };
 
-/** Display name of an entry: the catalog name, or the free text as typed. */
+/** Display name of an entry: allergen catalog, food catalog, or free text as typed. */
 export function foodLabel(entry: string, language: 'es' | 'en'): string {
+  const allergen = ALLERGEN_BY_ID.get(entry);
+  if (allergen) return allergen[language];
   const food = CATALOG_BY_ID.get(entry);
   return food ? food[language] : entry;
 }
@@ -184,6 +255,24 @@ export function avoidedIn(recipe: RecipeText, avoid: string[]): string[] {
   return avoid.filter((a) => recipeHasFood(recipe, a));
 }
 
+/**
+ * Checks whether a recipe contains a declared allergen or intolerance across title,
+ * description, ingredients and steps (stricter than `avoidedIn` for single-word allergies too).
+ */
+export function recipeHasAllergen(recipe: RecipeText, entry: string): boolean {
+  const full = tokenize([recipe.title, recipe.description ?? '', ...recipe.ingredients, ...(recipe.steps ?? [])].join(' '));
+  const allergen = ALLERGEN_BY_ID.get(entry);
+  if (allergen) return allergen.keywords.some((k) => containsPhrase(full, k));
+  const food = CATALOG_BY_ID.get(entry);
+  if (food) return food.keywords.some((k) => containsPhrase(full, k));
+  return containsPhrase(full, entry);
+}
+
+/** The declared allergies/intolerances this recipe contains. */
+export function allergensIn(recipe: RecipeText, allergies: readonly string[] = []): string[] {
+  return allergies.filter((a) => recipeHasAllergen(recipe, a));
+}
+
 /** The liked entries this recipe contains. */
 export function likedIn(recipe: RecipeText, likes: string[]): string[] {
   return likes.filter((l) => recipeHasFood(recipe, l));
@@ -220,6 +309,18 @@ export function nextFoodState(state: FoodState): FoodState {
   return state === 'none' ? 'like' : state === 'like' ? 'avoid' : 'none';
 }
 
+/** Adds or removes an allergy/intolerance entry; removes it from `likes` if activated. */
+export function setAllergy(prefs: FoodPreferences, entry: string, active: boolean): FoodPreferences {
+  const clean = entry.trim().slice(0, 40);
+  if (!clean) return prefs;
+  const current = prefs.allergies ?? [];
+  const allergies = active
+    ? (current.includes(clean) ? current : [...current, clean])
+    : current.filter((a) => a !== clean);
+  const likes = active ? prefs.likes.filter((e) => e !== clean) : prefs.likes;
+  return { ...prefs, likes, allergies };
+}
+
 
 const SUN: SunExposure[] = ['daily', 'sometimes', 'rarely'];
 const ACTIVITY: ActivityLevel[] = ['sedentary', 'light', 'active'];
@@ -232,11 +333,13 @@ const cleanList = (v: unknown): string[] =>
 /** Reads untrusted JSON (localStorage) into a valid FoodPreferences. */
 export function parseFoodPreferences(raw: unknown): FoodPreferences {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const likes = cleanList(obj.likes);
+  const allergies = cleanList(obj.allergies);
+  const likes = cleanList(obj.likes).filter((l) => !allergies.includes(l));
   const avoid = cleanList(obj.avoid).filter((a) => !likes.includes(a));
   return {
     likes,
     avoid,
+    allergies,
     sun: SUN.includes(obj.sun as SunExposure) ? (obj.sun as SunExposure) : null,
     activity: ACTIVITY.includes(obj.activity as ActivityLevel) ? (obj.activity as ActivityLevel) : null,
   };

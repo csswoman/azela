@@ -3,10 +3,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { LibraryRecipe } from '@/types/recipes';
 import { EMPTY_RECIPE_FILTERS, type RecipeFilters, type RecipeSortOption, type useRecipes } from '@/hooks/useRecipes';
-import { avoidedIn } from '@/lib/nutrition/foodPreferences';
+import { allergensIn, avoidedIn } from '@/lib/nutrition/foodPreferences';
 import { tagKey } from '@/lib/nutrition/recipeTags';
 import { recipeTitle } from '@/lib/recipes/normalize';
 import { countryLabel } from '@/lib/nutrition/countryNames';
+import { BUDGET_LABELS, RECIPE_BUDGETS } from '@/lib/nutrition/recipeBudget';
 import { Icon } from '@/components/ui/Icon';
 import { RecipeCard, thumbOf } from './RecipeCard';
 
@@ -19,6 +20,7 @@ interface Props {
   hideNumbers: boolean;
   likes: string[];
   avoid: string[];
+  allergies?: string[];
   /** Daily protein goal in grams. */
   proteinTarget: number;
   /** What was logged today (from saved plate analyses); null when unknown, e.g. for guests. */
@@ -98,6 +100,7 @@ export const RecipesTab: React.FC<Props> = ({
   hideNumbers,
   likes,
   avoid,
+  allergies = [],
   proteinTarget,
   today,
   phaseSection,
@@ -117,7 +120,8 @@ export const RecipesTab: React.FC<Props> = ({
 
   const activeFilterCount =
     Number(filters.favoritesOnly) + Number(filters.mineOnly) + Number(filters.skipAvoided) + Number(filters.withLiked)
-    + filters.tags.length + Number(!!filters.category) + Number(!!filters.country);
+    + filters.tags.length + Number(!!filters.category) + Number(!!filters.country)
+    + Number(!!filters.maxMinutes) + Number(!!filters.budget);
   const filtersActive = activeFilterCount > 0 || !!filters.text;
 
   // Meal counts over the whole catalog, like the sidebar of a store.
@@ -138,12 +142,12 @@ export const RecipesTab: React.FC<Props> = ({
   // Highlights: one recipe for the coming meal, and two protein-rich ones to close the day's gap.
   const slot = slotForNow();
   const { hero, extras } = useMemo(() => {
-    const safe = library.recipes.filter((r) => avoidedIn(r, avoid).length === 0);
+    const safe = library.recipes.filter((r) => avoidedIn(r, avoid).length === 0 && allergensIn(r, allergies).length === 0);
     const byProtein = [...safe].sort((a, b) => protein(b) - protein(a));
     const withPhoto = byProtein.filter((r) => r.imageUrl);
     const heroPick = withPhoto.find((r) => keysOf(r).includes(slot)) ?? withPhoto[0] ?? null;
     return { hero: heroPick, extras: byProtein.filter((r) => r !== heroPick && protein(r) > 0).slice(0, 2) };
-  }, [library.recipes, avoid, slot]);
+  }, [library.recipes, avoid, allergies, slot]);
 
   const remaining = today ? Math.max(0, Math.round(proteinTarget - today.protein)) : null;
   const fmt = (v: number) => Math.round(v).toLocaleString(isEs ? 'es-CO' : 'en-US');
@@ -209,6 +213,43 @@ export const RecipesTab: React.FC<Props> = ({
           </div>
         </div>
       )}
+
+      <div>
+        <SectionLabel>{t('Tiempo de preparación', 'Prep time')}</SectionLabel>
+        <div className="flex flex-wrap gap-2">
+          {[15, 30, 45].map((mins) => {
+            const active = filters.maxMinutes === mins;
+            return (
+              <Chip
+                key={mins}
+                active={active}
+                icon="schedule"
+                onClick={() => set({ maxMinutes: active ? undefined : mins })}
+              >
+                {t(`≤ ${mins} min`, `≤ ${mins} min`)}
+              </Chip>
+            );
+          })}
+        </div>
+      </div>
+
+      <div>
+        <SectionLabel>{t('Presupuesto', 'Budget')}</SectionLabel>
+        <div className="flex flex-wrap gap-2">
+          {RECIPE_BUDGETS.map((b) => {
+            const active = filters.budget === b;
+            return (
+              <Chip
+                key={b}
+                active={active}
+                onClick={() => set({ budget: active ? undefined : b })}
+              >
+                {BUDGET_LABELS[b][language]}
+              </Chip>
+            );
+          })}
+        </div>
+      </div>
 
       {!isGuest && (
         <div>

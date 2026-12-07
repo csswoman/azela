@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
-import type { NewRecipe, NutritionInfo, RecipeLanguage } from '@/types/recipes';
+import type { NewRecipe, NutritionInfo, RecipeBudget, RecipeLanguage } from '@/types/recipes';
+import { BUDGET_LABELS, RECIPE_BUDGETS } from '@/lib/nutrition/recipeBudget';
 import { TagEditor } from './TagEditor';
 
 interface RecipeFormProps {
@@ -34,13 +35,14 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
   const [servings, setServings] = useState('');
   const [ingredients, setIngredients] = useState('');
   const [steps, setSteps] = useState('');
+  const [budget, setBudget] = useState<RecipeBudget | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const isDirty = Boolean(
-    title.trim() || description.trim() || ingredients.trim() || steps.trim() || tags.length > 0 || minutes.trim() || servings.trim(),
+    title.trim() || description.trim() || ingredients.trim() || steps.trim() || tags.length > 0 || minutes.trim() || servings.trim() || budget !== null,
   );
 
   const requestClose = () => {
@@ -82,6 +84,7 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
         servings: toPositiveInt(servings),
         ingredients: ingredients.split('\n').map((l) => l.trim()).filter(Boolean),
         steps: steps.split('\n').map((l) => l.trim()).filter(Boolean),
+        budget,
         tags,
         nutrition: !hideNumbers && Object.values(nutrition).some((value) => value != null) ? nutrition : undefined,
       });
@@ -159,6 +162,27 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
             ))}
           </fieldset>
         )}
+        <div>
+          <span className="block text-sm font-bold text-foreground mb-2">{isEn ? 'Budget (optional)' : 'Presupuesto (opcional)'}</span>
+          <div className="flex flex-wrap gap-2">
+            {RECIPE_BUDGETS.map((b) => {
+              const active = budget === b;
+              return (
+                <button
+                  key={b}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setBudget(active ? null : b)}
+                  className={`min-h-10 px-4 rounded-full text-sm font-medium border transition-colors ${
+                    active ? 'bg-foreground text-background border-foreground font-semibold' : 'bg-secondary border-transparent text-foreground hover:border-border'
+                  }`}
+                >
+                  {BUDGET_LABELS[b][language]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div>
           <span className="block text-sm font-bold text-foreground mb-2">{isEn ? 'Tags' : 'Etiquetas'}</span>
           <TagEditor tags={tags} onChange={setTags} suggestions={suggestions} />

@@ -71,9 +71,21 @@ export function mergeFoodPreferences(base: FoodPreferences | null, local: FoodPr
     if (s === 'like') likes.push(e);
     else if (s === 'avoid') avoid.push(e);
   }
+  const allergyEntries = Array.from(new Set([...(remote.allergies ?? []), ...(local.allergies ?? []), ...(b.allergies ?? [])]));
+  const allergies: string[] = [];
+  for (const a of allergyEntries) {
+    const active = pick<boolean>(
+      `allergy:${a}`,
+      (b.allergies ?? []).includes(a),
+      (local.allergies ?? []).includes(a),
+      (remote.allergies ?? []).includes(a),
+    );
+    if (active) allergies.push(a);
+  }
+  const safeLikes = likes.filter((l) => !allergies.includes(l));
   const sun = pick('sun', b.sun, local.sun, remote.sun);
   const activity = pick('activity', b.activity, local.activity, remote.activity);
-  return conflicts.length ? { ok: false, conflicts } : { ok: true, value: { likes, avoid, sun, activity } };
+  return conflicts.length ? { ok: false, conflicts } : { ok: true, value: { likes: safeLikes, avoid, allergies, sun, activity } };
 }
 
 export type LoadDecision =

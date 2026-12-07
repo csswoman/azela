@@ -3,6 +3,7 @@
 import { useTodayCheckin } from '@/hooks/useTodayCheckin';
 import { DailyNutritionTip } from './components/DailyNutritionTip';
 import { listPantry } from '@/services/plannerService';
+import Link from 'next/link';
 
 import { useAppStore } from '@/stores/appStore';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
@@ -11,10 +12,11 @@ import { useRecipes, EMPTY_RECIPE_FILTERS } from '@/hooks/useRecipes';
 import { useNutritionAI } from '@/hooks/useNutritionAI';
 import { useMealAnalyses, makeThumbnail } from '@/hooks/useMealAnalyses';
 import { SavedMealAnalyses, savedResult, formatAnalysisWhen } from './components/SavedMealAnalyses';
+import { PostMealGlucoseTrendsCard } from './components/PostMealGlucoseTrends';
 import { mealAnalysisToRecipe, type MealAnalysis } from '@/lib/nutrition/mealAnalysis';
 import { useFoodPreferences } from '@/hooks/useFoodPreferences';
-import { entriesToNames, avoidedIn } from '@/lib/nutrition/foodPreferences';
-import { toPhaseKey, rankRecipesForPhase, FOOD_FOCUS, normalize } from '@/lib/cycle/phaseSuggestions';
+import { entriesToNames, avoidedIn, allergensIn } from '@/lib/nutrition/foodPreferences';
+import { toPhaseKey, rankRecipesForPhase, rankRecipesForSymptoms, buildSymptomFoodFocus, FOOD_FOCUS, normalize } from '@/lib/cycle/phaseSuggestions';
 import { FOOD_DATABASE } from '@/data/nutritionFoods';
 import { PhaseRecipePicks } from './components/PhaseRecipePicks';
 import { useCycleInfo } from '@/hooks/useCycleInfo';
@@ -43,6 +45,7 @@ import { useBodyData } from '@/hooks/useBodyData';
 import { todayLocal } from '@/features/health/pmos/shared';
 import { useGuest } from '@/hooks/useGuest';
 import { useOnboardingAnswers, usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
+import { usePMOSSymptoms } from '@/hooks/usePMOSSymptoms';
 import { usesHormonalContraception } from '@/features/setup/onboarding';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 
@@ -50,11 +53,6 @@ type ActiveTab = 'plate' | 'calculator' | 'tastes' | 'recipes' | 'analyze';
 
 // Guests can browse recipes and try the calculators; tabs that save data or call the AI are locked.
 const GUEST_TABS: ActiveTab[] = ['recipes', 'plate'];
-
-function NutritionTodayTip({ lang }: { lang: 'es' | 'en' }) {
-  const checkin = useTodayCheckin();
-  return <DailyNutritionTip checkin={checkin} lang={lang} />;
-}
 
 const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const { language, t } = useLanguage();
@@ -77,6 +75,8 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const answers = useOnboardingAnswers();
   const phaseReliable = !!cycleInfo && !cycleInfo.paused && !phaseIsUnreliable({ ...cycleInfo, hormonal: usesHormonalContraception(answers) });
   const { isGuest, promptSignup } = useGuest();
+  const checkin = useTodayCheckin();
+  const { entries: symptomEntries } = usePMOSSymptoms(14);
   const phaseTagsRef = useRef<HTMLDivElement>(null);
 
   const [openRecipeId, setOpenRecipeId] = useState<string | null>(null);
@@ -89,9 +89,12 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   });
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ActiveTab>('plate');
-  // Deep link such as /nutrition?tab=tastes
+  // Deep link such as /nutrition?tab=tastes or /nutrition?tab=analyze&analysis=<id>
   useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get('tab');
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get('tab');
+    const requestedAnalysis = params.get('analysis');
+    if (requestedAnalysis) setSelectedAnalysis(requestedAnalysis);
     // ?tab=generate is the old AI tab: it now opens the generator modal over the recipes.
     if (requested === 'generate' || requested === 'pantry') { setActiveTab('recipes'); setShowGenerator(true); }
     // Progress moved to its own page.
@@ -206,16 +209,26 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const phase = cycleInfo?.phase ?? 'Follicular';
   const phaseNameEs = ({ Menstrual: 'Menstrual', Follicular: 'Folicular', Ovulation: 'Ovulación', Luteal: 'Lútea' } as Record<string, string>)[phase] || phase;
   const phaseDisplay = isEs ? phaseNameEs : phase;
-  const { likes, avoid } = foodPrefs.prefs;
+  const { likes, avoid, allergies = [] } = foodPrefs.prefs;
 
   const openRecipe = library.recipes.find((r) => r.id === openRecipeId) ?? null;
 
-  // Recipes ranked for the current phase, skipping foods the user avoids.
+  // Recipes ranked for the current phase, or by recent symptoms / steady-glucose focus when phase is unknown.
+  const lang = isEs ? 'es' : 'en';
   const phaseKey = toPhaseKey(phase);
   const phaseFocus = FOOD_FOCUS[phaseKey];
+  const symptomFocus = useMemo(
+    () => buildSymptomFoodFocus({ entries: symptomEntries, checkin: checkin.checkin, lang, showPmos }),
+    [symptomEntries, checkin.checkin, lang, showPmos]
+  );
   const phasePicks = useMemo(
-    () => phaseReliable ? rankRecipesForPhase(library.recipes.filter((r) => avoidedIn(r, avoid).length === 0), phaseKey, isEs ? 'es' : 'en', 6) : [],
-    [library.recipes, avoid, phaseKey, isEs, phaseReliable]
+    () => {
+      const safe = library.recipes.filter((r) => avoidedIn(r, avoid).length === 0 && allergensIn(r, allergies).length === 0);
+      return phaseReliable
+        ? rankRecipesForPhase(safe, phaseKey, lang, 6)
+        : rankRecipesForSymptoms(safe, symptomFocus, lang, 6);
+    },
+    [library.recipes, avoid, allergies, phaseKey, lang, phaseReliable, symptomFocus]
   );
   const suggestions = suggestedTags(language);
   const nutritionTargets = useMemo(
@@ -376,15 +389,16 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
       setIngredientInput('');
     }
   };
-  // Phase foods to add with one tap, skipping what is already added or avoided.
-  const avoidedNames = entriesToNames(avoid, language).map((n) => n.toLowerCase());
+  // Phase foods to add with one tap, skipping what is already added, avoided, or allergic.
+  const avoidedNames = [...entriesToNames(avoid, language), ...entriesToNames(allergies, language)].map((n) => n.toLowerCase());
   // Photo from the plate catalog: a catalog food whose Spanish name has a word starting with the stem or label.
   const ideaImage = (stem: string, labelEs: string) => {
     const keys = [normalize(stem), normalize(labelEs)];
     return FOOD_DATABASE.find((fd) => fd.imageUrl && keys.some((k) => (' ' + normalize(fd.name)).includes(' ' + k)))?.imageUrl;
   };
   const ideaSeen = new Set<string>();
-  const ingredientIdeas = (phaseReliable ? phaseFocus.foods : [])
+  const activeFoodIdeas = phaseReliable ? phaseFocus.foods : symptomFocus.foods;
+  const ingredientIdeas = activeFoodIdeas
     .map((fd) => ({ name: fd.label[language === 'en' ? 'en' : 'es'], img: ideaImage(fd.stem, fd.label.es) }))
     .filter(({ name }) => !ideaSeen.has(name) && ideaSeen.add(name))
     .filter(({ name }) => !ingredients.includes(name) && !avoidedNames.includes(name.toLowerCase()))
@@ -412,6 +426,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
         proteinPerMeal: hideNumbers ? undefined : mealPlan.perMealRange,
         likes: entriesToNames(likes, language),
         avoid: entriesToNames(avoid, language),
+        allergies,
         pmos: showPmos,
       });
       setGeneration({ loading: false, error: null, result });
@@ -463,20 +478,31 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
             <h1 className="text-2xl sm:text-[32px] font-semibold leading-tight tracking-[-0.025em] text-foreground text-balance">
               {isEs ? 'Alimentación' : 'Nutrition'}
             </h1>
-            <p data-phase={phaseKey} className="inline-flex items-center gap-1.5 px-3.5 min-h-9 rounded-full bg-phase-soft text-phase text-sm font-semibold">
+            <p
+              data-phase={phaseReliable ? phaseKey : undefined}
+              className={`inline-flex items-center gap-1.5 px-3.5 min-h-9 rounded-full text-sm font-semibold ${
+                phaseReliable || cycleInfo?.paused ? 'bg-phase-soft text-phase' : 'bg-rosa-soft text-vino'
+              }`}
+            >
               <Icon name="eco" size={16} weight="regular" />
               {cycleInfo?.paused
                 ? (isEs ? 'Modo embarazo' : 'Pregnancy mode')
-                : !phaseReliable ? (isEs ? 'Fase sin determinar' : 'Phase undetermined') : isEs
-                  ? `Fase ${phaseDisplay.toLowerCase()}${cycleInfo ? `, día ${cycleInfo.cycleDay}` : ''}`
-                  : `${phase} phase${cycleInfo ? `, day ${cycleInfo.cycleDay}` : ''}`}
+                : !phaseReliable
+                  ? symptomFocus.badge
+                  : isEs
+                    ? `Fase ${phaseDisplay.toLowerCase()}${cycleInfo ? `, día ${cycleInfo.cycleDay}` : ''}`
+                    : `${phase} phase${cycleInfo ? `, day ${cycleInfo.cycleDay}` : ''}`}
             </p>
             {!cycleInfo?.paused && !phaseReliable && (
-              <InfoTooltip label={isEs ? 'Por qué no se muestra la fase' : 'Why phase is undetermined'}>
+              <InfoTooltip label={isEs ? 'Cómo se eligen estas recomendaciones' : 'How these recommendations are chosen'}>
                 <p>
-                  {isEs
-                    ? 'Registra al menos 2 periodos en Historial de periodos para estimar tu fase del ciclo.'
-                    : 'Log at least 2 periods in Period history so we can estimate your cycle phase.'}
+                  {symptomFocus.hasSymptoms
+                    ? (isEs
+                      ? 'Sin fase estimada del ciclo (por falta de periodos o ciclo irregular), priorizamos recetas según los síntomas que registraste esta semana.'
+                      : 'Without an estimated cycle phase, we prioritize recipes based on the symptoms you logged this week.')
+                    : (isEs
+                      ? 'Sin fase estimada del ciclo, mostramos recetas para glucosa y energía estables. Registra tus síntomas para personalizarlas más.'
+                      : 'Without an estimated cycle phase, we show recipes for steady blood sugar and energy. Log your symptoms to tailor them further.')}
                 </p>
               </InfoTooltip>
             )}
@@ -520,8 +546,21 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
         {/* === TODAY: TARGETS, WEIGHT, WHY & PLATE === */}
         {shownTab === 'plate' && (
           <section role="tabpanel" id="nutrition-panel-plate" aria-labelledby="nutrition-tab-plate" tabIndex={0} className="w-full flex flex-col gap-4 sm:gap-6">
-            {!isGuest && <NutritionTodayTip lang={language} />}
-            {!hideNumbers && (
+            {!isGuest && <DailyNutritionTip checkin={checkin} lang={lang} />}
+            {hideNumbers ? (
+              !isGuest && waterHabit && (
+                <TodayTargetsCard
+                  targets={nutritionTargets}
+                  calorieGoal={body.profile.calorieGoal}
+                  intake={dayIntake}
+                  waterGlasses={waterGlasses}
+                  onAddWater={() => setWater(waterGlasses + 1)}
+                  onRemoveWater={() => setWater(waterGlasses - 1)}
+                  hideNumbers
+                  language={language}
+                />
+              )
+            ) : (
               <>
                 <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] gap-4 sm:gap-6 items-stretch">
                   <TodayTargetsCard
@@ -557,7 +596,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               weightKg={userWeightKg}
               heightCm={userHeightCm}
               mealPlan={mealPlan}
-              avoidNames={entriesToNames(avoid, isEs ? 'es' : 'en')}
+              avoidNames={[...entriesToNames(avoid, isEs ? 'es' : 'en'), ...entriesToNames(allergies, isEs ? 'es' : 'en')]}
               language={language}
               onOpenTastes={showTastes}
               onLogToToday={isGuest || !savedAnalyses.available ? undefined : async (p) => {
@@ -602,6 +641,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
             prefs={foodPrefs.prefs}
             language={language}
             onSetFood={foodPrefs.setFood}
+            onSetAllergy={foodPrefs.setAllergy}
             onSetSun={foodPrefs.setSun}
             onSetActivity={foodPrefs.setActivity}
             onClearFoods={foodPrefs.clearFoods}
@@ -629,28 +669,53 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               hideNumbers={hideNumbers}
               likes={likes}
               avoid={avoid}
+              allergies={allergies}
               proteinTarget={nutritionTargets.proteinGrams}
               today={todayIntake}
               onOpen={(r) => setOpenRecipeId(r.id)}
               onGenerate={() => (isGuest ? promptSignup() : setShowGenerator(true))}
               onNewRecipe={() => setShowRecipeForm(true)}
               phaseSection={!cycleInfo?.paused && phasePicks.length > 0 && (
-                <div data-phase={phaseKey} className="bg-phase-soft rounded-3xl p-3 sm:p-6 flex flex-col gap-3 sm:gap-4">
+                <div
+                  data-phase={phaseReliable ? phaseKey : undefined}
+                  className={`${phaseReliable ? 'bg-phase-soft' : 'bg-rosa-soft/70'} rounded-3xl p-3 sm:p-6 flex flex-col gap-3 sm:gap-4`}
+                >
                   <div className="flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                       <h3 className="text-foreground text-lg sm:text-xl font-semibold flex items-center gap-2">
-                        <Icon name="auto_awesome" size={20} className="text-phase" />
-                        {isGuest
-                          ? (isEs ? `Recetas para la fase ${phaseDisplay}` : `Recipes for the ${phase} phase`)
-                          : (isEs ? `Para tu fase ${phaseDisplay}` : `For your ${phase} phase`)}
+                        <Icon name="auto_awesome" size={20} className={phaseReliable ? 'text-phase' : 'text-vino'} />
+                        {phaseReliable
+                          ? (isGuest
+                            ? (isEs ? `Recetas para la fase ${phaseDisplay}` : `Recipes for the ${phase} phase`)
+                            : (isEs ? `Para tu fase ${phaseDisplay}` : `For your ${phase} phase`))
+                          : symptomFocus.heading}
                       </h3>
                       <div ref={phaseTagsRef} className="flex gap-1.5 max-sm:w-full max-sm:overflow-x-auto scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,black_80%,transparent)] sm:flex-wrap">
-                        {phaseFocus.nutrients.map((n) => (
-                          <span key={n.en} title={phaseFocus.why[isEs ? 'es' : 'en']} className="text-xs font-semibold px-2.5 py-1 rounded-full bg-card/80 text-phase shrink-0 whitespace-nowrap cursor-help">{n[isEs ? 'es' : 'en']}</span>
+                        {(phaseReliable ? phaseFocus.nutrients : symptomFocus.nutrients).map((n) => (
+                          <span
+                            key={n.en}
+                            title={phaseReliable ? phaseFocus.why[lang] : symptomFocus.why}
+                            className={`text-xs font-semibold px-2.5 py-1 rounded-full bg-card/80 shrink-0 whitespace-nowrap cursor-help ${phaseReliable ? 'text-phase' : 'text-vino'}`}
+                          >
+                            {n[lang]}
+                          </span>
                         ))}
                       </div>
                     </div>
-                    <p className="max-sm:hidden text-foreground/70 text-sm max-w-prose">{phaseFocus.why[isEs ? 'es' : 'en']}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-foreground/80 text-sm max-w-prose">
+                        {phaseReliable ? phaseFocus.why[lang] : symptomFocus.why}
+                      </p>
+                      {!phaseReliable && !symptomFocus.hasSymptoms && !isGuest && (
+                        <Link
+                          href="/log#log-card-symptoms"
+                          className="inline-flex items-center gap-1 min-h-10 px-3.5 rounded-full bg-card text-vino text-xs font-semibold hover:bg-muted transition-colors shrink-0"
+                        >
+                          <Icon name="monitor_heart" size={14} />
+                          {isEs ? 'Registrar síntomas' : 'Log symptoms'}
+                        </Link>
+                      )}
+                    </div>
                   </div>
                   <PhaseRecipePicks carousel onScrollProgress={(p) => { const el = phaseTagsRef.current; if (el) el.scrollLeft = p * (el.scrollWidth - el.clientWidth); }} matches={phasePicks} onOpen={(r) => setOpenRecipeId(r.id)} />
                 </div>
@@ -860,14 +925,17 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               )}
             </div>
 
-            {history.length > 0 && (
-              <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-                <SavedMealAnalyses
-                  items={history}
-                  isEs={isEs}
-                  selectedId={showLive ? null : savedItem?.id ?? null}
-                  onSelect={selectSavedAnalysis}
-                />
+            {(history.length > 0 || (!isGuest && showPmos && !hideNumbers)) && (
+              <div className="min-w-0 lg:col-start-1 lg:row-start-2 flex flex-col gap-4 sm:gap-6">
+                {history.length > 0 && (
+                  <SavedMealAnalyses
+                    items={history}
+                    isEs={isEs}
+                    selectedId={showLive ? null : savedItem?.id ?? null}
+                    onSelect={selectSavedAnalysis}
+                  />
+                )}
+                {!isGuest && showPmos && !hideNumbers && <PostMealGlucoseTrendsCard isEs={isEs} />}
               </div>
             )}
           </section>
@@ -900,7 +968,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
           role="dialog"
           aria-modal="true"
           aria-labelledby="ai-recipe-title"
-          data-phase={phaseKey}
+          data-phase={phaseReliable ? phaseKey : undefined}
         >
           <div onClick={(e) => e.stopPropagation()} className="relative bg-card w-full sm:max-w-3xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-border p-4 sm:p-6 flex flex-col gap-4 sm:gap-6">
             <button
@@ -924,10 +992,16 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                   </p>
                 </div>
               </div>
-              {phaseReliable && <div className="bg-phase-soft rounded-xl p-4 flex flex-col gap-2">
-                <p className="text-phase text-sm font-semibold">{isEs ? `Fase ${phaseDisplay}` : `${phase} phase`}</p>
-                <p className="text-foreground/90 text-sm text-pretty">{phaseFocus.why[isEs ? 'es' : 'en']}</p>
-              </div>}
+              {!cycleInfo?.paused && (
+                <div className={`${phaseReliable ? 'bg-phase-soft' : 'bg-rosa-soft/70'} rounded-xl p-4 flex flex-col gap-2`}>
+                  <p className={`${phaseReliable ? 'text-phase' : 'text-vino'} text-sm font-semibold`}>
+                    {phaseReliable ? (isEs ? `Fase ${phaseDisplay}` : `${phase} phase`) : symptomFocus.badge}
+                  </p>
+                  <p className="text-foreground/90 text-sm text-pretty">
+                    {phaseReliable ? phaseFocus.why[lang] : symptomFocus.why}
+                  </p>
+                </div>
+              )}
 
               {/* Ingredient Input */}
               <div>
@@ -959,7 +1033,13 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                 </div>
                 {ingredientIdeas.length > 0 && (
                   <div className="mt-3">
-                    <p className="text-sm text-muted-foreground mb-2">{isEs ? 'Ideas para tu fase, toca para añadir' : 'Ideas for your phase, tap to add'}</p>
+                    <p className="text-sm text-muted-foreground mb-2">
+                      {phaseReliable
+                        ? (isEs ? 'Ideas para tu fase, toca para añadir' : 'Ideas for your phase, tap to add')
+                        : symptomFocus.hasSymptoms
+                          ? (isEs ? 'Ideas según tus síntomas, toca para añadir' : 'Ideas for your symptoms, tap to add')
+                          : (isEs ? 'Ideas para glucosa estable, toca para añadir' : 'Ideas for steady blood sugar, tap to add')}
+                    </p>
                     <div className="flex flex-wrap gap-2">
                       {ingredientIdeas.map(({ name: idea, img }) => (
                         <button
@@ -992,9 +1072,16 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                 )}
               </div>
 
-              {/* Tastes */}
-              {(likes.length > 0 || avoid.length > 0) ? (
+              {/* Tastes & Allergies */}
+              {(likes.length > 0 || avoid.length > 0 || allergies.length > 0) ? (
                 <div className="bg-secondary/40 rounded-xl p-4 border border-border/50 text-sm flex flex-col gap-1.5">
+                  {allergies.length > 0 && (
+                    <p className="text-destructive font-medium flex flex-wrap items-center gap-1">
+                      <Icon name="warning" size={16} className="shrink-0" />
+                      <strong>{isEs ? 'Alergias (bloqueo estricto): ' : 'Allergies (strict block): '}</strong>
+                      {entriesToNames(allergies, language).join(', ')}
+                    </p>
+                  )}
                   {likes.length > 0 && (
                     <p className="text-foreground/90">
                       <strong>{isEs ? 'Favoritos: ' : 'Favorites: '}</strong>

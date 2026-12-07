@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { aiFetch } from '@/lib/ai/consent';
 import { titleKey, isSimilarTitle, findSimilarImage } from '@/lib/recipes/normalize';
 import type { LibraryRecipe, NewRecipe, Recipe, RecipeLanguage } from '@/types/recipes';
+import { parseRecipeBudget } from '@/lib/nutrition/recipeBudget';
 import { photos as catalogPhotos } from '@/data/catalogPreview.generated.json';
 import { LEGACY_RECIPE_KEYS, readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
 
@@ -96,6 +97,7 @@ const rowToRecipe = (row: any): Recipe => ({
     country: row.country ?? undefined,
     region: row.region ?? undefined,
     nutrition: row.nutrition ?? undefined,
+    budget: parseRecipeBudget(row.budget),
     tags: row.tags ?? [],
     createdAt: row.created_at,
 });
@@ -256,6 +258,7 @@ export async function createCustomRecipe(input: NewRecipe): Promise<LibraryRecip
             ingredients: input.ingredients,
             steps: input.steps,
             nutrition: input.nutrition ?? undefined,
+            budget: input.budget ?? undefined,
             tags: cleanTags(input.tags),
             createdAt: new Date().toISOString(),
             isFavorite: false,
@@ -272,25 +275,30 @@ export async function createCustomRecipe(input: NewRecipe): Promise<LibraryRecip
     }
 
     try {
-        const { data, error } = await supabase
+        const baseRow: Record<string, unknown> = {
+            owner_id: userId,
+            source: 'custom',
+            language: input.language,
+            title: input.title.trim(),
+            title_key: titleKey(input.title),
+            description: input.description?.trim() || null,
+            image_url: input.imageUrl?.trim() || null,
+            ready_in_minutes: input.readyInMinutes ?? null,
+            servings: input.servings ?? null,
+            ingredients: input.ingredients,
+            steps: input.steps,
+            nutrition: input.nutrition ?? null,
+            tags: cleanTags(input.tags),
+        };
+        const rowWithBudget: Record<string, unknown> = input.budget ? { ...baseRow, budget: input.budget } : baseRow;
+        let { data, error } = await supabase
             .from('recipes')
-            .insert({
-                owner_id: userId,
-                source: 'custom',
-                language: input.language,
-                title: input.title.trim(),
-                title_key: titleKey(input.title),
-                description: input.description?.trim() || null,
-                image_url: input.imageUrl?.trim() || null,
-                ready_in_minutes: input.readyInMinutes ?? null,
-                servings: input.servings ?? null,
-                ingredients: input.ingredients,
-                steps: input.steps,
-                nutrition: input.nutrition ?? null,
-                tags: cleanTags(input.tags),
-            })
+            .insert(rowWithBudget)
             .select()
             .single();
+        if (error && input.budget && (error.code === '42703' || error.code === 'PGRST204')) {
+            ({ data, error } = await supabase.from('recipes').insert(baseRow).select().single());
+        }
         if (error) throw error;
         return { ...rowToRecipe(data), isFavorite: false, myTags: [] };
     } catch (err) {
@@ -308,6 +316,7 @@ export async function createCustomRecipe(input: NewRecipe): Promise<LibraryRecip
             ingredients: input.ingredients,
             steps: input.steps,
             nutrition: input.nutrition ?? undefined,
+            budget: input.budget ?? undefined,
             tags: cleanTags(input.tags),
             createdAt: new Date().toISOString(),
             isFavorite: false,
@@ -343,6 +352,8 @@ export async function generateRecipes(params: {
     likes?: string[];
     /** Foods the user dislikes (names, in the recipe language). */
     avoid?: string[];
+    /** Declared allergies/intolerances (hard exclusion). */
+    allergies?: string[];
     /** Per-serving protein range [min, max] g for one meal of the user's plan. */
     proteinPerMeal?: [number, number];
     /** The user tracks PMOS. */
@@ -352,7 +363,7 @@ export async function generateRecipes(params: {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(params),
-    });
+    }, 'food');
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || `Recipe generation failed (${response.status})`);
     return data as GenerateResult;

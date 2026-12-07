@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Meal description must contain 1 to 600 characters.' }, { status: 400 });
   }
 
-  const auth = await requireAiUser();
+  const auth = await requireAiUser('food');
   if (auth.response) return auth.response;
 
   const language = body?.language === 'en' ? 'en' : 'es';

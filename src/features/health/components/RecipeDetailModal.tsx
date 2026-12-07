@@ -14,6 +14,7 @@ import { TagEditor } from './TagEditor';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { tagKey, tagLabel } from '@/lib/nutrition/recipeTags';
+import { BUDGET_LABELS, resolveRecipeBudget } from '@/lib/nutrition/recipeBudget';
 
 interface RecipeDetailModalProps {
   recipe: LibraryRecipe;
@@ -56,6 +57,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
   const displayDesc = recipeDescription(recipe, isEs ? 'es' : 'en');
   const displayIngredients = recipeIngredients(recipe, isEs ? 'es' : 'en');
   const displaySteps = recipeSteps(recipe, isEs ? 'es' : 'en');
+  const budget = resolveRecipeBudget(recipe);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -115,6 +117,9 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                     {countryLabel(recipe.country, isEs ? 'es' : 'en')}{recipe.region ? ` · ${recipe.region}` : ''}
                   </span>
                 )}
+                <span className="inline-flex items-center px-3 min-h-8 rounded-full bg-secondary text-foreground">
+                  {BUDGET_LABELS[budget][isEs ? 'es' : 'en']}
+                </span>
                 {tags.slice(0, 4).map((tag) => (
                   <span key={tag} className="inline-flex items-center px-3 min-h-8 rounded-full bg-secondary text-muted-foreground">{tag}</span>
                 ))}

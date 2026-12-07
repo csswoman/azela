@@ -56,4 +56,29 @@ describe('POST /api/recipes/generate', () => {
     expect(recipes[0]).toMatchObject({ title: 'Omelette', language: 'en' });
     expect(source).toBe('gemini');
   });
+
+  it('blocks generated recipes containing declared allergens and retries once', async () => {
+    const unsafe = { title: 'Quesadilla', ingredients: ['100 g queso', '1 tortilla'], steps: ['Calentar'] };
+    const safe = { title: 'Tacos de pollo', ingredients: ['150 g pollo', '2 tortillas de maíz'], steps: ['Cocinar'] };
+    h.gen
+      .mockResolvedValueOnce(JSON.stringify({ recipes: [unsafe] }))
+      .mockResolvedValueOnce(JSON.stringify({ recipes: [safe] }));
+    h.save.mockResolvedValue({ saved: [{ id: 'r2', title: 'Tacos de pollo' }], duplicates: [] });
+
+    const res = await post({ ingredients: ['pollo'], allergies: ['lacteos'], language: 'es' });
+    expect(res.status).toBe(200);
+    expect(h.gen).toHaveBeenCalledTimes(2);
+    const [, recipes] = h.save.mock.calls[0];
+    expect(recipes).toHaveLength(1);
+    expect(recipes[0].title).toBe('Tacos de pollo');
+  });
+
+  it('returns 422 and saves nothing if all recipes still contain declared allergens after retry', async () => {
+    const unsafe = { title: 'Pan con mantequilla', ingredients: ['2 rebanadas de pan', 'mantequilla'], steps: ['Untar'] };
+    h.gen.mockResolvedValue(JSON.stringify({ recipes: [unsafe] }));
+
+    const res = await post({ ingredients: ['pan'], allergies: ['lacteos'], language: 'es' });
+    expect(res.status).toBe(422);
+    expect(h.save).not.toHaveBeenCalled();
+  });
 });

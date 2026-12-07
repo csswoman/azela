@@ -4,6 +4,7 @@ import React from 'react';
 import type { NutritionTargets } from '@/lib/nutrition/targets';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
+import { qualitativeHabitStatus } from '@/features/dashboard/todaySummary';
 
 export interface DayIntake {
   protein: number;
@@ -20,6 +21,7 @@ interface TodayTargetsCardProps {
   waterGlasses: number | null;
   onAddWater?: () => void;
   onRemoveWater?: () => void;
+  hideNumbers?: boolean;
   language: 'es' | 'en';
 }
 
@@ -83,6 +85,7 @@ export const TodayTargetsCard: React.FC<TodayTargetsCardProps> = ({
   waterGlasses,
   onAddWater,
   onRemoveWater,
+  hideNumbers = false,
   language,
 }) => {
   const isEs = language === 'es';
@@ -102,7 +105,7 @@ export const TodayTargetsCard: React.FC<TodayTargetsCardProps> = ({
         <button
           type="button"
           onClick={onRemoveWater}
-          aria-label={t('Quitar un vaso de agua', 'Remove a glass of water')}
+          aria-label={hideNumbers ? t('Quitar agua', 'Remove water') : t('Quitar un vaso de agua', 'Remove a glass of water')}
           className="size-10 rounded-full text-muted-foreground hover:bg-card hover:text-foreground inline-flex items-center justify-center transition-colors cursor-pointer"
         >
           <Icon name="remove" size={16} weight="bold" />
@@ -111,13 +114,36 @@ export const TodayTargetsCard: React.FC<TodayTargetsCardProps> = ({
       <button
         type="button"
         onClick={onAddWater}
-        aria-label={t('Sumar un vaso de agua', 'Add a glass of water')}
+        aria-label={hideNumbers ? t('Registrar agua', 'Log water') : t('Sumar un vaso de agua', 'Add a glass of water')}
         className="size-11 rounded-full bg-card text-foreground hover:bg-accent shadow-xs inline-flex items-center justify-center transition-colors"
       >
         <Icon name="add" size={18} weight="bold" />
       </button>
     </span>
   );
+
+  if (hideNumbers) {
+    if (waterGlasses === null) return null;
+    const status = qualitativeHabitStatus(glasses, targets.waterGlasses, language);
+    return (
+      <section aria-labelledby="today-hydration" className="bg-card rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 min-w-0">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <span className={`size-11 shrink-0 rounded-2xl inline-flex items-center justify-center ${TONES.agua.tile}`}>
+            <Icon name="drop" size={20} weight="regular" />
+          </span>
+          <div className="min-w-0">
+            <h2 id="today-hydration" className="text-foreground text-base sm:text-lg font-semibold tracking-tight text-balance">
+              {t('Hidratación de hoy', 'Hydration today')}
+            </h2>
+            <p className="text-sm text-muted-foreground text-pretty">
+              {status} · {t('Registra cuando tomes agua, sin metas numéricas', 'Log when you drink water, without numeric targets')}
+            </p>
+          </div>
+        </div>
+        {waterButtons}
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby="today-targets" className="bg-card rounded-3xl p-5 sm:p-7 flex flex-col gap-5 min-w-0">

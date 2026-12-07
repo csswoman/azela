@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
   EMPTY_FOOD_PREFERENCES,
+  allergensIn,
   avoidedIn,
   likedIn,
   nextFoodState,
   parseFoodPreferences,
   recipeHasFood,
+  setAllergy,
   setFoodState,
 } from './foodPreferences';
 import { getSupplementSuggestions } from './supplementSuggestions';
@@ -52,6 +54,32 @@ describe('avoidedIn / likedIn', () => {
   it('lists the matching entries', () => {
     expect(avoidedIn(salmon, ['pescado', 'queso'])).toEqual(['pescado']);
     expect(likedIn(lentils, ['lentejas', 'arroz', 'pollo'])).toEqual(['lentejas', 'arroz']);
+  });
+});
+
+describe('allergensIn & setAllergy', () => {
+  it('detects catalog allergen derivatives across ingredients and steps', () => {
+    const pasta = {
+      title: 'Pasta cremosa',
+      ingredients: ['200 g de espagueti', '2 cucharadas de queso parmesano'],
+      steps: ['Servir con mantequilla.'],
+    };
+    expect(allergensIn(pasta, ['gluten', 'lacteos'])).toEqual(['gluten', 'lacteos']);
+    expect(allergensIn(lentils, ['gluten', 'lacteos'])).toEqual([]);
+  });
+
+  it('detects free-text allergens anywhere in the recipe', () => {
+    const soup = { title: 'Sopa verde', ingredients: ['2 tomates'], steps: ['Añadir apio picado al servir.'] };
+    expect(allergensIn(soup, ['apio'])).toEqual(['apio']);
+  });
+
+  it('adds/removes allergies and strips them from likes', () => {
+    let p = setFoodState(EMPTY_FOOD_PREFERENCES, 'huevo', 'like');
+    p = setAllergy(p, 'huevo', true);
+    expect(p.allergies).toEqual(['huevo']);
+    expect(p.likes).toEqual([]);
+    p = setAllergy(p, 'huevo', false);
+    expect(p.allergies).toEqual([]);
   });
 });
 

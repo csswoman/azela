@@ -19,6 +19,8 @@ const VALUES: Record<string, { es: string; en: string }> = {
   sedentary: { es: 'Sedentaria', en: 'Sedentary' },
   light: { es: 'Ligera', en: 'Light' },
   active: { es: 'Activa', en: 'Active' },
+  true: { es: 'Alergia', en: 'Allergy' },
+  false: { es: 'Quitada', en: 'Removed' },
   '': { es: 'Sin elegir', en: 'Not set' },
 };
 
@@ -27,7 +29,11 @@ export function FoodSyncNotice({ language, unsynced, conflict, onResolve }: Prop
   const es = language === 'es';
   const val = (v: string) => VALUES[v]?.[language] ?? v;
   const name = (f: string) =>
-    f.startsWith('food:') ? foodLabel(f.slice(5), language) : f === 'sun' ? (es ? 'Sol' : 'Sun') : es ? 'Actividad' : 'Activity';
+    f.startsWith('food:')
+      ? foodLabel(f.slice(5), language)
+      : f.startsWith('allergy:')
+        ? `${es ? 'Alergia' : 'Allergy'}: ${foodLabel(f.slice(8), language)}`
+        : f === 'sun' ? (es ? 'Sol' : 'Sun') : es ? 'Actividad' : 'Activity';
   if (conflict) {
     return (
       <div role="alert" className="mb-4 rounded-2xl border border-border bg-card p-4 text-sm">

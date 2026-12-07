@@ -51,25 +51,32 @@ export async function saveCatalogRecipes(
       continue;
     }
 
-    const { data, error } = await db
+    const baseRow: Record<string, unknown> = {
+      owner_id: null,
+      source,
+      language: recipe.language,
+      title: recipe.title,
+      title_key: titleKey(recipe.title),
+      description: recipe.description || null,
+      image_url: recipe.imageUrl ?? null,
+      ready_in_minutes: recipe.readyInMinutes ?? null,
+      servings: recipe.servings ?? null,
+      ingredients: recipe.ingredients,
+      steps: recipe.steps,
+      nutrition: recipe.nutrition ?? null,
+      tags: recipe.tags,
+    };
+    const rowWithBudget: Record<string, unknown> = recipe.budget ? { ...baseRow, budget: recipe.budget } : baseRow;
+
+    let { data, error } = await db
       .from('recipes')
-      .insert({
-        owner_id: null,
-        source,
-        language: recipe.language,
-        title: recipe.title,
-        title_key: titleKey(recipe.title),
-        description: recipe.description || null,
-        image_url: recipe.imageUrl ?? null,
-        ready_in_minutes: recipe.readyInMinutes ?? null,
-        servings: recipe.servings ?? null,
-        ingredients: recipe.ingredients,
-        steps: recipe.steps,
-        nutrition: recipe.nutrition ?? null,
-        tags: recipe.tags,
-      })
+      .insert(rowWithBudget)
       .select('id, title')
       .single();
+
+    if (error && recipe.budget && (error.code === '42703' || error.code === 'PGRST204')) {
+      ({ data, error } = await db.from('recipes').insert(baseRow).select('id, title').single());
+    }
 
     if (error) {
       // 23505: the unique (language, title_key) index caught a concurrent duplicate
