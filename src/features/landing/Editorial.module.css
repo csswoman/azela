@@ -9,8 +9,15 @@
 .portrait { position: absolute; bottom: 0; right: 0; width: 100%; height: 93%; }
 .heroInner { position: relative; min-height: inherit; display: flex; align-items: center; padding-block: 150px 90px; }
 .copy { max-width: 52%; }
-.copy h1 { color: var(--foreground); font-size: clamp(3.5rem, 6.1vw, 6rem); line-height: 1.02; letter-spacing: -.04em; font-weight: 650; text-wrap: balance; }
-.copy h1 em { display: block; margin-top: 5px; padding-bottom: .06em; color: var(--primary); font-weight: 600; }
+.copy h1 { color: var(--foreground); font-size: clamp(2.5rem, 4.4vw, 4rem); line-height: 1.05; letter-spacing: -.035em; font-weight: 650; text-wrap: balance; }
+.copy h1 em { display: block; margin-top: 5px; padding-bottom: .08em; font-weight: 600; background-image: linear-gradient(115deg, light-dark(#8f1645, #ffc0d7) 0%, light-dark(#d82967, #ff8ab5) 42%, light-dark(#d95d4c, #ffbfa3) 72%, light-dark(#8f1645, #ffc0d7) 100%); background-size: 200% 100%; background-position: 0 0; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.acronymWrap { position: relative; display: inline-flex; align-items: baseline; }
+.acronymTrigger { display: inline-flex; align-items: baseline; gap: .08em; font: inherit; font-weight: inherit; letter-spacing: inherit; line-height: inherit; color: inherit; background: transparent; border: 0; padding: 0; margin: 0; cursor: pointer; transition: color .2s; }
+.acronymIcon { display: inline-flex; align-items: center; justify-content: center; color: var(--primary); opacity: .75; transform: translateY(-.45em); transition: opacity .2s, transform .2s; }
+.acronymTrigger:hover .acronymIcon, .acronymTrigger:focus-visible .acronymIcon, .acronymWrap[data-open='true'] .acronymIcon { opacity: 1; transform: translateY(-.48em) scale(1.08); }
+.acronymTrigger:focus-visible { outline: none; border-radius: 8px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 35%, transparent); }
+.acronymTip { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 10; width: max-content; max-width: calc(100vw - 48px); white-space: pre-line; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); font-size: 12.5px; font-weight: 500; line-height: 1.35; letter-spacing: 0; box-shadow: 0 12px 28px -12px light-dark(#690c3038, #00000099); opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity .18s ease, transform .18s ease; }
+.acronymWrap[data-open='true'] .acronymTip { opacity: 1; transform: translateY(0); }
 .copy > p:not(.browserNote) { max-width: 500px; font-size: clamp(1.05rem, 1.45vw, 1.35rem); line-height: 1.65; margin-top: 28px; color: var(--foreground); text-wrap: pretty; }
 .copy > p.browserNote { font-size: 13px; line-height: 1.5; margin-top: 22px; padding-bottom: 12px; max-width: 520px; color: var(--muted-foreground); }
 .motionControl { position: absolute; bottom: 20px; right: 28px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--card) 70%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--foreground); cursor: pointer; opacity: .75; transition: background-color .2s, opacity .2s; }
@@ -40,16 +47,17 @@
   .hero { min-height: max(740px, 90svh); }
   .copy { max-width: 55%; }
   .art { left: 36%; }
-  .copy h1 { font-size: clamp(3.25rem, 6vw, 5rem); }
+  .copy h1 { font-size: clamp(2.25rem, 4.5vw, 3.25rem); }
   .portrait { width: 90%; }
 }
 @media (max-width: 760px) {
   /* Copy first, then the video as its own feathered band so the faces are never under text. */
   .hero { min-height: 0; display: flex; flex-direction: column; }
-  .heroInner { position: relative; min-height: 0; padding-block: 112px 0; display: flex; align-items: flex-start; }
+  .heroInner { position: relative; min-height: 0; padding-block: 100px 0; display: flex; align-items: flex-start; }
   .copy { max-width: 100%; }
-  .copy h1 { font-size: clamp(3rem, 10vw, 4.5rem); max-width: 650px; }
-  .copy > p:not(.browserNote) { max-width: 540px; font-size: 17px; margin-top: 22px; }
+  .copy h1 { font-size: clamp(1.85rem, 6.8vw, 2.5rem); line-height: 1.08; max-width: 650px; }
+  .copy > p:not(.browserNote) { max-width: 44ch; font-size: 15.5px; line-height: 1.55; margin-top: 14px; }
+  .copy > p.browserNote { font-size: 12.5px; margin-top: 14px; }
   .art { position: relative; order: 1; inset: auto; height: clamp(340px, 52vw + 180px, 520px); margin-top: -36px; -webkit-mask-image: linear-gradient(180deg, transparent, #000 24%); mask-image: linear-gradient(180deg, transparent, #000 24%); }
   .heroVideo { object-position: 78% 35%; }
   .scrim { background: linear-gradient(180deg, transparent 70%, light-dark(#ded3ec66, #302439a6)); }
@@ -58,8 +66,9 @@
   .motionControl { bottom: 14px; right: 16px; }
 }
 @media (max-width: 390px) {
-  .heroInner { padding-top: 104px; }
-  .copy h1 { font-size: 2.95rem; }
+  .heroInner { padding-top: 96px; }
+  .copy h1 { font-size: 1.75rem; }
+  .copy > p:not(.browserNote) { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .motionControl { display: none; } }
 @media (min-width: 1051px) {

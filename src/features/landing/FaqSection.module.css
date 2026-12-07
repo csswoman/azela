@@ -114,43 +114,40 @@
 .list {
   display: grid;
   gap: 10px;
-  /* Lets ::details-content transition to height: auto where supported. */
-  interpolate-size: allow-keywords;
 }
 
 /* Soft cards instead of rule lines; the open one takes the blush tint. */
-.list details {
+.item {
   padding-inline: 24px;
   border-radius: 20px;
   background: color-mix(in srgb, var(--card) 70%, transparent);
   transition: background-color 0.3s;
 }
 
-.list details:hover {
+.item:hover {
   background: var(--card);
 }
 
-.list details[open] {
+.item[data-open='true'] {
   background: var(--blush);
 }
 
-.list details::details-content {
-  block-size: 0;
-  overflow-y: clip;
-  transition: block-size 0.45s cubic-bezier(0.16, 1, 0.3, 1), content-visibility 0.45s allow-discrete;
+.questionHeading {
+  margin: 0;
 }
 
-.list details[open]::details-content {
-  block-size: auto;
-}
-
-.list summary {
-  list-style: none;
+.trigger {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding-block: 20px;
+  padding-inline: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding-block: 20px;
+  text-align: left;
+  font: inherit;
   font-size: 17px;
   font-weight: 600;
   color: var(--foreground);
@@ -158,13 +155,32 @@
   transition: color 0.2s;
 }
 
-.list summary:hover,
-.list details[open] summary {
+.trigger:hover,
+.item[data-open='true'] .trigger {
   color: var(--primary);
 }
 
-.list summary::-webkit-details-marker {
-  display: none;
+.trigger:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.36s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.26s ease;
+}
+
+.panel[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.panelInner {
+  overflow: hidden;
+  min-height: 0;
 }
 
 /* Plus drawn with two bars; the vertical one folds away when the item opens. */
@@ -197,24 +213,25 @@
   rotate: 90deg;
 }
 
-.list summary:hover .plusIcon {
+.trigger:hover .plusIcon {
   background: var(--blossom-soft);
 }
 
-.list details[open] summary:hover .plusIcon,
-.list details[open] .plusIcon {
+.item[data-open='true'] .trigger:hover .plusIcon,
+.item[data-open='true'] .plusIcon {
   background: var(--primary);
   color: var(--background);
   rotate: 180deg;
 }
 
-.list details[open] .plusIcon::after {
+.item[data-open='true'] .plusIcon::after {
   rotate: 0deg;
   opacity: 0;
 }
 
-.list details p {
-  margin: -4px 56px 22px 0;
+.panelInner p {
+  margin: 0;
+  padding: 0 56px 22px 0;
   font-size: 15px;
   line-height: 1.7;
   color: var(--muted-foreground);
@@ -222,7 +239,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .list details::details-content,
+  .panel,
+  .plusIcon,
   .plusIcon::before,
   .plusIcon::after {
     transition: none;
@@ -255,16 +273,16 @@
     padding-block: 56px;
   }
 
-  .list details {
+  .item {
     padding-inline: 18px;
   }
 
-  .list summary {
+  .trigger {
     font-size: 16px;
   }
 
-  .list details p {
-    margin-right: 0;
+  .panelInner p {
+    padding-right: 0;
   }
 }
 

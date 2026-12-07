@@ -102,7 +102,7 @@ export function PrivacyBento({ language }: { language: 'es' | 'en' }) {
                 <strong>{es ? 'Energía 7/10' : 'Energy 7/10'}</strong>
                 <span>{es ? 'Jue 15' : 'Thu 15'}</span>
               </span>
-              <span className={s.status} data-state="pending"><span className={s.dot} aria-hidden="true" />{es ? 'En el dispositivo' : 'On device'}</span>
+              <span className={s.status} data-state="pending">{es ? 'En el dispositivo' : 'On device'}</span>
             </li>
             <li>
               <span className={s.rowIcon} aria-hidden="true"><Icon name="mood" size={16} /></span>

@@ -49,10 +49,6 @@ export function BodiesBand({ language }: { language: 'es' | 'en' }) {
             </li>
           ))}
         </ul>
-
-        <div className={s.footer}>
-          <p className={s.note}>{t.photoNote}</p>
-        </div>
       </div>
     </section>
   );

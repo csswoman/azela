@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { landingContent } from './landingContent';
@@ -10,9 +10,28 @@ import layout from './Landing.module.css';
 export function EditorialHero({ language }: { language: 'es' | 'en' }) {
   const [paused, setPaused] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [tipOpen, setTipOpen] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const tipRef = useRef<HTMLSpanElement | null>(null);
+  const tipId = useId();
   const t = landingContent[language];
   const h = t.hero;
+
+  useEffect(() => {
+    if (!tipOpen) return;
+    const onPointer = (e: PointerEvent) => {
+      if (tipRef.current && !tipRef.current.contains(e.target as Node)) setTipOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTipOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [tipOpen]);
 
   // Play only while the hero is on screen and motion is allowed; the poster covers every other case.
   useEffect(() => {
@@ -63,7 +82,33 @@ export function EditorialHero({ language }: { language: 'es' | 'en' }) {
     </div>
     <div className={`${layout.container} ${styles.heroInner}`}>
       <div className={styles.copy}>
-        <h1 id="landing-title">{h.title}<em>{h.accent}</em></h1>
+        <h1 id="landing-title">
+          {h.prefix}{' '}
+          <span
+            ref={tipRef}
+            className={styles.acronymWrap}
+            data-open={tipOpen}
+            onMouseEnter={() => setTipOpen(true)}
+            onMouseLeave={() => setTipOpen(false)}
+          >
+            <button
+              type="button"
+              className={styles.acronymTrigger}
+              aria-expanded={tipOpen}
+              aria-describedby={tipId}
+              onClick={() => setTipOpen((v) => !v)}
+              onFocus={() => setTipOpen(true)}
+              onBlur={() => setTipOpen(false)}
+            >
+              {h.acronym},
+              <span className={styles.acronymIcon} aria-hidden="true"><Icon name="info" size={16} /></span>
+            </button>
+            <span id={tipId} role="tooltip" className={styles.acronymTip}>
+              {h.acronymFull}
+            </span>
+          </span>
+          <em>{h.accent}</em>
+        </h1>
         <p>{h.body}</p>
         {/* Lead with discovery (the guest dashboard); account creation lives in the header and the closing section. */}
         <div className={layout.actions}>

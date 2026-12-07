@@ -18,14 +18,13 @@ import { AirbrushBloom } from './AirbrushBloom';
 import { BodiesBand } from './BodiesBand';
 import { useReveal, stagger } from './useReveal';
 
-const anchors = ['pmos', 'cycle', 'nutrition', 'movement', 'care'];
+const anchors = ['for-you', 'dashboard-preview', 'how-it-works', 'privacy', 'faq'];
 
 export default function Landing() {
   const { language, setLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState('pmos');
-  const [explorerVisible, setExplorerVisible] = useState(false);
+  const [activeSection, setActiveSection] = useState('for-you');
   const [scrolled, setScrolled] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const t = landingContent[language];
@@ -48,24 +47,25 @@ export default function Landing() {
   useEffect(() => { document.documentElement.lang = language; }, [language]);
 
   useEffect(() => {
-    const target = document.getElementById('dashboard-preview');
-    if (!target) return;
+    const elements = anchors
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
+    if (elements.length === 0) return;
     const observer = new IntersectionObserver(
-      ([entry]) => setExplorerVisible(entry.isIntersecting),
-      { rootMargin: '-15% 0px -35% 0px', threshold: 0 },
+      (entries) => {
+        const visible = entries.find((entry) => entry.isIntersecting);
+        if (visible?.target.id) setActiveSection(visible.target.id);
+      },
+      { rootMargin: '-20% 0px -55% 0px', threshold: 0 },
     );
-    observer.observe(target);
+    elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, []);
 
   const selectAnchor = (anchor: string) => {
     setActiveSection(anchor);
     setMenuOpen(false);
-    if (window.location.hash !== `#${anchor}`) {
-      window.history.replaceState(null, '', `#${anchor}`);
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
-    }
-    document.getElementById('dashboard-preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   useEffect(() => {
@@ -95,7 +95,7 @@ export default function Landing() {
             <Logo size={40} priority />Azela
           </Link>
           <nav className={styles.desktopNav} aria-label={t.menu}>
-            {t.nav.map((label, i) => <a key={label} href={`#${anchors[i]}`} onClick={e => { e.preventDefault(); selectAnchor(anchors[i]); }} aria-current={explorerVisible && activeSection === anchors[i] ? 'location' : undefined}>{label}</a>)}
+            {t.nav.map((label, i) => <a key={label} href={`#${anchors[i]}`} onClick={e => { e.preventDefault(); selectAnchor(anchors[i]); }} aria-current={scrolled && activeSection === anchors[i] ? 'location' : undefined}>{label}</a>)}
           </nav>
           <div className={styles.controls}>
             <button onClick={() => setLanguage(language === 'es' ? 'en' : 'es')} aria-label={t.language} lang={language === 'es' ? 'en' : 'es'}>{language === 'es' ? 'EN' : 'ES'}</button>
@@ -117,7 +117,7 @@ export default function Landing() {
 
         <BodiesBand language={language} />
 
-        <ProductExplorer language={language} onFeatureChange={feature => setActiveSection(feature === 'habits' ? 'care' : anchors.includes(feature) ? feature : 'pmos')} />
+        <ProductExplorer language={language} />
 
         <HowItWorks language={language} />
 
@@ -136,7 +136,7 @@ export default function Landing() {
           </div>
         </section>
       </main>
-      <footer className={`${styles.container} ${styles.footer}`}><a href="#top" className={styles.brand}><Logo size={32} />Azela</a><p>{t.disclaimer}</p><div><Link href="/privacy">{t.privacyLabel}</Link><Link href="/terms">{t.terms}</Link></div></footer>
+      <footer className={`${styles.container} ${styles.footer}`}><a href="#top" className={styles.brand}><Logo size={32} />Azela</a><p>{t.disclaimer} · {t.photoNote}</p><div><Link href="/privacy">{t.privacyLabel}</Link><Link href="/terms">{t.terms}</Link></div></footer>
     </div>
   );
 }
