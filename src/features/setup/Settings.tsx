@@ -436,6 +436,34 @@ const Settings: React.FC = () => {
                                             </div>
                                         ))}
                                     </div>
+                                    <div className="rounded-3xl bg-secondary px-5 sm:px-6 py-4 flex flex-col gap-2">
+                                        <p className="text-sm font-semibold text-foreground">
+                                            {es ? 'Qué se oculta en cada parte de la app' : 'What is hidden across the app'}
+                                        </p>
+                                        <ul className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+                                            {(es
+                                                ? [
+                                                    ['Inicio y hábitos', 'oculta pasos, sueño y contadores; muestra estados cualitativos de hábitos y energía.'],
+                                                    ['Nutrición y comidas', 'oculta calorías, macros, puntajes y curvas de glucosa en recetas, análisis nuevos y guardados.'],
+                                                    ['Cuerpo y progreso', 'oculta peso, cintura, medidas corporales y objetivos numéricos.'],
+                                                    ['Informe médico (PDF)', 'excluye secciones con valores, puntajes o promedios numéricos.'],
+                                                    ['Asistente IA', 'evita mencionar peso, calorías, macros o cifras corporales.'],
+                                                ]
+                                                : [
+                                                    ['Home & habits', 'hides steps, sleep, and counters; shows qualitative habit and energy states.'],
+                                                    ['Nutrition & meals', 'hides calories, macros, scores, and glucose curves in recipes and live or saved analyses.'],
+                                                    ['Body & progress', 'hides weight, waist, body measurements, and numeric goals.'],
+                                                    ['Medical report (PDF)', 'excludes sections with numeric values, scores, or averages.'],
+                                                    ['AI assistant', 'avoids mentioning weight, calories, macros, or body figures.'],
+                                                ]
+                                            ).map(([area, detail]) => (
+                                                <li key={area}>
+                                                    <span className="font-semibold text-foreground">{area}: </span>
+                                                    {detail}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
                                     <div className="rounded-3xl bg-secondary px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                                         <span id="settings-language" className="text-base font-bold text-foreground">{es ? 'Idioma' : 'Language'}</span>
                                         <Segmented

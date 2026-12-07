@@ -880,7 +880,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                   /* Fallback when the reply could not be read as structured data. */
                   <div className={`${panel} gap-4`}>
                     <h3 className="text-foreground text-lg sm:text-xl font-semibold text-balance">{isEs ? 'Resultados del análisis' : 'Analysis results'}</h3>
-                    <p className="text-sm text-muted-foreground whitespace-pre-line text-pretty">{analysis.raw}</p>
+                    <p className="text-sm text-muted-foreground whitespace-pre-line text-pretty">{hideNumbers ? (isEs ? 'Vista previa no disponible' : 'Preview unavailable') : analysis.raw}</p>
                   </div>
                 )
               ) : savedItem && savedItemResult ? (

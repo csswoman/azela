@@ -12,11 +12,30 @@ export const DEFAULT_REPORT_SECTIONS: ReportSections = {
   labs: true, hirsutism: true, history: false, questions: true, wellbeing: false,
 };
 
-/** Hidden PMOS tools must not silently enable hirsutism in the downloaded report. */
+/** Sections containing numeric scores, lab values, counts, or charts; excluded in no-numbers mode. */
+export const NUMERIC_REPORT_SECTIONS: readonly ReportSection[] = [
+  'pattern',
+  'daily',
+  'symptoms',
+  'habits',
+  'labs',
+  'hirsutism',
+  'wellbeing',
+] as const;
+
+/** Hidden PMOS tools must not silently enable hirsutism, and no-numbers mode excludes numeric sections. */
 /** Periods the report can cover, in days. */
 export const REPORT_RANGES = [30, 90, 180] as const;
 export type ReportRange = typeof REPORT_RANGES[number];
 
-export function effectiveReportSections(sections: ReportSections, showPmos: boolean): ReportSections {
-  return { ...sections, hirsutism: showPmos && sections.hirsutism };
+export function effectiveReportSections(
+  sections: ReportSections,
+  showPmos: boolean,
+  hideNumbers = false,
+): ReportSections {
+  const next: ReportSections = { ...sections, hirsutism: showPmos && sections.hirsutism };
+  if (hideNumbers) {
+    for (const key of NUMERIC_REPORT_SECTIONS) next[key] = false;
+  }
+  return next;
 }

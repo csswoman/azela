@@ -1,4 +1,4 @@
-import { observationFields, observationTableMissing, observationText, type VisitObservation } from '@/lib/pmos/visitObservations';
+import { formatObservationForReport, observationFields, observationTableMissing, type VisitObservation } from '@/lib/pmos/visitObservations';
 import type { ReportSections } from '@/lib/reports/sections';
 import { supabase } from '@/lib/supabase';
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
@@ -155,7 +155,7 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
     wellbeing: w && ws ? { date: w.date, phq2: ws.phq2, gad2: ws.gad2, sleepSigns: ws.sleepSigns } : null,
     questions: [
       ...questions.map((q) => q.question),
-      ...observations.map((item) => [observationText(item, lang), item.question].filter(Boolean).join(' — ')),
+      ...observations.map((item) => formatObservationForReport(item, lang)).filter(Boolean),
     ],
     diagnosis,
     sideEffects: sideEffects.length ? sideEffects : undefined,

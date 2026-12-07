@@ -1,6 +1,6 @@
 import type { CycleInfo, DailyLog, PMOSSymptomEntry, Habit, HabitLog } from '@/types';
 import type jsPDF from 'jspdf';
-import type { ReportSections } from '@/lib/reports/sections';
+import { effectiveReportSections, REPORT_SECTION_KEYS, type ReportSections } from '@/lib/reports/sections';
 import type { FGArea } from '@/lib/pmos/wellbeing';
 import { buildReportDocument, type ReportDoc } from '@/lib/reports/reportDocument';
 import { jsPdfMeasure, layoutReport, paintPdf, type ReportPage } from '@/lib/reports/reportLayout';
@@ -27,15 +27,21 @@ export interface ReportData {
   habitLogs: HabitLog[];
   pmos?: PMOSReportExtra;
   sections?: ReportSections;
+  hideNumbers?: boolean;
 }
 
-/** Filter at the PDF boundary as well as in the UI. No unselected section is rendered. */
+const ALL_REPORT_SECTIONS = Object.fromEntries(REPORT_SECTION_KEYS.map((k) => [k, true])) as ReportSections;
+
+/** Filter at the PDF boundary as well as in the UI. No unselected or hidden-by-mode section is rendered. */
 export function selectReportData(data: ReportData): ReportData {
-  const s = data.sections;
-  if (!s) return data; // Existing integrations retain their original output.
+  if (!data.sections && !data.hideNumbers) return data; // Existing integrations retain their original output.
+  const s = data.hideNumbers
+    ? effectiveReportSections(data.sections ?? ALL_REPORT_SECTIONS, true, true)
+    : data.sections!;
   const p = data.pmos;
   return {
     ...data,
+    sections: s,
     cycleInfo: s.cycle ? data.cycleInfo : null,
     lastPeriodStart: s.cycle ? data.lastPeriodStart : null,
     dailyLogs: s.daily || s.symptoms ? data.dailyLogs : [],

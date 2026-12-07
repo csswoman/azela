@@ -6,8 +6,9 @@ import { useCycleInfo } from '@/hooks/useCycleInfo';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { usePMOSOverview } from '@/hooks/usePMOSOverview';
 import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { sliceToRange, useMedicalReport } from './useMedicalReport';
-import { DEFAULT_REPORT_SECTIONS, effectiveReportSections, REPORT_RANGES, type ReportRange, type ReportSection, type ReportSections } from '@/lib/reports/sections';
+import { DEFAULT_REPORT_SECTIONS, effectiveReportSections, NUMERIC_REPORT_SECTIONS, REPORT_RANGES, type ReportRange, type ReportSection, type ReportSections } from '@/lib/reports/sections';
 import { Icon } from '@/components/ui/Icon';
 import { Switch } from '@/features/health/pmos/ui';
 import type { ReportPage } from '@/lib/reports/reportLayout';
@@ -52,6 +53,8 @@ const TEXT = {
     },
     historyDetail: 'Diagnóstico y eventos',
     noData: 'Sin datos: no se incluirá',
+    hiddenByNoNumbers: 'Excluida por modo sin números',
+    noNumbersBanner: 'Modo sin números activo: las secciones con valores numéricos se excluyen del PDF.',
     privacyNote: 'El historial médico y el bienestar empiezan apagados. Tus fotos privadas y los datos de actividad sexual nunca se incluyen.',
     preview: 'Vista previa',
     previewMeta: (n: number, pages: number) => `${plural(n, 'sección', 'secciones')} · ~${plural(pages, 'página', 'páginas')}`,
@@ -110,6 +113,8 @@ const TEXT = {
     },
     historyDetail: 'Diagnosis and events',
     noData: 'No data: will not be included',
+    hiddenByNoNumbers: 'Excluded by no-numbers mode',
+    noNumbersBanner: 'No-numbers mode is on: sections with numeric values are excluded from the PDF.',
     privacyNote: 'Medical history and wellbeing start off. Your private photos and sexual-activity data are never included.',
     preview: 'Preview',
     previewMeta: (n: number, pages: number) => `${plural(n, 'section', 'sections')} · ~${plural(pages, 'page', 'pages')}`,
@@ -176,11 +181,12 @@ export default function ExportReport() {
   const { cycleInfo, loading: cycleLoading } = useCycleInfo();
   const { data: overview, loading: overviewLoading } = usePMOSOverview();
   const showPmos = usePmosToolsVisible();
+  const { hideNumbers } = useDisplayPrefs();
   const extra = useExtraCounts();
   const [sections, setSections] = useState<ReportSections>({ ...DEFAULT_REPORT_SECTIONS });
-  const selected = useMemo(() => effectiveReportSections(sections, showPmos), [sections, showPmos]);
+  const selected = useMemo(() => effectiveReportSections(sections, showPmos, hideNumbers), [sections, showPmos, hideNumbers]);
   const { data: reportData, loading, generating, error: generationError, generate, preview } = useMedicalReport({
-    lang, defaultPatient: tx.defaultPatient, overview, cycleInfo, focus: showPmos ? (lang === 'es' ? 'SOMP' : 'PMOS') : null,
+    lang, defaultPatient: tx.defaultPatient, overview, cycleInfo, focus: showPmos ? (lang === 'es' ? 'SOMP' : 'PMOS') : null, hideNumbers,
   });
   const [range, setRange] = useState<ReportRange>(30);
   const ranged = reportData ? sliceToRange(reportData, range) : null;
@@ -317,14 +323,16 @@ export default function ExportReport() {
           <p className="text-muted-foreground text-base">{tx.subtitle}</p>
         </header>
 
-        <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {statCards.map((s) => (
-            <div key={s.label} className="bg-card rounded-3xl px-5 sm:px-6 py-5 flex flex-col gap-1 min-w-0">
-              <dt className="text-muted-foreground text-sm leading-snug">{s.label}</dt>
-              <dd className="text-foreground text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] tabular-nums leading-tight">{isLoading ? '–' : s.value}</dd>
-            </div>
-          ))}
-        </dl>
+        {!hideNumbers && (
+          <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {statCards.map((s) => (
+              <div key={s.label} className="bg-card rounded-3xl px-5 sm:px-6 py-5 flex flex-col gap-1 min-w-0">
+                <dt className="text-muted-foreground text-sm leading-snug">{s.label}</dt>
+                <dd className="text-foreground text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] tabular-nums leading-tight">{isLoading ? '–' : s.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
           {/* Section choices */}
@@ -344,10 +352,18 @@ export default function ExportReport() {
               </div>
             </div>
 
+            {hideNumbers && (
+              <p role="note" className="flex items-start gap-3 rounded-2xl bg-secondary px-4 py-3 text-sm text-muted-foreground">
+                <Icon name="visibility_off" size={18} className="mt-0.5 shrink-0" />
+                <span>{tx.noNumbersBanner}</span>
+              </p>
+            )}
+
             {groups.map((group) => (
               <div key={group.key} className="flex flex-col gap-2">
                 <h3 className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{tx.groups[group.key]}</h3>
                 {group.sections.map((key) => {
+                  const lockedByNoNumbers = hideNumbers && NUMERIC_REPORT_SECTIONS.includes(key);
                   const on = selected[key];
                   const info = detail[key];
                   const label = tx.sections[key].label;
@@ -359,11 +375,11 @@ export default function ExportReport() {
                       </span>
                       <div className="flex-1 min-w-0">
                         <p className="text-foreground font-semibold leading-snug">{label}</p>
-                        <p className={`text-sm leading-snug ${info === null ? 'text-durazno-ink' : 'text-muted-foreground'}`}>
-                          {isLoading ? '…' : info ?? tx.noData}
+                        <p className={`text-sm leading-snug ${!lockedByNoNumbers && info === null ? 'text-durazno-ink' : 'text-muted-foreground'}`}>
+                          {lockedByNoNumbers ? tx.hiddenByNoNumbers : isLoading ? '…' : info ?? tx.noData}
                         </p>
                       </div>
-                      <Switch checked={on} label={label} disabled={generating}
+                      <Switch checked={on} label={label} disabled={generating || lockedByNoNumbers}
                         onChange={(v) => setSections((prev) => ({ ...prev, [key]: v }))} />
                     </div>
                   );

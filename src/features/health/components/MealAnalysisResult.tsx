@@ -77,7 +77,7 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({
   const scoreLabel = pmos ? (isEs ? 'Puntaje SOMP' : 'PMOS score') : (isEs ? 'Equilibrio' : 'Balance score');
 
   // Share of calories from each macro (4/4/9 kcal per gram), for the split bar.
-  const displayedMacros = hideNumbers ? balance : macros;
+  const displayedMacros = hideNumbers ? null : macros;
   const macroItems = displayedMacros ? [
     { key: 'protein', label: isEs ? 'Proteína' : 'Protein', range: displayedMacros.protein, kcal: mid(displayedMacros.protein) * 4, bg: 'bg-blossom', border: 'border-t-blossom' },
     { key: 'carbs', label: isEs ? 'Carbohidratos' : 'Carbs', range: displayedMacros.carbs, kcal: mid(displayedMacros.carbs) * 4, bg: 'bg-sun', border: 'border-t-sun' },

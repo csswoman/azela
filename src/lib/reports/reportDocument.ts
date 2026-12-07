@@ -379,7 +379,9 @@ export function buildReportDocument(data: ReportData): ReportDoc {
     if (p.medications.length) {
       const cards = p.medications.map((m) => {
         const pct = m.adherencePct;
-        const right = m.total && m.total >= 3 && m.taken != null ? s.taken(m.taken, m.total) : pct != null ? s.takenPct(pct) : undefined;
+        const right = data.hideNumbers
+          ? undefined
+          : m.total && m.total >= 3 && m.taken != null ? s.taken(m.taken, m.total) : pct != null ? s.takenPct(pct) : undefined;
         return {
           title: `${m.name}${m.dose ? ` ${m.dose}` : ''}`,
           detail: `${m.schedule}${m.since ? ` · ${s.since} ${dmy(m.since)}` : ''}`,

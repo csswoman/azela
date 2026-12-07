@@ -7,7 +7,8 @@ import { supabase } from '@/lib/supabase';
 import { resolveLastPeriodStart, toISODate } from '@/lib/cycle/cycleEngine';
 import type { CycleInfo, DailyLog, PMOSSymptomEntry, Habit, HabitLog } from '@/types';
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
-import { REPORT_RANGES, type ReportRange, type ReportSections } from '@/lib/reports/sections';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
+import { effectiveReportSections, REPORT_RANGES, type ReportRange, type ReportSections } from '@/lib/reports/sections';
 import { buildPMOSReport } from './buildPMOSReport';
 import type { ReportData } from '@/services/medicalReportService';
 import type { ReportPage } from '@/lib/reports/reportLayout';
@@ -45,9 +46,12 @@ export function useMedicalReport(opts: {
   cycleInfo: CycleInfo | null | undefined;
   /** Care focus printed in the header ("PMOS"), or null. */
   focus?: string | null;
+  hideNumbers?: boolean;
 }) {
   const recordsRevision = useRecordsRevision();
+  const { hideNumbers: prefHideNumbers } = useDisplayPrefs();
   const { lang, defaultPatient, overview, cycleInfo, focus = null } = opts;
+  const hideNumbers = opts.hideNumbers ?? prefHideNumbers;
   const [data, setData] = useState<MedicalReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -96,21 +100,23 @@ export function useMedicalReport(opts: {
 
   /** Everything the PDF needs for these sections, including the PMOS extras. */
   const load = useCallback(async (sections: ReportSections, rangeDays: ReportRange) => {
-    if (!data || loading || !Object.values(sections).some(Boolean)) return null;
-    if ((!overview && (sections.medications || sections.labs || sections.hirsutism)) ||
+    const activeSections = effectiveReportSections(sections, true, hideNumbers);
+    if (!data || loading || !Object.values(activeSections).some(Boolean)) return null;
+    if ((!overview && (activeSections.medications || activeSections.labs || activeSections.hirsutism)) ||
         (overview?.unavailable && (Object.keys(overview.unavailable) as (keyof typeof overview.unavailable)[])
-          .some((key) => overview.unavailable?.[key] && sections[key]))) {
+          .some((key) => overview.unavailable?.[key] && activeSections[key]))) {
       throw new Error('Report records are unavailable');
     }
-    if (unavailable && (Object.keys(unavailable) as (keyof ReportSections)[]).some((key) => unavailable[key] && sections[key])) {
+    if (unavailable && (Object.keys(unavailable) as (keyof ReportSections)[]).some((key) => unavailable[key] && activeSections[key])) {
       throw new Error("Report records are unavailable");
     }
     const [service, { default: jsPDF }] = await Promise.all([import('@/services/medicalReportService'), import('jspdf')]);
-    const pmos = overview ? await buildPMOSReport(overview, sections.wellbeing, lang, rangeDays, sections) : undefined;
+    const pmos = overview ? await buildPMOSReport(overview, activeSections.wellbeing, lang, rangeDays, activeSections) : undefined;
     const input: ReportData = {
       ...sliceToRange(data, rangeDays),
       rangeDays,
-      sections,
+      sections: activeSections,
+      hideNumbers,
       lang,
       pmos,
       focus,
@@ -119,7 +125,7 @@ export function useMedicalReport(opts: {
       generatedAt: new Date().toLocaleDateString(lang === 'es' ? 'es-ES' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
     };
     return { service, jsPDF, input };
-  }, [data, overview, cycleInfo, lang, focus, loading, unavailable]);
+  }, [data, overview, cycleInfo, lang, focus, loading, unavailable, hideNumbers]);
 
   const generate = useCallback(async (sections: ReportSections, rangeDays: ReportRange = 30) => {
     setError(false);

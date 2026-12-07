@@ -226,4 +226,29 @@ describe('medical report sharing choices', () => {
     expect(output).toContain('Metformina');
     expect(output).toContain('Náuseas (Fuerte)');
   });
+
+  it('excludes numeric sections and medication adherence when hideNumbers is true, even if enabled', () => {
+    const allEnabled = {
+      cycle: true, pattern: true, daily: true, symptoms: true, habits: true, medications: true,
+      labs: true, hirsutism: true, history: true, questions: true, wellbeing: true,
+    };
+    const selected = selectReportData({ ...fixture(), sections: allEnabled, hideNumbers: true });
+    expect(selected.dailyLogs).toEqual([]);
+    expect(selected.pmosEntries).toEqual([]);
+    expect(selected.habits).toEqual([]);
+    expect(selected.pmos?.cycleLengths).toEqual([]);
+    expect(selected.pmos?.labs).toEqual([]);
+    expect(selected.pmos?.hirsutism).toBeNull();
+    expect(selected.pmos?.wellbeing).toBeNull();
+    expect(selected.pmos?.medications).toHaveLength(1);
+    expect(selected.pmos?.questions).toHaveLength(1);
+
+    const output = render({ ...fixture(), sections: allEnabled, hideNumbers: true });
+    expect(output).not.toContain('HOMA-IR');
+    expect(output).not.toContain('Energía media');
+    expect(output).not.toContain('Escala de vello');
+    expect(output).not.toContain('93%');
+    expect(output).toContain('MEDICAMENTO_PRIVADO');
+    expect(output).toContain('PREGUNTA_ELEGIDA');
+  });
 });
