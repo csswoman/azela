@@ -13,8 +13,7 @@ const features: Feature[] = ['pmos', 'cycle', 'nutrition', 'movement', 'care', '
 
 /**
  * Photo, destination and icon per feature. Guest-accessible routes where possible (see lib/guestAccess).
- * Photos are full studio frames (4:5), cropped with `cover`; `focus` is the object-position that
- * keeps the face in view when the mobile panel crops to a short strip.
+ * Photos are full studio frames (4:5), cropped with `cover` on desktop; `focus` sets `object-position`.
  */
 const stage: Record<Feature, { photo: string; href: string; icon: string; focus?: string }> = {
   pmos: { photo: '/landing/explorer/pmos.webp', href: '/pmos', icon: 'pmos', focus: '35% 35%' },
@@ -57,7 +56,6 @@ function PhoneFrame({ featureKey, children }: { featureKey: string; children: Re
           return;
         }
         const t = Math.min(1, (now - start) / duration);
-        // Smooth ease-in-out cubic
         const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
         el.scrollTop = from + (to - from) * eased;
         if (t < 1) {
@@ -115,7 +113,11 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
   const [active, setActive] = useState(0);
   // Direction of the last change: panels enter from the side the visitor is moving towards.
   const [direction, setDirection] = useState<1 | -1>(1);
+  const sectionRef = useRef<HTMLElement>(null);
+  const activeRef = useRef(0);
+  const programmaticScrollRef = useRef<{ targetY: number; timeoutId: number } | null>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const accordionViewportRef = useRef<HTMLDivElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
   const t = landingContent[language];
@@ -123,6 +125,10 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
   const feature = features[active];
   const copy = ex.features[feature];
   const { photo, href, focus = '38% 30%' } = stage[feature];
+
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
 
   useEffect(() => {
     const select = () => {
@@ -133,6 +139,88 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
     window.addEventListener('hashchange', select);
     return () => window.removeEventListener('hashchange', select);
   }, [onFeatureChange]);
+
+  // Desktop scrollytelling: map vertical scroll through the sticky track to active chapter + CSS progress.
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || typeof window === 'undefined') return;
+
+    const mqDesktop = window.matchMedia('(min-width: 901px)');
+    const mqReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let rafId = 0;
+
+    const updateFromScroll = () => {
+      rafId = 0;
+      if (!mqDesktop.matches || mqReduced.matches) {
+        section.style.removeProperty('--chapter-progress');
+        section.style.removeProperty('--parallax-y');
+        return;
+      }
+
+      const lock = programmaticScrollRef.current;
+      if (lock) {
+        if (Math.abs(window.scrollY - lock.targetY) < 12) {
+          clearTimeout(lock.timeoutId);
+          programmaticScrollRef.current = null;
+        } else {
+          return;
+        }
+      }
+
+      const stickyTop = 72;
+      const rect = section.getBoundingClientRect();
+      const scrollable = rect.height - (window.innerHeight - stickyTop);
+      if (scrollable <= 20) return;
+
+      const scrolled = Math.min(scrollable, Math.max(0, stickyTop - rect.top));
+      const progress = scrolled / scrollable;
+      const scaled = Math.min(features.length - 0.0001, Math.max(0, progress * features.length));
+      const nextIndex = Math.floor(scaled);
+      const chapterProgress = scaled - nextIndex;
+
+      section.style.setProperty('--chapter-progress', chapterProgress.toFixed(4));
+      section.style.setProperty('--parallax-y', `${((chapterProgress - 0.5) * -18).toFixed(2)}px`);
+
+      if (nextIndex !== activeRef.current) {
+        setDirection(nextIndex > activeRef.current ? 1 : -1);
+        activeRef.current = nextIndex;
+        setActive(nextIndex);
+        onFeatureChange?.(features[nextIndex]);
+      }
+    };
+
+    const schedule = () => {
+      if (!rafId) rafId = requestAnimationFrame(updateFromScroll);
+    };
+
+    updateFromScroll();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    mqDesktop.addEventListener('change', schedule);
+    mqReduced.addEventListener('change', schedule);
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      mqDesktop.removeEventListener('change', schedule);
+      mqReduced.removeEventListener('change', schedule);
+      if (programmaticScrollRef.current) {
+        clearTimeout(programmaticScrollRef.current.timeoutId);
+        programmaticScrollRef.current = null;
+      }
+    };
+  }, [onFeatureChange]);
+
+  // Keep active desktop accordion item framed inside the masked viewport.
+  useEffect(() => {
+    const viewport = accordionViewportRef.current;
+    if (!viewport || typeof window === 'undefined' || !window.matchMedia('(min-width: 901px)').matches) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+    const targetTop = active === 0 ? 0 : Math.max(0, (active - 1) * 48);
+    viewport.scrollTo({ top: targetTop, behavior: 'smooth' });
+  }, [active]);
 
   // Keep active mobile chip scrolled into view.
   useEffect(() => {
@@ -148,16 +236,45 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
     const next = (index + features.length) % features.length;
     if (next === active) return;
     setDirection((step ?? next - active) > 0 ? 1 : -1);
+    activeRef.current = next;
     setActive(next);
     onFeatureChange?.(features[next]);
     if (focusEl) {
       buttons.current[next]?.focus();
     }
+
+    // On desktop scrollytelling, sync the page scroll position to the chosen chapter.
+    const section = sectionRef.current;
+    if (
+      section &&
+      typeof window !== 'undefined' &&
+      window.matchMedia('(min-width: 901px)').matches &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      const stickyTop = 72;
+      const rect = section.getBoundingClientRect();
+      const scrollable = rect.height - (window.innerHeight - stickyTop);
+      if (scrollable > 20) {
+        const targetProgress = (next + 0.15) / features.length;
+        const targetY = window.scrollY + (rect.top - stickyTop) + targetProgress * scrollable;
+        if (programmaticScrollRef.current) {
+          clearTimeout(programmaticScrollRef.current.timeoutId);
+        }
+        const timeoutId = window.setTimeout(() => {
+          programmaticScrollRef.current = null;
+        }, 700);
+        programmaticScrollRef.current = { targetY, timeoutId };
+        section.style.setProperty('--chapter-progress', '0.15');
+        section.style.setProperty('--parallax-y', '6.3px');
+        window.scrollTo({ top: targetY, behavior: 'smooth' });
+      }
+    }
   };
 
   return (
-    <section id="dashboard-preview" className={s.explorer} aria-labelledby="explorer-title">
-      <div className={s.leftCol}>
+    <section ref={sectionRef} id="dashboard-preview" className={s.explorer} aria-labelledby="explorer-title">
+      <div className={s.stickyStage}>
+        <div className={s.leftCol}>
         <div className={s.heading}>
           <h2 id="explorer-title" data-reveal>{ex.title}</h2>
           <p data-reveal style={stagger(1)}>{ex.body}</p>
@@ -178,8 +295,15 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
           ))}
         </div>
 
-        {/* Desktop vertical accordion list */}
-        <div className={s.accordion} aria-label={ex.tabs} data-reveal="fade" style={stagger(2)}>
+        {/* Desktop vertical accordion list inside a masked viewport */}
+        <div
+          ref={accordionViewportRef}
+          className={s.accordionViewport}
+          data-edge={active <= 1 ? 'start' : active === features.length - 1 ? 'end' : 'middle'}
+          data-reveal="fade"
+          style={stagger(2)}
+        >
+          <div className={s.accordion} aria-label={ex.tabs}>
           {features.map((f, i) => {
             const isOpen = i === active;
             const item = ex.features[f];
@@ -202,16 +326,17 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
                   <span className={s.accIndex}>{pad(i + 1)}</span>
                   <span className={s.accTitle}>{item.tab}</span>
                 </button>
-                <div id={panelId} className={s.accPanel} data-open={isOpen}>
+                <div id={panelId} className={s.accPanel} data-open={isOpen} inert={!isOpen}>
                   <div className={s.accPanelInner}>
                     <h3>{item.title}</h3>
                     <p className={s.lead}>{item.body}</p>
-                    <Link href={itemHref} className={s.cta}>{item.cta}<Icon name="arrow_forward" size={17} /></Link>
+                    <Link href={itemHref} className={s.cta} tabIndex={isOpen ? 0 : -1}>{item.cta}<Icon name="arrow_forward" size={17} /></Link>
                   </div>
                 </div>
               </div>
             );
           })}
+          </div>
         </div>
 
         {/* Mobile active feature copy */}
@@ -248,14 +373,16 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
           choose(active + (dx < 0 ? 1 : -1), false, dx < 0 ? 1 : -1);
         }}
       >
-        <div className={s.stage} key={feature}>
-          <figure className={s.photo}>
+        <div className={s.stage}>
+          <figure className={s.photo} key={`photo-${feature}`}>
             <Image src={photo} alt={copy.alt} fill sizes="(max-width: 900px) 0px, 420px" className={s.photoImg} style={{ objectPosition: focus }} />
             <span className={s.badge}>{copy.badge}</span>
           </figure>
           <div className={s.demo}>
             <PhoneFrame featureKey={feature}>
-              <FeaturePreview feature={feature} language={language} />
+              <div className={s.screenTransition} key={`screen-${feature}`}>
+                <FeaturePreview feature={feature} language={language} />
+              </div>
             </PhoneFrame>
           </div>
           <div className={s.stageFooter}>
@@ -269,6 +396,7 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
             </div>
           </div>
         </div>
+      </div>
       </div>
     </section>
   );

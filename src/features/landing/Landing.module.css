@@ -84,19 +84,20 @@
 .login { display: inline-flex; align-items: center; min-height: 44px; margin-left: 8px; padding: 10px 18px; border-radius: 999px; background: color-mix(in srgb, var(--card) 72%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: background-color .2s, color .2s; }
 .login:hover { background: var(--card); color: var(--primary); }
 /* Compact sign-up for visitors who already know the product; the hero leads with discovery instead. */
-.signup { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 20px; border-radius: 999px; background: var(--cta-gradient); color: #fff; font-size: 14px; font-weight: 600; box-shadow: 0 10px 22px -14px #a21b50b3; transition: background .2s, transform .3s var(--ease-out); }
-.signup:hover { background: #8f1645; transform: translateY(-1px); }
+.signup { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 20px; border-radius: 999px; background: var(--primary); color: var(--background); font-size: 14px; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16); transition: background-color .22s var(--ease-out), transform .25s var(--ease-out); }
+.signup:hover { background: color-mix(in srgb, var(--primary) 86%, var(--foreground)); transform: translateY(-1px); }
+.signup:active { transform: scale(.97); transition-duration: 90ms; }
 .controls .menuButton { display: none; margin-left: 4px; }
 .mobileNav { display: none; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
-.primary,.secondary { min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 13px; border-radius: 999px; padding: 12px 26px; font-size: 14px; font-weight: 600; line-height: 1.4; transition: background .2s, transform .3s var(--ease-out), box-shadow .3s; }
-.primary svg,.secondary svg { transition: transform .3s var(--ease-out); }
-.primary { background: var(--cta-gradient); color: #fff; box-shadow: 0 12px 28px -14px #a21b50b3; }
-.primary:hover { background: #8f1645; transform: translateY(-2px); box-shadow: 0 18px 36px -16px #a21b50cc; }
-.primary:hover svg:last-child,.secondary:hover svg:last-child { transform: translateX(4px); }
-.primary:active,.secondary:active { transform: translateY(0) scale(.98); }
+.primary,.secondary { min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 12px; border-radius: 999px; padding: 12px 26px; font-size: 14px; font-weight: 600; line-height: 1.4; transition: background-color .22s var(--ease-out), transform .26s var(--ease-out), box-shadow .22s var(--ease-out); }
+.primary svg,.secondary svg { transition: transform .28s var(--ease-out); }
+.primary { background: var(--primary); color: var(--background); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16); }
+.primary:hover { background: color-mix(in srgb, var(--primary) 86%, var(--foreground)); transform: translateY(-1px) scale(1.01); }
+.primary:hover svg:last-child,.secondary:hover svg:last-child { transform: translateX(3px); }
+.primary:active,.secondary:active { transform: scale(.97); transition-duration: 90ms; }
 .secondary { color: var(--foreground); background: color-mix(in srgb, var(--card) 78%, transparent); border: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent); }
-.secondary:hover { background: var(--surface); transform: translateY(-2px); }
+.secondary:hover { background: var(--surface); transform: translateY(-1px) scale(1.01); }
 .final { position: relative; isolation: isolate; overflow: clip; text-align: center; padding-block: 124px; background: radial-gradient(ellipse at 80% 50%, light-dark(#ffd3bb, #603b40), transparent 65%), light-dark(#efdeed, #362737); }
 .final::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(180deg, var(--background) 0%, transparent 24%, transparent 78%, var(--background) 100%); }
 .final > .container { position: relative; z-index: 2; }
