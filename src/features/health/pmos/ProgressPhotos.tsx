@@ -4,16 +4,14 @@ import Link from 'next/link';
 import { AccountScope } from '@/components/AccountScope';
 import { useAppStore } from '@/stores/appStore';
 import { supabase } from '@/lib/supabase';
-import { deleteProgressPhoto, readProgressPhoto, uploadProgressPhoto, recoverProgressPhotoUploads } from '@/services/progressPhotosService';
-import { prepareProgressPhoto } from '@/lib/photos/prepare';
-import { BODY_PHOTO_AREAS, PHOTO_AREAS, PHOTO_VIEWS, PROGRESS_PHOTO_BUCKET, photoFileName, type ProgressPhoto, type PhotoArea, type PhotoView } from '@/lib/photos/progress';
+import { readProgressPhoto } from '@/services/progressPhotosService';
+import { savePreparedPhoto, useProgressPhotos, useWindowConceal, type PrivatePhoto as Photo } from '@/hooks/useProgressPhotos';
+import { BODY_PHOTO_AREAS, PHOTO_AREAS, PHOTO_VIEWS, photoFileName, type PhotoArea, type PhotoView } from '@/lib/photos/progress';
 import { FG_AREAS, fgAreasForPhotoArea, type FGArea } from '@/lib/pmos/wellbeing';
 import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 import { useRecordsRevision } from '@/hooks/useRecordsRevision';
 import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
 
-/** Body photos only: skin areas are shown in the skincare view, so a photo never appears in both. */
-const BODY_AREAS = new Set<string>(BODY_PHOTO_AREAS);
 import { toLocalISO } from '@/lib/medications/schedule';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
@@ -22,7 +20,6 @@ import { InfoTooltip } from '@/components/ui/InfoTooltip';
 const ANGLE_FILTERS = ['all', 'front', 'side', 'back'] as const satisfies readonly (PhotoView | 'all')[];
 
 type Lang = 'es' | 'en';
-type Photo = Omit<ProgressPhoto, 'path'>;
 interface LatestHirsutism { date: string; total: number; scores: Partial<Record<FGArea, number>> }
 const control = 'min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
 const button = 'min-h-11 rounded-full bg-secondary px-4 text-sm font-semibold text-foreground hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50';
@@ -44,20 +41,17 @@ function PhotoTile({ photo, owner, lang, onDelete }: { photo: Photo; owner: stri
     if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
     objectUrl.current = null; setUrl(null); setBusy(false);
   }, []);
+  const conceal = useCallback(() => { hide(); downloadRequest.current?.abort(); }, [hide]);
+  useWindowConceal(conceal);
   useEffect(() => {
     alive.current = true;
-    const conceal = () => { hide(); downloadRequest.current?.abort(); };
-    window.addEventListener('blur', conceal);
-    const visibility = () => { if (document.hidden) conceal(); };
-    document.addEventListener('visibilitychange', visibility);
     return () => {
       alive.current = false; request.current?.abort(); downloadRequest.current?.abort();
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
       for (const [value, timer] of downloadUrls.current) { clearTimeout(timer); URL.revokeObjectURL(value); }
       downloadUrls.current.clear();
-      window.removeEventListener('blur', conceal); document.removeEventListener('visibilitychange', visibility);
     };
-  }, [hide]);
+  }, []);
   const reveal = async () => {
     if (url || busy) { hide(); return; }
     const controller = new AbortController(); request.current = controller;
@@ -119,41 +113,15 @@ function PhotoPanel({ lang, userId, defaultArea, showPmos }: { lang: Lang; userI
   const [date, setDate] = useState(toLocalISO(new Date()));
   const [note, setNote] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const [photos, setPhotos] = useState<Photo[]>([]);
+  const { photos, loading, error, load, remove, own } = useProgressPhotos(userId, BODY_PHOTO_AREAS);
   const [latestMfg, setLatestMfg] = useState<LatestHirsutism | null>(null);
   const [selected, setSelected] = useState<[string, string]>(['', '']);
   const [all, setAll] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
   const [uploadError, setUploadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [adding, setAdding] = useState(false);
-  const active = useRef(true);
-  const sequence = useRef(0);
   const input = useRef<HTMLInputElement>(null);
-  const own = useCallback(() => active.current && !!userId && useAppStore.getState().user?.id === userId, [userId]);
-  const load = useCallback(async () => {
-    const token = ++sequence.current;
-    if (!userId) { setLoading(false); return; }
-    setLoading(true); setError(false);
-    try {
-      let result = await supabase.from('progress_photos').select('id,user_id,date,area,path,note,view,upload_status')
-        .eq('user_id', userId).order('date').order('created_at');
-      if (!own() || token !== sequence.current) return;
-      if (result.error) { setPhotos([]); setError(true); return; }
-      try {
-        const recovered = await recoverProgressPhotoUploads(supabase, userId, new Set((result.data ?? []).map((p) => p.path)));
-        if (recovered) result = await supabase.from('progress_photos').select('id,user_id,date,area,path,note,view,upload_status')
-          .eq('user_id', userId).order('date').order('created_at');
-      } catch { if (own()) setError(true); }
-      if (!own() || token !== sequence.current) return;
-      if (result.error) { setError(true); return; }
-      setPhotos((result.data ?? []).filter((p) => p.user_id === userId && BODY_AREAS.has(p.area) && (!p.view || Object.hasOwn(PHOTO_VIEWS, p.view))) as Photo[]);
-    } catch { if (own() && token === sequence.current) { setPhotos([]); setError(true); } }
-    finally { if (own() && token === sequence.current) setLoading(false); }
-  }, [userId, own]);
-  useEffect(() => { active.current = true; void load(); return () => { active.current = false; ++sequence.current; }; }, [load]);
   useEffect(() => {
     if (!userId || !showPmos) { setLatestMfg(null); return; }
     let live = true;
@@ -228,23 +196,13 @@ function PhotoPanel({ lang, userId, defaultArea, showPmos }: { lang: Lang; userI
     if (!file || !userId || !own()) return;
     setBusy(true); setUploadError(false); setSaved(false);
     try {
-      const blob = await prepareProgressPhoto(file);
-      if (!own()) return;
-      await uploadProgressPhoto(supabase, userId, blob, { area, view, date, note });
-      if (!own()) return;
+      if (!(await savePreparedPhoto(userId, file, { area, view, date, note })) || !own()) return;
       setNote(''); setFile(null); if (input.current) input.current.value = '';
       setSaved(true); setAdding(false); setSelected(['', '']);
       if (angle !== 'all' && angle !== view) setAngle('all');
       await load();
     } catch { if (own()) { setUploadError(true); await load(); } }
     finally { if (own()) setBusy(false); }
-  };
-  const remove = async (photoId: string) => {
-    if (!own()) return false;
-    const result = await deleteProgressPhoto(supabase, PROGRESS_PHOTO_BUCKET, photoId).catch(() => ({ ok: false }));
-    if (!own()) return false;
-    if (result.ok) setPhotos((previous) => previous.filter((p) => p.id !== photoId));
-    return result.ok;
   };
   const chip = (on: boolean) => `shrink-0 min-h-11 px-4 rounded-full text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${on ? 'bg-foreground text-background font-semibold' : 'bg-secondary text-foreground hover:bg-accent'}`;
   const areaName = PHOTO_AREAS[area][lang];

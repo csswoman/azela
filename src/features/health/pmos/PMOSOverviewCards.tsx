@@ -10,16 +10,13 @@ import { cycleHealthFlags } from '@/lib/cycle/cycleAnalysis';
 import { groupScreeningPlan, screeningInputFromOverview, screeningPlan, type ScreeningItem, type ScreeningKey } from '@/lib/pmos/screening';
 import type { LabMarker } from '@/lib/pmos/metrics';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
-import { parseLocalDate } from '@/lib/medications/schedule';
+import { daysBetweenISO as daysBetween, parseLocalDate } from '@/lib/cycle/cycleEngine';
 import { groupMealGlucose, hasEnoughMealData, hasEnoughTrendData, SPIKE_THRESHOLD_MG_DL, summarizeMealGlucoseTrends } from '@/lib/pmos/mealGlucose';
 import { MealGlucoseTrendsList } from '@/features/health/components/PostMealGlucoseTrends';
 import { LinkArrow, Panel, Progress, fmtShort, whiteBtn, type Lang, type PanelDisclosure } from './ui';
 
 /** Where "Registrar" sends you: a lab marker, or the blood pressure form. */
 export type LabsTarget = LabMarker | 'bp';
-
-const DAY_MS = 86_400_000;
-const daysBetween = (a: string, b: string) => Math.round((parseLocalDate(b).getTime() - parseLocalDate(a).getTime()) / DAY_MS);
 
 /* ---------------- Is my treatment working? ---------------- */
 

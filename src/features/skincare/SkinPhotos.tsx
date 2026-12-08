@@ -1,21 +1,17 @@
 'use client';
 
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { useAppStore } from '@/stores/appStore';
-import { supabase } from '@/lib/supabase';
 import { toLocalISO } from '@/lib/medications/schedule';
-import { prepareProgressPhoto } from '@/lib/photos/prepare';
-import { PHOTO_AREAS, PHOTO_VIEWS, PROGRESS_PHOTO_BUCKET, type PhotoArea, type PhotoView, type ProgressPhoto } from '@/lib/photos/progress';
-import { deleteProgressPhoto, readProgressPhoto, recoverProgressPhotoUploads, uploadProgressPhoto } from '@/services/progressPhotosService';
+import { PHOTO_AREAS, PHOTO_VIEWS, photoFileName, type PhotoArea, type PhotoView } from '@/lib/photos/progress';
+import { readProgressPhoto } from '@/services/progressPhotosService';
+import { savePreparedPhoto, useProgressPhotos, useWindowConceal, type PrivatePhoto as Photo } from '@/hooks/useProgressPhotos';
 import { dayOfUse, productLabel, productsOnDate, SKIN_PHOTO_AREAS, type SkinProduct } from '@/lib/skincare/skincare';
 
 type Lang = 'es' | 'en';
-type Photo = Omit<ProgressPhoto, 'path'>;
-const COLUMNS = 'id,user_id,date,area,path,note,view,upload_status';
-const SKIN_AREAS = new Set<string>(SKIN_PHOTO_AREAS);
 const VISIBLE = 4;
 const control = 'min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-base text-foreground focus-visible:outline-2 focus-visible:outline-primary';
 const AREA_SHORT: Partial<Record<PhotoArea, { es: string; en: string }>> = { face: { es: 'Cara', en: 'Face' } };
@@ -38,6 +34,7 @@ function PhotoViewer({ lang, photos, owner, products, onClose, onDelete }: {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useWindowConceal(onClose);
   useEffect(() => {
     const controller = new AbortController();
     const made: string[] = [];
@@ -49,17 +46,11 @@ function PhotoViewer({ lang, photos, owner, products, onClose, onDelete }: {
         setUrls((u) => ({ ...u, [p.id]: url }));
       } catch { if (!controller.signal.aborted) setFailed(true); }
     }));
-    const hide = () => onClose();
-    const onVisibility = () => { if (document.hidden) onClose(); };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('blur', hide);
-    document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('keydown', onKey);
     return () => {
       controller.abort();
       made.forEach((u) => URL.revokeObjectURL(u));
-      window.removeEventListener('blur', hide);
-      document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('keydown', onKey);
     };
   }, [photos, owner, onClose]);
@@ -138,9 +129,7 @@ function UploadDialog({ lang, userId, onClose, onSaved }: { lang: Lang; userId: 
     if (!file) return;
     setBusy(true); setFailed(false);
     try {
-      const blob = await prepareProgressPhoto(file);
-      if (useAppStore.getState().user?.id !== userId) return;
-      await uploadProgressPhoto(supabase, userId, blob, { area, view, date, note: note.trim() });
+      if (!(await savePreparedPhoto(userId, file, { area, view, date, note: note.trim() }))) return;
       onSaved(); onClose();
     } catch { setFailed(true); onSaved(); }
     finally { setBusy(false); }
@@ -193,34 +182,12 @@ function UploadDialog({ lang, userId, onClose, onSaved }: { lang: Lang; userId: 
 
 export default function SkinPhotos({ lang, userId, products }: { lang: Lang; userId: string; products: SkinProduct[] }) {
   const es = lang === 'es';
-  const [photos, setPhotos] = useState<Photo[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const { photos, loading, error, load, remove: removePhoto } = useProgressPhotos(userId, SKIN_PHOTO_AREAS);
   const [filter, setFilter] = useState<PhotoArea | 'all'>('all');
   const [selected, setSelected] = useState<string[]>([]);
   const [showAll, setShowAll] = useState(false);
   const [viewing, setViewing] = useState<Photo[] | null>(null);
   const [uploading, setUploading] = useState(false);
-  const seq = useRef(0);
-
-  const load = useCallback(async () => {
-    const token = ++seq.current;
-    setError(false);
-    const own = () => token === seq.current && useAppStore.getState().user?.id === userId;
-    try {
-      let result = await supabase.from('progress_photos').select(COLUMNS).eq('user_id', userId).order('date').order('created_at');
-      if (!own()) return;
-      if (!result.error) {
-        const recovered = await recoverProgressPhotoUploads(supabase, userId, new Set((result.data ?? []).map((p) => p.path))).catch(() => 0);
-        if (recovered) result = await supabase.from('progress_photos').select(COLUMNS).eq('user_id', userId).order('date').order('created_at');
-      }
-      if (!own()) return;
-      if (result.error) { setError(true); return; }
-      setPhotos((result.data ?? []).filter((p) => p.user_id === userId && SKIN_AREAS.has(p.area) && (!p.view || Object.hasOwn(PHOTO_VIEWS, p.view))) as Photo[]);
-    } catch { if (own()) setError(true); }
-    finally { if (own()) setLoading(false); }
-  }, [userId]);
-  useEffect(() => { void load(); return () => { seq.current++; }; }, [load]);
 
   const areas = SKIN_PHOTO_AREAS.filter((a) => photos.some((p) => p.area === a));
   const filtered = photos.filter((p) => filter === 'all' || p.area === filter);
@@ -230,13 +197,12 @@ export default function SkinPhotos({ lang, userId, products }: { lang: Lang; use
 
   const pick = (photoId: string) => setSelected((s) => (s.includes(photoId) ? s.filter((x) => x !== photoId) : [...s.slice(-1), photoId]));
   const remove = async (photoId: string) => {
-    const result = await deleteProgressPhoto(supabase, PROGRESS_PHOTO_BUCKET, photoId).catch(() => ({ ok: false }));
-    if (result.ok) {
-      setPhotos((list) => list.filter((p) => p.id !== photoId));
+    const ok = await removePhoto(photoId);
+    if (ok) {
       setSelected((s) => s.filter((x) => x !== photoId));
       setViewing((v) => v && v.filter((p) => p.id !== photoId));
     }
-    return result.ok;
+    return ok;
   };
   const closeViewer = useCallback(() => setViewing(null), []);
   const closeUpload = useCallback(() => setUploading(false), []);

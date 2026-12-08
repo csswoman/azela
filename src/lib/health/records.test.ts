@@ -140,4 +140,22 @@ describe('recomputeDays', () => {
     expect(res.error).toBeNull();
     expect(upserted[0].sleep_duration_seconds).toBe(28800);
   });
+
+  it('uses the locked recompute_health_days RPC when available and falls back only if missing', async () => {
+    const calls: any[] = [];
+    const client: any = {
+      rpc: (fn: string, args: unknown) => {
+        calls.push({ fn, args });
+        return Promise.resolve({ error: null });
+      },
+      from: () => { throw new Error('should not query tables when RPC succeeds'); },
+    };
+    expect(await recomputeDays(client, 'u1', ['2026-06-03', '2026-06-03'])).toEqual({ error: null });
+    expect(calls).toEqual([{ fn: 'recompute_health_days', args: { p_user_id: 'u1', p_dates: ['2026-06-03'] } }]);
+
+    const errClient: any = {
+      rpc: () => Promise.resolve({ error: { code: '42501', message: 'denied' } }),
+    };
+    expect(await recomputeDays(errClient, 'u1', ['2026-06-03'])).toEqual({ error: 'denied' });
+  });
 });

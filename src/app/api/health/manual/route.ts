@@ -2,7 +2,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { serverError } from '@/lib/api/requireUser';
 import {
+  dateInTimezone,
   isValidDateString,
+  isValidTimezone,
   recomputeDays,
   upsertRecords,
   type HealthRecord,
@@ -21,14 +23,27 @@ function positive(v: unknown, max: number): number | null {
   return typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= max ? n : null;
 }
 
-/** GET ?days=14: recent manual entries (newest first). */
+function shiftIsoDate(iso: string, deltaDays: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
+
+/** GET ?days=14&date=YYYY-MM-DD: recent manual entries (newest first). */
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const days = Math.min(Math.max(Number(request.nextUrl.searchParams.get('days')) || 14, 1), 90);
-  const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  const params = request.nextUrl.searchParams;
+  const days = Math.min(Math.max(Number(params.get('days')) || 14, 1), 90);
+  const dateParam = params.get('date');
+  const tzParam = params.get('tz');
+  const since = isValidDateString(dateParam)
+    ? shiftIsoDate(dateParam, -(days - 1))
+    : isValidTimezone(tzParam)
+      ? shiftIsoDate(dateInTimezone(new Date(), tzParam), -(days - 1))
+      : shiftIsoDate(new Date().toISOString().slice(0, 10), -days);
 
   const { data, error } = await supabase
     .from('health_records')

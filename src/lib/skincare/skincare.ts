@@ -1,4 +1,7 @@
 /** Skincare products, routines and zones. Pure helpers shared by the skincare view. */
+import { daysBetweenISO } from '@/lib/cycle/cycleEngine';
+
+export { daysBetweenISO as daysBetween };
 
 export type RoutineTime = 'morning' | 'evening';
 export type SkinZone = 'face' | 'neck' | 'armpits' | 'folds' | 'chest' | 'back' | 'scalp' | 'other';
@@ -84,11 +87,6 @@ export function parseProduct(row: Record<string, unknown>): SkinProduct {
 }
 
 /** Whole days between two ISO dates (b − a). */
-export function daysBetween(a: string, b: string): number {
-  const ms = Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10));
-  return Math.round(ms / 86_400_000);
-}
-
 export type ProductStatus = 'active' | 'paused' | 'ended' | 'upcoming';
 export function productStatus(p: SkinProduct, today: string): ProductStatus {
   if (p.end_date && p.end_date < today) return 'ended';
@@ -100,7 +98,7 @@ export function productStatus(p: SkinProduct, today: string): ProductStatus {
 /** Day of use on `date`, counting the start date as day 1. Null without a start date or before it. */
 export function dayOfUse(p: SkinProduct, date: string): number | null {
   if (!p.entry_date || p.entry_date > date) return null;
-  return daysBetween(p.entry_date, date) + 1;
+  return daysBetweenISO(p.entry_date, date) + 1;
 }
 
 /** Products in use on a given date (started on or before it and not yet ended). Pauses are not dated. */

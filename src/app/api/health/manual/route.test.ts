@@ -6,12 +6,23 @@ const h = vi.hoisted(() => ({
   upsert: vi.fn(),
   recompute: vi.fn(),
   delResult: { data: { local_date: '2026-11-01' }, error: null } as any,
+  gteDate: null as string | null,
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: h.user } }) },
     from: () => ({
+      select: () => {
+        const chain: any = {
+          eq: () => chain,
+          in: () => chain,
+          gte: (_col: string, val: string) => { h.gteDate = val; return chain; },
+          order: () => chain,
+          then: (resolve: (v: unknown) => void) => resolve({ data: [], error: null }),
+        };
+        return chain;
+      },
       delete: () => ({
         eq: () => ({
           eq: () => ({
@@ -33,7 +44,7 @@ vi.mock('@/lib/health/records', async (importOriginal) => {
   };
 });
 
-import { DELETE, POST } from './route';
+import { DELETE, GET, POST } from './route';
 
 const post = (body: unknown) =>
   POST(new NextRequest('http://x/api/health/manual', { method: 'POST', body: JSON.stringify(body) }));
@@ -43,9 +54,16 @@ beforeEach(() => {
   h.upsert.mockReset().mockResolvedValue({ error: null });
   h.recompute.mockReset().mockResolvedValue({ error: null });
   h.delResult = { data: { local_date: '2026-11-01' }, error: null };
+  h.gteDate = null;
 });
 
 describe('/api/health/manual', () => {
+  it('computes the GET date window from the caller local date', async () => {
+    const res = await GET(new NextRequest('http://x/api/health/manual?days=14&date=2026-12-08'));
+    expect(res.status).toBe(200);
+    expect(h.gteDate).toBe('2026-11-25');
+  });
+
   it('returns 401 when unauthenticated', async () => {
     h.user = null;
     expect((await post({ type: 'steps', date: '2026-11-01', steps: 5000 })).status).toBe(401);

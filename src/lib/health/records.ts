@@ -256,6 +256,9 @@ export async function upsertRecords(
   return { error: null };
 }
 
+const isMissingRpc = (err: { code?: string; message?: string }) =>
+  err.code === 'PGRST202' || err.code === '42883' || /could not find the function|function .* does not exist/i.test(err.message ?? '');
+
 /** Recomputes health_data rows for the given dates from health_records. */
 export async function recomputeDays(
   client: SupabaseClient,
@@ -264,6 +267,15 @@ export async function recomputeDays(
 ): Promise<{ error: string | null }> {
   const unique = Array.from(new Set(dates));
   if (!unique.length) return { error: null };
+
+  if (typeof (client as { rpc?: unknown }).rpc === 'function') {
+    const { error: rpcErr } = await client.rpc('recompute_health_days', {
+      p_user_id: userId,
+      p_dates: unique,
+    });
+    if (!rpcErr) return { error: null };
+    if (!isMissingRpc(rpcErr)) return { error: rpcErr.message };
+  }
 
   const allRows: HealthRecord[] = [];
   const PAGE = 1000;

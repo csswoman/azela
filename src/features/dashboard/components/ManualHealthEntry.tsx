@@ -56,7 +56,7 @@ const ManualHealthEntry: React.FC<Props> = ({ onChanged, request }) => {
 
   const loadEntries = useCallback(async () => {
     try {
-      const res = await fetch('/api/health/manual?days=14', { cache: 'no-store' });
+      const res = await fetch(`/api/health/manual?days=14&date=${encodeURIComponent(todayLocal())}`, { cache: 'no-store' });
       const data = await res.json();
       if (res.ok) setEntries(data.entries ?? []);
     } catch {

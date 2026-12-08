@@ -8,6 +8,8 @@
  * for daily tracking but is not a screening test, so it never postpones the reminder.
  */
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
+import { daysBetweenISO as daysBetween } from '@/lib/cycle/cycleEngine';
+import { addDays } from '@/lib/planner/week';
 import { bloodPressureCategory } from './metrics';
 import { isOnMetformin } from './metformin';
 
@@ -67,19 +69,6 @@ function addMonths(iso: string, months: number): string {
   const date = new Date(y, m - 1 + months, d);
   const p = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
-}
-
-function addDays(iso: string, days: number): string {
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-  const date = new Date(y, m - 1, d + days);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
-}
-
-function daysBetween(fromIso: string, toIso: string): number {
-  const [y1, m1, d1] = fromIso.slice(0, 10).split('-').map(Number);
-  const [y2, m2, d2] = toIso.slice(0, 10).split('-').map(Number);
-  return Math.round((new Date(y2, m2 - 1, d2).getTime() - new Date(y1, m1 - 1, d1).getTime()) / 86_400_000);
 }
 
 const latestValue = (labs: ScreeningInput['labs'], marker: string): number | null => {

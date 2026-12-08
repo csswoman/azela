@@ -102,6 +102,35 @@ const rowToRecipe = (row: any): Recipe => ({
     createdAt: row.created_at,
 });
 
+const enrichFromCatalog = (r: LibraryRecipe, cat: LibraryRecipe | undefined): LibraryRecipe =>
+    cat
+        ? {
+            ...r,
+            titleEn: r.titleEn ?? cat.titleEn,
+            descriptionEn: r.descriptionEn ?? cat.descriptionEn,
+            ingredientsEn: r.ingredientsEn ?? cat.ingredientsEn,
+            stepsEn: r.stepsEn ?? cat.stepsEn,
+            country: r.country ?? cat.country,
+            region: r.region ?? cat.region,
+            imageUrl: r.imageUrl || cat.imageUrl || null,
+        }
+        : r;
+
+function indexByTitle<T>(items: T[], getId: (item: T) => string, getTitle: (item: T) => string) {
+    const byId = new Map<string, T>();
+    const byLower = new Map<string, T>();
+    const byKey = new Map<string, T>();
+    for (const item of items) {
+        const id = getId(item);
+        if (!byId.has(id)) byId.set(id, item);
+        const lower = getTitle(item).toLowerCase();
+        if (!byLower.has(lower)) byLower.set(lower, item);
+        const key = titleKey(getTitle(item));
+        if (key && !byKey.has(key)) byKey.set(key, item);
+    }
+    return { byId, byLower, byKey };
+}
+
 /** Catalog recipes, the user's private recipes, and the user's favorites/tags on them. */
 export async function listLibrary(): Promise<LibraryRecipe[]> {
     migrateLegacyRecipes();
@@ -134,32 +163,31 @@ export async function listLibrary(): Promise<LibraryRecipe[]> {
         const remoteState = new Map<string, { is_favorite: boolean; tags: string[] }>();
         (stateRes.data ?? []).forEach((s: any) => remoteState.set(s.recipe_id, s));
 
+        const baseIndex = indexByTitle(baseRecipes, (c) => c.id, (c) => c.title);
         const remoteRecipes: LibraryRecipe[] = (recipesRes.data ?? []).map((row) => {
             const s = remoteState.get(row.id);
             const r = rowToRecipe(row);
-            const cat = baseRecipes.find(
-                (c) => c.id === row.id || c.title.toLowerCase() === row.title.toLowerCase() || isSimilarTitle(c.title, row.title)
-            );
-            return {
-                ...r,
-                titleEn: r.titleEn ?? cat?.titleEn,
-                descriptionEn: r.descriptionEn ?? cat?.descriptionEn,
-                ingredientsEn: r.ingredientsEn ?? cat?.ingredientsEn,
-                stepsEn: r.stepsEn ?? cat?.stepsEn,
-                country: r.country ?? cat?.country,
-                region: r.region ?? cat?.region,
-                imageUrl: r.imageUrl || cat?.imageUrl || null,
-                isFavorite: !!s?.is_favorite,
-                myTags: s?.tags ?? [],
-            };
+            const cat =
+                baseIndex.byId.get(row.id) ??
+                baseIndex.byLower.get(row.title.toLowerCase()) ??
+                baseIndex.byKey.get(titleKey(row.title)) ??
+                baseRecipes.find((c) => isSimilarTitle(c.title, row.title));
+            return enrichFromCatalog({ ...r, isFavorite: !!s?.is_favorite, myTags: s?.tags ?? [] }, cat);
         });
 
         // Merge: remote recipes take precedence, catalog items complement if not present
         const merged: LibraryRecipe[] = [...remoteRecipes];
+        const remoteIndex = indexByTitle(
+            remoteRecipes.map((r, i) => ({ r, i })),
+            (x) => x.r.id,
+            (x) => x.r.title,
+        );
         for (const cat of baseRecipes) {
-            const existingIndex = merged.findIndex(
-                (m) => m.id === cat.id || m.title.toLowerCase() === cat.title.toLowerCase() || isSimilarTitle(m.title, cat.title)
-            );
+            const hit =
+                remoteIndex.byId.get(cat.id) ??
+                remoteIndex.byLower.get(cat.title.toLowerCase()) ??
+                remoteIndex.byKey.get(titleKey(cat.title));
+            const existingIndex = hit ? hit.i : remoteRecipes.findIndex((m) => isSimilarTitle(m.title, cat.title));
             if (existingIndex === -1) {
                 const s = remoteState.get(cat.id);
                 merged.push({
@@ -168,18 +196,7 @@ export async function listLibrary(): Promise<LibraryRecipe[]> {
                     myTags: s?.tags ?? cat.myTags,
                 });
             } else {
-                // Ensure existing remote recipe has all catalog translation fields
-                const cur = merged[existingIndex];
-                merged[existingIndex] = {
-                    ...cur,
-                    titleEn: cur.titleEn ?? cat.titleEn,
-                    descriptionEn: cur.descriptionEn ?? cat.descriptionEn,
-                    ingredientsEn: cur.ingredientsEn ?? cat.ingredientsEn,
-                    stepsEn: cur.stepsEn ?? cat.stepsEn,
-                    country: cur.country ?? cat.country,
-                    region: cur.region ?? cat.region,
-                    imageUrl: cur.imageUrl || cat.imageUrl || null,
-                };
+                merged[existingIndex] = enrichFromCatalog(merged[existingIndex], cat);
             }
         }
 
