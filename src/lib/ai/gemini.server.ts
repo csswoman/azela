@@ -20,15 +20,30 @@ function getClient() {
   return new GoogleGenerativeAI(apiKey);
 }
 
-/** Runs `fn` against each model in order until one succeeds (quota / rate-limit fallback). */
-async function withFallback<T>(fn: (modelName: string) => Promise<T>): Promise<T> {
+const RETRYABLE_ERROR_RE =
+  /\b(408|429|500|502|503|504)\b|quota|rate[- ]?limit|resource[- ]?exhausted|overloaded|unavailable|timeout|timed out|fetch failed|ECONNRESET|ETIMEDOUT/i;
+
+/** Only rate-limit, quota, network or 5xx errors warrant falling back to the next model. */
+export function isRetryableGeminiError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { status?: unknown; httpStatusCode?: unknown; message?: unknown };
+  const status = typeof err.status === 'number' ? err.status : typeof err.httpStatusCode === 'number' ? err.httpStatusCode : null;
+  if (status !== null) {
+    return status === 408 || status === 429 || (status >= 500 && status <= 599);
+  }
+  return typeof err.message === 'string' && RETRYABLE_ERROR_RE.test(err.message);
+}
+
+/** Runs `fn` against each model in order until one succeeds (quota / rate-limit / 5xx fallback). */
+export async function withFallback<T>(fn: (modelName: string) => Promise<T>, models = FALLBACK_MODELS): Promise<T> {
   let lastError: unknown;
-  for (const modelName of FALLBACK_MODELS) {
+  for (const modelName of models) {
     try {
       return await fn(modelName);
     } catch (error: any) {
       console.warn(`⚠️ Gemini model ${modelName} failed:`, error?.message || error);
       lastError = error;
+      if (!isRetryableGeminiError(error)) throw error;
     }
   }
   throw lastError ?? new Error('All Gemini models failed');
