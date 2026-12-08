@@ -32,6 +32,7 @@ next-env.d.ts
 *.sln
 *.sw?
 .vercel
+.agents
 
 # Serwist
 public/sw*
