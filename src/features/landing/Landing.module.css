@@ -97,16 +97,17 @@
 .primary:active,.secondary:active { transform: translateY(0) scale(.98); }
 .secondary { color: var(--foreground); background: color-mix(in srgb, var(--card) 78%, transparent); border: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent); }
 .secondary:hover { background: var(--surface); transform: translateY(-2px); }
-.final { position: relative; isolation: isolate; overflow: clip; text-align: center; padding-block: 110px; background: radial-gradient(ellipse at 80% 50%, light-dark(#ffd3bb, #603b40), transparent 65%), light-dark(#efdeed, #362737); }
-.final > .container { position: relative; z-index: 1; }
+.final { position: relative; isolation: isolate; overflow: clip; text-align: center; padding-block: 124px; background: radial-gradient(ellipse at 80% 50%, light-dark(#ffd3bb, #603b40), transparent 65%), light-dark(#efdeed, #362737); }
+.final::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(180deg, var(--background) 0%, transparent 24%, transparent 78%, var(--background) 100%); }
+.final > .container { position: relative; z-index: 2; }
 .final h2 { font-size: clamp(2.3rem, 4.5vw, 4.5rem); max-width: 670px; margin: auto; }
 .final p { margin: 20px auto 0; max-width: 560px; }
 .final .actions { justify-content: center; }
-.final .finalBloom { width: 450px; top: -30%; left: -180px; opacity: .3; }
+.final .finalBloom { z-index: -1; width: 450px; top: -30%; left: -180px; opacity: .3; }
 .final::after { content: ''; position: absolute; z-index: -1; inset: auto -10% -40% auto; width: 520px; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, light-dark(#ffffffa6, #ffffff14), transparent 65%); pointer-events: none; }
 .finalLogo { display: block; margin: 0 auto 22px; filter: drop-shadow(0 10px 20px light-dark(#a21b5033, #00000066)); }
 /* Full-length standing figures: size by section height so heads never clip. */
-.finalPhoto { position: absolute; bottom: 0; z-index: 0; width: auto; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent); mask-image: linear-gradient(to bottom, #000 80%, transparent); }
+.finalPhoto { position: absolute; bottom: 0; z-index: 1; width: auto; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent); mask-image: linear-gradient(to bottom, #000 80%, transparent); }
 .finalPhotoLeft { left: max(2%, calc((100% - 1380px) / 2)); height: min(92%, 580px); }
 .finalPhotoRight { right: max(3%, calc((100% - 1320px) / 2)); height: min(86%, 540px); }
 .footer { display: flex; gap: 48px; justify-content: space-between; align-items: center; padding-block: 35px; }

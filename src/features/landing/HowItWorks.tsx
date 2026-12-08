@@ -44,9 +44,9 @@ export function HowItWorks({ language }: { language: 'es' | 'en' }) {
             <div className={s.barsWrap}>
               <span className={s.barsLabel}>{c.pills.week}</span>
               <div className={s.bars} aria-hidden="true">
-              {bars.map((height, i) => (
-                <span key={i} className={i === 2 ? s.barActive : s.bar} style={{ height: `${height}%`, '--b': i } as React.CSSProperties} />
-              ))}
+                {bars.map((height, i) => (
+                  <span key={i} className={i === 2 ? s.barActive : s.bar} style={{ height: `${height}%`, '--b': i } as React.CSSProperties} />
+                ))}
               </div>
             </div>
           </article>

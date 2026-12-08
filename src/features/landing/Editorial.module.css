@@ -1,4 +1,5 @@
 .hero { position: relative; isolation: isolate; min-height: max(760px, 94svh); overflow: clip; background: light-dark(#ded3ec, #302439); }
+.hero::after { content: ''; position: absolute; inset: auto 0 0; height: clamp(96px, 14vh, 156px); z-index: 0; pointer-events: none; background: linear-gradient(180deg, transparent, var(--background)); }
 .sky,.art { position: absolute; inset: 0; pointer-events: none; }
 .sky { z-index: -2; background: radial-gradient(ellipse at 10% 55%, light-dark(#fff0f1, #403041), transparent 65%), linear-gradient(145deg, light-dark(#d5cbea, #29263b), light-dark(#f5dee8, #473044) 65%, light-dark(#ffd8c3, #583b40)); }
 .warmth { position: absolute; inset: 0; background: radial-gradient(ellipse at 85% 75%, #ff827966, transparent 60%); opacity: .4; }
@@ -7,7 +8,7 @@
 .heroVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 86% 30%; filter: light-dark(saturate(1.04), brightness(.7) saturate(.9)); }
 .scrim { position: absolute; inset: 0; background: linear-gradient(180deg, light-dark(#faf5ed8c, #20191fa6) 0%, transparent 20%, transparent 78%, light-dark(#ded3ec59, #30243999) 100%); }
 .portrait { position: absolute; bottom: 0; right: 0; width: 100%; height: 93%; }
-.heroInner { position: relative; min-height: inherit; display: flex; align-items: center; padding-block: 150px 90px; }
+.heroInner { position: relative; z-index: 1; min-height: inherit; display: flex; align-items: center; padding-block: 150px 90px; }
 .copy { max-width: 52%; }
 .copy h1 { color: var(--foreground); font-size: clamp(2.5rem, 4.4vw, 4rem); line-height: 1.05; letter-spacing: -.035em; font-weight: 650; text-wrap: balance; }
 .copy h1 em { display: block; margin-top: 5px; padding-bottom: .08em; font-weight: 600; background-image: linear-gradient(115deg, light-dark(#8f1645, #ffc0d7) 0%, light-dark(#d82967, #ff8ab5) 42%, light-dark(#d95d4c, #ffbfa3) 72%, light-dark(#8f1645, #ffc0d7) 100%); background-size: 200% 100%; background-position: 0 0; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
@@ -20,7 +21,7 @@
 .acronymWrap[data-open='true'] .acronymTip { opacity: 1; transform: translateY(0); }
 .copy > p:not(.browserNote) { max-width: 500px; font-size: clamp(1.05rem, 1.45vw, 1.35rem); line-height: 1.65; margin-top: 28px; color: var(--foreground); text-wrap: pretty; }
 .copy > p.browserNote { font-size: 13px; line-height: 1.5; margin-top: 22px; padding-bottom: 12px; max-width: 520px; color: var(--muted-foreground); }
-.motionControl { position: absolute; bottom: 20px; right: 28px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--card) 70%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--foreground); cursor: pointer; opacity: .75; transition: background-color .2s, opacity .2s; }
+.motionControl { position: absolute; z-index: 2; bottom: 20px; right: 28px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--card) 70%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--foreground); cursor: pointer; opacity: .75; transition: background-color .2s, opacity .2s; }
 .motionControl:hover,.motionControl:focus-visible { background: var(--card); opacity: 1; }
 .bloom { position: absolute; width: min(65vw, 950px); aspect-ratio: 1; top: 12%; left: 8%; pointer-events: none; }
 .petal { position: absolute; width: 37%; height: 57%; left: 31.5%; top: -7%; border-radius: 55% 55% 47% 47%; transform-origin: 50% 100%; background: radial-gradient(ellipse at 48% 94%, #fff1d7 1%, #ffb195 28%, #ff8caa 57%, #ee539099 85%); opacity: .9; filter: blur(2px); rotate: var(--angle); }

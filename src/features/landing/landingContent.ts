@@ -142,11 +142,25 @@ const es = {
     eyebrow: 'Cómo funciona',
     title: 'Tres pasos sencillos.',
     items: [
-      { title: 'Registra lo que sientes', desc: 'Elige qué seguir y anótalo cuando quieras.' },
-      { title: 'Revisa tus cambios', desc: 'Resumen semanal y un antes y después de cada cambio.' },
-      { title: 'Llévalo a tu consulta', desc: 'Un PDF con las secciones que tú elijas.' },
+      {
+        title: 'Tu día completo en un lugar',
+        desc: 'Registra comidas por foto o código de barras, rutinas según tu energía, piel, suplementos y hábitos — incluso sin conexión.',
+      },
+      {
+        title: 'Sugerencias a tu ritmo',
+        desc: 'Recibe ideas de recetas y movimiento según cómo te sientes, con estimaciones de ciclo con confianza y modo sin números opcional.',
+      },
+      {
+        title: 'Tu consulta y tu red, bajo control',
+        desc: 'Prepara un PDF por secciones para tu cita o comparte tu tarjeta de bienestar con tu pareja bajo permisos que tú activas.',
+      },
     ],
-    pills: { energy: 'Energía 7/10', mood: 'Ánimo · Tranquila', week: 'Esta semana', pdf: 'Mi resumen de salud.pdf' },
+    pills: {
+      energy: 'Energía 7/10',
+      mood: 'Comidas · Rutinas',
+      week: 'Esta semana · Energía y hábitos',
+      pdf: 'Mi resumen de salud.pdf',
+    },
   },
   privacy: {
     title: 'Tu historia de salud es tuya.',
@@ -302,11 +316,25 @@ const en: typeof es = {
     eyebrow: 'How it works',
     title: 'Three simple steps.',
     items: [
-      { title: 'Log how you feel', desc: 'Pick what to follow and log it whenever you like.' },
-      { title: 'Review your changes', desc: 'A weekly summary and a before-and-after for each change.' },
-      { title: 'Bring it to your visit', desc: 'A PDF with the sections you choose.' },
+      {
+        title: 'Your whole day in one place',
+        desc: 'Log meals by photo or barcode, energy-matched workouts, skin, supplements and habits — even offline.',
+      },
+      {
+        title: 'Suggestions at your pace',
+        desc: 'Get recipe and movement ideas matched to how you feel, with confidence-labelled cycle estimates and optional number-free mode.',
+      },
+      {
+        title: 'Your visit and sharing, in your hands',
+        desc: 'Build a custom-section PDF for your appointment or share a wellbeing card with your partner under permissions you turn on.',
+      },
     ],
-    pills: { energy: 'Energy 7/10', mood: 'Mood · Calm', week: 'This week', pdf: 'My health summary.pdf' },
+    pills: {
+      energy: 'Energy 7/10',
+      mood: 'Meals · Routines',
+      week: 'This week · Energy & habits',
+      pdf: 'My health summary.pdf',
+    },
   },
   privacy: {
     title: 'Your health story is yours.',
