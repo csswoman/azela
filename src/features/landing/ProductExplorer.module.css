@@ -1,5 +1,6 @@
 .explorer {
   position: relative;
+  overflow-x: clip;
   min-height: 440svh;
   padding: 0 max(24px, calc((100% - 1280px) / 2));
   background: var(--background);
@@ -568,25 +569,43 @@
   }
 }
 
-/* Tablet & Mobile: single-row scrollable chip strip, copy, and phone below (photo hidden). */
+/* Tablet & Mobile: sticky scrollytelling stage, horizontal chip strip, compact copy & phone (photo hidden). */
 @media (max-width: 900px) {
   .explorer {
-    min-height: auto;
-    padding: 48px 20px;
+    min-height: 320svh;
+    padding: 28px 20px;
   }
 
   .stickyStage {
-    position: static;
-    min-height: auto;
-    padding-block: 0;
+    position: sticky;
+    top: 72px;
+    min-height: calc(100svh - 72px);
+    padding-block: 12px 16px;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .leftCol {
+    width: 100%;
+    min-width: 0;
   }
 
   .heading {
     align-items: flex-start;
     text-align: left;
+    gap: 4px;
+  }
+
+  .heading h2 {
+    font-size: clamp(1.35rem, 4.8vw, 1.85rem);
+    line-height: 1.08;
+  }
+
+  .heading p {
+    font-size: 13.5px;
+    line-height: 1.45;
   }
 
   .accordionViewport,
@@ -595,15 +614,19 @@
   }
 
   .mobileChips {
+    position: relative;
     display: flex;
     flex-wrap: nowrap;
+    align-items: center;
     gap: 8px;
     width: calc(100% + 40px);
-    margin: 16px -20px 0;
+    margin: 10px -20px 0;
     padding: 4px 20px 8px;
     overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scroll-padding-inline: 20px;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
     scrollbar-width: none;
   }
 
@@ -615,8 +638,8 @@
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    flex: none;
-    min-height: 40px;
+    flex: 0 0 auto;
+    min-height: 44px;
     padding: 0 14px;
     border: 0;
     border-radius: 999px;
@@ -626,7 +649,6 @@
     font-size: 13.5px;
     font-weight: 500;
     white-space: nowrap;
-    scroll-snap-align: center;
     cursor: pointer;
     transition: background-color .2s, color .2s;
   }
@@ -640,17 +662,23 @@
 
   .mobileCopy {
     display: block;
-    margin-top: 12px;
+    margin-top: 6px;
   }
 
   .mobileCopy h3 {
-    font-size: 1.3rem;
+    font-size: 1.15rem;
     line-height: 1.15;
     letter-spacing: -.025em;
   }
 
+  .mobileCopy .lead {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
   .mobileCopy .cta {
-    margin: 12px 0 0;
+    margin: 10px 0 0;
   }
 
   .stageWrap {
@@ -669,17 +697,52 @@
 
   .demo {
     justify-self: center;
-    width: min(320px, 100%);
+    width: min(300px, 100%);
+  }
+
+  .iphone {
+    padding: 7px;
+    border-radius: 34px;
   }
 
   .iphoneScreen {
-    height: 500px;
+    height: clamp(250px, 38svh, 390px);
+    border-radius: 27px;
+  }
+
+  .iphoneScroll {
+    overscroll-behavior: auto;
   }
 
   .stageFooter {
     display: flex;
     justify-content: center;
-    margin-top: 14px;
+    margin-top: 10px;
+  }
+
+  .arrows button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) {
+  .explorer {
+    min-height: auto;
+    padding-block: 48px;
+  }
+
+  .stickyStage {
+    position: static;
+    min-height: auto;
+    padding-block: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .stickyStage {
+    top: 64px;
+    min-height: calc(100svh - 64px);
   }
 }
 
@@ -692,6 +755,5 @@
     width: calc(100% + 32px);
     margin-inline: -16px;
     padding-inline: 16px;
-    scroll-padding-inline: 16px;
   }
 }

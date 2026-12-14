@@ -31,6 +31,15 @@ const pad = (n: number) => String(n).padStart(2, '0');
 function PhoneFrame({ featureKey, children }: { featureKey: string; children: React.ReactNode }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const pausedRef = useRef(false);
+  const resumeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (resumeTimerRef.current !== null) {
+        clearTimeout(resumeTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -96,7 +105,22 @@ function PhoneFrame({ featureKey, children }: { featureKey: string; children: Re
       onPointerLeave={() => { pausedRef.current = false; }}
       onFocusCapture={() => { pausedRef.current = true; }}
       onBlurCapture={() => { pausedRef.current = false; }}
-      onTouchStart={() => { pausedRef.current = true; }}
+      onTouchStart={() => {
+        if (resumeTimerRef.current !== null) {
+          clearTimeout(resumeTimerRef.current);
+          resumeTimerRef.current = null;
+        }
+        pausedRef.current = true;
+      }}
+      onTouchEnd={() => {
+        resumeTimerRef.current = window.setTimeout(() => {
+          pausedRef.current = false;
+          resumeTimerRef.current = null;
+        }, 1200);
+      }}
+      onTouchCancel={() => {
+        pausedRef.current = false;
+      }}
     >
       <div className={s.iphoneScreen}>
         <div className={s.iphoneIsland} aria-hidden="true" />
@@ -140,18 +164,19 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
     return () => window.removeEventListener('hashchange', select);
   }, [onFeatureChange]);
 
-  // Desktop scrollytelling: map vertical scroll through the sticky track to active chapter + CSS progress.
+  // Scrollytelling: map vertical scroll through the sticky track to active chapter + CSS progress.
   useEffect(() => {
     const section = sectionRef.current;
     if (!section || typeof window === 'undefined') return;
 
     const mqDesktop = window.matchMedia('(min-width: 901px)');
+    const mqCompactHeader = window.matchMedia('(max-width: 760px)');
     const mqReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let rafId = 0;
 
     const updateFromScroll = () => {
       rafId = 0;
-      if (!mqDesktop.matches || mqReduced.matches) {
+      if (mqReduced.matches) {
         section.style.removeProperty('--chapter-progress');
         section.style.removeProperty('--parallax-y');
         return;
@@ -167,7 +192,7 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
         }
       }
 
-      const stickyTop = 72;
+      const stickyTop = mqCompactHeader.matches ? 64 : 72;
       const rect = section.getBoundingClientRect();
       const scrollable = rect.height - (window.innerHeight - stickyTop);
       if (scrollable <= 20) return;
@@ -179,7 +204,11 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
       const chapterProgress = scaled - nextIndex;
 
       section.style.setProperty('--chapter-progress', chapterProgress.toFixed(4));
-      section.style.setProperty('--parallax-y', `${((chapterProgress - 0.5) * -18).toFixed(2)}px`);
+      if (mqDesktop.matches) {
+        section.style.setProperty('--parallax-y', `${((chapterProgress - 0.5) * -18).toFixed(2)}px`);
+      } else {
+        section.style.removeProperty('--parallax-y');
+      }
 
       if (nextIndex !== activeRef.current) {
         setDirection(nextIndex > activeRef.current ? 1 : -1);
@@ -197,6 +226,7 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule, { passive: true });
     mqDesktop.addEventListener('change', schedule);
+    mqCompactHeader.addEventListener('change', schedule);
     mqReduced.addEventListener('change', schedule);
 
     return () => {
@@ -204,6 +234,7 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
       mqDesktop.removeEventListener('change', schedule);
+      mqCompactHeader.removeEventListener('change', schedule);
       mqReduced.removeEventListener('change', schedule);
       if (programmaticScrollRef.current) {
         clearTimeout(programmaticScrollRef.current.timeoutId);
@@ -227,8 +258,9 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
     const chips = chipsRef.current;
     const button = chips?.children[active] as HTMLElement | undefined;
     if (!chips || !button || chips.scrollWidth <= chips.clientWidth) return;
-    const left = button.offsetLeft - (chips.clientWidth - button.offsetWidth) / 2;
-    chips.scrollTo({ left: Math.max(0, left), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const maxLeft = Math.max(0, chips.scrollWidth - chips.clientWidth);
+    const left = Math.min(maxLeft, Math.max(0, button.offsetLeft - (chips.clientWidth - button.offsetWidth) / 2));
+    chips.scrollTo({ left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [active]);
 
   /** `step` is the signed move (±1 from swipe/arrows); a click infers it from the index. */
@@ -243,15 +275,14 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
       buttons.current[next]?.focus();
     }
 
-    // On desktop scrollytelling, sync the page scroll position to the chosen chapter.
+    // Sync the page scroll position to the chosen chapter when scrollytelling is active.
     const section = sectionRef.current;
     if (
       section &&
       typeof window !== 'undefined' &&
-      window.matchMedia('(min-width: 901px)').matches &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
-      const stickyTop = 72;
+      const stickyTop = window.matchMedia('(max-width: 760px)').matches ? 64 : 72;
       const rect = section.getBoundingClientRect();
       const scrollable = rect.height - (window.innerHeight - stickyTop);
       if (scrollable > 20) {
@@ -262,10 +293,12 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
         }
         const timeoutId = window.setTimeout(() => {
           programmaticScrollRef.current = null;
-        }, 700);
+        }, 900);
         programmaticScrollRef.current = { targetY, timeoutId };
         section.style.setProperty('--chapter-progress', '0.15');
-        section.style.setProperty('--parallax-y', '6.3px');
+        if (window.matchMedia('(min-width: 901px)').matches) {
+          section.style.setProperty('--parallax-y', '6.3px');
+        }
         window.scrollTo({ top: targetY, behavior: 'smooth' });
       }
     }
@@ -340,7 +373,7 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
         </div>
 
         {/* Mobile active feature copy */}
-        <div className={s.mobileCopy} key={`mobile-copy-${feature}`}>
+        <div className={s.mobileCopy}>
           <h3>{copy.title}</h3>
           <p className={s.lead}>{copy.body}</p>
           <Link href={href} className={s.cta}>{copy.cta}<Icon name="arrow_forward" size={17} /></Link>
