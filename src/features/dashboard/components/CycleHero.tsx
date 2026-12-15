@@ -205,23 +205,23 @@ const CycleArc: React.FC<{
     const currentColor = colorAt(stops, currentDeg);
 
     return (
-        <div className={`relative mx-auto w-full select-none ${compact ? 'max-w-[190px]' : 'max-w-[260px] sm:max-w-[320px]'}`}>
+        <div className={`relative mx-auto w-full select-none ${compact ? 'max-w-[190px]' : 'max-w-[240px] sm:max-w-[270px]'}`}>
             {/* viewBox hugs the arc (radius + track half-width) so the gauge fills its column. */}
             <svg viewBox="23 11 214 170" className="w-full h-auto overflow-visible" aria-hidden="true">
                 <path
                     d={arcPath(ARC_CX, ARC_CY, ARC_R, ARC_START, endDeg)}
                     fill="none"
                     stroke="var(--muted)"
-                    strokeWidth={26}
+                    strokeWidth={16}
                     strokeLinecap="round"
                 />
-                {/* Whole cycle as a thin gradient line: a preview of what's ahead. */}
-                <g opacity={0.75}>
+                {/* Whole cycle as a subtle preview of what's ahead. */}
+                <g opacity={0.4}>
                     {preview.map((sl) => (
-                        <path key={`p-${sl.key}`} d={sl.d} fill="none" style={{ stroke: sl.color }} strokeWidth={PREVIEW_WIDTH} />
+                        <path key={`p-${sl.key}`} d={sl.d} fill="none" style={{ stroke: sl.color }} strokeWidth={10} />
                     ))}
-                    <circle cx={start.x} cy={start.y} r={PREVIEW_WIDTH / 2} style={{ fill: colorAt(stops, ARC_START) }} />
-                    <circle cx={end.x} cy={end.y} r={PREVIEW_WIDTH / 2} style={{ fill: colorAt(stops, endDeg) }} />
+                    <circle cx={start.x} cy={start.y} r={5} style={{ fill: colorAt(stops, ARC_START) }} />
+                    <circle cx={end.x} cy={end.y} r={5} style={{ fill: colorAt(stops, endDeg) }} />
                 </g>
                 {/* Days already lived: full-width gradient up to today. */}
                 {filled.length > 0 && (
@@ -231,11 +231,11 @@ const CycleArc: React.FC<{
                     <path key={`f-${sl.key}`} d={sl.d} fill="none" style={{ stroke: sl.color }} strokeWidth={FILL_WIDTH} />
                 ))}
                 <circle cx={dot.x} cy={dot.y} r={10.5} style={{ fill: currentColor }} />
-                <circle cx={dot.x} cy={dot.y} r={7} fill="var(--card)" />
+                <circle cx={dot.x} cy={dot.y} r={6.5} fill="var(--card)" />
             </svg>
             <div className="absolute inset-x-0 top-[62%] -translate-y-1/2 flex flex-col items-center justify-center text-center pointer-events-none">
                 <span className={`text-muted-foreground font-medium ${compact ? 'text-[11px]' : 'text-xs sm:text-sm'}`}>{dayLabel}</span>
-                <span className={`font-bold leading-none tracking-[-0.03em] text-foreground tabular-nums mt-0.5 ${compact ? 'text-[36px]' : 'text-[44px] sm:text-[58px]'}`}>
+                <span className={`font-bold leading-none tracking-[-0.03em] text-foreground tabular-nums mt-0.5 ${compact ? 'text-[36px]' : 'text-[44px] sm:text-[54px]'}`}>
                     {day}
                 </span>
                 <span className={`text-muted-foreground tabular-nums mt-1 ${compact ? 'text-[11px]' : 'text-xs sm:text-sm'}`}>{ofLabel}</span>
@@ -244,7 +244,7 @@ const CycleArc: React.FC<{
     );
 };
 
-/** Four interactive phase rows (desktop list, mobile 2x2 grid). */
+/** Four interactive phase cards below the arc (2x2 on mobile, 4-column row on wider screens). */
 const PhaseList: React.FC<{
     segments: PhaseSegment[];
     names: string[];
@@ -255,7 +255,7 @@ const PhaseList: React.FC<{
     onSelect: (phase: PhaseName) => void;
     stacked?: boolean;
 }> = ({ segments, names, current, selected, todayBadge, daysRange, onSelect, stacked }) => (
-    <div className={stacked ? 'grid grid-cols-1 sm:grid-cols-2 gap-2' : 'grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 @[520px]:flex @[520px]:flex-col @[520px]:gap-2'}>
+    <div className={stacked ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5'}>
         {segments.map((sg, i) => {
             const active = sg.phase === selected;
             const isCurrent = sg.phase === current;
@@ -268,31 +268,31 @@ const PhaseList: React.FC<{
                     data-phase={sg.tone}
                     aria-pressed={active}
                     onClick={() => onSelect(sg.phase)}
-                    className={`flex items-center gap-2 sm:gap-2.5 rounded-2xl px-2.5 sm:px-3 text-left ${stacked ? 'min-h-[44px] py-1.5' : 'min-h-[50px] sm:min-h-[52px] py-2'} transition-colors cursor-pointer border-[1.5px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
-                        active ? `${activeBorder} bg-phase-soft` : 'border-transparent hover:bg-muted/60'
+                    className={`flex flex-col justify-between gap-2 rounded-xl px-3 py-2.5 text-left min-w-0 transition-colors cursor-pointer border-[1.5px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
+                        active ? `${activeBorder} bg-phase-soft` : 'border-border/60 bg-muted/60 hover:bg-muted'
                     }`}
                 >
                     <span
-                        className={`${stacked ? 'size-7' : 'size-7 sm:size-9'} rounded-full flex items-center justify-center shrink-0 ${sg.phase === 'Luteal' ? 'text-[#2A1A22]' : 'text-white dark:text-[#2A1A22]'}`}
+                        className="h-1 w-full rounded-full"
                         style={{ backgroundColor: meta.color }}
                         aria-hidden="true"
-                    >
-                        <Icon name={meta.icon} size={16} />
-                    </span>
-                    <span className={`min-w-0 flex-1 flex flex-col ${stacked ? '' : 'md:flex-row md:items-center md:justify-between md:gap-2'}`}>
-                        <span className="truncate text-[13px] sm:text-sm font-semibold leading-tight text-foreground">{names[i]}</span>
+                    />
+                    <div className="min-w-0 flex flex-col gap-0.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="truncate text-[13px] sm:text-sm font-semibold leading-tight text-foreground">{names[i]}</span>
+                            {isCurrent && (
+                                <span
+                                    className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-semibold leading-none ${sg.phase === 'Luteal' ? 'text-[#2A1A22]' : 'text-white dark:text-[#2A1A22]'}`}
+                                    style={{ backgroundColor: meta.color }}
+                                >
+                                    {todayBadge}
+                                </span>
+                            )}
+                        </div>
                         <span className="text-[11px] sm:text-xs text-muted-foreground leading-tight tabular-nums whitespace-nowrap">
                             {daysRange(sg.from, sg.to)}
                         </span>
-                    </span>
-                    {isCurrent && (
-                        <span
-                            className={`shrink-0 px-2 sm:px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-semibold ${sg.phase === 'Luteal' ? 'text-[#2A1A22]' : 'text-white dark:text-[#2A1A22]'}`}
-                            style={{ backgroundColor: meta.color }}
-                        >
-                            {todayBadge}
-                        </span>
-                    )}
+                    </div>
                 </button>
             );
         })}
@@ -337,9 +337,9 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
                         {possible ? c.possible : c.phase}:{' '}
                         <span style={{ color: PHASE_META[phase].textColor }}>{todayCopy.name.toLowerCase()}</span>
                     </h2>
-                    <p className="text-xs sm:text-sm text-muted-foreground text-pretty">{confidence}</p>
+                    <p className="inline-flex items-center gap-1.5 rounded-lg bg-muted px-3 py-1 text-xs text-muted-foreground w-fit text-pretty mt-1">{confidence}</p>
                 </div>
-                <div className="shrink-0 rounded-2xl bg-rosa-soft px-3 py-2 sm:px-3.5 sm:py-2.5 text-center">
+                <div className="shrink-0 rounded-xl bg-rosa-soft px-3 py-2 sm:px-3.5 sm:py-2.5 text-center">
                     <p className="text-[11px] sm:text-xs font-medium text-muted-foreground whitespace-nowrap">{c.nextPeriod}</p>
                     <p className="text-vino font-semibold text-base sm:text-xl leading-tight whitespace-nowrap mt-0.5 tabular-nums">
                         {periodText}
@@ -347,7 +347,7 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
                 </div>
             </div>
 
-            <div className={`flex-1 grid grid-cols-1 gap-4 items-center ${stacked ? '' : '@[520px]:grid-cols-[minmax(210px,1.05fr)_1fr] sm:gap-5 @[520px]:gap-6'}`}>
+            <div className="flex-1 flex flex-col justify-center gap-4 sm:gap-5">
                 <CycleArc
                     day={cycleDay}
                     length={cycleLength}
@@ -368,7 +368,7 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
                 />
             </div>
 
-            <div data-phase={activeMeta.tone} className="rounded-2xl bg-muted px-3 py-2.5 sm:px-4 sm:py-3 flex flex-col gap-2">
+            <div data-phase={activeMeta.tone} className="rounded-xl bg-muted px-3 py-2.5 sm:px-4 sm:py-3 flex flex-col gap-2">
                 {previewing && (
                     <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-phase">
@@ -452,7 +452,7 @@ export const CycleHero: React.FC<{
                 <CycleSummary
                     lang={lang} cycleDay={16} cycleLength={28} periodLength={5} ovulationDay={14}
                     phase="Luteal" tone="luteal" possible periodText={`~13 ${c.d}`}
-                    confidence={`${text.confidence} ${text.confidenceLevels.low.toLowerCase()} · ${c.range(29, 41)}`}
+                    confidence={`${text.confidence} ${text.confidenceLevels.low.toLowerCase()} · ${c.range(26, 30)}`}
                     previewPhase={previewPhase} onPreviewPhase={onPreviewPhase}
                 />
             );

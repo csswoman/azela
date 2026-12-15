@@ -406,13 +406,15 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 function weekDays(logs: ReturnType<typeof useWorkoutLogs>['logs'], lang: string) {
   const [y, m, d] = weekStartOf(new Date()).split('-').map(Number);
   const todayKey = `${new Date().getFullYear()}-${pad2(new Date().getMonth() + 1)}-${pad2(new Date().getDate())}`;
+  const fmt = new Intl.DateTimeFormat(lang, { weekday: 'short' });
   return Array.from({ length: 7 }, (_, i) => {
     const day = new Date(y, m - 1, d + i);
     const key = `${day.getFullYear()}-${pad2(day.getMonth() + 1)}-${pad2(day.getDate())}`;
     const own = logs.filter((l) => l.date === key);
+    const raw = fmt.format(day).replace('.', '');
     return {
       key,
-      label: new Intl.DateTimeFormat(lang, { weekday: 'narrow' }).format(day),
+      label: raw.charAt(0).toUpperCase() + raw.slice(1),
       minutes: own.reduce((sum, l) => sum + (l.durationMinutes ?? 0), 0),
       strength: own.some(isStrengthLog),
       active: own.length > 0,
@@ -421,25 +423,25 @@ function weekDays(logs: ReturnType<typeof useWorkoutLogs>['logs'], lang: string)
   });
 }
 /** KPI tile for a weekly goal: big number, goal and a thin bar. */
-export const WeekKpi: React.FC<{ icon: string; tint: string; label: string; value: number; goal: number; unit?: string; done: boolean; fill: string; hideNumbers?: boolean; statusLabel?: string }> = ({ icon, tint, label, value, goal, unit, done, fill, hideNumbers, statusLabel }) => {
+export const WeekKpi: React.FC<{ icon: string; color: string; label: string; value: number; goal: number; unit?: string; done: boolean; hideNumbers?: boolean; statusLabel?: string }> = ({ icon, color, label, value, goal, unit, done, hideNumbers, statusLabel }) => {
   const pct = Math.min(100, Math.round((value / goal) * 100));
   return (
-    <div className="rounded-xl sm:rounded-2xl border border-border/70 bg-secondary/40 px-3 py-2.5 flex flex-col gap-2">
-      <div className="flex items-start sm:items-center gap-2 min-w-0">
-        <Icon name={icon} size={20} className={`${tint} shrink-0`} />
-        <span className="text-sm font-medium text-foreground/80 leading-tight sm:truncate flex-1">{label}</span>
-        {done && <Icon name="check_circle" size={18} weight="fill" className="text-leaf shrink-0" />}
+    <div className="rounded-xl bg-muted px-3.5 py-3 flex flex-col gap-2.5 min-w-0">
+      <div className="flex items-center gap-2 min-w-0">
+        <Icon name={icon} size={18} style={{ color }} className="shrink-0" />
+        <span className="text-xs font-medium text-muted-foreground leading-tight truncate flex-1">{label}</span>
+        {done && <Icon name="check_circle" size={18} style={{ color }} className="shrink-0" />}
       </div>
       {hideNumbers ? (
         <p className="text-base font-semibold tracking-tight leading-none text-foreground">{statusLabel}</p>
       ) : (
         <p className="flex items-baseline gap-1 leading-none">
           <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">{value}</span>
-          <span className="text-sm font-medium text-muted-foreground tabular-nums">/ {goal}{unit ? ` ${unit}` : ''}</span>
+          <span className="text-xs font-medium text-muted-foreground tabular-nums">/ {goal}{unit ? ` ${unit}` : ''}</span>
         </p>
       )}
-      <div role="progressbar" aria-label={label} aria-valuenow={hideNumbers ? undefined : pct} aria-valuemin={hideNumbers ? undefined : 0} aria-valuemax={hideNumbers ? undefined : 100} aria-valuetext={hideNumbers ? statusLabel : undefined} className="h-1.5 rounded-full bg-secondary overflow-hidden">
-        <div className="h-full rounded-full transition-[width] duration-700 ease-out" style={{ width: `${pct}%`, background: fill }} />
+      <div role="progressbar" aria-label={label} aria-valuenow={hideNumbers ? undefined : pct} aria-valuemin={hideNumbers ? undefined : 0} aria-valuemax={hideNumbers ? undefined : 100} aria-valuetext={hideNumbers ? statusLabel : undefined} className="h-1.5 rounded-full bg-card overflow-hidden">
+        <div className="h-full rounded-full transition-[width] duration-700 ease-out" style={{ width: `${pct}%`, background: color }} />
       </div>
     </div>
   );
@@ -473,55 +475,58 @@ export const WeekActivity: React.FC<{ hideNumbers?: boolean }> = ({ hideNumbers:
       <h4 className="sr-only">{copy.week}</h4>
       {workoutLogs.loading ? (
         <div className="grid grid-cols-2 gap-3">
-          <div className="h-[5.5rem] rounded-2xl bg-secondary/50 animate-pulse" />
-          <div className="h-[5.5rem] rounded-2xl bg-secondary/50 animate-pulse" />
+          <div className="h-[5.5rem] rounded-xl bg-muted animate-pulse" />
+          <div className="h-[5.5rem] rounded-xl bg-muted animate-pulse" />
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3">
-          <WeekKpi icon="schedule" tint="text-leaf" label={copy.weekMinutes} value={week.minutes} goal={WEEKLY_MINUTES_GOAL} unit="min" done={week.minutesGoalMet} fill="var(--leaf-fresh)" hideNumbers={hideNumbers} statusLabel={qualStatus(week.minutes, week.minutesGoalMet)} />
-          <WeekKpi icon="fitness_center" tint="text-leaf" label={copy.weekStrength} value={week.strengthDays} goal={STRENGTH_DAYS_GOAL} done={week.strengthGoalMet} fill="var(--leaf)" hideNumbers={hideNumbers} statusLabel={qualStatus(week.strengthDays, week.strengthGoalMet)} />
+          <WeekKpi icon="schedule" color="var(--verde)" label={copy.weekMinutes} value={week.minutes} goal={WEEKLY_MINUTES_GOAL} unit="min" done={week.minutesGoalMet} hideNumbers={hideNumbers} statusLabel={qualStatus(week.minutes, week.minutesGoalMet)} />
+          <WeekKpi icon="fitness_center" color="var(--durazno)" label={copy.weekStrength} value={week.strengthDays} goal={STRENGTH_DAYS_GOAL} done={week.strengthGoalMet} hideNumbers={hideNumbers} statusLabel={qualStatus(week.strengthDays, week.strengthGoalMet)} />
         </div>
       )}
 
-      <div className="rounded-xl sm:rounded-2xl border border-border/70 bg-secondary/40 px-3 py-2.5 flex flex-col gap-2 flex-1">
-        <div className="flex items-center gap-x-3 gap-y-1 flex-wrap -my-1">
-          <span className="text-sm font-medium text-foreground/80">{copy.weekDaily}</span>
-          <div className="flex items-center gap-3 text-xs text-muted-foreground flex-1">
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-sm bg-[var(--leaf-fresh)]" />{copy.cardio}</span>
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-sm bg-leaf" />{copy.strengthLegend}</span>
+      <div className="rounded-xl bg-muted p-4 sm:p-5 flex flex-col gap-3 flex-1">
+        <div className="flex items-center justify-between gap-x-3 gap-y-1 flex-wrap">
+          <span className="text-sm text-muted-foreground">{copy.weekDaily}</span>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm" style={{ background: 'var(--verde)' }} />{copy.cardio}</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm" style={{ background: 'var(--durazno)' }} />{copy.strengthLegend}</span>
           </div>
         </div>
-        <ol className="grid grid-cols-7 gap-2 flex-1 min-h-24" aria-label={copy.week}>
-          {days.map((d, i) => (
-            <li key={d.key} className="flex flex-col items-center gap-1.5 min-h-0">
-              <div className="flex-1 w-full flex items-end justify-center min-h-10">
-                <div
-                  className={`relative overflow-hidden w-full max-w-8 rounded-md origin-bottom transition-[height] duration-500 ease-out motion-safe:animate-bar-grow ${d.strength ? 'bg-leaf' : 'bg-[var(--leaf-fresh)]'}`}
-                  style={{ height: d.active ? `${Math.max(12, Math.min(100, (d.minutes / DAY_MAX_MIN) * 100))}%` : '4px', opacity: d.active ? 1 : 0.25, animationDelay: `${i * 60}ms` }}
-                  role="img"
-                  aria-label={hideNumbers
-                    ? `${d.label}: ${d.active ? (d.strength ? copy.strengthLegend : copy.cardio) : copy.noActivity}`
-                    : `${d.label}: ${d.minutes} min${d.strength ? ` · ${copy.strength}` : ''}`}
-                >
-                  {/* A soft light band rises through each filled bar. */}
-                  {d.active && (
-                    <span
-                      aria-hidden
-                      className="absolute inset-0 bg-gradient-to-t from-transparent via-white/35 to-transparent motion-safe:animate-bar-flow motion-reduce:hidden"
-                      style={{ animationDelay: `${i * 180}ms` }}
-                    />
-                  )}
+        <div className="relative flex-1 flex flex-col min-h-40">
+          <div className="pointer-events-none absolute inset-x-0 top-2 bottom-6 flex flex-col justify-between" aria-hidden>
+            <span className="border-t border-border/50 w-full" />
+            <span className="border-t border-border/50 w-full" />
+            <span className="border-t border-border/50 w-full" />
+          </div>
+          <ol className="relative grid grid-cols-7 gap-2 flex-1" aria-label={copy.week}>
+            {days.map((d, i) => (
+              <li key={d.key} className="flex flex-col items-center gap-1.5 min-h-0">
+                <div className="flex-1 w-full flex items-end justify-center min-h-10">
+                  <div
+                    className="w-full max-w-9 rounded-t-md rounded-b-sm origin-bottom transition-[height] duration-500 ease-out"
+                    style={{
+                      height: d.active ? `${Math.max(12, Math.min(100, (d.minutes / DAY_MAX_MIN) * 100))}%` : '4px',
+                      background: d.strength ? 'var(--durazno)' : 'var(--verde)',
+                      opacity: d.active ? 1 : 0.25,
+                      animationDelay: `${i * 60}ms`,
+                    }}
+                    role="img"
+                    aria-label={hideNumbers
+                      ? `${d.label}: ${d.active ? (d.strength ? copy.strengthLegend : copy.cardio) : copy.noActivity}`
+                      : `${d.label}: ${d.minutes} min${d.strength ? ` · ${copy.strength}` : ''}`}
+                  />
                 </div>
-              </div>
-              <span className={`text-xs font-semibold uppercase ${d.today ? 'text-blossom' : 'text-muted-foreground'}`}>{d.label}</span>
-            </li>
-          ))}
-        </ol>
+                <span className={`text-[11px] leading-none pb-0.5 ${d.today ? 'font-semibold text-foreground border-b-2 border-rosa' : 'text-muted-foreground'}`}>{d.label}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
       {isGuest && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {copy.weekSample}{' '}
-          <button type="button" onClick={promptSignup} className="font-semibold text-blossom hover:underline min-h-10 cursor-pointer">{copy.createAccount}</button>
+          <button type="button" onClick={promptSignup} className="font-semibold text-vino-light hover:underline cursor-pointer">{copy.createAccount}</button>
         </p>
       )}
     </div>

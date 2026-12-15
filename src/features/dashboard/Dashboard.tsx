@@ -10,17 +10,15 @@ import { TodayNumbers } from './components/TodayNumbers';
 import { PhaseRecommendations } from './components/PhaseRecommendations';
 import { AppointmentBanner } from './components/AppointmentBanner';
 import { ProfileNudge } from './components/ProfileNudge';
-import { PmosTodayBar } from './components/PmosTodayBar';
 import { PmosDailySummaryCard } from './components/PmosDailySummaryCard';
 import { FertilityWindowCard, PregnancyHero } from '@/features/pregnancy/PregnancyCards';
 import { PhaseExplorer } from './components/PhaseExplorer';
 import { useGuest } from '@/hooks/useGuest';
-import { useProfileLoaded } from '@/hooks/useOnboardingAnswers';
 import { getPendingSyncCount } from '@/lib/offlineHelpers';
 import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 import { TODAY_CHANGED_EVENT } from '@/hooks/useTodayCheckin';
 import { useAppStore } from '@/stores/appStore';
-import { showsPmosTools, usesHormonalContraception } from '@/features/setup/onboarding';
+import { usesHormonalContraception } from '@/features/setup/onboarding';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 import { dashboardText } from './dashboardText';
 
@@ -79,8 +77,6 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
     const gc = GUEST_CHECKIN_COPY[lang];
     const overview = useCycleOverview();
     const { isGuest, promptSignup } = useGuest();
-    const profileLoaded = useProfileLoaded();
-    const showPmos = profileLoaded && showsPmosTools(overview.answers);
     const userId = useAppStore((s) => s.user?.id);
     const [previewPhase, setPreviewPhase] = useState<PhaseName | null>(null);
     const [guestCheckinOpen, setGuestCheckinOpen] = useState(false);
@@ -141,7 +137,14 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                                 </span>
                             )}
                         </div>
-                        <p className="text-muted-foreground text-sm first-letter:uppercase">{[firstName ? text.greeting(firstName) : '', today, isGuest ? text.sample : ''].filter(Boolean).join(' · ')}</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-muted-foreground text-sm first-letter:uppercase">{[firstName ? text.greeting(firstName) : '', today].filter(Boolean).join(' · ')}</p>
+                            {isGuest && (
+                                <span className="inline-flex items-center rounded-full bg-muted border border-border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                                    {text.sample}
+                                </span>
+                            )}
+                        </div>
                     </div>
                     {isGuest ? (
                         <button type="button" onClick={() => setGuestCheckinOpen((value) => !value)}
@@ -216,8 +219,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                 )}
                 <AppointmentBanner />
                 <ProfileNudge overview={overview} lang={lang} />
-                {!overview.paused && <PmosTodayBar onOpenGuestCheckin={() => setGuestCheckinOpen(true)} />}
-                {!overview.paused && showPmos && <PmosDailySummaryCard heightCm={overview.heightCm} />}
+                {!overview.paused && <PmosDailySummaryCard heightCm={overview.heightCm} onOpenGuestCheckin={() => setGuestCheckinOpen(true)} />}
                 <div className="grid gap-6 lg:grid-cols-2">
                     <div className="flex flex-col gap-6 min-w-0 [&>*:first-child]:flex-1">
                         {overview.paused
