@@ -244,14 +244,16 @@
   }
 
   .grid {
-    margin-top: 28px;
+    margin: 28px -20px 0;
+    padding: 0 20px 6px;
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: minmax(272px, 82%);
     gap: 14px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
-    padding-bottom: 6px;
+    scroll-padding-inline: 20px;
+    -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
 
@@ -268,5 +270,11 @@
 @media (max-width: 390px) {
   .inner {
     width: calc(100% - 32px);
+  }
+
+  .grid {
+    margin-inline: -16px;
+    padding-inline: 16px;
+    scroll-padding-inline: 16px;
   }
 }

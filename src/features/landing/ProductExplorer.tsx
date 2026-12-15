@@ -176,7 +176,7 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
 
     const updateFromScroll = () => {
       rafId = 0;
-      if (mqReduced.matches) {
+      if (mqReduced.matches || !mqDesktop.matches) {
         section.style.removeProperty('--chapter-progress');
         section.style.removeProperty('--parallax-y');
         return;
@@ -275,11 +275,12 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
       buttons.current[next]?.focus();
     }
 
-    // Sync the page scroll position to the chosen chapter when scrollytelling is active.
+    // Sync the page scroll position to the chosen chapter when scrollytelling is active (desktop only).
     const section = sectionRef.current;
     if (
       section &&
       typeof window !== 'undefined' &&
+      window.matchMedia('(min-width: 901px)').matches &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
       const stickyTop = window.matchMedia('(max-width: 760px)').matches ? 64 : 72;
@@ -376,7 +377,6 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
         <div className={s.mobileCopy}>
           <h3>{copy.title}</h3>
           <p className={s.lead}>{copy.body}</p>
-          <Link href={href} className={s.cta}>{copy.cta}<Icon name="arrow_forward" size={17} /></Link>
         </div>
       </div>
 
@@ -427,6 +427,7 @@ export function ProductExplorer({ language, onFeatureChange }: { language: 'es' 
               </span>
               <button type="button" aria-label={ex.next} onClick={() => choose(active + 1, false, 1)}><Icon name="chevron_right" size={22} /></button>
             </div>
+            <Link href={href} className={`${s.cta} ${s.mobileCta}`}>{copy.cta}<Icon name="arrow_forward" size={17} /></Link>
           </div>
         </div>
       </div>

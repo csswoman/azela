@@ -186,14 +186,14 @@ function PmosDemo({ lang }: { lang: Lang }) {
           <span className="text-xs font-semibold text-foreground">{es ? 'Antes y después · 28 d' : 'Before & after · 28 d'}</span>
           <span className="rounded-md bg-verde-soft text-verde-ink px-2 py-0.5 text-xs font-medium">{es ? 'Inositol' : 'Inositol'}</span>
         </div>
-        <div className="grid grid-cols-2 gap-1.5 text-xs">
+        <div className="grid grid-cols-2 gap-1.5">
           <div className="rounded-lg bg-muted p-2">
-            <p className="text-muted-foreground">{es ? 'Fatiga' : 'Fatigue'}</p>
-            <p className="font-semibold text-foreground tabular-nums">{es ? 'Moderada → Leve' : 'Moderate → Mild'}</p>
+            <p className="text-[11px] leading-tight text-muted-foreground">{es ? 'Fatiga' : 'Fatigue'}</p>
+            <p className="text-[11px] leading-tight font-semibold text-foreground tabular-nums mt-0.5">{es ? 'Moderada → Leve' : 'Moderate → Mild'}</p>
           </div>
           <div className="rounded-lg bg-muted p-2">
-            <p className="text-muted-foreground">{es ? 'Antojos' : 'Cravings'}</p>
-            <p className="font-semibold text-foreground tabular-nums">n = 14 / 16 d</p>
+            <p className="text-[11px] leading-tight text-muted-foreground">{es ? 'Antojos' : 'Cravings'}</p>
+            <p className="text-[11px] leading-tight font-semibold text-foreground tabular-nums mt-0.5">n = 14 / 16 d</p>
           </div>
         </div>
       </div>
