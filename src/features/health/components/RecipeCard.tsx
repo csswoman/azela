@@ -48,7 +48,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, eagerImage = 
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(r); }
       }}
       aria-label={displayTitle}
-      className="group bg-card rounded-3xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow flex flex-col h-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="group bg-card rounded-3xl overflow-hidden shadow-sm hover:shadow-lg motion-safe:hover:-translate-y-1 motion-safe:active:scale-[0.985] transition-[transform,box-shadow] duration-300 ease-out tab-panel-in flex flex-col h-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-secondary">
         <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5">
@@ -69,11 +69,11 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, eagerImage = 
               e.stopPropagation();
               onToggleFavorite(r);
             }}
-            className="absolute top-3 right-3 z-10 size-11 flex items-center justify-center rounded-full bg-white/95 shadow-sm hover:scale-105 transition-transform"
+            className="absolute top-3 right-3 z-10 size-11 flex items-center justify-center rounded-full bg-white/95 shadow-sm motion-safe:hover:scale-110 motion-safe:active:scale-90 transition-transform duration-200 ease-out"
             aria-label={r.isFavorite ? (isEs ? 'Quitar de favoritos' : 'Remove from favorites') : (isEs ? 'Añadir a favoritos' : 'Add to favorites')}
             aria-pressed={r.isFavorite}
           >
-            <Icon name="favorite" size={22} weight={r.isFavorite ? 'fill' : 'regular'} className={r.isFavorite ? 'text-rosa' : 'text-[#2A1A22]'} />
+            <Icon name="favorite" size={22} weight={r.isFavorite ? 'fill' : 'regular'} className={`transition-transform duration-200 ${r.isFavorite ? 'text-rosa motion-safe:scale-110' : 'text-[#2A1A22]'}`} />
           </button>
         )}
         {r.imageUrl ? (
@@ -99,7 +99,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, eagerImage = 
         {macros.length > 0 && (
           <dl className="mt-auto pt-1 grid grid-cols-3 gap-2">
             {macros.map((m) => (
-              <div key={m.key} className={`rounded-2xl px-3 py-2 ${m.accent ? 'bg-rosa-soft' : 'bg-secondary'}`}>
+              <div key={m.key} className={`rounded-lg px-3 py-2 ${m.accent ? 'bg-rosa-soft' : 'bg-secondary'}`}>
                 <dt className="sr-only">{m.label}</dt>
                 <dd className={`text-lg font-semibold leading-tight tabular-nums ${m.accent ? 'text-vino' : 'text-foreground'}`}>{m.value}</dd>
                 <dd aria-hidden="true" className={`text-xs ${m.accent ? 'text-vino/80' : 'text-muted-foreground'}`}>{m.label}</dd>

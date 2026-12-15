@@ -57,6 +57,8 @@ export const CATALOG_RECIPES: Recipe[] = (catalogData as any[]).map((r, idx) => 
       protein: r.protein,
       carbohydrates: r.carbs,
       fat: r.fat,
+      ...(r.fiber != null ? { fiber: r.fiber } : {}),
+      ...(r.sugars != null ? { sugars: r.sugars } : {}),
     },
     tags,
     createdAt: new Date('2026-01-01T00:00:00Z').toISOString(),

@@ -37,7 +37,9 @@
       "Whisk 2 eggs, add a pinch of salt, and prepare two or three thin omelets. Let cool, roll up, and cut into very thin slices.",
       "Cut the zucchini into very thin strips or use a mandoline. Dice a seedless tomato.",
       "Mix the ingredients just before serving and add your preferred sauce."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 4
   },
   {
     "title": "Noquis de Calabaza",
@@ -84,7 +86,9 @@
       "Dust a work surface with flour, roll the dough into small ropes, and cut into 2 cm bite-sized pieces with a knife.",
       "Drop the gnocchi into boiling water and remove with a slotted spoon as soon as they float.",
       "Transfer to an oven dish or platter and serve with your favorite sauce."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 3
   },
   {
     "title": "Pastel de Frijoles (Bunuelos)",
@@ -126,7 +130,9 @@
       "Mix all ingredients well.",
       "Shape the mixture with a spoon.",
       "Place in a non-stick pan over low heat, covered."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 0
   },
   {
     "title": "Pastel de Remolacha",
@@ -178,7 +184,9 @@
       "Fold in the beaten egg whites and baking powder.",
       "Bake at moderate temperature.",
       "For the topping: melt the butter, add the cocoa powder, sugar, and milk. Let it boil until it thickens. Pour over the still-warm cake."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 41
   },
   {
     "title": "Zumo de Cascara de Fruta",
@@ -216,7 +224,9 @@
       "Wash the peels well.",
       "Blend with water.",
       "Strain well and sweeten to taste."
-    ]
+    ],
+    "fiber": 0,
+    "sugars": 12
   },
   {
     "title": "Jugo de Naranja, Hinojo y Menta",
@@ -256,7 +266,9 @@
     "instructionsEn": [
       "Blend everything together.",
       "Strain and add ice."
-    ]
+    ],
+    "fiber": 0,
+    "sugars": 16
   },
   {
     "title": "Pastel de Frijoles (Dulce)",
@@ -305,7 +317,9 @@
       "Once homogeneous, turn off the mixer and add the baking powder. Stir with a spoon.",
       "Pour the batter into a greased and floured pan.",
       "Bake in a preheated oven at 200 degrees Celsius for 40-45 minutes."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 37
   },
   {
     "title": "Pastel de Avena",
@@ -357,7 +371,9 @@
       "Spread the mixture, pressing with your hand.",
       "Bake.",
       "Optionally, add a chocolate topping."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 30
   },
   {
     "title": "Albondigas en Salsa de Papaya",
@@ -415,7 +431,9 @@
       "Blend the papaya pulp and set aside.",
       "Sauté the onion and garlic in oil, add the papaya puree and tomato paste. Season with salt.",
       "When it boils, add the meatballs, sprinkle with parsley and serve hot."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 1
   },
   {
     "title": "Arroz Verde",
@@ -465,7 +483,9 @@
     "instructionsEn": [
       "Sauté the onion and garlic in oil, quickly add the rice, then water and salt. Cook until the water is absorbed. Set aside.",
       "Separately, sauté the onion in oil, add the stems and leaves. Sauté them and mix with the cooked rice."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 4
   },
   {
     "title": "Crema de Naranja y Zanahoria",
@@ -510,7 +530,9 @@
       "Add the cornstarch and sugar, stir well.",
       "Cook over low heat until it thickens.",
       "Cook until it separates from the bottom of the pot and serve cold."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 10
   },
   {
     "title": "Pastel de Naranja con Cascara",
@@ -558,7 +580,9 @@
       "Sift the flour with the baking powder.",
       "Combine both mixtures and fold in the beaten egg whites.",
       "Grease a mold, pour in the batter, and bake in a preheated oven."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 43
   },
   {
     "title": "Galletas de Hojas, Tallos o Cascaras de Vegetales",
@@ -611,7 +635,9 @@
       "Add more flour if necessary.",
       "Roll out the dough thinly, cut into small squares.",
       "Bake on a greased baking sheet."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 1
   },
   {
     "title": "Receta con Pan Duro (Version Dulce)",
@@ -672,7 +698,9 @@
       "Pour the liquid over the bread.",
       "Cover and refrigerate for at least 1 hour.",
       "Bake at 180 degrees for approximately 25 minutes until golden brown."
-    ]
+    ],
+    "fiber": 4,
+    "sugars": 27
   },
   {
     "title": "Receta con Pan Duro (Version Salada)",
@@ -734,7 +762,9 @@
       "Distribute the grated cheese and sprinkle with oregano.",
       "Cover and refrigerate for at least 1 hour.",
       "Bake at 180 degrees for 25 minutes until golden brown."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 10
   },
   {
     "title": "Panqueque de Arroz (Salado)",
@@ -788,7 +818,9 @@
       "In a bowl, beat the eggs. Add the sautéed onion and the rest of the ingredients. Mix well.",
       "In the pan, heat a little oil. Place a large spoonful of batter and press with the back of the spoon, shaping it into a mini pancake.",
       "Flip to brown the other side."
-    ]
+    ],
+    "fiber": 4,
+    "sugars": 7
   },
   {
     "title": "Arroz Dulce con Especias",
@@ -844,7 +876,9 @@
       "Cook over low heat, with the pot covered, stirring occasionally, until the liquid reduces and the rice becomes creamy.",
       "Add the lemon zest at the end.",
       "It can be served hot or cold."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 22
   },
   {
     "title": "Pastel Rico en Vitaminas (con Cascaras)",
@@ -898,7 +932,9 @@
       "Add the flour and baking powder.",
       "Mix everything and add the chia and flax seeds.",
       "Place in a greased mold and bake in a preheated oven."
-    ]
+    ],
+    "fiber": 7,
+    "sugars": 41
   },
   {
     "title": "Ensalada de Cascaras Sobrantes",
@@ -948,7 +984,9 @@
       "Steam the peels until they are tender al dente.",
       "Serve on a platter and season with herbs, onion, chopped tomato, salt, and olive oil.",
       "Can be served hot or cold."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 3
   },
   {
     "title": "Solterito Arequipeno",
@@ -1008,7 +1046,9 @@
       "In a salad bowl, toss together the fava beans, corn, cheese cubes, onion, tomato, olives, and rocoto.",
       "Dress with fresh lime juice, olive oil, salt, and pepper.",
       "Toss gently and serve chilled garnished with huacatay or parsley leaves."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 6
   },
   {
     "title": "Pastel de Aguacate",
@@ -1060,7 +1100,9 @@
       "In a bowl, mix rice flour, chia seeds, and baking powder.",
       "Add the blended cream and mix well.",
       "Bake for 40 to 50 minutes."
-    ]
+    ],
+    "fiber": 8,
+    "sugars": 22
   },
   {
     "title": "Panqueque Super Facil",
@@ -1110,7 +1152,9 @@
       "Place 1 or 2 tablespoons of the mixture onto the hot pan.",
       "When the bottom detaches, flip it over and brown the other side.",
       "Fill with shredded chicken or banana with cinnamon."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 3
   },
   {
     "title": "Pastel de Calabacin y Remolacha",
@@ -1164,7 +1208,9 @@
       "Blend the zucchini, beets, egg, oil, sugar, and water.",
       "Mix the blended cream with the oat flour, vanilla, cocoa, cinnamon, and baking powder in a large bowl.",
       "Bake for 45 minutes at 210 degrees (180 degrees if the oven is powerful)."
-    ]
+    ],
+    "fiber": 9,
+    "sugars": 20
   },
   {
     "title": "Yuquitas Fritas",
@@ -1211,7 +1257,9 @@
       "Heat generous oil in a pan and fry the batons until golden and crispy.",
       "Drain on paper towels and season immediately with salt.",
       "Serve piping hot accompanied by huancaína sauce or salsa criolla."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 0
   },
   {
     "title": "Pastel de Verduras",
@@ -1253,7 +1301,9 @@
       "Beat the butter with the eggs, flour, and milk (or cooking water).",
       "Incorporate the vegetables and stir with a spoon.",
       "Place in a greased and floured mold and bake in a hot oven."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 3
   },
   {
     "title": "Tortilla de Verduras",
@@ -1305,7 +1355,9 @@
       "Pour in the mixture and cook over low heat, covered, for 5-7 minutes.",
       "Flip it over with the help of a plate and cook for 3 more minutes.",
       "Serve warm or cold, cut into portions."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 4
   },
   {
     "title": "Tallarines Verdes con Pollo",
@@ -1364,7 +1416,9 @@
       "Warm the green sauce in a saucepan over low heat without letting it boil.",
       "Toss the warm drained pasta with the green sauce until evenly coated.",
       "Serve on a plate topped with the seared chicken fillet and extra grated Parmesan."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 2
   },
   {
     "title": "Compota de Entrecascara de Naranja",
@@ -1414,7 +1468,9 @@
       "Place the peel in a pot with the sugar, cinnamon stick, cloves, and a little water.",
       "Simmer to allow the peel to absorb the syrup's flavor.",
       "Remove from heat and transfer to sterilized glass jars."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 27
   },
   {
     "title": "Tamal de Pollo",
@@ -1477,7 +1533,9 @@
       "Fold the banana leaf into a neat rectangular packet and tie securely with kitchen twine.",
       "Steam in a tamale pot or steamer for 1 hour.",
       "Serve warm accompanied by fresh salsa criolla."
-    ]
+    ],
+    "fiber": 6,
+    "sugars": 17
   },
   {
     "title": "Trufa de Platano y Chocolate",
@@ -1526,7 +1584,9 @@
       "Let cool.",
       "Grease hands with butter, form into balls, and coat them in 70% cocoa chocolate.",
       "Place in paper cups."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 12
   },
   {
     "title": "Aguadito de Pollo",
@@ -1590,7 +1650,9 @@
       "Stir in the pureed cilantro, green peas, and diced bell pepper.",
       "Simmer for 5 more minutes and adjust seasoning with salt and pepper.",
       "Ladle hot into a bowl and serve with fresh lime wedges on the side."
-    ]
+    ],
+    "fiber": 8,
+    "sugars": 10
   },
   {
     "title": "Croqueta de Camote y Pollo",
@@ -1628,7 +1690,9 @@
       "Mix all ingredients in a food processor.",
       "Once it has a smooth consistency, shape with wet or greased hands.",
       "Bake until golden brown, approximately 20 minutes."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 1
   },
   {
     "title": "Albondigas de Pollo y Queso con Verduras",
@@ -1666,7 +1730,9 @@
     "instructionsEn": [
       "Mix all ingredients and form small balls.",
       "Bake in a preheated oven at 180 degrees Celsius for 20 minutes."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 7
   },
   {
     "title": "Salsa Criolla",
@@ -1719,7 +1785,9 @@
       "Season with fresh lime juice, olive oil, salt, and black pepper.",
       "Let marinate at room temperature for 10 minutes before serving.",
       "Stir in chopped fresh cilantro right before serving alongside main dishes."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 6
   },
   {
     "title": "Saltado de Verduras",
@@ -1778,7 +1846,9 @@
       "Add bell pepper strips and red onion wedges; stir-fry for 2 more minutes.",
       "Toss in tomato wedges, soy sauce, and red wine vinegar, stirring rapidly over high heat.",
       "Serve immediately over warm cooked white rice."
-    ]
+    ],
+    "fiber": 4,
+    "sugars": 8
   },
   {
     "title": "Helado de Platano",
@@ -1817,7 +1887,9 @@
       "Wash the banana with running water before peeling it.",
       "Blend the banana, cinnamon, and water until a smooth and homogeneous mixture is obtained.",
       "Freeze it for approximately 4 hours."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 13
   },
   {
     "title": "Chifles",
@@ -1862,7 +1934,9 @@
       "Fry the slices in batches without overcrowding until golden and crispy.",
       "Drain thoroughly on paper towels.",
       "Season immediately with fine salt while hot."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 13
   },
   {
     "title": "Pollo Fragante",
@@ -1938,7 +2012,9 @@
       "Add thyme and rosemary, drizzle with olive oil.",
       "Bake at 180 degrees Celsius for 30 minutes.",
       "Garnish with chopped parsley and serve with rice prepared with the broth."
-    ]
+    ],
+    "fiber": 4,
+    "sugars": 7
   },
   {
     "title": "Tomates Asados para Salsa Rustica",
@@ -1987,7 +2063,9 @@
       "Bake in a preheated oven for at least 1 hour and 30 minutes.",
       "After cooling, transfer everything to a blender or food processor (remove the bay leaf). Use pulse function for rustic sauce.",
       "Adjust seasoning if necessary."
-    ]
+    ],
+    "fiber": 7,
+    "sugars": 16
   },
   {
     "title": "Pan con Chicharron",
@@ -2048,7 +2126,9 @@
       "Prepare salsa criolla by mixing rinsed onion with aji limo, lime juice, salt, and pepper.",
       "Slice the crusty bread roll open, layer fried sweet potatoes, crispy pork belly, and salsa criolla.",
       "Serve warm immediately."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 8
   },
   {
     "title": "Lomo Saltado",
@@ -2115,7 +2195,9 @@
       "Return seared beef to the pan, pour in soy sauce and vinegar, and toss everything vigorously.",
       "Fry potato batons in hot oil until golden and crisp; drain.",
       "Serve the juicy stir-fried beef over white rice alongside French fries, sprinkled with cilantro."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 6
   },
   {
     "title": "Aji de Gallina",
@@ -2180,7 +2262,9 @@
       "Stir in shredded chicken and a splash of reserved broth to reach a creamy stew consistency.",
       "Fold in grated Parmesan cheese and adjust seasoning with salt and pepper.",
       "Serve over sliced yellow potatoes with rice, garnished with hard-boiled egg quarters and black olives."
-    ]
+    ],
+    "fiber": 4,
+    "sugars": 6
   },
   {
     "title": "Arroz con Pollo",
@@ -2252,7 +2336,9 @@
       "Pour in broth, blended cilantro, green peas, and diced carrots.",
       "Nestle the browned chicken pieces on top of the rice and cover tightly.",
       "Simmer over low heat for 20-25 minutes until rice is tender; garnish with bell pepper strips."
-    ]
+    ],
+    "fiber": 8,
+    "sugars": 13
   },
   {
     "title": "Papa a la Huancaina",
@@ -2310,7 +2396,9 @@
       "Arrange fresh lettuce leaves across a serving plate.",
       "Place potato rounds neatly over the lettuce bed.",
       "Pour huancaína sauce generously over potatoes, garnishing with hard-boiled egg slices and black olives."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 2
   },
   {
     "title": "Causa Limena",
@@ -2373,7 +2461,9 @@
       "Arrange ripe avocado slices over the chicken layer.",
       "Cover with remaining potato mixture, smoothing the top; chill in the refrigerator for 30 minutes.",
       "Unmold carefully, garnish with sliced hard-boiled egg and olives, and serve chilled."
-    ]
+    ],
+    "fiber": 11,
+    "sugars": 4
   },
   {
     "title": "Seco de Pollo",
@@ -2444,7 +2534,9 @@
       "Cover and simmer over low heat for 35-40 minutes until chicken and potatoes are tender.",
       "Stir in green peas during the last 5 minutes of cooking.",
       "Serve steaming hot with white rice or stewed beans."
-    ]
+    ],
+    "fiber": 9,
+    "sugars": 9
   },
   {
     "title": "Mazamorra Morada",
@@ -2516,7 +2608,9 @@
       "Cook for 5 more minutes while stirring until glossy and thick.",
       "Remove from heat and stir in fresh lime juice.",
       "Serve warm or chilled, dusted with ground cinnamon."
-    ]
+    ],
+    "fiber": 10,
+    "sugars": 44
   },
   {
     "title": "Avena con Platano y Canela",
@@ -2563,7 +2657,9 @@
       "Add the oats and cook over low heat for 3-5 minutes, stirring.",
       "Serve in a bowl and place the banana slices on top.",
       "Sprinkle with cinnamon, add honey and chia seeds."
-    ]
+    ],
+    "fiber": 14,
+    "sugars": 33
   },
   {
     "title": "Huevos Revueltos con Tomate y Cebolla",
@@ -2612,7 +2708,9 @@
       "Sauté the onion and tomato for 1 minute.",
       "Add the beaten eggs and stir gently until set.",
       "Serve with chopped parsley. Accompany with whole wheat bread or toast."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 2
   },
   {
     "title": "Pan con Palta y Huevo",
@@ -2660,7 +2758,9 @@
       "Fry the egg in olive oil over medium heat.",
       "Spread the avocado on the toast and place the egg on top.",
       "Serve immediately."
-    ]
+    ],
+    "fiber": 11,
+    "sugars": 2
   },
   {
     "title": "Batido Proteico de Platano y Avena",
@@ -2704,7 +2804,9 @@
       "Place all ingredients in the blender.",
       "Blend for 1-2 minutes until a homogeneous mixture is obtained.",
       "Serve immediately. Cinnamon can be added to taste."
-    ]
+    ],
+    "fiber": 8,
+    "sugars": 27
   },
   {
     "title": "Tortilla de Espinaca y Queso",
@@ -2752,7 +2854,9 @@
       "Add the spinach and sauté for 1 minute until it reduces.",
       "Pour the whisked eggs over the spinach. Cook covered for 3 minutes.",
       "Add the cheese, fold the omelet, and cook for 1 more minute."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 0
   },
   {
     "title": "Quinua con Leche y Frutas",
@@ -2803,7 +2907,9 @@
       "Simmer quinoa in water until grains pop open and soften (10-15 minutes).",
       "Add milk, sweetener, and cinnamon; cook for 5 more minutes over low heat.",
       "Serve warm in bowls, topped with diced apple, fresh strawberries, and raisins."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 29
   },
   {
     "title": "Pollo a la Plancha con Ensalada Fresca",
@@ -2856,7 +2962,9 @@
       "Prepare the salad by mixing lettuce, tomato, avocado, and onion.",
       "Dress with lemon, olive oil, and salt.",
       "Serve the sliced chicken over the salad."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 2
   },
   {
     "title": "Pescado al Horno con Brocoli",
@@ -2906,7 +3014,9 @@
       "Bake for 15-20 minutes until the fish is cooked.",
       "Steam the broccoli for 5 minutes.",
       "Serve the fish accompanied by broccoli."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 3
   },
   {
     "title": "Ensalada de Atun con Palta",
@@ -2959,7 +3069,9 @@
       "Mix with avocado, tomato, and onion.",
       "Dress with lemon, olive oil, salt, and pepper.",
       "Serve over lettuce leaves and garnish with cilantro."
-    ]
+    ],
+    "fiber": 4,
+    "sugars": 2
   },
   {
     "title": "Tortilla de Claras con Verduras",
@@ -3011,7 +3123,9 @@
       "Pour the beaten eggs over the vegetables.",
       "Cook covered over low heat for 3-4 minutes.",
       "Fold the omelet and serve with green salad."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 2
   },
   {
     "title": "Crema de Zapallo con Pollo Deshilachado",
@@ -3065,7 +3179,9 @@
       "Heat in a pot over low heat, add the evaporated milk.",
       "Season with salt, pepper, and cumin.",
       "Serve in deep plates and place the shredded chicken on top."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 7
   },
   {
     "title": "Trucha a la Plancha con Ensalada",
@@ -3118,7 +3234,9 @@
       "Cook trout skin-side down for 3-4 minutes, flip and cook 2 minutes until flaky and golden.",
       "Toss salad greens, tomato slices, and red onion with olive oil and lime juice.",
       "Serve hot seared trout fillet directly over the dressed salad."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 2
   },
   {
     "title": "Pan con Queso Fresco y Aceituna",
@@ -3159,7 +3277,9 @@
       "Place fresh cheese slices inside.",
       "Serve with olives on the side.",
       "Serve with coffee with milk or herbal infusion."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 0
   },
   {
     "title": "Panqueques de Avena con Platano",
@@ -3207,7 +3327,9 @@
       "Heat a non-stick pan with a little oil over medium-low heat.",
       "Pour portions of batter and cook for 2 minutes per side.",
       "Serve with honey, chopped fruit, or yogurt."
-    ]
+    ],
+    "fiber": 9,
+    "sugars": 15
   },
   {
     "title": "Yogurt con Granola y Frutas",
@@ -3253,7 +3375,9 @@
       "Add the granola on one side.",
       "Place the chopped fruits on top.",
       "Drizzle with honey and chia seeds."
-    ]
+    ],
+    "fiber": 22,
+    "sugars": 18
   },
   {
     "title": "Sandwich de Pollo con Palta",
@@ -3299,7 +3423,9 @@
       "Spread the mashed avocado on one slice.",
       "Place the chicken seasoned with salt, pepper, and lemon.",
       "Add tomato and lettuce. Close the sandwich."
-    ]
+    ],
+    "fiber": 12,
+    "sugars": 7
   },
   {
     "title": "Avena con Manzana y Pecanas",
@@ -3343,7 +3469,9 @@
       "Cook the oats with the milk over low heat for 5 minutes.",
       "Add the chopped apple and cook for 2 more minutes.",
       "Serve and garnish with pecans, cinnamon, and honey."
-    ]
+    ],
+    "fiber": 9,
+    "sugars": 27
   },
   {
     "title": "Huevos Duros con Pan Integral y Palta",
@@ -3388,7 +3516,9 @@
       "Toast the whole wheat bread.",
       "Mash the avocado with salt and pepper.",
       "Spread the avocado on the bread and serve with the hard-boiled eggs."
-    ]
+    ],
+    "fiber": 10,
+    "sugars": 1
   },
   {
     "title": "Jugo Verde con Tostada de Huevo",
@@ -3436,7 +3566,9 @@
       "Beat the eggs with salt and cook scrambled in a non-stick pan.",
       "Toast the bread and place the scrambled eggs on top.",
       "Serve the toast with the green juice on the side."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 24
   },
   {
     "title": "Tamal Verde de Pollo",
@@ -3491,7 +3623,9 @@
       "Place dough onto banana leaf, spoon filling in center, and fold into a rectangular tamale packet.",
       "Tie with kitchen twine and steam in a covered steamer pot for 1 hour.",
       "Serve hot accompanied by fresh salsa criolla."
-    ]
+    ],
+    "fiber": 4,
+    "sugars": 16
   },
   {
     "title": "Ceviche de Bonito",
@@ -3549,7 +3683,9 @@
       "Gently toss and let marinate for 3-5 minutes.",
       "Fold in julienned red onion and chopped fresh cilantro.",
       "Plate immediately, accompanied by cooked sweet potato slices and boiled sweet corn."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 4
   },
   {
     "title": "Sopa de Pollo con Fideos",
@@ -3605,7 +3741,9 @@
       "Add the pasta. Cook for 5 more minutes.",
       "Shred the chicken and return it to the broth.",
       "Serve with fresh chopped parsley."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 3
   },
   {
     "title": "Pechuga al Horno con Camote",
@@ -3657,7 +3795,9 @@
       "Bake for 25 minutes until chicken is cooked and sweet potato is tender.",
       "Prepare a salad with lettuce and tomato.",
       "Serve the sliced chicken with sweet potato and salad."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 7
   },
   {
     "title": "Tiradito de Pescado",
@@ -3708,7 +3848,9 @@
       "Spoon the vibrant yellow sauce generously over the fish ribbons just before serving.",
       "Allow to cure for 2-3 minutes at room temperature.",
       "Garnish with fresh cilantro leaves and serve alongside boiled sweet corn kernels."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 0
   },
   {
     "title": "Ensalada de Quinua con Pollo",
@@ -3762,7 +3904,9 @@
       "Mix the quinoa with tomato, cucumber, and avocado.",
       "Place the chicken on top.",
       "Dress with lemon, oil, salt, and pepper. Garnish with cilantro."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 2
   },
   {
     "title": "Arroz de Coliflor con Pollo Salteado",
@@ -3816,7 +3960,9 @@
       "Add the grated cauliflower and soy sauce. Cook for 3 minutes.",
       "Return the chicken and mix everything.",
       "Serve hot."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 3
   },
   {
     "title": "Wrap de Pollo con Verduras",
@@ -3868,7 +4014,9 @@
       "Spread the yogurt sauce over the tortilla.",
       "Place lettuce, chicken, tomato, and avocado.",
       "Roll up tightly and cut in half."
-    ]
+    ],
+    "fiber": 6,
+    "sugars": 3
   },
   {
     "title": "Causa Rellena Light de Atun",
@@ -3926,7 +4074,9 @@
       "In a mold, layer half the potato dough, followed by tuna filling, sliced avocado, and remaining potato.",
       "Chill in the refrigerator for 20 minutes to set.",
       "Unmold onto a bed of crisp lettuce leaves and serve chilled."
-    ]
+    ],
+    "fiber": 6,
+    "sugars": 2
   },
   {
     "title": "Zumo de Pepino y Limon",
@@ -3970,7 +4120,9 @@
       "Cut the cucumber and apple into pieces.",
       "Squeeze the lemon and mix everything in the blender.",
       "Add water to taste and serve with ice."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 15
   },
   {
     "title": "Zumo de Remolacha y Zanahoria",
@@ -4012,7 +4164,9 @@
       "Peel and chop all ingredients.",
       "Place them in the blender with a little water.",
       "Serve."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 29
   },
   {
     "title": "Zumo Tropical",
@@ -4052,7 +4206,9 @@
     "instructionsEn": [
       "Blend pineapple slice, diced mango, and cold water in a high-speed blender until completely smooth.",
       "Serve chilled over ice."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 31
   },
   {
     "title": "Batido Verde",
@@ -4093,7 +4249,9 @@
     "instructionsEn": [
       "Blend all ingredients in the blender with water.",
       "Serve."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 15
   },
   {
     "title": "Batido de Aguaymanto y Fresa",
@@ -4135,7 +4293,9 @@
     "instructionsEn": [
       "Combine golden berries, strawberries, honey, and cold water in a blender.",
       "Blend until smooth and serve well chilled."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 21
   },
   {
     "title": "Zumo de Sandia",
@@ -4174,7 +4334,9 @@
     "instructionsEn": [
       "Blend all ingredients.",
       "Serve very cold with ice."
-    ]
+    ],
+    "fiber": 0,
+    "sugars": 19
   },
   {
     "title": "Zumo Citrico",
@@ -4213,7 +4375,9 @@
     "instructionsEn": [
       "Squeeze the fruit and mix the juices.",
       "Serve very cold with ice."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 24
   },
   {
     "title": "Zumo de Zanahoria y Jengibre",
@@ -4252,7 +4416,9 @@
     "instructionsEn": [
       "Blend all ingredients with water in a blender.",
       "Serve."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 26
   },
   {
     "title": "Zumo de Maracuya y Remolacha",
@@ -4291,7 +4457,9 @@
     "instructionsEn": [
       "Blend all ingredients in a blender.",
       "Serve very cold."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 21
   },
   {
     "title": "Zumo de Pepino y Menta",
@@ -4333,7 +4501,9 @@
     "instructionsEn": [
       "Blend all ingredients in a blender.",
       "Serve very cold with ice."
-    ]
+    ],
+    "fiber": 0,
+    "sugars": 0
   },
   {
     "title": "Agua de Avena con Canela y Vainilla",
@@ -4384,7 +4554,9 @@
       "Blend the drained oats with the liter of water, cinnamon, and vanilla at high speed until a smooth and homogeneous mixture is obtained.",
       "Strain with a fine sieve or nut milk bag if a lighter texture is preferred.",
       "Serve very cold with plenty of ice and a pinch of cinnamon on top."
-    ]
+    ],
+    "fiber": 4,
+    "sugars": 0
   },
   {
     "title": "Agua Fresca de Jamaica y Hierbabuena",
@@ -4432,7 +4604,9 @@
       "Strain the deep ruby tea into a pitcher and mix with remaining cold water.",
       "Stir in freshly squeezed orange juice, orange zest, and lightly bruised spearmint leaves.",
       "Refrigerate for at least 30 minutes and serve over plenty of ice."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 3
   },
   {
     "title": "Papelón con Limón Saludable",
@@ -4479,7 +4653,9 @@
       "In a large pitcher, combine remaining cold water with freshly squeezed lime juice.",
       "Stir in natural sweetener, balancing sweet and tangy flavors.",
       "Serve chilled over plenty of ice, garnished with fresh mint sprigs."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 4
   },
   {
     "title": "Porridge de Cacao Puro y Avena",
@@ -4528,7 +4704,9 @@
       "Cook over medium-low heat for 6-8 minutes, stirring constantly until it thickens and becomes creamy.",
       "Remove from heat and stir in the chia seeds.",
       "Serve in a bowl and decorate with cacao nibs and a few thin slices of banana."
-    ]
+    ],
+    "fiber": 12,
+    "sugars": 7
   },
   {
     "title": "Overnight Oats de Cacao y Yogur Griego",
@@ -4576,7 +4754,9 @@
       "Add the milk and Greek yogurt, mixing vigorously with a spoon until well combined.",
       "Cover and refrigerate overnight (or for a minimum of 4 hours).",
       "Enjoy cold, adding fresh red berries just before serving."
-    ]
+    ],
+    "fiber": 23,
+    "sugars": 6
   },
   {
     "title": "Mousse Saludable de Cacao y Aguacate",
@@ -4625,7 +4805,9 @@
       "Add the pure cocoa, honey or date paste, plant-based milk, vanilla, and pinch of salt.",
       "Process for 2 minutes until a completely creamy, glossy, and lump-free texture is achieved.",
       "Divide into glasses and refrigerate for at least 1 hour before serving."
-    ]
+    ],
+    "fiber": 9,
+    "sugars": 1
   },
   {
     "title": "Bocaditos Energéticos de Avena y Cacao",
@@ -4676,7 +4858,9 @@
       "Mix with a spatula or your hands until a compact, moldable paste forms (add 1 tablespoon warm water if it's too dry).",
       "Form small balls with your hands and place them on a plate.",
       "Refrigerate for 25 minutes to achieve a firm consistency."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 1
   },
   {
     "title": "Galletas de Avena, Platano y Nibs de Cacao",
@@ -4723,7 +4907,9 @@
       "Add the rolled oats, cinnamon, and cacao nibs; mix well until combined.",
       "Form small portions on the baking sheet and flatten with a spoon.",
       "Bake for 12-15 minutes until the edges are lightly golden."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 5
   },
   {
     "title": "Arepas Saludables de Avena y Linaza",
@@ -4772,7 +4958,9 @@
       "Divide into 4 portions, roll into balls, and flatten with palms into 1.5 cm thick discs.",
       "Heat a griddle or nonstick skillet with a drop of oil and sear over medium heat for 6 minutes per side.",
       "Bake in preheated oven at 180°C (350°F) for 8-10 minutes until crust is crispy and sounds hollow when tapped."
-    ]
+    ],
+    "fiber": 4,
+    "sugars": 0
   },
   {
     "title": "Reina Pepiada Saludable",
@@ -4825,7 +5013,9 @@
       "In a bowl, combine shredded chicken breast with avocado cream, chopped scallion, and cilantro.",
       "Fold in remaining avocado cubes gently.",
       "Serve chilled as an arepa filling or atop a fresh green salad."
-    ]
+    ],
+    "fiber": 4,
+    "sugars": 1
   },
   {
     "title": "Pabellon Criollo Saludable",
@@ -4884,7 +5074,9 @@
       "Divide sofrito: mix half with shredded beef and a splash of broth, simmering for 5 minutes.",
       "Stir remaining sofrito into cooked black beans, season with salt, and simmer over low heat to thicken.",
       "Plate the four components in balanced portions and garnish with fresh cilantro."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 5
   },
   {
     "title": "Cachapas Saludables de Jojoto y Avena",
@@ -4934,7 +5126,9 @@
       "Pour a generous portion of batter, spreading into a 1 cm thick round pancake.",
       "Cook covered for 4-5 minutes until bubbles appear and bottom is golden; flip and cook for 3 more minutes.",
       "Place fresh cheese over one half, fold over like a turnover, and serve hot."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 1
   },
   {
     "title": "Hervido Criollo Ligero de Pollo y Auyama",
@@ -4989,7 +5183,9 @@
       "Add pumpkin chunks and cook for 10-12 minutes until tender but firm.",
       "Stir in chopped cilantro and a pinch of oregano, turn off heat, and let rest covered for 5 minutes.",
       "Serve steaming hot with a squeeze of fresh lime juice to taste."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 2
   },
   {
     "title": "Pepito Venezolano Saludable",
@@ -5047,7 +5243,9 @@
       "Whisk Greek yogurt with crushed garlic, lemon juice, and a pinch of salt to create a healthy garlic sauce.",
       "Lightly toast whole grain baguettes split lengthwise.",
       "Assemble sandwiches with shredded lettuce, tomato slices, seared steak, garlic sauce, and grated white cheese."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 3
   },
   {
     "title": "Lasagna Saludable de Calabacin y Pavo",
@@ -5105,7 +5303,9 @@
       "In a baking dish, spread a base of zucchini ribbons, top with meat sauce, and dollop with spoonfuls of ricotta.",
       "Repeat layering for 3 tiers, finishing with shredded mozzarella on top.",
       "Bake at 190°C (375°F) for 25-30 minutes until cheese is melted and bubbling; rest 10 minutes before slicing."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 5
   },
   {
     "title": "Arroz Chino Saludable Especial",
@@ -5166,7 +5366,9 @@
       "Add the carrot and cabbage; stir-fry for 2 minutes, leaving the vegetables al dente.",
       "Add the cold brown rice, omelet strips, and pour the soy sauce and sesame oil around the edges.",
       "Stir-fry everything together over very high heat for 3 minutes, mixing well. Finish with fresh scallions."
-    ]
+    ],
+    "fiber": 4,
+    "sugars": 3
   },
   {
     "title": "Sandwich Clubhouse Saludable",
@@ -5219,7 +5421,9 @@
       "First layer: place one slice, lettuce, tomato slices, grilled chicken breast, and avocado.",
       "Second layer: add the second slice, turkey ham, and the egg seasoned with salt and pepper.",
       "Close with the third slice, insert toothpicks, and cut diagonally into triangles."
-    ]
+    ],
+    "fiber": 16,
+    "sugars": 8
   },
   {
     "title": "Hamburguesa Casera Saludable",
@@ -5274,7 +5478,9 @@
       "Mix the Greek yogurt with the chopped gherkin and a few drops of lemon for the light sauce.",
       "Lightly toast the inside of the whole wheat buns.",
       "Assemble the burger by spreading the base with the yogurt sauce, adding the juicy meat, onion, tomato, and green leaves."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 4
   },
   {
     "title": "Shawarma Saludable de Pollo con Salsa de Ajo",
@@ -5331,7 +5537,9 @@
       "Whisk the Greek yogurt with the crushed garlic, lemon, and a pinch of salt.",
       "Warm the pita bread and spread a tablespoon of the yogurt garlic sauce.",
       "Fill with the spiced chicken, cucumber, tomato, and red onion; roll up tightly."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 3
   },
   {
     "title": "Guasacaca Venezolana Saludable",
@@ -5388,7 +5596,9 @@
       "Pulse briefly for a traditional chunky texture or blend smoothly for a silky condiment.",
       "Taste and adjust seasoning with sea salt and vinegar.",
       "Store in an airtight glass jar in the refrigerator with the avocado pit to prevent oxidation."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 1
   },
   {
     "title": "Salsa de Aji Amarillo Peruano Saludable",
@@ -5441,7 +5651,9 @@
       "Transfer warm mixture to a blender with low-fat queso fresco or Greek yogurt, olive oil, and lime juice.",
       "Blend on high until silky smooth, seasoning with sea salt to taste.",
       "Transfer to a glass container and chill in refrigerator before serving."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 1
   },
   {
     "title": "Aderezo Cesar Ligero de Yogur Griego",
@@ -5494,7 +5706,9 @@
       "Whisk vigorously until completely blended and creamy.",
       "Season with salt and plenty of freshly cracked black pepper.",
       "Cover and chill for 15 minutes before tossing with fresh romaine lettuce leaves."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 1
   },
   {
     "title": "Aderezo Cremoso de Tahini y Limon",
@@ -5545,7 +5759,9 @@
       "Add the warm water, tablespoon by tablespoon, whisking continuously.",
       "Continue whisking until it develops a light cream color and a silky, fluid texture.",
       "Drizzle over salads, chickpea bowls, or roasted vegetables."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 0
   },
   {
     "title": "Cotufas Caseras Saludables Especiadas",
@@ -5596,7 +5812,9 @@
       "Shake pot continuously over burner until popping slows to 2 seconds between pops.",
       "Remove immediately from heat and pour into a large bowl.",
       "Toss hot popcorn immediately with nutritional yeast, turmeric, paprika, and sea salt."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 0
   },
   {
     "title": "Platanitos Saludables Horneados",
@@ -5642,7 +5860,9 @@
       "Arrange in a single layer on a baking sheet lined with parchment paper, without overlapping.",
       "Bake at 180°C for 15-18 minutes (or air fry at 170°C for 10-12 minutes), flipping halfway through cooking.",
       "Remove when golden and crispy, immediately sprinkle with sea salt, and let cool for 5 minutes."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 7
   },
   {
     "title": "Garbanzos Crocantes Especiados al Horno",
@@ -5693,7 +5913,9 @@
       "Spread evenly on a baking sheet lined with parchment paper in a single layer.",
       "Bake at 200°C (400°F) for 25-30 minutes (or air fry at 195°C / 385°F for 15 minutes), shaking halfway through.",
       "Allow to cool completely to achieve maximum crispiness."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 3
   },
   {
     "title": "Pudin de Chia con Mango y Maracuya",
@@ -5738,7 +5960,9 @@
       "In a glass or jar, mix the chia seeds with plant milk and a touch of honey.",
       "Let sit for 10 minutes, stir again to prevent clumps, and refrigerate for at least 2 hours or overnight.",
       "Serve topped with fresh diced mango and fresh passion fruit pulp."
-    ]
+    ],
+    "fiber": 28,
+    "sugars": 0
   },
   {
     "title": "Salmon al Horno con Esparragos",
@@ -5783,7 +6007,9 @@
       "Preheat the oven to 200°C (400°F) and snap off the woody ends of the asparagus.",
       "Arrange the salmon fillet and asparagus on a baking tray; drizzle with olive oil, lemon juice, salt, and pepper.",
       "Bake for 12-14 minutes until the salmon is tender and lightly golden."
-    ]
+    ],
+    "fiber": 1,
+    "sugars": 0
   },
   {
     "title": "Curry Suave de Pollo y Coco",
@@ -5830,7 +6056,9 @@
       "Brown the chicken cubes in a skillet with a drizzle of olive oil for 4 minutes.",
       "Add the curry powder, turmeric, chickpeas, and coconut milk. Simmer gently over low heat for 8 minutes.",
       "Fold in the spinach until wilted and serve warm with cooked rice."
-    ]
+    ],
+    "fiber": 11,
+    "sugars": 10
   },
   {
     "title": "Bowl de Lentejas y Aguacate",
@@ -5876,7 +6104,9 @@
       "Arrange fresh arugula as the base in a serving bowl.",
       "Add cooked lentils, cherry tomatoes, and diced avocado.",
       "Sprinkle with toasted pumpkin seeds and drizzle with the lemon vinaigrette."
-    ]
+    ],
+    "fiber": 30,
+    "sugars": 15
   },
   {
     "title": "Crema de Brocoli y Espinaca",
@@ -5923,7 +6153,9 @@
       "Sauté the leek with a drizzle of oil, then add broccoli florets and vegetable broth.",
       "Cook covered for 10 minutes. Stir in the spinach during the final minute.",
       "Blend until silky smooth and garnish with a swirl of coconut cream and seeds."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 2
   },
   {
     "title": "Tostada de Camote con Mantequilla de Almendras",
@@ -5967,7 +6199,9 @@
       "Toast sweet potato slices in a toaster (2 high cycles) or bake at 200°C for 15 minutes until tender.",
       "Spread evenly with natural almond butter.",
       "Top with banana slices, hemp seeds, and a dusting of cinnamon."
-    ]
+    ],
+    "fiber": 12,
+    "sugars": 19
   },
   {
     "title": "Shakshuka Verde con Huevos Pochados",
@@ -6013,7 +6247,9 @@
       "Sauté leek and zucchini in a skillet with olive oil for 6 minutes.",
       "Add spinach until wilted. Make small wells and crack the eggs directly into the pan.",
       "Cover and cook over medium-low heat for 4-5 minutes until egg whites set. Sprinkle with feta and dill."
-    ]
+    ],
+    "fiber": 9,
+    "sugars": 3
   },
   {
     "title": "Bowl de Acai y Granola Casera",
@@ -6058,7 +6294,9 @@
     "instructionsEn": [
       "Blend frozen acai packet with frozen berries and almond milk in a high-speed blender until thick and scoopable like soft-serve.",
       "Pour into a bowl, arrange sliced banana, crunchy homemade granola, and chia seeds across the top, and enjoy immediately."
-    ]
+    ],
+    "fiber": 10,
+    "sugars": 19
   },
   {
     "title": "Galletas de Semillas de Calabaza y Girasol",
@@ -6103,7 +6341,9 @@
       "Mix seeds with water and sea salt. Let rest for 15 minutes until a gel forms.",
       "Roll out thinly between two sheets of parchment paper using a rolling pin.",
       "Bake at 160°C (320°F) for 30-35 minutes until golden and extra crunchy. Slice into rectangles."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 1
   },
   {
     "title": "Wrap Crocante de Pollo Especiado con Cebolla",
@@ -6156,7 +6396,9 @@
       "Combine Greek yogurt with Dijon mustard and spread across the whole wheat tortilla.",
       "Assemble the wrap with lettuce, hot chicken and caramelized onions, and avocado slices.",
       "Roll tightly and toast for 2 minutes per side in a skillet or panini press for a crunchy finish."
-    ]
+    ],
+    "fiber": 10,
+    "sugars": 4
   },
   {
     "title": "Churrasco Jugoso con Pure de Papa Rustico",
@@ -6206,7 +6448,9 @@
       "Season steak generously with coarse sea salt and cracked black pepper on both sides.",
       "Heat a cast-iron skillet or griddle over high heat until smoking hot; sear steak for 3 minutes per side for medium doneness.",
       "Let seared steak rest for 3 minutes on a cutting board, then serve alongside rustic warm mashed potatoes garnished with parsley."
-    ]
+    ],
+    "fiber": 10,
+    "sugars": 6
   },
   {
     "title": "Milanesa de Pollo Crujiente con Papas al Romero",
@@ -6258,7 +6502,9 @@
       "Place breaded cutlet on a baking sheet lined with parchment paper.",
       "Bake cutlet at 200°C for 15-18 minutes, flipping halfway through until crunchy and golden.",
       "Serve crispy chicken milanesa alongside roasted rosemary potatoes and fresh lemon wedges."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 1
   },
   {
     "title": "Pizza Saludable Express de Pollo y Cebolla Morada",
@@ -6308,7 +6554,9 @@
       "Spread crushed tomato sauce, scatter shredded mozzarella, shredded chicken, and sliced red onion rings over top.",
       "Bake for 6 to 8 minutes at 200°C until crust is golden brown and cheese is completely melted.",
       "Garnish with fresh basil leaves before slicing into wedges."
-    ]
+    ],
+    "fiber": 6,
+    "sugars": 2
   },
   {
     "title": "Pastel Saludable de Papa y Carne Picada Gratinado",
@@ -6362,7 +6610,9 @@
       "Spread the juicy seasoned ground beef evenly in the bottom of a baking dish.",
       "Cover with fluffy mashed potatoes and scatter shredded mozzarella across the top.",
       "Broil in oven at 200°C (400°F) for 10-12 minutes until cheese is bubbly and golden; sprinkle with chopped parsley."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 5
   },
   {
     "title": "Wrap Tostado de Atun con Aguacate y Huevo Duro",
@@ -6415,7 +6665,9 @@
       "Add creamy tuna filling in the center, fold sides in, and roll up tightly.",
       "Toast in a hot skillet for 2 minutes on each side until crisp and golden brown.",
       "Slice diagonally and serve immediately."
-    ]
+    ],
+    "fiber": 10,
+    "sugars": 3
   },
   {
     "title": "Burger Fitness de Carne con Cebolla Caramelizada",
@@ -6466,7 +6718,9 @@
       "Shape the patty and sear on a smoking hot skillet or grill for 3-4 minutes per side.",
       "Lightly toast the bun, spread yogurt-mustard sauce, layer lettuce, tomato, juicy burger, and top with caramelized onion.",
       "Serve hot alongside the crispy rustic potato wedges."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 7
   },
   {
     "title": "Cheesecake Proteico en Vaso con Cacao y Frutos Rojos",
@@ -6517,7 +6771,9 @@
       "Mix remaining 80g of Greek yogurt with vanilla extract and sweetener for the white cheesecake layer.",
       "Spoon the chocolate layer over the oat crust, followed by the vanilla cheesecake layer.",
       "Garnish with fresh berries. Chill in the refrigerator for 20 minutes before serving."
-    ]
+    ],
+    "fiber": 11,
+    "sugars": 6
   },
   {
     "title": "Red Velvet Proteica",
@@ -6584,7 +6840,9 @@
       "Gently fold wet mixture into dry ingredients using smooth circular motions.",
       "Pour into cake pan and bake for 28-32 minutes until a toothpick inserted in center comes out clean.",
       "Beat cream cheese with powdered allulose and vanilla. Once cake is completely cooled, frost generously and serve."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 2
   },
   {
     "title": "Selva Negra Fit",
@@ -6647,7 +6905,9 @@
       "Bake at 180°C (350°F) for 25 minutes. Let cool completely and slice horizontally into 2 layers.",
       "Whip chilled coconut cream with vanilla protein until stiff whipped cream consistency forms.",
       "Layer cake with cream and steamed cherries, coat exterior, and finish with grated dark chocolate curls."
-    ]
+    ],
+    "fiber": 4,
+    "sugars": 8
   },
   {
     "title": "Torta de Chocolate Glaseado",
@@ -6707,7 +6967,9 @@
       "Bake for 28-30 minutes. Let cool completely on a wire rack.",
       "Melt dark chocolate with coconut milk and allulose over a double boiler until smooth and glossy.",
       "Pour glaze over the cake, letting it drape naturally over the edges."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 5
   },
   {
     "title": "Crocante de Pera",
@@ -6769,7 +7031,9 @@
       "Evenly scatter the crumble over the pears.",
       "Bake for 25-30 minutes until pears bubble softly and crumble is deep golden and crispy.",
       "Serve warm alone or accompanied by a dollop of unsweetened plant yogurt."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 0
   },
   {
     "title": "Blondie Fit",
@@ -6830,7 +7094,9 @@
       "Fold in most of the dark chocolate chips and spread evenly into prepared pan.",
       "Scatter remaining chocolate chips on top and bake for 18-20 minutes, keeping center fudgy.",
       "Let cool completely before slicing into squares."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 1
   },
   {
     "title": "Carrot Cake Saludable",
@@ -6895,7 +7161,9 @@
       "Fold in grated carrots and chopped pecans with a spatula.",
       "Bake for 30-35 minutes until golden brown. Cool completely on a rack.",
       "Spread lactose-free frosting over the top and garnish with crushed pecans."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 2
   },
   {
     "title": "Torta de Canela Keto",
@@ -6955,7 +7223,9 @@
       "Fold in almond flour, protein powder, and baking powder.",
       "Pour half the batter into pan, dust with half the cinnamon mixture, pour remaining batter, and top with remaining crumble.",
       "Bake for 28-30 minutes until aromatic and golden."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 1
   },
   {
     "title": "Torta de Manzana Especiada",
@@ -7016,7 +7286,9 @@
       "Pour batter into pan and arrange apple slices in a spiral across the surface.",
       "Dust with a pinch of cinnamon and bake for 30-35 minutes until golden.",
       "Allow to cool before slicing."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 4
   },
   {
     "title": "Paraíso Frutal de Vainilla",
@@ -7077,7 +7349,9 @@
       "Bake for 22-25 minutes until top is golden and springs back gently.",
       "Cool completely.",
       "Spread whipped protein-coconut cream over the top and pile high with fresh berries."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 2
   },
   {
     "title": "Tiramisú Keto",
@@ -7135,7 +7409,9 @@
       "Layer dipped biscuits and vanilla protein cream alternately in a serving dish.",
       "Refrigerate for at least 3 hours to allow flavors and texture to set.",
       "Dust top generously with sifted pure cocoa powder right before serving."
-    ]
+    ],
+    "fiber": 4,
+    "sugars": 1
   },
   {
     "title": "Tres Leches Fit",
@@ -7196,7 +7472,9 @@
       "Poke holes thoroughly across the entire surface of the cake using a fork.",
       "Whisk three-milk protein liquid and pour slowly over the cake until completely absorbed.",
       "Top with whipped sugar-free meringue and cinnamon; refrigerate for 4 hours before serving."
-    ]
+    ],
+    "fiber": 2,
+    "sugars": 0
   },
   {
     "title": "Mocha Protein Cake",
@@ -7259,7 +7537,9 @@
       "Bake for 25-28 minutes.",
       "Melt dark chocolate with hot espresso and almond milk until smooth and glossy.",
       "Spread ganache over the cake and decorate with coffee beans."
-    ]
+    ],
+    "fiber": 5,
+    "sugars": 4
   },
   {
     "title": "Torta Trufada Proteica",
@@ -7320,7 +7600,9 @@
       "Fold in melted chocolate, coconut milk, protein powder, and salt gently with a spatula.",
       "Pour into a lined pan and bake in a water bath (baño maría) for 22-25 minutes, keeping center fudgy.",
       "Chill for at least 4 hours to firm up into a dense truffle cake. Garnish with cacao nibs."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 5
   },
   {
     "title": "Pasión de Lúcuma",
@@ -7382,7 +7664,9 @@
       "Bake for 25 to 28 minutes until golden; cool completely on a wire rack.",
       "Blend lucuma mousse ingredients in a food processor until smooth, thick, and creamy.",
       "Spread lucuma mousse generously over the cooled cake and drizzle with melted dark chocolate."
-    ]
+    ],
+    "fiber": 3,
+    "sugars": 2
   },
   {
     "id": "catalog-tacos-al-pastor-saludables-en-tortilla-de-nopal",
@@ -7434,7 +7718,9 @@
     ],
     "country": "mexico",
     "region": "ciudad-de-mexico",
-    "imageUrl": "/recipes/tacos-al-pastor-saludables-en-tortilla-de-nopal.webp"
+    "imageUrl": "/recipes/tacos-al-pastor-saludables-en-tortilla-de-nopal.webp",
+    "fiber": 1,
+    "sugars": 7
   },
   {
     "id": "catalog-enchiladas-verdes-ligeras-de-pollo",
@@ -7484,7 +7770,9 @@
       "Sin gluten"
     ],
     "country": "mexico",
-    "imageUrl": "/recipes/enchiladas-verdes-ligeras-de-pollo.webp"
+    "imageUrl": "/recipes/enchiladas-verdes-ligeras-de-pollo.webp",
+    "fiber": 1,
+    "sugars": 0
   },
   {
     "id": "catalog-bandeja-paisa-saludable",
@@ -7537,7 +7825,9 @@
     ],
     "country": "colombia",
     "region": "antioquia",
-    "imageUrl": "/recipes/bandeja-paisa-saludable.webp"
+    "imageUrl": "/recipes/bandeja-paisa-saludable.webp",
+    "fiber": 12,
+    "sugars": 10
   },
   {
     "id": "catalog-ajiaco-bogotano-ligero",
@@ -7588,7 +7878,9 @@
     ],
     "country": "colombia",
     "region": "bogota",
-    "imageUrl": "/recipes/ajiaco-bogotano-ligero.webp"
+    "imageUrl": "/recipes/ajiaco-bogotano-ligero.webp",
+    "fiber": 2,
+    "sugars": 1
   },
   {
     "id": "catalog-empanadas-criollas-al-horno-con-masa-integral",
@@ -7642,7 +7934,9 @@
     ],
     "country": "argentina",
     "region": "tucuman",
-    "imageUrl": "/recipes/empanadas-criollas-al-horno-con-masa-integral.webp"
+    "imageUrl": "/recipes/empanadas-criollas-al-horno-con-masa-integral.webp",
+    "fiber": 9,
+    "sugars": 3
   },
   {
     "id": "catalog-feijoada-fit-con-frijol-negro-y-lomo-magro",
@@ -7696,7 +7990,9 @@
     ],
     "country": "brasil",
     "region": "rio-de-janeiro",
-    "imageUrl": "/recipes/feijoada-fit-con-frijol-negro-y-lomo-magro.webp"
+    "imageUrl": "/recipes/feijoada-fit-con-frijol-negro-y-lomo-magro.webp",
+    "fiber": 6,
+    "sugars": 6
   },
   {
     "id": "catalog-pastel-de-choclo-saludable-con-carne-magra",
@@ -7746,7 +8042,9 @@
       "Sin gluten"
     ],
     "country": "chile",
-    "imageUrl": "/recipes/pastel-de-choclo-saludable-con-carne-magra.webp"
+    "imageUrl": "/recipes/pastel-de-choclo-saludable-con-carne-magra.webp",
+    "fiber": 2,
+    "sugars": 4
   },
   {
     "id": "catalog-ropa-vieja-saludable-con-arroz-de-coliflor",
@@ -7797,7 +8095,9 @@
       "Sin gluten"
     ],
     "country": "cuba",
-    "imageUrl": "/recipes/ropa-vieja-saludable-con-arroz-de-coliflor.webp"
+    "imageUrl": "/recipes/ropa-vieja-saludable-con-arroz-de-coliflor.webp",
+    "fiber": 1,
+    "sugars": 2
   },
   {
     "id": "catalog-encebollado-ecuatoriano-de-pescado",
@@ -7848,7 +8148,9 @@
       "Omega 3"
     ],
     "country": "ecuador",
-    "imageUrl": "/recipes/encebollado-ecuatoriano-de-pescado.webp"
+    "imageUrl": "/recipes/encebollado-ecuatoriano-de-pescado.webp",
+    "fiber": 1,
+    "sugars": 3
   },
   {
     "id": "catalog-gallo-pinto-tradicional-saludable-con-huevo",
@@ -7898,7 +8200,9 @@
       "Fibra"
     ],
     "country": "costa-rica",
-    "imageUrl": "/recipes/gallo-pinto-tradicional-saludable-con-huevo.webp"
+    "imageUrl": "/recipes/gallo-pinto-tradicional-saludable-con-huevo.webp",
+    "fiber": 9,
+    "sugars": 1
   },
   {
     "id": "catalog-tortilla-espanola-ligera-de-calabacin-y-cebolla",
@@ -7946,7 +8250,9 @@
       "Sin gluten"
     ],
     "country": "espana",
-    "imageUrl": "/recipes/tortilla-espanola-ligera-de-calabacin-y-cebolla.webp"
+    "imageUrl": "/recipes/tortilla-espanola-ligera-de-calabacin-y-cebolla.webp",
+    "fiber": 3,
+    "sugars": 3
   },
   {
     "id": "catalog-gazpacho-andaluz-refrescante",
@@ -7996,7 +8302,9 @@
     ],
     "country": "espana",
     "region": "andalucia",
-    "imageUrl": "/recipes/gazpacho-andaluz-refrescante.webp"
+    "imageUrl": "/recipes/gazpacho-andaluz-refrescante.webp",
+    "fiber": 3,
+    "sugars": 7
   },
   {
     "id": "catalog-paella-saludable-de-mariscos-y-arroz-integral",
@@ -8052,7 +8360,9 @@
     ],
     "country": "espana",
     "region": "valencia",
-    "imageUrl": "/recipes/paella-saludable-de-mariscos-y-arroz-integral.webp"
+    "imageUrl": "/recipes/paella-saludable-de-mariscos-y-arroz-integral.webp",
+    "fiber": 1,
+    "sugars": 1
   },
   {
     "id": "catalog-mac-and-cheese-proteico-con-salsa-de-calabaza-y-coliflor",
@@ -8102,7 +8412,9 @@
       "Vegetariano",
       "Sin gluten"
     ],
-    "imageUrl": "/recipes/mac-and-cheese-proteico-con-salsa-de-calabaza-y-coliflor.webp"
+    "imageUrl": "/recipes/mac-and-cheese-proteico-con-salsa-de-calabaza-y-coliflor.webp",
+    "fiber": 9,
+    "sugars": 6
   },
   {
     "id": "catalog-buffalo-wings-horneadas-con-dip-de-yogur",
@@ -8152,7 +8464,9 @@
       "Snack",
       "Sin gluten"
     ],
-    "imageUrl": "/recipes/buffalo-wings-horneadas-con-dip-de-yogur.webp"
+    "imageUrl": "/recipes/buffalo-wings-horneadas-con-dip-de-yogur.webp",
+    "fiber": 1,
+    "sugars": 2
   },
   {
     "id": "catalog-poutine-saludable-con-papas-al-horno-y-gravy-de-champinones",
@@ -8201,7 +8515,9 @@
       "Vegetariano",
       "Sin gluten"
     ],
-    "imageUrl": "/recipes/poutine-saludable-con-papas-al-horno-y-gravy-de-champinones.webp"
+    "imageUrl": "/recipes/poutine-saludable-con-papas-al-horno-y-gravy-de-champinones.webp",
+    "fiber": 3,
+    "sugars": 1
   },
   {
     "id": "catalog-ramen-saludable-con-caldo-miso-y-huevo-marinado",
@@ -8253,7 +8569,9 @@
       "Sin gluten"
     ],
     "country": "japon",
-    "imageUrl": "/recipes/ramen-saludable-con-caldo-miso-y-huevo-marinado.webp"
+    "imageUrl": "/recipes/ramen-saludable-con-caldo-miso-y-huevo-marinado.webp",
+    "fiber": 1,
+    "sugars": 0
   },
   {
     "id": "catalog-teriyaki-de-salmon-con-brocoli-y-semillas-de-sesamo",
@@ -8305,7 +8623,9 @@
       "Omega 3"
     ],
     "country": "japon",
-    "imageUrl": "/recipes/teriyaki-de-salmon-con-brocoli-y-semillas-de-sesamo.webp"
+    "imageUrl": "/recipes/teriyaki-de-salmon-con-brocoli-y-semillas-de-sesamo.webp",
+    "fiber": 5,
+    "sugars": 5
   },
   {
     "id": "catalog-pollo-kung-pao-saludable-con-cacahuates-y-verduras",
@@ -8357,7 +8677,9 @@
       "Alta proteina",
       "Sin gluten"
     ],
-    "imageUrl": "/recipes/pollo-kung-pao-saludable-con-cacahuates-y-verduras.webp"
+    "imageUrl": "/recipes/pollo-kung-pao-saludable-con-cacahuates-y-verduras.webp",
+    "fiber": 2,
+    "sugars": 2
   },
   {
     "id": "catalog-bibimbap-saludable-con-carne-magra-y-verduras-salteadas",
@@ -8411,7 +8733,9 @@
       "Alta proteina",
       "Sin gluten"
     ],
-    "imageUrl": "/recipes/bibimbap-saludable-con-carne-magra-y-verduras-salteadas.webp"
+    "imageUrl": "/recipes/bibimbap-saludable-con-carne-magra-y-verduras-salteadas.webp",
+    "fiber": 5,
+    "sugars": 3
   },
   {
     "id": "catalog-panqueques-de-avena-y-platano-con-frutos-rojos-y-yogur-griego",
@@ -8474,7 +8798,9 @@
       "Pour portions of batter to form medium-sized pancakes.",
       "Cook for 2-3 minutes per side until golden brown and cooked through the center.",
       "Serve the pancakes stacked, topped with Greek yogurt, mixed berries, and chia or flaxseed."
-    ]
+    ],
+    "fiber": 21,
+    "sugars": 21
   },
   {
     "id": "catalog-arepa-rellena-de-pollo-mechado-con-frijoles-negros-y-aguacate",
@@ -8546,7 +8872,9 @@
       "Cut the avocado into slices or cubes.",
       "Slice the cooked arepa open halfway to create a deep pocket, then stuff with hot shredded chicken and black beans.",
       "Garnish with avocado slices, a squeeze of fresh lime juice, and chopped cilantro if desired."
-    ]
+    ],
+    "fiber": 11,
+    "sugars": 3
   },
   {
     "id": "catalog-hamburguesa-de-lentejas-y-res-con-camote-asado-y-ensalada-citrica",
@@ -8613,6 +8941,8 @@
       "Toss mixed greens and tomato slices together in a bowl.",
       "For the vinaigrette: Whisk citrus juice with olive oil, sea salt, and black pepper.",
       "Plate the juicy burger alongside warm roasted sweet potatoes and dressed citrus salad."
-    ]
+    ],
+    "fiber": 19,
+    "sugars": 23
   }
 ]

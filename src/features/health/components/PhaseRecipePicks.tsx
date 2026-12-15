@@ -33,6 +33,20 @@ export function PhaseRecipePicks<R extends PickRecipe>({ matches, onOpen, compac
   const isEs = language === 'es';
   const listRef = React.useRef<HTMLUListElement>(null);
   const [activeIdx, setActiveIdx] = React.useState(0);
+  const [canScroll, setCanScroll] = React.useState({ left: false, right: false });
+  const updateScrollState = React.useCallback(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 1;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    setCanScroll((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+  }, []);
+  React.useEffect(() => {
+    if (!carousel || (compact && carousel)) return;
+    updateScrollState();
+    window.addEventListener('resize', updateScrollState);
+    return () => window.removeEventListener('resize', updateScrollState);
+  }, [carousel, compact, matches.length, updateScrollState]);
   const scrollBy = (dir: 1 | -1) => listRef.current?.scrollBy({ left: dir * listRef.current.clientWidth * 0.8, behavior: 'smooth' });
   const scrollTo = (idx: number) => {
     const el = listRef.current;
@@ -58,6 +72,7 @@ export function PhaseRecipePicks<R extends PickRecipe>({ matches, onOpen, compac
       onScroll={(e) => {
         const el = e.currentTarget;
         if (largeCarousel && el.clientWidth > 0) setActiveIdx(Math.round(el.scrollLeft / el.clientWidth));
+        if (carousel && !largeCarousel) updateScrollState();
         if (onScrollProgress) {
           const max = el.scrollWidth - el.clientWidth;
           onScrollProgress(max > 0 ? el.scrollLeft / max : 0);
@@ -81,8 +96,8 @@ export function PhaseRecipePicks<R extends PickRecipe>({ matches, onOpen, compac
             type="button"
             onClick={() => onOpen(recipe)}
             className={carousel && !largeCarousel
-              ? 'w-full h-full text-left flex items-center gap-3 rounded-2xl bg-card/90 hover:bg-card shadow-sm hover:shadow-md transition-[box-shadow,background-color] p-2 pr-4'
-              : `w-full h-full text-left flex gap-3 transition-colors cursor-pointer ${tall ? 'flex-col gap-2' : 'rounded-xl border border-border bg-card hover:border-primary/50 p-2 pr-3 items-center'}`}
+              ? 'group w-full h-full text-left flex items-center gap-3 rounded-2xl bg-card/90 hover:bg-card shadow-sm hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98] transition-[transform,box-shadow,background-color] duration-200 ease-out p-2 pr-4 cursor-pointer'
+              : `group w-full h-full text-left flex gap-3 transition-[transform,colors] duration-200 ease-out motion-safe:active:scale-[0.985] cursor-pointer ${tall ? 'flex-col gap-2' : 'rounded-xl border border-border bg-card hover:border-primary/50 p-2 pr-3 items-center'}`}
           >
             <div className={`${tall ? 'w-full aspect-[4/3] sm:aspect-auto sm:flex-1 sm:min-h-40 sm:max-h-72 rounded-xl' : carousel ? 'size-14 rounded-xl' : 'size-14 rounded-lg'} shrink-0 overflow-hidden bg-muted`}>
               {recipe.imageUrl && <img src={recipe.imageUrl} alt="" loading="lazy" className="w-full h-full object-cover" />}
@@ -133,12 +148,16 @@ export function PhaseRecipePicks<R extends PickRecipe>({ matches, onOpen, compac
       </div>
     );
   }
-  const arrow = 'hidden sm:flex absolute top-1/2 -translate-y-1/2 size-9 items-center justify-center rounded-full bg-card shadow-sm text-foreground hover:bg-accent';
+  const arrow = 'hidden sm:flex absolute top-1/2 -translate-y-1/2 size-9 items-center justify-center rounded-full bg-card shadow-sm text-foreground hover:bg-accent motion-safe:hover:scale-105 motion-safe:active:scale-95 transition-[transform,background-color] duration-150';
   return (
-    <div className="relative sm:px-11">
+    <div className={`relative ${canScroll.left ? 'sm:pl-11' : ''} ${canScroll.right ? 'sm:pr-11' : ''}`}>
       {list}
-      <button type="button" onClick={() => scrollBy(-1)} aria-label={isEs ? 'Anteriores' : 'Previous'} className={`${arrow} left-0`}>‹</button>
-      <button type="button" onClick={() => scrollBy(1)} aria-label={isEs ? 'Siguientes' : 'Next'} className={`${arrow} right-0`}>›</button>
+      {canScroll.left && (
+        <button type="button" onClick={() => scrollBy(-1)} aria-label={isEs ? 'Anteriores' : 'Previous'} className={`${arrow} left-0`}>‹</button>
+      )}
+      {canScroll.right && (
+        <button type="button" onClick={() => scrollBy(1)} aria-label={isEs ? 'Siguientes' : 'Next'} className={`${arrow} right-0`}>›</button>
+      )}
     </div>
   );
 }

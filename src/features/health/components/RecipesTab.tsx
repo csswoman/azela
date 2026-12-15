@@ -2,7 +2,8 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import type { LibraryRecipe } from '@/types/recipes';
-import { EMPTY_RECIPE_FILTERS, type RecipeFilters, type RecipeSortOption, type useRecipes } from '@/hooks/useRecipes';
+import { EMPTY_RECIPE_FILTERS, type PmosAxisFilter, type RecipeFilters, type RecipeSortOption, type useRecipes } from '@/hooks/useRecipes';
+import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
 import { allergensIn, avoidedIn } from '@/lib/nutrition/foodPreferences';
 import { tagKey } from '@/lib/nutrition/recipeTags';
 import { recipeTitle } from '@/lib/recipes/normalize';
@@ -84,11 +85,11 @@ const Chip: React.FC<{ active: boolean; onClick: () => void; icon?: string; chil
     type="button"
     onClick={onClick}
     aria-pressed={active}
-    className={`inline-flex items-center gap-2 min-h-10 px-4 rounded-full border text-sm transition-colors ${
-      active ? 'bg-foreground text-background border-foreground font-semibold' : 'border-border-separator text-foreground hover:bg-secondary'
+    className={`inline-flex items-center gap-2 min-h-10 px-4 rounded-full border text-sm transition-[color,background-color,border-color,transform,box-shadow] duration-200 ease-out motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-95 ${
+      active ? 'bg-foreground text-background border-foreground font-semibold shadow-sm' : 'border-border-separator text-foreground hover:bg-secondary'
     }`}
   >
-    {icon && <Icon name={icon} size={16} weight={active ? 'fill' : 'regular'} />}
+    {icon && <Icon name={icon} size={16} weight={active ? 'fill' : 'regular'} className="transition-transform duration-200" />}
     {children}
   </button>
 );
@@ -109,6 +110,7 @@ export const RecipesTab: React.FC<Props> = ({
   onNewRecipe,
 }) => {
   const isEs = language === 'es';
+  const showPmos = usePmosToolsVisible();
   const t = (es: string, en: string) => (isEs ? es : en);
   const { filters, setFilters } = library;
   const set = (patch: Partial<RecipeFilters>) => setFilters({ ...filters, ...patch });
@@ -118,9 +120,10 @@ export const RecipesTab: React.FC<Props> = ({
   const [showAllTags, setShowAllTags] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
+  const pmosAxes = filters.pmosAxes ?? [];
   const activeFilterCount =
     Number(filters.favoritesOnly) + Number(filters.mineOnly) + Number(filters.skipAvoided) + Number(filters.withLiked)
-    + filters.tags.length + Number(!!filters.category) + Number(!!filters.country)
+    + filters.tags.length + pmosAxes.length + Number(!!filters.category) + Number(!!filters.country)
     + Number(!!filters.maxMinutes) + Number(!!filters.budget);
   const filtersActive = activeFilterCount > 0 || !!filters.text;
 
@@ -139,14 +142,14 @@ export const RecipesTab: React.FC<Props> = ({
   const shownTags = showAllTags ? goalTags : goalTags.filter((tag, i) => i < TAGS_COLLAPSED || filters.tags.includes(tag.key));
   const hiddenTagCount = goalTags.length - shownTags.length;
 
-  // Highlights: one recipe for the coming meal, and two protein-rich ones to close the day's gap.
+  // Highlights: one recipe for the coming meal, and three protein-rich ones to close the day's gap.
   const slot = slotForNow();
   const { hero, extras } = useMemo(() => {
     const safe = library.recipes.filter((r) => avoidedIn(r, avoid).length === 0 && allergensIn(r, allergies).length === 0);
     const byProtein = [...safe].sort((a, b) => protein(b) - protein(a));
     const withPhoto = byProtein.filter((r) => r.imageUrl);
     const heroPick = withPhoto.find((r) => keysOf(r).includes(slot)) ?? withPhoto[0] ?? null;
-    return { hero: heroPick, extras: byProtein.filter((r) => r !== heroPick && protein(r) > 0).slice(0, 2) };
+    return { hero: heroPick, extras: byProtein.filter((r) => r !== heroPick && protein(r) > 0).slice(0, 3) };
   }, [library.recipes, avoid, allergies, slot]);
 
   const remaining = today ? Math.max(0, Math.round(proteinTarget - today.protein)) : null;
@@ -163,7 +166,7 @@ export const RecipesTab: React.FC<Props> = ({
           type="button"
           onClick={() => setFilters({ ...EMPTY_RECIPE_FILTERS, sortBy: filters.sortBy })}
           disabled={!filtersActive}
-          className="min-h-10 px-4 rounded-full bg-secondary text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50 transition-colors"
+          className="min-h-10 px-4 rounded-full bg-secondary text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50 transition-[color,background-color,transform,opacity] duration-200 motion-safe:active:scale-95"
         >
           {t('Limpiar', 'Clear')}
         </button>
@@ -180,11 +183,11 @@ export const RecipesTab: React.FC<Props> = ({
                   type="button"
                   onClick={() => set({ category: m.id || undefined })}
                   aria-pressed={active}
-                  className={`w-full min-h-12 px-4 rounded-2xl flex items-center gap-3 text-left transition-colors ${
-                    active ? 'bg-foreground text-background font-semibold' : 'text-foreground hover:bg-secondary'
+                  className={`group w-full min-h-12 px-4 rounded-2xl flex items-center gap-3 text-left transition-[color,background-color,transform] duration-200 ease-out motion-safe:hover:translate-x-0.5 motion-safe:active:scale-[0.98] ${
+                    active ? 'bg-foreground text-background font-semibold shadow-sm' : 'text-foreground hover:bg-secondary'
                   }`}
                 >
-                  <Icon name={m.icon} size={20} weight={active ? 'bold' : 'regular'} />
+                  <Icon name={m.icon} size={20} weight={active ? 'bold' : 'regular'} className="transition-transform duration-200 motion-safe:group-hover:scale-110" />
                   <span className="flex-1">{m[language]}</span>
                   <span className={`text-sm tabular-nums ${active ? '' : 'text-muted-foreground'}`}>{mealCounts[m.id] ?? 0}</span>
                 </button>
@@ -197,20 +200,17 @@ export const RecipesTab: React.FC<Props> = ({
       {library.countryOptions.length > 0 && (
         <div>
           <SectionLabel>{t('País', 'Country')}</SectionLabel>
-          <div className="relative">
-            <select
-              value={filters.country ?? ''}
-              onChange={(e) => set({ country: e.target.value || undefined })}
-              aria-label={t('Filtrar por país', 'Filter by country')}
-              className="w-full appearance-none min-h-12 pl-5 pr-10 rounded-full bg-secondary text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
-            >
-              <option value="">{t('Todos los países', 'All countries')}</option>
-              {library.countryOptions.map((c) => (
-                <option key={c} value={c}>{countryLabel(c, language)}</option>
-              ))}
-            </select>
-            <Icon name="expand_more" size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-foreground pointer-events-none" />
-          </div>
+          <select
+            value={filters.country ?? ''}
+            onChange={(e) => set({ country: e.target.value || undefined })}
+            aria-label={t('Filtrar por país', 'Filter by country')}
+            className="w-full min-h-12 pl-5 !pr-10 rounded-full bg-secondary hover:bg-accent/70 text-foreground transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+          >
+            <option value="">{t('Todos los países', 'All countries')}</option>
+            {library.countryOptions.map((c) => (
+              <option key={c} value={c}>{countryLabel(c, language)}</option>
+            ))}
+          </select>
         </div>
       )}
 
@@ -271,6 +271,31 @@ export const RecipesTab: React.FC<Props> = ({
                 {t('Con lo que me gusta', 'With foods I like')}
               </Chip>
             )}
+          </div>
+        </div>
+      )}
+
+      {showPmos && (
+        <div>
+          <SectionLabel>{t('Perfil nutricional SOMP', 'PMOS nutrition profile')}</SectionLabel>
+          <div className="flex flex-wrap gap-2">
+            {([
+              { id: 'glucose', icon: 'bloodtype', es: 'Carga glucémica baja', en: 'Low glycemic load' },
+              { id: 'inflammation', icon: 'spa', es: 'Antiinflamatoria', en: 'Anti-inflammatory' },
+              { id: 'hormones', icon: 'vital_signs', es: 'Apoyo hormonal', en: 'Hormone support' },
+            ] as const satisfies readonly { id: PmosAxisFilter; icon: string; es: string; en: string }[]).map((axis) => {
+              const active = pmosAxes.includes(axis.id);
+              return (
+                <Chip
+                  key={axis.id}
+                  active={active}
+                  icon={axis.icon}
+                  onClick={() => set({ pmosAxes: active ? pmosAxes.filter((k) => k !== axis.id) : [...pmosAxes, axis.id] })}
+                >
+                  {t(axis.es, axis.en)}
+                </Chip>
+              );
+            })}
           </div>
         </div>
       )}
@@ -382,7 +407,7 @@ export const RecipesTab: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => onOpen(hero)}
-            className="group relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:min-h-[26rem] rounded-2xl overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="group relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:min-h-[26rem] rounded-2xl overflow-hidden text-left shadow-sm hover:shadow-md motion-safe:active:scale-[0.99] transition-[transform,box-shadow] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -450,7 +475,7 @@ export const RecipesTab: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => onOpen(r)}
-                        className="w-full flex items-center gap-4 p-2 pr-4 rounded-3xl bg-secondary hover:bg-accent text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="group w-full flex items-center gap-4 p-2 pr-4 rounded-3xl bg-secondary hover:bg-accent text-left transition-[transform,background-color] duration-200 ease-out motion-safe:hover:translate-x-1 motion-safe:active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       >
                         <span className="size-16 sm:size-20 shrink-0 rounded-2xl overflow-hidden bg-card flex items-center justify-center">
                           {img
@@ -468,7 +493,7 @@ export const RecipesTab: React.FC<Props> = ({
                             {r.readyInMinutes ? <span className="text-muted-foreground">{r.readyInMinutes} min</span> : null}
                           </span>
                         </span>
-                        <Icon name="chevron_right" size={18} className="shrink-0 text-muted-foreground" />
+                        <Icon name="chevron_right" size={18} className="shrink-0 text-muted-foreground transition-transform duration-200 motion-safe:group-hover:translate-x-0.5" />
                       </button>
                     </li>
                   );
@@ -495,7 +520,7 @@ export const RecipesTab: React.FC<Props> = ({
                 type="button"
                 onClick={() => setShowFilters((v) => !v)}
                 aria-expanded={showFilters}
-                className="lg:hidden inline-flex items-center gap-2 min-h-10 px-4 rounded-full bg-card shadow-sm text-sm font-semibold text-foreground"
+                className="lg:hidden inline-flex items-center gap-2 min-h-10 px-4 rounded-full bg-card shadow-sm text-sm font-semibold text-foreground transition-transform duration-150 motion-safe:active:scale-95"
               >
                 <Icon name="filter_list" size={16} />
                 {t('Filtros', 'Filters')}
@@ -506,7 +531,7 @@ export const RecipesTab: React.FC<Props> = ({
             </div>
           </div>
 
-          {showFilters && <div className="lg:hidden">{filtersPanel}</div>}
+          {showFilters && <div className="lg:hidden tab-panel-in">{filtersPanel}</div>}
 
           {library.error && (
             <div role="alert" className="p-4 bg-destructive/10 text-destructive rounded-2xl text-sm">{library.error}</div>
@@ -531,7 +556,7 @@ export const RecipesTab: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => setLimit((l) => l + PAGE)}
-                  className="self-center min-h-12 px-8 rounded-full bg-card shadow-sm font-semibold text-foreground hover:shadow-md transition-shadow"
+                  className="self-center min-h-12 px-8 rounded-full bg-card shadow-sm font-semibold text-foreground hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-95 transition-[transform,box-shadow] duration-200 ease-out"
                 >
                   {t('Ver más recetas', 'See more recipes')}
                 </button>

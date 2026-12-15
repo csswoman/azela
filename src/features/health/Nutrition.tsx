@@ -682,8 +682,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                 >
                   <div className="flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                      <h3 className="text-foreground text-lg sm:text-xl font-semibold flex items-center gap-2">
-                        <Icon name="auto_awesome" size={20} className={phaseReliable ? 'text-phase' : 'text-vino'} />
+                      <h3 className="text-foreground text-lg sm:text-xl font-semibold">
                         {phaseReliable
                           ? (isGuest
                             ? (isEs ? `Recetas para la fase ${phaseDisplay}` : `Recipes for the ${phase} phase`)

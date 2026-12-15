@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppStore } from '@/stores/appStore';
 import type { LibraryRecipe, NewRecipe, RecipeBudget } from '@/types/recipes';
 import { allergensIn, avoidedIn, likedIn, type FoodPreferences } from '@/lib/nutrition/foodPreferences';
+import { evaluatePmosImpact } from '@/lib/nutrition/pmosImpact';
 import { resolveRecipeBudget } from '@/lib/nutrition/recipeBudget';
 import {
     listLibrary,
@@ -14,6 +15,8 @@ import {
 } from '@/services/recipesService';
 
 export type RecipeSortOption = 'recommended' | 'protein' | 'time' | 'calories' | 'alphabetical';
+
+export type PmosAxisFilter = 'glucose' | 'inflammation' | 'hormones';
 
 export interface RecipeFilters {
     text: string;
@@ -28,6 +31,8 @@ export interface RecipeFilters {
     maxMinutes?: number;
     /** Estimated or explicit budget tier; undefined shows all. */
     budget?: RecipeBudget;
+    /** PMOS nutrition profile axes (balanced glucose, anti-inflammatory sources, hormone support). */
+    pmosAxes?: PmosAxisFilter[];
     /** Sorting order */
     sortBy: RecipeSortOption;
     /** Hide recipes that contain a food the user avoids. */
@@ -45,6 +50,7 @@ export const EMPTY_RECIPE_FILTERS: RecipeFilters = {
     country: undefined,
     maxMinutes: undefined,
     budget: undefined,
+    pmosAxes: [],
     sortBy: 'recommended',
     skipAvoided: false,
     withLiked: false,
@@ -163,6 +169,23 @@ export function useRecipes(
             if (filters.tags.length > 0) {
                 const keys = allTagsOf(r).map(tagKey);
                 if (!filters.tags.every((t) => keys.includes(t))) return false;
+            }
+            if (filters.pmosAxes && filters.pmosAxes.length > 0) {
+                const n = r.nutrition;
+                const impact = evaluatePmosImpact({
+                    ingredients: r.ingredients,
+                    carbs: n?.carbohydrates,
+                    fiber: n?.fiber,
+                    sugars: n?.sugars,
+                    protein: n?.protein,
+                    fat: n?.fat,
+                });
+                const matchesAxes = filters.pmosAxes.every((axis) => {
+                    if (axis === 'glucose') return impact.glucose === 'balanced';
+                    if (axis === 'inflammation') return impact.inflammation === 'sources';
+                    return impact.hormones !== 'unknown';
+                });
+                if (!matchesAxes) return false;
             }
             if (text) {
                 const haystack = [
