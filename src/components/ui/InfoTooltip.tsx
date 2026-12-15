@@ -107,8 +107,14 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, class
                     role="tooltip"
                     onMouseEnter={show}
                     onMouseLeave={hide}
-                    style={{ top: pos?.top ?? 0, left: pos?.left ?? 0, visibility: pos ? "visible" : "hidden", width: `min(${WIDTH}px, calc(100vw - ${MARGIN * 2}px))` }}
-                    className="fixed z-50 max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-border bg-card p-4 text-sm leading-relaxed text-foreground shadow-xl text-pretty flex flex-col gap-2 animate-in fade-in duration-150"
+                    style={{
+                        top: pos?.top ?? 0,
+                        left: pos?.left ?? 0,
+                        visibility: pos ? 'visible' : 'hidden',
+                        width: `min(${WIDTH}px, calc(100vw - ${MARGIN * 2}px))`,
+                        transformOrigin: pos?.above ? 'bottom center' : 'top center',
+                    }}
+                    className={`fixed z-50 max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-border bg-card p-4 text-sm leading-relaxed text-foreground shadow-xl text-pretty flex flex-col gap-2 ${pos ? 'motion-safe:animate-tooltip-in' : 'opacity-0'}`}
                 >
                     {children}
                 </div>,

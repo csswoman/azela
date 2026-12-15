@@ -29,24 +29,25 @@ export default function GuestPreviewBanner({ message, className = '' }: GuestPre
     try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { /* storage blocked: hides for this visit only */ }
   };
   return (
-    // Right padding keeps the buttons clear of the floating chat button.
-    <section className={`w-full flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 rounded-2xl border border-primary/25 bg-primary/5 pl-4 pr-4 sm:pr-20 py-3 sm:py-2 min-h-12 ${className}`}>
+    <section className={`w-full flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2.5 rounded-2xl border border-border bg-card px-4 py-3 ${className}`}>
       <p className="basis-full sm:basis-0 flex-1 min-w-0 text-sm text-muted-foreground">{message}</p>
-      <button
-        type="button"
-        onClick={promptSignup}
-        className="shrink-0 border border-primary/40 text-primary hover:bg-primary/10 text-sm font-bold px-3.5 min-h-10 rounded-xl transition-colors cursor-pointer"
-      >
-        {t.createAccount}
-      </button>
-      <button
-        type="button"
-        onClick={close}
-        aria-label={language === 'en' ? 'Dismiss' : 'Cerrar'}
-        className="shrink-0 size-10 -mr-2 rounded-full text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
-      >
-        <span aria-hidden className="material-symbols-outlined !text-xl">close</span>
-      </button>
+      <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+        <button
+          type="button"
+          onClick={promptSignup}
+          className="bg-primary text-primary-foreground hover:bg-primary-hover text-sm font-semibold px-4 min-h-10 rounded-full transition-colors cursor-pointer"
+        >
+          {t.createAccount}
+        </button>
+        <button
+          type="button"
+          onClick={close}
+          aria-label={language === 'en' ? 'Dismiss' : 'Cerrar'}
+          className="size-10 -mr-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary flex items-center justify-center transition-colors cursor-pointer"
+        >
+          <span aria-hidden className="material-symbols-outlined !text-xl">close</span>
+        </button>
+      </div>
     </section>
   );
 }
