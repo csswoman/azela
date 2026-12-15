@@ -366,8 +366,29 @@ const Routines: React.FC = () => {
 
   const startRoutine = (r: Routine) => (isGuest ? promptSignup() : setPlay({ title: r.name, eyebrow: isEs ? 'Mi rutina' : 'My routine', exercises: r.exercises, refId: r.id, source: 'routine' }));
   const carouselRef = useRef<HTMLOListElement>(null);
+  const [canScroll, setCanScroll] = useState({ left: false, right: false });
   const startPhaseSession = () => (isGuest ? promptSignup() : setPlay({ title: eff.label[isEs ? 'es' : 'en'], eyebrow: todayContextEyebrow, exercises: sessionExercises, refId: null, source: 'free' }));
   const sessionExercises = recommendedExercises.slice(0, eff.count);
+
+  useEffect(() => {
+    const el = carouselRef.current;
+    if (!el || loading) {
+      setCanScroll({ left: false, right: false });
+      return;
+    }
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      setCanScroll({ left: el.scrollLeft > 2, right: max - el.scrollLeft > 2 });
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      ro?.disconnect();
+    };
+  }, [loading, sessionExercises.length, view]);
 
   const activityLabel = (id: string) => FREE_ACTIVITIES.find((a) => a.id === id)![isEs ? 'es' : 'en'];
   const submitFree = async () => {
@@ -507,11 +528,15 @@ const Routines: React.FC = () => {
                 </div>
 
                 <div className="relative mt-5">
-                {(['chevron_left', 'chevron_right'] as const).map((n, d) => (
-                  <button key={n} type="button" aria-label={d ? (isEs ? 'Siguiente' : 'Next') : (isEs ? 'Anterior' : 'Previous')} onClick={() => carouselRef.current?.scrollBy({ left: (d ? 1 : -1) * carouselRef.current.clientWidth * 0.8, behavior: 'smooth' })} className={`hidden lg:flex absolute top-[30%] -translate-y-1/2 ${d ? 'right-1' : 'left-1'} z-10 size-10 rounded-full bg-card border border-border items-center justify-center text-foreground cursor-pointer hover:bg-secondary transition-colors`}>
-                    <span aria-hidden className="material-symbols-outlined !text-lg">{n}</span>
-                  </button>
-                ))}
+                {(['chevron_left', 'chevron_right'] as const).map((n, d) => {
+                  const show = d ? canScroll.right : canScroll.left;
+                  if (!show) return null;
+                  return (
+                    <button key={n} type="button" aria-label={d ? (isEs ? 'Siguiente' : 'Next') : (isEs ? 'Anterior' : 'Previous')} onClick={() => carouselRef.current?.scrollBy({ left: (d ? 1 : -1) * carouselRef.current.clientWidth * 0.8, behavior: 'smooth' })} className={`hidden lg:flex absolute top-[30%] -translate-y-1/2 ${d ? 'right-1' : 'left-1'} z-10 size-10 rounded-full bg-card border border-border items-center justify-center text-foreground cursor-pointer hover:bg-secondary transition-colors`}>
+                      <span aria-hidden className="material-symbols-outlined !text-lg">{n}</span>
+                    </button>
+                  );
+                })}
                 <ol ref={carouselRef} className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {loading ? [...Array(eff.count)].map((_, i) => <li key={i} className="shrink-0 w-[70%] sm:w-[40%] lg:w-[calc(25%-12px)] aspect-[4/3] rounded-[20px] bg-secondary animate-pulse" />) : sessionExercises.map((ex, i) => {
                     const name = exerciseDisplayName(ex, language);
