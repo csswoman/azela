@@ -11,6 +11,7 @@ import {
     type Diagnosis,
     type FocusArea,
     type Goal,
+    type LifeStage,
     type LoggingMode,
     type OnboardingAnswers,
     type PmosToolsPref,
@@ -38,6 +39,22 @@ const COPY = {
         logModeTitle: 'Nivel de detalle del registro diario',
         logModeHint: 'El registro esencial oculta paneles secundarios hasta que los necesites.',
         logModes: { essential: 'Esencial', detailed: 'Detallado' } as Record<LoggingMode, string>,
+        contextTitle: 'Contexto personal (opcional)',
+        contextHint: 'Combina estas opciones sin activar ni ocultar el acompañamiento SOMP. Puedes cambiarlas cuando quieras sin perder tu historial.',
+        seekingTitle: 'Estoy buscando respuestas con mi profesional',
+        seekingHint: 'Destaca preguntas para consulta y registros útiles mientras aclaras tus síntomas.',
+        painTitle: 'Tengo dolor pélvico o menstrual recurrente',
+        painHint: 'Prioriza el registro de dolor y evolución en el diario esencial.',
+        lifeStageLabel: 'Etapa vital',
+        lifeStages: {
+            standard: 'No aplica / habitual',
+            postpartum: 'Posparto o lactancia',
+            perimenopause: 'Perimenopausia',
+            menopause: 'Menopausia',
+            prefer_not_say: 'Prefiero no decir',
+        } as Record<LifeStage, string>,
+        regularityLabel: 'Regularidad del ciclo',
+        contraceptionLabel: 'Anticoncepción hormonal',
         prefs: { auto: 'Automático', show: 'Mostrar', hide: 'Ocultar' } as Record<PmosToolsPref, string>,
         auto: (on: boolean) => `Según tu perfil: ${on ? 'se muestran' : 'se ocultan'}`,
         saved: 'Guardado', error: 'No se pudo guardar. Inténtalo de nuevo.',
@@ -57,6 +74,22 @@ const COPY = {
         logModeTitle: 'Daily log detail level',
         logModeHint: 'Essential log hides secondary panels until you need them.',
         logModes: { essential: 'Essential', detailed: 'Detailed' } as Record<LoggingMode, string>,
+        contextTitle: 'Personal context (optional)',
+        contextHint: 'Combine these options without turning the PMOS label on or off. You can change them anytime without losing history.',
+        seekingTitle: 'I am looking for answers with my doctor',
+        seekingHint: 'Highlights visit questions and useful tracking while you clarify symptoms.',
+        painTitle: 'I experience recurrent pelvic or period pain',
+        painHint: 'Prioritizes pain and follow-up tracking in the essential log.',
+        lifeStageLabel: 'Life stage',
+        lifeStages: {
+            standard: 'Standard / N/A',
+            postpartum: 'Postpartum or breastfeeding',
+            perimenopause: 'Perimenopause',
+            menopause: 'Menopause',
+            prefer_not_say: 'Prefer not to say',
+        } as Record<LifeStage, string>,
+        regularityLabel: 'Cycle regularity',
+        contraceptionLabel: 'Hormonal contraception',
         prefs: { auto: 'Automatic', show: 'Show', hide: 'Hide' } as Record<PmosToolsPref, string>,
         auto: (on: boolean) => `Based on your profile: ${on ? 'shown' : 'hidden'}`,
         saved: 'Saved', error: 'Could not save. Try again.',
@@ -148,6 +181,68 @@ const GoalSettings: React.FC<{ language: Language }> = ({ language }) => {
                 options={diagnoses.map((id) => ({ id, label: options[`dx_${id}`]?.label ?? id }))}
                 onChange={(id) => update({ diagnosis: id })}
             />
+
+            <Segmented
+                label={c.regularityLabel}
+                name="regularity"
+                value={answers.regularity}
+                options={(['regular', 'irregular', 'unsure', 'none'] as const).map((id) => ({ id, label: options[`reg_${id}`]?.label ?? id }))}
+                onChange={(id) => update({ regularity: id })}
+            />
+
+            <Segmented
+                label={c.contraceptionLabel}
+                name="contraception"
+                value={answers.contraception}
+                options={(['none', 'pill', 'iud', 'other', 'nonhormonal'] as const).map((id) => ({ id, label: options[`con_${id}`]?.label ?? id }))}
+                onChange={(id) => update({ contraception: id })}
+            />
+
+            <div className="rounded-3xl bg-secondary p-5 sm:p-6 flex flex-col gap-4">
+                <div>
+                    <h3 className="text-lg font-bold text-foreground">{c.contextTitle}</h3>
+                    <p className="text-sm text-muted-foreground">{c.contextHint}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        aria-pressed={Boolean(answers.seekingAnswers)}
+                        onClick={() => update({ seekingAnswers: !answers.seekingAnswers })}
+                        className={`inline-flex items-center gap-2 min-h-10 px-4 rounded-full text-sm font-medium border-[1.5px] transition-colors cursor-pointer ${
+                            answers.seekingAnswers
+                                ? 'bg-rosa-soft border-rosa text-text-emphasis font-semibold'
+                                : 'bg-card border-border text-foreground hover:border-rosa/60'
+                        }`}
+                    >
+                        <Icon name="search" size={18} />
+                        <span>{c.seekingTitle}</span>
+                    </button>
+                    <button
+                        type="button"
+                        aria-pressed={Boolean(answers.recurrentPain)}
+                        onClick={() => update({ recurrentPain: !answers.recurrentPain })}
+                        className={`inline-flex items-center gap-2 min-h-10 px-4 rounded-full text-sm font-medium border-[1.5px] transition-colors cursor-pointer ${
+                            answers.recurrentPain
+                                ? 'bg-rosa-soft border-rosa text-text-emphasis font-semibold'
+                                : 'bg-card border-border text-foreground hover:border-rosa/60'
+                        }`}
+                    >
+                        <Icon name="healing" size={18} />
+                        <span>{c.painTitle}</span>
+                    </button>
+                </div>
+                <Segmented
+                    onMuted
+                    label={c.lifeStageLabel}
+                    name="lifeStage"
+                    value={answers.lifeStage ?? 'standard'}
+                    options={(['standard', 'postpartum', 'perimenopause', 'menopause', 'prefer_not_say'] as LifeStage[]).map((id) => ({
+                        id,
+                        label: c.lifeStages[id],
+                    }))}
+                    onChange={(id) => update({ lifeStage: id })}
+                />
+            </div>
 
             <div className="rounded-3xl bg-secondary p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-6">
                 <div className="flex-1 min-w-0">

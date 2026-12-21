@@ -66,6 +66,21 @@ const ArchetypeSelection: React.FC<ArchetypeSelectionProps> = ({ onComplete, ini
     }
     void onComplete(answers);
   };
+  const handleSkip = () => {
+    const nextAnswers = { ...answers };
+    delete nextAnswers[question.id];
+    if (!isLast) {
+      setAnswers(nextAnswers);
+      setIndex(index + 1);
+      return;
+    }
+    if (hidesPreviouslyVisiblePmosTools(initialAnswers, nextAnswers)) {
+      setAnswers(nextAnswers);
+      setConfirmHideOpen(true);
+      return;
+    }
+    void onComplete(nextAnswers);
+  };
   const finishWithPmos = (keepVisible: boolean) => {
     setConfirmHideOpen(false);
     void onComplete(keepVisible ? { ...answers, pmosTools: 'show' } : answers);
@@ -169,6 +184,14 @@ const ArchetypeSelection: React.FC<ArchetypeSelectionProps> = ({ onComplete, ini
               className="px-5 h-11 rounded-full text-sm font-bold text-muted-foreground hover:text-foreground hover:bg-leaf-soft/60 transition-colors disabled:opacity-0"
             >
               {text.back}
+            </button>
+            <button
+              type="button"
+              onClick={handleSkip}
+              disabled={saving}
+              className="px-4 h-11 rounded-full text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors disabled:opacity-50"
+            >
+              {text.skip}
             </button>
             <button
               type="button"

@@ -3,7 +3,7 @@ import {
   activeQuestions, ALL_FOCUS_AREAS, cycleProfile, deriveArchetype, expectsLongGaps,
   getEffectiveFocusAreas, getLoggingMode, hasCustomFocus, hidesPreviouslyVisiblePmosTools,
   isModuleVisible, isQuestionAnswered, profileNeedsReview, profileNudge, pruneAnswers,
-  showsPmosTools, usesHormonalContraception, ONBOARDING_QUESTIONS,
+  resolveHomeSummaryMode, showsPmosTools, usesHormonalContraception, ONBOARDING_QUESTIONS,
 } from './onboarding';
 
 describe('onboarding', () => {
@@ -115,5 +115,29 @@ describe('onboarding', () => {
     // Manual PMOS override still wins over focusAreas
     expect(showsPmosTools({ focusAreas: ['cycle'], pmosTools: 'show' })).toBe(true);
     expect(showsPmosTools({ focusAreas: ['pmos'], pmosTools: 'hide' })).toBe(false);
+  });
+
+  it('never activates the PMOS label when choosing only medication or symptoms', () => {
+    expect(showsPmosTools({ focusAreas: ['medications'] })).toBe(false);
+    expect(showsPmosTools({ focusAreas: ['symptoms'] })).toBe(false);
+    expect(showsPmosTools({ focusAreas: ['medications', 'symptoms'] })).toBe(false);
+    expect(showsPmosTools({ symptoms: ['cramps', 'fatigue'] })).toBe(false);
+    expect(resolveHomeSummaryMode({ focusAreas: ['medications', 'symptoms'] }, { hasCycleData: false })).toBe('empty');
+    expect(resolveHomeSummaryMode({ focusAreas: ['medications', 'symptoms'], regularity: 'regular' }, { hasCycleData: true })).toBe('predictable');
+  });
+
+  it('resolves home summary mode across Phase 2 closing profiles', () => {
+    // Regular cycle without PMOS
+    expect(resolveHomeSummaryMode({ diagnosis: 'no', regularity: 'regular' }, { hasCycleData: true })).toBe('predictable');
+    // PMOS with regular cycle
+    expect(resolveHomeSummaryMode({ diagnosis: 'yes', regularity: 'regular' }, { hasCycleData: true })).toBe('pmos');
+    // Irregular cycle without diagnosis
+    expect(resolveHomeSummaryMode({ diagnosis: 'no', regularity: 'irregular' }, { hasCycleData: true, isIrregular: true })).toBe('variable');
+    // Seeking answers without diagnosis
+    expect(resolveHomeSummaryMode({ diagnosis: 'no', seekingAnswers: true, regularity: 'irregular' }, { hasCycleData: false })).toBe('exploring');
+    // Empty profile without data
+    expect(resolveHomeSummaryMode({}, { hasCycleData: false })).toBe('empty');
+    // Hormonal contraception treats predictions as variable
+    expect(resolveHomeSummaryMode({ diagnosis: 'no', regularity: 'regular' }, { hasCycleData: true, isHormonal: true })).toBe('variable');
   });
 });

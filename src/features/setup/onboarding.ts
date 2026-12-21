@@ -5,6 +5,10 @@ export type Diagnosis = 'yes' | 'suspect' | 'no' | 'private';
 export type NoPeriodReason = 'breastfeeding' | 'contraception' | 'stoppedPill' | 'perimenopause' | 'unknown';
 /** Manual override for the PMOS toolkit; 'auto' follows the profile. */
 export type PmosToolsPref = 'auto' | 'show' | 'hide';
+/** Life stage context kept separate from diagnosis and cycle regularity. */
+export type LifeStage = 'standard' | 'postpartum' | 'perimenopause' | 'menopause' | 'prefer_not_say';
+/** Home experience adapted to user preferences and observed data. */
+export type HomeSummaryMode = 'pmos' | 'exploring' | 'variable' | 'predictable' | 'empty';
 /** What the app adapts to: PMOS (diagnosed or suspected), irregular cycles without PMOS, or regular cycles. */
 export type CycleProfile = 'pmos' | 'irregular' | 'regular';
 /** Needs chosen during onboarding or in Settings to personalize dashboard, quick actions and modules. */
@@ -52,6 +56,12 @@ export interface OnboardingAnswers {
   /** Preferred logging depth: essential (quick) or detailed (full). */
   loggingMode?: LoggingMode;
   diagnosis?: Diagnosis;
+  /** Separate from diagnosis: true when the user is currently looking for medical answers. */
+  seekingAnswers?: boolean;
+  /** True when the user experiences recurrent pelvic or cycle-related pain. */
+  recurrentPain?: boolean;
+  /** Optional life-stage context. */
+  lifeStage?: LifeStage;
   regularity?: 'regular' | 'irregular' | 'unsure' | 'none';
   /** Only asked when regularity is 'none'. */
   noPeriodReason?: NoPeriodReason;
@@ -169,9 +179,16 @@ export function pruneAnswers(answers: OnboardingAnswers): OnboardingAnswers {
   return out;
 }
 
-/** Symptoms, focus areas and logging mode are optional so nobody gets stuck. */
+/** Optional preference questions can be skipped so nobody gets stuck. */
 export function isQuestionAnswered(q: OnboardingQuestion, answers: OnboardingAnswers): boolean {
-  if (q.id === 'symptoms' || q.id === 'focusAreas' || q.id === 'loggingMode') return true;
+  if (
+    q.id === 'symptoms' ||
+    q.id === 'focusAreas' ||
+    q.id === 'loggingMode' ||
+    q.id === 'seekingAnswers' ||
+    q.id === 'recurrentPain' ||
+    q.id === 'lifeStage'
+  ) return true;
   return answers[q.id] !== undefined;
 }
 
@@ -210,7 +227,43 @@ export function showsPmosTools(answers: OnboardingAnswers): boolean {
   if (hasCustomFocus(answers)) {
     return answers.focusAreas!.includes('pmos') || answers.diagnosis === 'yes' || answers.diagnosis === 'suspect';
   }
+  // Choosing only symptoms without a diagnosis or PMOS goal must not activate the PMOS label.
+  if (!answers.diagnosis && !answers.goal && Array.isArray(answers.symptoms) && answers.symptoms.length > 0) {
+    return false;
+  }
   return cycleProfile(answers) === 'pmos';
+}
+
+/**
+ * Selects the home summary emphasis without collapsing diagnosis, regularity, or goals.
+ * Choosing only medication or symptoms never activates the 'pmos' mode.
+ */
+export function resolveHomeSummaryMode(
+  answers: OnboardingAnswers,
+  context: { hasCycleData: boolean; isIrregular?: boolean; isHormonal?: boolean },
+): HomeSummaryMode {
+  const hasExplicitPmos =
+    answers.pmosTools === 'show' ||
+    (answers.pmosTools !== 'hide' && (
+      answers.diagnosis === 'yes' ||
+      answers.diagnosis === 'suspect' ||
+      answers.goal === 'pmos' ||
+      Boolean(answers.focusAreas?.includes('pmos'))
+    ));
+  if (hasExplicitPmos) return 'pmos';
+  if (answers.seekingAnswers) return 'exploring';
+  if (!context.hasCycleData && !answers.regularity) return 'empty';
+  if (
+    context.isHormonal ||
+    context.isIrregular ||
+    answers.regularity === 'irregular' ||
+    answers.regularity === 'unsure' ||
+    answers.regularity === 'none'
+  ) {
+    return 'variable';
+  }
+  if (!context.hasCycleData) return 'empty';
+  return 'predictable';
 }
 
 /**

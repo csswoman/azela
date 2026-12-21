@@ -12,6 +12,7 @@ export interface OnboardingText {
     privacy: string;
     questionOf: (n: number, total: number) => string;
     back: string;
+    skip: string;
     next: string;
     finish: string;
     saving: string;
@@ -85,6 +86,7 @@ const en: OnboardingText = {
     privacy: 'Your answers are only used to tailor recommendations.',
     questionOf: (n, total) => `Question ${n} of ${total}`,
     back: 'Back',
+    skip: 'Skip',
     next: 'Next',
     finish: 'Save and continue',
     saving: 'Saving...',
@@ -227,6 +229,7 @@ const es: OnboardingText = {
     privacy: 'Tus respuestas solo se usan para personalizar las recomendaciones.',
     questionOf: (n, total) => `Pregunta ${n} de ${total}`,
     back: 'Atrás',
+    skip: 'Omitir',
     next: 'Siguiente',
     finish: 'Guardar y continuar',
     saving: 'Guardando...',
