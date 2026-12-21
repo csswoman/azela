@@ -61,6 +61,7 @@ function ObservationRow({
   onUpdate,
   onRemove,
   onPendingChange,
+  onCreateTask,
 }: {
   item: VisitObservation;
   userId: string;
@@ -68,6 +69,7 @@ function ObservationRow({
   onUpdate: (updated: VisitObservation) => void;
   onRemove: () => void;
   onPendingChange: (pending: boolean) => void;
+  onCreateTask?: (obs: VisitObservation) => void;
 }) {
   const es = lang === 'es';
   const isClinical = !item.symptom_key;
@@ -214,6 +216,16 @@ function ObservationRow({
           >
             {es ? 'Eliminar' : 'Remove'}
           </button>
+          {onCreateTask && item.question.trim() && (
+            <button
+              type="button"
+              disabled={status === 'pending'}
+              onClick={() => onCreateTask(item)}
+              className="min-h-10 px-2 text-sm font-semibold text-vino hover:underline"
+            >
+              {es ? 'Convertir en tarea' : 'Turn into task'}
+            </button>
+          )}
         </div>
         {status === 'pending' && <p role="status" className="text-sm text-muted-foreground">{es ? 'Guardando…' : 'Saving…'}</p>}
         {status === 'saved' && <p role="status" className="text-sm text-muted-foreground">{es ? 'Cambios guardados.' : 'Changes saved.'}</p>}
@@ -231,10 +243,14 @@ export function VisitObservations({
   userId,
   lang,
   onPendingChange,
+  onCreateTask,
+  onLoaded,
 }: {
   userId: string;
   lang: Lang;
   onPendingChange: (pending: boolean) => void;
+  onCreateTask?: (obs: VisitObservation) => void;
+  onLoaded?: (items: VisitObservation[]) => void;
 }) {
   const es = lang === 'es';
   const [items, setItems] = useState<VisitObservation[]>([]);
@@ -267,7 +283,9 @@ export function VisitObservations({
           setStatus('error');
           return;
         }
-        setItems((data as VisitObservation[]) ?? []);
+        const loaded = (data as VisitObservation[]) ?? [];
+        setItems(loaded);
+        onLoaded?.(loaded);
         setStatus('ready');
       } catch {
         if (active) setStatus('error');
@@ -301,7 +319,11 @@ export function VisitObservations({
         setCreateStatus('error');
         return;
       }
-      setItems((previous) => [data as VisitObservation, ...previous]);
+      setItems((previous) => {
+        const next = [data as VisitObservation, ...previous];
+        onLoaded?.(next);
+        return next;
+      });
       setText('');
       setNextDate('');
       setIncludeInPdf(false);
@@ -407,10 +429,19 @@ export function VisitObservations({
                 userId={userId}
                 lang={lang}
                 onPendingChange={onPendingChange}
+                onCreateTask={onCreateTask}
                 onUpdate={(updated) =>
-                  setItems((previous) => previous.map((row) => (row.id === updated.id ? updated : row)))
+                  setItems((previous) => {
+                    const next = previous.map((row) => (row.id === updated.id ? updated : row));
+                    onLoaded?.(next);
+                    return next;
+                  })
                 }
-                onRemove={() => setItems((previous) => previous.filter((row) => row.id !== item.id))}
+                onRemove={() => setItems((previous) => {
+                  const next = previous.filter((row) => row.id !== item.id);
+                  onLoaded?.(next);
+                  return next;
+                })}
               />
             ))}
           </ul>

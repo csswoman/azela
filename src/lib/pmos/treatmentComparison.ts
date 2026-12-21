@@ -1,7 +1,9 @@
 import { scoresFromEntry, SYMPTOM_KEYS, type SymptomKey } from './symptomCatalog';
 import { PHASE_KEYS, type PhaseKey } from '@/lib/cycle/patterns';
+import { isValidDateString as validDate } from '@/lib/health/records';
 import type { PMOSSymptomEntry } from '@/types';
 
+export { validDate };
 export const TREATMENTS_CHANGED_EVENT = 'cs:treatments-changed';
 export const COMPARISON_WINDOWS = [14, 28, 56] as const;
 export type ComparisonWindow = (typeof COMPARISON_WINDOWS)[number];
@@ -13,11 +15,6 @@ export function parseComparisonWindow(value: unknown): ComparisonWindow {
 export interface TreatmentAnchor {
   id: string; sourceId: string; kind: 'medication' | 'dose' | 'care'; label: string;
   date: string; endDate?: string | null;
-}
-export function validDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const d = new Date(`${value}T12:00:00Z`);
-  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 export function shiftDate(value: string, days: number): string {
   const d = new Date(`${value}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days);

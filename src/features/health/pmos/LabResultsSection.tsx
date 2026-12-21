@@ -571,7 +571,7 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
           </div>
         ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          <div className="flex items-center gap-2 rounded-full bg-secondary p-1.5">
+          <div className="flex items-center gap-2 rounded-full bg-secondary p-1.5 focus-within:ring-2 focus-within:ring-primary/50">
             <button type="button" onClick={() => bump(-1)} aria-label={t.less} className="size-12 shrink-0 rounded-full bg-card text-foreground inline-flex items-center justify-center hover:text-vino"><Icon name="remove" size={20} /></button>
             <input inputMode="decimal" value={value} placeholder="—" aria-label={`${t.value} (${shownUnit})`}
               onChange={(e) => { setValue(e.target.value); setSavedMsg(false); }}
@@ -579,7 +579,7 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
             <button type="button" onClick={() => bump(1)} aria-label={t.more} className="size-12 shrink-0 rounded-full bg-card text-foreground inline-flex items-center justify-center hover:text-vino"><Icon name="add" size={20} /></button>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <label className="flex items-center justify-between gap-2 min-h-12 rounded-full bg-secondary px-4 text-sm text-muted-foreground">
+            <label className="flex items-center justify-between gap-2 min-h-12 rounded-full bg-secondary px-4 text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-primary/50">
               {t.unit}
               {units.length > 1 ? (
                 <select value={shownUnit} onChange={(e) => setUnit(e.target.value)} className="bg-transparent text-right font-semibold text-foreground focus:outline-none min-w-0">
@@ -587,7 +587,7 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
                 </select>
               ) : <span className="font-semibold text-foreground">{selected!.unit || '—'}</span>}
             </label>
-            <label className="flex items-center justify-between gap-2 min-h-12 rounded-full bg-secondary px-4 text-sm text-muted-foreground">
+            <label className="flex items-center justify-between gap-2 min-h-12 rounded-full bg-secondary px-4 text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-primary/50">
               <span className="max-sm:sr-only">{t.date}</span>
               <input type="date" value={date} max={todayLocal()} required onChange={(e) => setDate(e.target.value)}
                 className="bg-transparent text-right font-semibold text-foreground focus:outline-none min-w-0 w-full" />

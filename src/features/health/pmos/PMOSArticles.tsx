@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { fetchHealthArticles } from '@/services/articlesService';
 import type { Article } from '@/types/articles';
@@ -62,19 +63,19 @@ export const PMOSArticles: React.FC<{ lang: Lang; disclosure?: PanelDisclosure }
           {openState && <p className="text-sm text-muted-foreground">{es ? 'Guías y estudios para entender tu ciclo' : 'Guides and studies to understand your cycle'}</p>}
         </div>
         {openState && (
-          <button type="button" onClick={() => router.push('/articles')}
-            className="inline-flex min-h-10 w-fit items-center gap-1.5 px-4 rounded-full text-sm font-semibold text-vino bg-card hover:bg-rosa-soft transition-colors">
+          <Link href="/articles"
+            className="inline-flex min-h-10 w-fit items-center gap-1.5 px-4 rounded-full text-sm font-semibold text-vino bg-card hover:bg-rosa-soft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
             {es ? 'Ver todos los artículos' : 'View all articles'}
             <Icon name="arrow_forward" size={16} />
-          </button>
+          </Link>
         )}
       </div>
       <div id={bodyId} hidden={!openState} className={openState ? 'grid grid-cols-1 md:grid-cols-3 gap-4' : undefined}>
         {loading
           ? [0, 1, 2].map((i) => <div key={i} className="h-28 md:h-64 rounded-card bg-card animate-pulse" />)
           : articles.map((article) => (
-            <article key={article.id} className="relative bg-card rounded-card overflow-hidden flex flex-row md:flex-col transition-shadow hover:shadow-md focus-within:ring-2 focus-within:ring-primary/50">
-              <div className="w-28 sm:w-40 md:w-full shrink-0 md:h-36 bg-cover bg-center bg-secondary" style={{ backgroundImage: `url(${article.imageUrl})` }} aria-hidden="true" />
+            <article key={article.id} className="relative bg-card rounded-card overflow-hidden flex flex-row md:flex-col border border-transparent transition-colors hover:border-border focus-within:ring-2 focus-within:ring-primary/50">
+              <img src={article.imageUrl} alt="" loading="lazy" className="w-28 sm:w-40 md:w-full shrink-0 md:h-36 object-cover bg-secondary" />
               <div className="p-4 flex flex-col gap-1.5 flex-1 min-w-0">
                 <p className="text-sm text-muted-foreground">{new Date(article.publishedAt).toLocaleDateString(es ? 'es' : 'en')}</p>
                 <h3 className="text-foreground text-base font-semibold leading-snug line-clamp-3 md:line-clamp-2 text-balance">

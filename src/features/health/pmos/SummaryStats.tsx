@@ -69,7 +69,7 @@ export const SummaryStats: React.FC<{
             {gapNote && <p className={`text-sm font-semibold ${gapNote.cls}`}>{gapNote.text}</p>}
           </>
         ) : (
-          <Link href="/log" className="text-sm font-semibold text-vino hover:underline"><LinkArrow>{es ? 'Registra tu última regla' : 'Log your last period'}</LinkArrow></Link>
+          <Link href="/log" className="text-sm font-semibold text-vino hover:underline rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><LinkArrow>{es ? 'Registra tu última regla' : 'Log your last period'}</LinkArrow></Link>
         )}
       </Stat>
 
@@ -98,7 +98,7 @@ export const SummaryStats: React.FC<{
             ].filter(Boolean).join(' · ')}
           </p>
         )}
-        <button type="button" onClick={onOpenVisit} className="self-start text-sm font-semibold text-vino hover:underline">
+        <button type="button" onClick={onOpenVisit} className="self-start text-sm font-semibold text-vino hover:underline rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           <LinkArrow>{pending ? (es ? 'Ver qué llevar' : 'See what to bring') : (es ? 'Ver tu consulta' : 'See your visit')}</LinkArrow>
         </button>
       </Stat>
@@ -112,7 +112,7 @@ export const SummaryStats: React.FC<{
         ) : (
           <>
             <p className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] text-foreground">{es ? 'Sin registrar' : 'Not logged'}</p>
-            <Link href="/log?tab=symptoms" className="self-start text-sm font-semibold text-vino hover:underline"><LinkArrow>{es ? 'Registrar en 1 minuto' : 'Log in 1 minute'}</LinkArrow></Link>
+            <Link href="/log?tab=symptoms" className="self-start text-sm font-semibold text-vino hover:underline rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><LinkArrow>{es ? 'Registrar síntomas de hoy' : "Log today's symptoms"}</LinkArrow></Link>
           </>
         )}
       </Stat>

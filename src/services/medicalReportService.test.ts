@@ -181,6 +181,17 @@ describe('medical report sharing choices', () => {
     expect(output).toContain('Período: 2 de septiembre al 30');
   });
 
+  it('labels the period since the last visit when sinceLastVisit is provided', () => {
+    const output = render({
+      ...fixture(),
+      sinceLastVisit: '2026-11-10',
+      today: '2026-11-30',
+      sections: { ...none, daily: true },
+    });
+    expect(output).toContain('Desde última consulta');
+    expect(output).toContain('10/11/2026');
+  });
+
   it('includes post-meal glucose summary and meal breakdown under labs section', () => {
     const data = fixture();
     data.pmos!.labs = [];

@@ -118,8 +118,10 @@ export const RangeBar: React.FC<{ value?: number | null; low?: number | null; hi
 /** Accessible on/off switch. */
 export const Switch: React.FC<{ checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }> = ({ checked, onChange, label, disabled }) => (
   <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}
-    className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 ${checked ? 'bg-verde' : 'bg-rosa-soft'}`}>
-    <span className={`inline-block size-6 rounded-full bg-card shadow transition-transform ${checked ? 'translate-x-7' : 'translate-x-1'}`} />
+    className="relative inline-flex min-h-10 min-w-14 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60">
+    <span className={`inline-flex h-8 w-14 items-center rounded-full transition-colors ${checked ? 'bg-verde' : 'bg-rosa-soft'}`}>
+      <span className={`inline-block size-6 rounded-full bg-card transition-transform ${checked ? 'translate-x-7' : 'translate-x-1'}`} />
+    </span>
   </button>
 );
 

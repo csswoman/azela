@@ -23,11 +23,15 @@ export interface MedicalReportData {
   habitLogs: HabitLog[];
 }
 
-/** Daily logs and symptom entries of the last `days` days (today included). */
-export function sliceToRange(data: MedicalReportData, days: number): MedicalReportData {
-  const start = new Date();
-  start.setDate(start.getDate() - (days - 1));
-  const from = toISODate(start);
+/** Daily logs and symptom entries of the last `days` days (today included), or since `sinceDate`. */
+export function sliceToRange(data: MedicalReportData, days: number, sinceDate?: string | null): MedicalReportData {
+  const from = sinceDate
+    ? sinceDate.slice(0, 10)
+    : (() => {
+        const start = new Date();
+        start.setDate(start.getDate() - (days - 1));
+        return toISODate(start);
+      })();
   return {
     ...data,
     dailyLogs: data.dailyLogs.filter((l) => l.date >= from),
@@ -99,7 +103,7 @@ export function useMedicalReport(opts: {
   }, [defaultPatient, recordsRevision]);
 
   /** Everything the PDF needs for these sections, including the PMOS extras. */
-  const load = useCallback(async (sections: ReportSections, rangeDays: ReportRange) => {
+  const load = useCallback(async (sections: ReportSections, rangeDays: number, sinceLastVisit?: string | null) => {
     const activeSections = effectiveReportSections(sections, true, hideNumbers);
     if (!data || loading || !Object.values(activeSections).some(Boolean)) return null;
     if ((!overview && (activeSections.medications || activeSections.labs || activeSections.hirsutism)) ||
@@ -113,8 +117,9 @@ export function useMedicalReport(opts: {
     const [service, { default: jsPDF }] = await Promise.all([import('@/services/medicalReportService'), import('jspdf')]);
     const pmos = overview ? await buildPMOSReport(overview, activeSections.wellbeing, lang, rangeDays, activeSections) : undefined;
     const input: ReportData = {
-      ...sliceToRange(data, rangeDays),
+      ...sliceToRange(data, rangeDays, sinceLastVisit),
       rangeDays,
+      sinceLastVisit: sinceLastVisit ?? null,
       sections: activeSections,
       hideNumbers,
       lang,
@@ -127,11 +132,11 @@ export function useMedicalReport(opts: {
     return { service, jsPDF, input };
   }, [data, overview, cycleInfo, lang, focus, loading, unavailable, hideNumbers]);
 
-  const generate = useCallback(async (sections: ReportSections, rangeDays: ReportRange = 30) => {
+  const generate = useCallback(async (sections: ReportSections, rangeDays: ReportRange | number = 30, sinceLastVisit?: string | null) => {
     setError(false);
     setGenerating(true);
     try {
-      const ready = await load(sections, rangeDays);
+      const ready = await load(sections, rangeDays, sinceLastVisit);
       if (!ready) return false;
       ready.service.generateMedicalReport(ready.input, ready.jsPDF);
       return true;
@@ -144,8 +149,8 @@ export function useMedicalReport(opts: {
   }, [load]);
 
   /** A4 pages exactly as the PDF will draw them, for the on-screen preview. */
-  const preview = useCallback(async (sections: ReportSections, rangeDays: ReportRange = 30): Promise<ReportPage[] | null> => {
-    const ready = await load(sections, rangeDays);
+  const preview = useCallback(async (sections: ReportSections, rangeDays: ReportRange | number = 30, sinceLastVisit?: string | null): Promise<ReportPage[] | null> => {
+    const ready = await load(sections, rangeDays, sinceLastVisit);
     return ready ? ready.service.buildReportPages(ready.input, ready.jsPDF).pages : null;
   }, [load]);
 

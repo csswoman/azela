@@ -7,12 +7,18 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { usePMOSOverview } from '@/hooks/usePMOSOverview';
 import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
+import { useAppointments } from '@/hooks/useAppointments';
+import { lastPastAppointment } from '@/lib/pmos/appointments';
+import { daysSinceLastVisit } from '@/lib/pmos/visitContinuity';
+import { toLocalISO } from '@/lib/medications/schedule';
 import { sliceToRange, useMedicalReport } from './useMedicalReport';
 import { DEFAULT_REPORT_SECTIONS, effectiveReportSections, NUMERIC_REPORT_SECTIONS, REPORT_RANGES, type ReportRange, type ReportSection, type ReportSections } from '@/lib/reports/sections';
 import { Icon } from '@/components/ui/Icon';
 import { Switch } from '@/features/health/pmos/ui';
 import type { ReportPage } from '@/lib/reports/reportLayout';
 import { ReportPreview } from './ReportPreview';
+import { useAppStore } from '@/stores/appStore';
+import { recordExportEntry } from '@/lib/privacy/exportHistory';
 
 type Lang = 'es' | 'en';
 
@@ -27,6 +33,7 @@ const TEXT = {
     includeHelp: 'Solo se incluyen las secciones activas que tienen datos.',
     rangeLabel: 'Período del informe',
     ranges: { 30: '30 días', 90: '3 meses', 180: '6 meses' } as Record<ReportRange, string>,
+    sinceLastVisit: 'Desde mi última consulta',
     groups: { cycle: 'Ciclo', wellbeing: 'Síntomas y bienestar', treatment: 'Tratamiento y análisis', habits: 'Hábitos y consulta' },
     sections: {
       cycle: { label: 'Historial de ciclos, sangrado y estimaciones', short: 'Historial de ciclos' },
@@ -87,6 +94,7 @@ const TEXT = {
     includeHelp: 'Only active sections that have data are included.',
     rangeLabel: 'Report period',
     ranges: { 30: '30 days', 90: '3 months', 180: '6 months' } as Record<ReportRange, string>,
+    sinceLastVisit: 'Since my last visit',
     groups: { cycle: 'Cycle', wellbeing: 'Symptoms & wellbeing', treatment: 'Treatment & labs', habits: 'Habits & appointment' },
     sections: {
       cycle: { label: 'Cycle history, bleeding and estimates', short: 'Cycle history' },
@@ -176,12 +184,16 @@ function useExtraCounts() {
 
 export default function ExportReport() {
   const { language } = useLanguage();
+  const userId = useAppStore((s) => s.user?.id ?? null);
   const lang: Lang = language === 'es' ? 'es' : 'en';
   const tx = TEXT[lang];
   const { cycleInfo, loading: cycleLoading } = useCycleInfo();
   const { data: overview, loading: overviewLoading } = usePMOSOverview();
   const showPmos = usePmosToolsVisible();
   const { hideNumbers } = useDisplayPrefs();
+  const appts = useAppointments();
+  const todayIso = overview?.today ?? toLocalISO(new Date());
+  const lastVisit = appts.available ? lastPastAppointment(appts.items, todayIso) : null;
   const extra = useExtraCounts();
   const [sections, setSections] = useState<ReportSections>({ ...DEFAULT_REPORT_SECTIONS });
   const selected = useMemo(() => effectiveReportSections(sections, showPmos, hideNumbers), [sections, showPmos, hideNumbers]);
@@ -189,7 +201,10 @@ export default function ExportReport() {
     lang, defaultPatient: tx.defaultPatient, overview, cycleInfo, focus: showPmos ? (lang === 'es' ? 'SOMP' : 'PMOS') : null, hideNumbers,
   });
   const [range, setRange] = useState<ReportRange>(30);
-  const ranged = reportData ? sliceToRange(reportData, range) : null;
+  const [useLastVisit, setUseLastVisit] = useState(false);
+  const effectiveSince = useLastVisit && lastVisit ? lastVisit.date : null;
+  const effectiveRangeDays = effectiveSince ? daysSinceLastVisit(effectiveSince, todayIso) : range;
+  const ranged = reportData ? sliceToRange(reportData, effectiveRangeDays, effectiveSince) : null;
   const [view, setView] = useState<'choose' | 'preview'>('choose');
   const [previewPages, setPreviewPages] = useState<ReportPage[] | null>(null);
   const [previewState, setPreviewState] = useState<'idle' | 'loading' | 'error'>('idle');
@@ -197,8 +212,8 @@ export default function ExportReport() {
   const isLoading = loading || cycleLoading || overviewLoading || !extra;
 
   const rangeStart = new Date();
-  rangeStart.setDate(rangeStart.getDate() - (range - 1));
-  const rangeStartIso = `${rangeStart.getFullYear()}-${String(rangeStart.getMonth() + 1).padStart(2, '0')}-${String(rangeStart.getDate()).padStart(2, '0')}`;
+  rangeStart.setDate(rangeStart.getDate() - (effectiveRangeDays - 1));
+  const rangeStartIso = effectiveSince ?? `${rangeStart.getFullYear()}-${String(rangeStart.getMonth() + 1).padStart(2, '0')}-${String(rangeStart.getDate()).padStart(2, '0')}`;
   const postMealCount = overview?.mealReadings.filter((m) => !!m.date && m.date >= rangeStartIso).length ?? 0;
 
   const n = {
@@ -241,7 +256,15 @@ export default function ExportReport() {
 
   const handleGenerate = async () => {
     if (!reportData || !hasSelection) return;
-    await generate(selected, range);
+    const ok = await generate(selected, effectiveRangeDays, effectiveSince);
+    if (ok) {
+      recordExportEntry(userId, {
+        format: 'pdf',
+        source: 'report',
+        rangeDays: effectiveRangeDays,
+        itemCount: included.length,
+      });
+    }
   };
 
   useEffect(() => {
@@ -250,14 +273,14 @@ export default function ExportReport() {
     setPreviewPages(null);
     setPreviewState('loading');
     if (!isLoading) {
-      void preview(selected, range).then((result) => {
+      void preview(selected, effectiveRangeDays, effectiveSince).then((result) => {
         if (!current) return;
         setPreviewPages(result);
         setPreviewState(result ? 'idle' : 'error');
       }).catch(() => { if (current) setPreviewState('error'); });
     }
     return () => { current = false; };
-  }, [view, isLoading, preview, selected, range]);
+  }, [view, isLoading, preview, selected, effectiveRangeDays, effectiveSince]);
 
   const openPreview = () => setView('preview');
 
@@ -342,10 +365,16 @@ export default function ExportReport() {
                 <h2 id="report-include" className="text-foreground text-xl font-semibold">{tx.include}</h2>
                 <p className="text-muted-foreground text-sm">{tx.includeHelp}</p>
               </div>
-              <div role="radiogroup" aria-label={tx.rangeLabel} className="flex rounded-full bg-muted p-1">
+              <div role="radiogroup" aria-label={tx.rangeLabel} className="flex flex-wrap rounded-full bg-muted p-1">
+                {lastVisit && (
+                  <button type="button" role="radio" aria-checked={useLastVisit} disabled={generating} onClick={() => setUseLastVisit(true)}
+                    className={`min-h-10 rounded-full px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${useLastVisit ? 'bg-foreground text-background font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
+                    {tx.sinceLastVisit}
+                  </button>
+                )}
                 {REPORT_RANGES.map((r) => (
-                  <button key={r} type="button" role="radio" aria-checked={range === r} disabled={generating} onClick={() => setRange(r)}
-                    className={`min-h-10 rounded-full px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${range === r ? 'bg-foreground text-background font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
+                  <button key={r} type="button" role="radio" aria-checked={!useLastVisit && range === r} disabled={generating} onClick={() => { setUseLastVisit(false); setRange(r); }}
+                    className={`min-h-10 rounded-full px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${!useLastVisit && range === r ? 'bg-foreground text-background font-semibold' : 'text-muted-foreground hover:text-foreground'}`}>
                     {tx.ranges[r]}
                   </button>
                 ))}

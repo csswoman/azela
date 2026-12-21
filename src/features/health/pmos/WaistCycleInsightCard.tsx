@@ -40,7 +40,7 @@ export const WaistCycleInsightCard: React.FC<{
           </p>
           <Link
             href={href}
-            className="inline-flex items-center gap-1 min-h-10 text-sm font-semibold text-vino hover:underline underline-offset-4"
+            className="inline-flex items-center gap-1 min-h-10 text-sm font-semibold text-primary hover:underline underline-offset-4"
           >
             {linkLabel}
             <Icon name="arrow_forward" size={14} />

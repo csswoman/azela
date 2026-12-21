@@ -12,7 +12,7 @@ const T = {
   es: {
     upload: 'Subir análisis', reading: 'Leyendo el archivo…', choose: 'Foto o PDF de tu análisis',
     note: 'El archivo se envía para leerlo y no se guarda. Revisa cada fila antes de guardar.',
-    errType: 'Sube una imagen o un PDF.', errSize: 'El archivo pesa más de 4 MB.', errRead: 'No se pudo leer el archivo.',
+    errType: 'Sube una imagen o un PDF.', errSize: 'El archivo pesa más de 3 MB.', errRead: 'No se pudo leer el archivo.',
     empty: 'No se encontraron resultados que la app reconozca.',
     original: 'En el archivo', converted: 'Se guardará', doubtful: 'Revisar: unidad, fecha o prueba dudosa',
     save: 'Guardar seleccionados', saving: 'Guardando…', cancel: 'Cancelar', close: 'Cerrar',
@@ -22,7 +22,7 @@ const T = {
   en: {
     upload: 'Upload results', reading: 'Reading the file…', choose: 'Photo or PDF of your lab report',
     note: 'The file is sent to be read and is not stored. Review every row before saving.',
-    errType: 'Upload an image or a PDF.', errSize: 'The file is larger than 4 MB.', errRead: 'Could not read the file.',
+    errType: 'Upload an image or a PDF.', errSize: 'The file is larger than 3 MB.', errRead: 'Could not read the file.',
     empty: 'No results the app recognizes were found.',
     original: 'In the file', converted: 'Will be saved', doubtful: 'Check: unit, date or test is uncertain',
     save: 'Save selected', saving: 'Saving…', cancel: 'Cancel', close: 'Close',
@@ -31,7 +31,7 @@ const T = {
   },
 };
 
-const MAX_BYTES = 4 * 1024 * 1024;
+const MAX_BYTES = 3 * 1024 * 1024;
 
 function readAsDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {

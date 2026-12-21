@@ -194,17 +194,22 @@ export function buildReportDocument(data: ReportData): ReportDoc {
 
   const today = data.today ?? iso(new Date());
   const rangeDays = data.rangeDays ?? 30;
-  const from = parse(today); from.setDate(from.getDate() - (rangeDays - 1));
+  const from = data.sinceLastVisit ? parse(data.sinceLastVisit.slice(0, 10)) : parse(today);
+  if (!data.sinceLastVisit) from.setDate(from.getDate() - (rangeDays - 1));
   const periodLabel = (() => {
     const a = from; const b = parse(today);
-    if (data.lang === 'es') {
-      const month = (d: Date) => d.toLocaleDateString(loc, { month: 'long' });
-      if (a.getFullYear() !== b.getFullYear()) return `${a.getDate()} de ${month(a)} de ${a.getFullYear()} al ${b.getDate()} de ${month(b)} de ${b.getFullYear()}`;
-      if (a.getMonth() !== b.getMonth()) return `${a.getDate()} de ${month(a)} al ${b.getDate()} de ${month(b)} de ${b.getFullYear()}`;
-      return `${a.getDate()} al ${b.getDate()} de ${month(b)} de ${b.getFullYear()}`;
-    }
-    const md = (d: Date) => d.toLocaleDateString(loc, { month: 'short', day: 'numeric' });
-    return a.getFullYear() !== b.getFullYear() ? `${md(a)}, ${a.getFullYear()} – ${md(b)}, ${b.getFullYear()}` : `${md(a)} – ${md(b)}, ${b.getFullYear()}`;
+    const base = (() => {
+      if (data.lang === 'es') {
+        const month = (d: Date) => d.toLocaleDateString(loc, { month: 'long' });
+        if (a.getFullYear() !== b.getFullYear()) return `${a.getDate()} de ${month(a)} de ${a.getFullYear()} al ${b.getDate()} de ${month(b)} de ${b.getFullYear()}`;
+        if (a.getMonth() !== b.getMonth()) return `${a.getDate()} de ${month(a)} al ${b.getDate()} de ${month(b)} de ${b.getFullYear()}`;
+        return `${a.getDate()} al ${b.getDate()} de ${month(b)} de ${b.getFullYear()}`;
+      }
+      const md = (d: Date) => d.toLocaleDateString(loc, { month: 'short', day: 'numeric' });
+      return a.getFullYear() !== b.getFullYear() ? `${md(a)}, ${a.getFullYear()} – ${md(b)}, ${b.getFullYear()}` : `${md(a)} – ${md(b)}, ${b.getFullYear()}`;
+    })();
+    if (!data.sinceLastVisit) return base;
+    return data.lang === 'es' ? `Desde última consulta (${dmy(data.sinceLastVisit.slice(0, 10))} – ${dmy(today)})` : `Since last visit (${dmy(data.sinceLastVisit.slice(0, 10))} – ${dmy(today)})`;
   })();
 
   const p = data.pmos;

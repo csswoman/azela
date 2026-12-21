@@ -81,7 +81,10 @@ export function usePMOSMetrics() {
     // Cached readings show at once; this refresh picks up changes made on other devices.
     void load(userId).catch(() => {});
   }, [authReady, userId, recordsRevision]);
-  useEffect(() => { mealColumnsAvailable().then((ok) => { if (!ok) setMealColumns(false); }); }, []);
+  useEffect(() => {
+    if (!authReady || !userId) return;
+    mealColumnsAvailable().then((ok) => { if (!ok) setMealColumns(false); });
+  }, [authReady, userId]);
 
   const mine = state.userId === userId;
   const entries = mine ? state.entries : [];

@@ -16,6 +16,8 @@ export interface ReportData {
   today?: string;
   /** Days covered by daily logs, symptoms and adherence (default 30). */
   rangeDays?: number;
+  /** ISO date of the previous visit when "Since my last visit" is selected. */
+  sinceLastVisit?: string | null;
   /** Care focus shown in the header, e.g. "PMOS". */
   focus?: string | null;
   cycleInfo: CycleInfo | null;
