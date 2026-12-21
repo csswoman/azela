@@ -96,6 +96,8 @@ export default function TrackingView({ userId }: { userId: string }) {
   const [startDate, setStartDate] = useState(today);
   const [selectedSymptoms, setSelectedSymptoms] = useState<SymptomKey[]>(TRACKING_TEMPLATES[0].symptomKeys);
   const [selectedSources, setSelectedSources] = useState<TrackingDataSource[]>(TRACKING_TEMPLATES[0].dataSources);
+  const [reducedLog, setReducedLog] = useState(false);
+  const [changeKind, setChangeKind] = useState<NonNullable<CustomTracking['changeKind']>>('start');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const periodStarts = useMemo(() => periods.map((p) => p.start_date), [periods]);
@@ -164,6 +166,8 @@ export default function TrackingView({ userId }: { userId: string }) {
       durationValue: Math.max(1, Math.min(365, Math.round(durationValue) || 14)),
       durationUnit,
       startDate,
+      reducedLog: reducedLog || undefined,
+      changeKind: templateId === 'treatment' ? changeKind : undefined,
     });
     if (created) {
       setSelectedId(created.id);
@@ -241,6 +245,20 @@ export default function TrackingView({ userId }: { userId: string }) {
               <span className="text-xs text-muted-foreground">
                 {formatDuration(item.durationValue, item.durationUnit, lang)}
               </span>
+              {item.reducedLog && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-muted text-muted-foreground">
+                  {lang === 'es' ? 'Registro reducido' : 'Reduced log'}
+                </span>
+              )}
+              {item.changeKind && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-secondary text-vino">
+                  {item.changeKind === 'dose'
+                    ? (lang === 'es' ? 'Cambio de dosis' : 'Dose change')
+                    : item.changeKind === 'method'
+                      ? (lang === 'es' ? 'Cambio de método' : 'Method change')
+                      : (lang === 'es' ? 'Nuevo inicio' : 'New start')}
+                </span>
+              )}
             </div>
             <h3 className="text-lg font-semibold tracking-[-0.015em] text-foreground truncate">
               {item.title}
@@ -529,6 +547,47 @@ export default function TrackingView({ userId }: { userId: string }) {
                   );
                 })}
               </div>
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-[20px] bg-muted/60 p-4">
+              {templateId === 'treatment' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-muted-foreground mr-1">
+                    {lang === 'es' ? 'Tipo de cambio:' : 'Change type:'}
+                  </span>
+                  {([
+                    ['start', lang === 'es' ? 'Nuevo inicio' : 'New start'],
+                    ['dose', lang === 'es' ? 'Cambio de dosis' : 'Dose change'],
+                    ['method', lang === 'es' ? 'Cambio de método' : 'Method change'],
+                  ] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setChangeKind(value)}
+                      className={`inline-flex min-h-9 items-center px-3 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                        changeKind === value
+                          ? 'bg-rosa-soft border-rosa text-vino'
+                          : 'bg-card border-transparent text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <label className="inline-flex items-center gap-2.5 text-xs text-foreground cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={reducedLog}
+                  onChange={(e) => setReducedLog(e.target.checked)}
+                  className="size-4 rounded accent-primary"
+                />
+                <span>
+                  {lang === 'es'
+                    ? 'Registro reducido (priorizar solo lo esencial en días con poca energía)'
+                    : 'Reduced logging (prioritize only the essentials on low-energy days)'}
+                </span>
+              </label>
             </div>
 
             <div className="flex justify-end gap-2">
