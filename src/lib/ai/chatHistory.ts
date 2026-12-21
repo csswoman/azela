@@ -18,6 +18,20 @@ export const AI_VERIFIED_HISTORY_PREF_KEY = 'ai_verified_history_enabled';
 export const MAX_CONVERSATIONS = 30;
 export const MAX_MESSAGES_PER_CONVERSATION = 80;
 export const MAX_FAVORITES = 50;
+export const CONVERSATION_RETENTION_DAYS = 90;
+
+/** Drops conversations whose last update is older than `retentionDays`. */
+export function pruneExpiredConversations(
+  list: SavedConversation[],
+  nowMs: number = Date.now(),
+  retentionDays: number = CONVERSATION_RETENTION_DAYS,
+): SavedConversation[] {
+  const cutoffMs = nowMs - retentionDays * 86_400_000;
+  return list.filter((c) => {
+    const ts = Date.parse(c.updatedAt);
+    return Number.isNaN(ts) || ts >= cutoffMs;
+  });
+}
 
 export interface FavoriteAnswer {
   id: string;
@@ -116,10 +130,14 @@ function validConversation(c: unknown): c is SavedConversation {
   );
 }
 
-export function loadConversations(userId: string | null, store?: KeyStore): SavedConversation[] {
+export function loadConversations(
+  userId: string | null,
+  store?: KeyStore,
+  nowMs: number = Date.now(),
+): SavedConversation[] {
   const raw = readUserJson(userId, AI_CONVERSATIONS_KEY, store);
   if (!Array.isArray(raw)) return [];
-  return raw
+  const parsed = raw
     .filter(validConversation)
     .map((c): SavedConversation => ({
       ...c,
@@ -127,8 +145,8 @@ export function loadConversations(userId: string | null, store?: KeyStore): Save
       kind: c.id.startsWith('verified-') ? 'verified' : c.kind,
       messages: c.messages.filter(validMessage).slice(-MAX_MESSAGES_PER_CONVERSATION),
     }))
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .slice(0, MAX_CONVERSATIONS);
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return pruneExpiredConversations(parsed, nowMs).slice(0, MAX_CONVERSATIONS);
 }
 
 export function saveConversations(

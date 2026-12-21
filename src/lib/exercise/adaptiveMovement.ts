@@ -282,3 +282,68 @@ export function computeActivityExperience(
     items,
   };
 }
+
+export type SessionVersion = 'full' | 'short' | 'gentle' | 'rest';
+
+export interface DailyStateCheck {
+  energy: 'low' | 'medium' | 'high';
+  pain: 'none' | 'mild' | 'high';
+  rested: boolean;
+  availableMinutes: number | null;
+}
+
+export interface SessionRecommendation {
+  version: SessionVersion;
+  label: { es: string; en: string };
+  reason: { es: string; en: string };
+}
+
+/**
+ * Recommends a session version solely from today's lived experience (energy, pain, rest, time).
+ * Estimated cycle phase is intentionally never accepted here so it cannot override how you feel today.
+ */
+export function recommendSessionVersion(state: DailyStateCheck): SessionRecommendation {
+  const shortTime = state.availableMinutes != null && state.availableMinutes > 0 && state.availableMinutes <= 20;
+
+  if (state.pain === 'high' || (state.energy === 'low' && !state.rested)) {
+    return {
+      version: 'rest',
+      label: { es: 'Descanso', en: 'Rest' },
+      reason: {
+        es: 'Con dolor intenso o poca energía tras descansar mal, descansar es la opción más cuidadosa hoy.',
+        en: 'With high pain or low energy after poor rest, resting is the most supportive choice today.',
+      },
+    };
+  }
+
+  if (state.pain === 'mild' || state.energy === 'low' || !state.rested) {
+    return {
+      version: 'gentle',
+      label: { es: 'Versión suave', en: 'Gentle version' },
+      reason: {
+        es: 'Prioriza movilidad, estiramientos o caminar a tu ritmo según cómo se siente tu cuerpo hoy.',
+        en: 'Prioritize mobility, stretching, or walking at your own pace based on how your body feels today.',
+      },
+    };
+  }
+
+  if (shortTime) {
+    return {
+      version: 'short',
+      label: { es: 'Versión corta', en: 'Short version' },
+      reason: {
+        es: 'Tienes poco tiempo disponible; una versión reducida encaja mejor con tu día.',
+        en: 'You have limited time available; a shortened version fits your day better.',
+      },
+    };
+  }
+
+  return {
+    version: 'full',
+    label: { es: 'Versión completa', en: 'Full version' },
+    reason: {
+      es: 'Tu energía, descanso y tiempo permiten hacer la sesión completa si te apetece.',
+      en: 'Your energy, rest, and time support the full session if you feel up for it.',
+    },
+  };
+}
