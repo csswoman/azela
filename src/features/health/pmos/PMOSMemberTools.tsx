@@ -11,6 +11,7 @@ import { scoresFromEntry } from '@/lib/pmos/symptomCatalog';
 import BodyMetricsSection from './BodyMetricsSection';
 import LabResultsSection from './LabResultsSection';
 import { CycleStatusCard, InsightsCard, MealGlucoseCard, ScreeningCard, type LabsTarget } from './PMOSOverviewCards';
+import Evolution90Card from './Evolution90Card';
 import WellbeingCheck from './WellbeingCheck';
 import HirsutismTracker from './HirsutismTracker';
 import DoctorQuestions from './DoctorQuestions';
@@ -27,11 +28,12 @@ import { InductionCycleCard, PregnancyGlucoseCard, PregnancyMedicationCard, Prec
 import { activePregnancy, predictionsPaused } from '@/lib/cycle/pregnancy';
 import type { Lang, PanelDisclosure } from './ui';
 
-type SummarySectionKey = 'insights' | 'screening' | 'cycle' | 'diagnosis' | 'preconception' | 'induction' | 'mealGlucose' | 'articles';
+type SummarySectionKey = 'insights' | 'screening' | 'evolution90' | 'cycle' | 'diagnosis' | 'preconception' | 'induction' | 'mealGlucose' | 'articles';
 const SUMMARY_SECTIONS_STORAGE = 'pmos_summary_sections';
 const DEFAULT_OPEN_SECTIONS: Record<SummarySectionKey, boolean> = {
   insights: true,
   screening: true,
+  evolution90: true,
   cycle: true,
   preconception: true,
   induction: true,
@@ -225,6 +227,7 @@ const MemberContent: React.FC<{ lang: Lang }> = ({ lang }) => {
                 <InsightsCard lang={lang} data={data} disclosure={disclosureFor('insights')} />
                 <ScreeningCard lang={lang} data={data} onOpenLabs={openLabs} disclosure={disclosureFor('screening')} />
               </div>
+              <Evolution90Card lang={lang} data={data} disclosure={disclosureFor('evolution90')} />
               <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-6 items-start">
                 <div className="flex flex-col gap-6 min-w-0">
                   {pregnancy && <PregnancyMedicationCard lang={lang} />}
