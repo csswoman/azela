@@ -1,27 +1,16 @@
 import { supabase } from '@/lib/supabase';
+import { getSessionUserId, isMissingColumn } from '@/lib/supabase/helpers';
 import { parseFoodPreferences, type FoodPreferences } from '@/lib/nutrition/foodPreferences';
 
-async function currentUserId(): Promise<string | null> {
-  try {
-    const { data: { session } } = await supabase.auth.getSession();
-    return session?.user?.id ?? null;
-  } catch {
-    return null;
-  }
-}
-
-const isMissingColumnError = (error: unknown) => {
-  const code = (error as { code?: string; message?: string } | null)?.code;
-  const msg = String((error as { message?: string } | null)?.message ?? '');
-  return code === '42703' || code === 'PGRST204' || msg.includes('allergies');
-};
+const isMissingAllergiesColumn = (error: unknown) =>
+  isMissingColumn(error) || String((error as { message?: string } | null)?.message ?? '').includes('allergies');
 
 /**
  * The saved preferences of `userId`, or null when none are saved yet.
  * Throws when the read fails or the session is no longer that user's, so a failure is never taken for "no preferences".
  */
 export async function fetchRemoteFoodPreferences(userId: string): Promise<{ value: FoodPreferences; updatedAt: string | null } | null> {
-  if ((await currentUserId()) !== userId) throw new Error('session changed');
+  if ((await getSessionUserId(supabase)) !== userId) throw new Error('session changed');
   const first = await supabase
     .from('user_food_preferences')
     .select('likes, avoid, allergies, sun, activity, updated_at')
@@ -29,7 +18,7 @@ export async function fetchRemoteFoodPreferences(userId: string): Promise<{ valu
     .maybeSingle();
   let data = first.data;
   let error = first.error;
-  if (error && isMissingColumnError(error)) {
+  if (error && isMissingAllergiesColumn(error)) {
     const fallback = await supabase
       .from('user_food_preferences')
       .select('likes, avoid, sun, activity, updated_at')
@@ -51,7 +40,7 @@ export type SaveResult = { status: 'saved'; updatedAt: string } | { status: 'sta
  * that belongs to someone else and write errors; the edit then stays unsynced.
  */
 export async function saveRemoteFoodPreferences(userId: string, prefs: FoodPreferences, baseAt: string | null): Promise<SaveResult> {
-  if ((await currentUserId()) !== userId) return { status: 'failed' };
+  if ((await getSessionUserId(supabase)) !== userId) return { status: 'failed' };
   const baseRow = { likes: prefs.likes, avoid: prefs.avoid, sun: prefs.sun, activity: prefs.activity };
   const fullRow = { ...baseRow, allergies: prefs.allergies ?? [] };
 
@@ -66,7 +55,7 @@ export async function saveRemoteFoodPreferences(userId: string, prefs: FoodPrefe
   };
 
   let res = await writeRow(fullRow);
-  if (res.error && isMissingColumnError(res.error)) {
+  if (res.error && isMissingAllergiesColumn(res.error)) {
     res = await writeRow(baseRow);
   }
   if (res.error) {

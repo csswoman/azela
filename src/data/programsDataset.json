@@ -2,7 +2,7 @@
   "homePrograms": [
     {
       "id": "home-bare-minimum",
-      "name": "Bare Minimum: Micro-Movilidad",
+      "name": "Movilidad suave para días difíciles",
       "description": "Micro-rutinas de 2 a 4 minutos diseñadas para personas sedentarias, teletrabajo o días de baja energía. Alivia tensiones en la silla, en la cama o de pie sin sudar ni cambiarte de ropa.",
       "category": "home",
       "difficulty": "principiante",
@@ -562,7 +562,7 @@
               "id": "ha-r3-e4",
               "exerciseDbId": "RJgzwny",
               "name": "Escalador de montana",
-              "nameEs": "Escaladores de Montana",
+              "nameEs": "Escaladores de montaña",
               "sets": 3,
               "reps": "20",
               "restSeconds": 30,
@@ -872,7 +872,7 @@
               "id": "hl-r1-e2",
               "exerciseDbId": "9E25EOx",
               "name": "Sentadilla dividida",
-              "nameEs": "Zancada Estatica",
+              "nameEs": "Zancada estática",
               "sets": 4,
               "reps": "12 c/pierna",
               "restSeconds": 90,
@@ -1088,7 +1088,7 @@
     },
     {
       "id": "home-cardio",
-      "name": "Cardio y Resistencia Fit",
+      "name": "Cardio y resistencia",
       "description": "Sesiones dinámicas para activar el sistema cardiovascular, mejorar la energía y elevar el metabolismo.",
       "category": "home",
       "difficulty": "intermedio",
@@ -1532,7 +1532,7 @@
       "routines": [
         {
           "id": "home-full-r1",
-          "name": "Full Body - Rutina 1",
+          "name": "Cuerpo completo - Rutina 1",
           "description": "Circuito funcional que integra empuje, tríceps, core en plancha y alpinistas.",
           "targetMuscles": [
             "abs",
@@ -1547,7 +1547,7 @@
               "id": "hf-r1-e1",
               "exerciseDbId": "RJgzwny",
               "name": "Escalador de montana",
-              "nameEs": "Escaladores de Montana",
+              "nameEs": "Escaladores de montaña",
               "sets": 3,
               "reps": "20",
               "restSeconds": 60,
@@ -1583,7 +1583,7 @@
               "name": "Plancha frontal",
               "nameEs": "Plancha Frontal",
               "sets": 3,
-              "reps": "12 c/pierna",
+              "reps": "45 seg",
               "restSeconds": 60,
               "notes": "En posición de plancha, mantén el core firme y el cuerpo alineado de cabeza a talones.",
               "role": "accessory",
@@ -1615,7 +1615,7 @@
         },
         {
           "id": "home-full-r2",
-          "name": "Full Body - Rutina 2",
+          "name": "Cuerpo completo - Rutina 2",
           "description": "Fortalecimiento de la cadena posterior y el core con superman, bicho muerto, bíceps y zancadas.",
           "targetMuscles": [
             "back",
@@ -1681,7 +1681,7 @@
               "id": "hf-r2-e4",
               "exerciseDbId": "9E25EOx",
               "name": "Sentadilla sumo",
-              "nameEs": "Zancada Estatica",
+              "nameEs": "Zancada estática",
               "sets": 3,
               "reps": "15",
               "restSeconds": 60,
@@ -1698,7 +1698,7 @@
         },
         {
           "id": "home-full-r3",
-          "name": "Full Body - Rutina 3",
+          "name": "Cuerpo completo - Rutina 3",
           "description": "Combinación balanceada de tracción, plancha frontal, piernas y saltos para un estímulo completo.",
           "targetMuscles": [
             "abs",
@@ -1803,7 +1803,7 @@
               "id": "hfe-r1-e1",
               "exerciseDbId": "RJgzwny",
               "name": "Escalador de montana",
-              "nameEs": "Escaladores de Montana",
+              "nameEs": "Escaladores de montaña",
               "sets": 3,
               "reps": "20",
               "restSeconds": 45,
@@ -1937,7 +1937,7 @@
               "name": "Plancha frontal",
               "nameEs": "Plancha Frontal",
               "sets": 3,
-              "reps": "10",
+              "reps": "30 seg",
               "restSeconds": 45,
               "notes": "En posición de plancha, mantén el cuerpo recto en línea desde la cabeza a los talones con core contraído.",
               "role": "accessory",
@@ -2141,7 +2141,7 @@
               "name": "Plancha frontal",
               "nameEs": "Plancha Frontal",
               "sets": 3,
-              "reps": "12 c/pierna",
+              "reps": "30 seg",
               "restSeconds": 30,
               "notes": "En posición de plancha, mantén el core firme y el cuerpo alineado de cabeza a talones.",
               "role": "accessory",
@@ -2508,7 +2508,7 @@
               "id": "hce-r1-e1",
               "exerciseDbId": "9E25EOx",
               "name": "Sentadilla sumo",
-              "nameEs": "Zancada Estatica",
+              "nameEs": "Zancada estática",
               "sets": 3,
               "reps": "15",
               "restSeconds": 30,
@@ -2527,7 +2527,7 @@
               "name": "Plancha frontal",
               "nameEs": "Plancha Frontal",
               "sets": 3,
-              "reps": "15 c/pierna",
+              "reps": "45 seg",
               "restSeconds": 30,
               "notes": "En posición de plancha, mantén el core firme y el cuerpo alineado de cabeza a talones.",
               "role": "accessory",
@@ -2652,7 +2652,7 @@
               "id": "hce-r3-e1",
               "exerciseDbId": "9E25EOx",
               "name": "Duck walk",
-              "nameEs": "Zancada Estatica",
+              "nameEs": "Zancada estática",
               "sets": 3,
               "reps": "20 pasos",
               "restSeconds": 30,
@@ -2902,7 +2902,7 @@
               "id": "hhi-r1-e2",
               "exerciseDbId": "RJgzwny",
               "name": "Mountain climber",
-              "nameEs": "Escaladores de Montana",
+              "nameEs": "Escaladores de montaña",
               "sets": 4,
               "reps": "30 seg",
               "restSeconds": 30,
@@ -3442,7 +3442,7 @@
               "id": "ham-r1-e3",
               "exerciseDbId": "9E25EOx",
               "name": "Split squat",
-              "nameEs": "Zancada Estatica",
+              "nameEs": "Zancada estática",
               "sets": 3,
               "reps": "10 c/pierna",
               "restSeconds": 60,
@@ -5566,8 +5566,8 @@
     },
     {
       "id": "gym-ppl",
-      "name": "División PPL (Push / Pull / Legs)",
-      "description": "La clásica división por patrones de movimiento: Empuje (Push), Tracción (Pull) y Piernas (Legs).",
+      "name": "Empuje, tirón y piernas",
+      "description": "División por patrones de movimiento: Empuje, Tirón y Piernas.",
       "category": "gym",
       "difficulty": "intermedio",
       "durationWeeks": 8,
@@ -5821,7 +5821,7 @@
     },
     {
       "id": "gym-fullbody",
-      "name": "Full Body 3 Días (Gimnasio)",
+      "name": "Cuerpo completo 3 días (Gimnasio)",
       "description": "Ideal para optimizar el tiempo: estimula todo el cuerpo 3 veces por semana con ejercicios compuestos clave.",
       "category": "gym",
       "difficulty": "principiante",
@@ -5830,7 +5830,7 @@
       "routines": [
         {
           "id": "gym-fb-r1",
-          "name": "Full Body A - Fuerza Base",
+          "name": "Cuerpo completo A - Fuerza base",
           "description": "Sentadilla con barra, press de banca, remo en polea y press militar en una sola sesión eficiente.",
           "targetMuscles": [
             "quads",
@@ -5912,7 +5912,7 @@
         },
         {
           "id": "gym-fb-r2",
-          "name": "Full Body B - Cadena Posterior y Tracción",
+          "name": "Cuerpo completo B - Cadena posterior y tracción",
           "description": "Peso muerto rumano, press inclinado, dominadas y curl de bíceps para equilibrio muscular.",
           "targetMuscles": [
             "hamstrings",
@@ -5996,7 +5996,7 @@
     },
     {
       "id": "gym-upperlower",
-      "name": "Torso / Pierna Split (Gimnasio)",
+      "name": "Torso y pierna (Gimnasio)",
       "description": "Balance ideal entre recuperación y volumen, alternando días de tren superior y tren inferior.",
       "category": "gym",
       "difficulty": "intermedio",

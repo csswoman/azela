@@ -62,7 +62,7 @@ const Stat: React.FC<{
     </div>
     <div className="flex items-center justify-between gap-2 min-h-11">
       <p className="flex flex-wrap items-baseline gap-x-1.5 min-w-0">
-        <span className="text-[28px] sm:text-[32px] font-semibold text-foreground tracking-[-0.025em] tabular-nums leading-none">{value}</span>
+        <span className={`text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] tabular-nums leading-none ${tone === 'rosa' ? 'text-vino' : 'text-foreground'}`}>{value}</span>
         <span className="text-sm text-muted-foreground">{unit}</span>
       </p>
       {action && <span className="shrink-0">{action}</span>}

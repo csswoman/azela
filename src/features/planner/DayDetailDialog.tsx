@@ -33,6 +33,8 @@ interface Props {
     onChange: (slot: MealSlot) => void;
     onToggle: (meal: MealEntry) => void;
     onToggleWorkout?: (workout: WorkoutEntry) => void;
+    onAdaptWorkout?: (workout: WorkoutEntry) => void;
+    onRateWorkout?: (workout: WorkoutEntry) => void;
     onSaveGlucose?: (meal: MealEntry, value: string, interval: 1 | 2 | null) => Promise<string | null>;
     onClose: () => void;
 }
@@ -50,6 +52,8 @@ const T = {
         noRecipe: 'Plato sin receta guardada',
         done: 'Hecho',
         markDone: 'Marcar como hecho',
+        adapt: 'Adaptar',
+        rateFeel: '¿Cómo te sentiste?',
         total: 'Total del día',
         glucose: 'Glucosa (1 h / 2 h)',
         glucoseValue: 'mg/dL',
@@ -71,6 +75,8 @@ const T = {
         noRecipe: 'Dish without a saved recipe',
         done: 'Done',
         markDone: 'Mark as done',
+        adapt: 'Adapt',
+        rateFeel: 'How did you feel?',
         total: 'Day total',
         glucose: 'Glucose (1h / 2h)',
         glucoseValue: 'mg/dL',
@@ -85,7 +91,7 @@ const T = {
 /** Full view of one planner day: complete titles, ingredients and a way into each recipe. */
 const DayDetailDialog: React.FC<Props> = ({
     isEs, title, subtitle, isToday, workout, workoutPicker, slots, showProtein, totalProtein, busy, canGlucose,
-    onViewRecipe, onChange, onToggle, onToggleWorkout, onSaveGlucose, onClose,
+    onViewRecipe, onChange, onToggle, onToggleWorkout, onAdaptWorkout, onRateWorkout, onSaveGlucose, onClose,
 }) => {
     const tx = T[isEs ? 'es' : 'en'];
     const [glucoseFor, setGlucoseFor] = useState<string | null>(null);
@@ -170,6 +176,28 @@ const DayDetailDialog: React.FC<Props> = ({
                         </div>
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
                             {workoutPicker}
+                            {workout && workout.kind !== 'rest' && !workout.done && onAdaptWorkout && (
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => onAdaptWorkout(workout)}
+                                    className="inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full bg-card text-foreground text-sm font-semibold hover:bg-rosa-soft hover:text-vino transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                    <Icon name="tune" size={16} />
+                                    {tx.adapt}
+                                </button>
+                            )}
+                            {workout && workout.kind !== 'rest' && workout.done && onRateWorkout && (
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => onRateWorkout(workout)}
+                                    className="inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full bg-card text-foreground text-sm font-semibold hover:bg-rosa-soft hover:text-vino transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                    <Icon name="sentiment_satisfied" size={16} />
+                                    {tx.rateFeel}
+                                </button>
+                            )}
                             {workout && workout.kind !== 'rest' && onToggleWorkout && (
                                 <button
                                     type="button"

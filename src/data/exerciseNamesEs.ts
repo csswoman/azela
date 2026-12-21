@@ -47,6 +47,7 @@ const PROGRAM_NAMES_EN: Record<string, string> = {
   'Empuje de Tríceps en Polea': 'Cable Tricep Pushdown',
   'Encogimiento de Hombros con Barra': 'Barbell Shrug',
   'Escaladores de Montana': 'Mountain Climbers',
+  'Escaladores de montaña': 'Mountain Climbers',
   'Estiramiento de Cuello': 'Neck Stretch',
   'Estiramiento de Hombros': 'Shoulder Stretch',
   'Estiramiento de Isquiotibiales': 'Hamstring Stretch',

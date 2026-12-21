@@ -124,7 +124,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, onSave, sa
                 <div className="flex flex-1 min-w-0 flex-col justify-between p-3 sm:p-4 gap-2 sm:gap-3">
                     <div>
                         <h3 className="text-foreground text-base font-bold leading-snug line-clamp-2 mb-1.5">{displayName}</h3>
-                        <p className="max-sm:hidden text-muted-foreground text-sm line-clamp-2">
+                        <p className="text-muted-foreground text-sm line-clamp-2">
                             {note ?? (exercise.instructions[0] || (isEn ? `Focus on your ${targetLabel} using ${equipmentLabel}.` : `Enfócate en tu ${targetLabel} usando ${equipmentLabel}.`))}
                         </p>
                         <div className="mt-2.5 flex flex-wrap gap-2">
@@ -153,7 +153,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, onSave, sa
     }
 
     return (
-        <div className="group bg-card border border-border rounded-2xl overflow-hidden hover:shadow-xl hover:shadow-primary/5 transition-all duration-300 h-full flex flex-col">
+        <div className="group bg-card border border-border rounded-2xl overflow-hidden transition-colors duration-300 h-full flex flex-col">
             <div className="aspect-video relative overflow-hidden bg-muted">
                 <img
                     src={exercise.gifUrl}
@@ -163,22 +163,25 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, onSave, sa
                 <div className="absolute top-3 right-3 flex gap-2">
                     {onSave && (
                         <button
+                            type="button"
                             onClick={(e) => { e.stopPropagation(); onSave(); }}
                             disabled={saving}
-                            className="size-10 rounded-full bg-background/80 backdrop-blur-sm border border-border flex items-center justify-center text-foreground hover:bg-primary hover:text-white hover:border-primary transition-all shadow-lg active:scale-95 disabled:opacity-50"
+                            aria-label={isEn ? 'Assign to a day' : 'Asignar a un día'}
+                            title={isEn ? 'Assign to a day' : 'Asignar a un día'}
+                            className="size-10 rounded-full bg-background/80 backdrop-blur-sm border border-border flex items-center justify-center text-foreground hover:bg-primary hover:text-white hover:border-primary transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                         >
-                            <span className="material-symbols-outlined !text-[20px]">{saving ? 'sync' : 'event_upcoming'}</span>
+                            <span aria-hidden className="material-symbols-outlined !text-[20px]">{saving ? 'sync' : 'event_upcoming'}</span>
                         </button>
                     )}
                     <div className="size-10 rounded-full bg-background/80 backdrop-blur-sm border border-border flex items-center justify-center text-foreground">
-                        <span className="material-symbols-outlined !text-[20px]">play_circle</span>
+                        <span aria-hidden className="material-symbols-outlined !text-[20px]">play_circle</span>
                     </div>
                 </div>
                 <div className="absolute bottom-3 left-3 flex gap-1.5">
-                    <span className="px-2.5 py-1 rounded-full bg-primary/90 backdrop-blur-sm text-xs font-black text-white shadow-lg">
+                    <span className="px-2.5 py-1 rounded-full bg-primary/90 backdrop-blur-sm text-xs font-black text-white">
                         {targetLabel}
                     </span>
-                    <span className="px-2.5 py-1 rounded-full bg-background/90 backdrop-blur-sm text-xs font-black text-foreground shadow-lg">
+                    <span className="px-2.5 py-1 rounded-full bg-background/90 backdrop-blur-sm text-xs font-black text-foreground">
                         {equipmentLabel}
                     </span>
                 </div>
@@ -253,8 +256,8 @@ export const VideoCard: React.FC<VideoCardProps> = ({ video, isPhaseRecommended,
     };
 
     return (
-        <div className="flex flex-row sm:flex-col gap-3 group bg-card rounded-2xl border border-border p-3 sm:p-3.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
-            <div className="relative aspect-video w-32 sm:w-full shrink-0 self-start rounded-xl overflow-hidden bg-black">
+        <div className="flex flex-row sm:flex-col gap-3 group bg-card rounded-2xl border border-border p-3 sm:p-3.5 hover:border-primary/40 transition-colors duration-300">
+            <div className="relative aspect-video w-32 sm:w-full shrink-0 self-start rounded-2xl overflow-hidden bg-black">
                 {playingInline ? (
                     <iframe
                         src={youtubeEmbedUrl(video.videoId, true)}
@@ -283,7 +286,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({ video, isPhaseRecommended,
                         {/* Phase recommendation badge */}
                         {isPhaseRecommended && (
                             <div className="absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 z-10">
-                                <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-primary/90 text-primary-foreground backdrop-blur-md shadow-md border border-white/20">
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-primary/90 text-primary-foreground backdrop-blur-md border border-white/20">
                                     <span aria-hidden className="material-symbols-outlined !text-[13px] max-sm:!hidden">auto_awesome</span>
                                     {isEn ? 'Your phase' : 'Tu fase'}
                                 </span>
@@ -292,7 +295,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({ video, isPhaseRecommended,
 
                         {/* Play button */}
                         <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="size-8 sm:size-12 rounded-full bg-white/95 text-primary shadow-xl flex items-center justify-center transition-all duration-300 group-hover/btn:scale-110 group-hover/btn:bg-primary group-hover/btn:text-primary-foreground">
+                            <div className="size-8 sm:size-12 rounded-full bg-white/95 text-primary flex items-center justify-center transition-all duration-300 group-hover/btn:scale-110 group-hover/btn:bg-primary group-hover/btn:text-primary-foreground">
                                 <span className="material-symbols-outlined !text-2xl ml-0.5">play_arrow</span>
                             </div>
                         </div>
@@ -318,13 +321,14 @@ export const VideoCard: React.FC<VideoCardProps> = ({ video, isPhaseRecommended,
             </div>
 
             <div className="flex flex-col max-sm:justify-center min-w-0 flex-1 gap-1.5 px-0.5">
-                <h4 
+                <button
+                    type="button"
                     onClick={handlePlayClick}
-                    className="text-foreground font-semibold text-sm line-clamp-3 sm:line-clamp-2 leading-snug cursor-pointer group-hover:text-primary transition-colors"
+                    className="text-left text-foreground font-semibold text-sm line-clamp-3 sm:line-clamp-2 leading-snug cursor-pointer group-hover:text-primary transition-colors"
                     title={video.title}
                 >
                     {video.title}
-                </h4>
+                </button>
                 <div className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-y-1 gap-x-2 text-xs text-muted-foreground mt-0.5">
                     <span className="truncate max-w-[65%] max-sm:max-w-full" title={video.channelName}>{video.channelName}</span>
                     <span className="sm:px-2 sm:py-0.5 sm:rounded-md sm:bg-secondary text-xs font-medium text-foreground/80">
@@ -366,7 +370,7 @@ export const VideoModal: React.FC<{
             onClick={onClose}
         >
             <div 
-                className="bg-card border border-border rounded-2xl w-full max-w-4xl shadow-2xl overflow-hidden flex flex-col max-h-[94vh] animate-in zoom-in-95 duration-200"
+                className="bg-card border border-border rounded-card w-full max-w-4xl overflow-hidden flex flex-col max-h-[94vh] animate-in zoom-in-95 duration-200"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
@@ -381,8 +385,9 @@ export const VideoModal: React.FC<{
                         </div>
                     </div>
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="size-8 rounded-full bg-secondary hover:bg-secondary/80 text-foreground flex items-center justify-center shrink-0 transition-colors"
+                        className="size-10 rounded-full bg-secondary hover:bg-secondary/80 text-foreground flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                         aria-label={isEn ? 'Close video' : 'Cerrar video'}
                     >
                         <span className="material-symbols-outlined !text-lg">close</span>
@@ -419,7 +424,7 @@ export const VideoModal: React.FC<{
                                 onCompleteWorkout();
                             }}
                             disabled={isLogged}
-                            className={`flex items-center gap-2 px-4 min-h-11 rounded-xl text-sm font-bold transition-all shadow-sm ${
+                            className={`flex items-center gap-2 px-5 min-h-11 rounded-full text-sm font-bold transition-colors ${
                                 isLogged
                                     ? 'bg-leaf/10 text-leaf border border-leaf/20 cursor-default'
                                     : 'bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer'

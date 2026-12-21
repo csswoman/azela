@@ -74,15 +74,28 @@ export async function POST(request: Request) {
       }),
     );
     const plan = parsePlanJson(text, new Set(videos.map((v) => v.id)), language, onlySlots.length ? onlySlots : undefined);
+    let filteredMeals = 0;
     if (allergies.length > 0) {
+      const beforeCount = plan.meals.length;
       plan.meals = plan.meals.filter((m) =>
         allergensIn(
           m.recipe ?? { title: m.title, ingredients: m.ingredients },
           allergies,
         ).length === 0,
       );
+      filteredMeals = beforeCount - plan.meals.length;
     }
     if (plan.meals.length === 0 && plan.workouts.length === 0) {
+      if (filteredMeals > 0) {
+        return NextResponse.json(
+          {
+            error: language === 'es'
+              ? 'Las comidas generadas incluían alimentos a los que declaraste alergia y fueron bloqueadas.'
+              : 'The generated meals included ingredients you declared an allergy to and were blocked.',
+          },
+          { status: 422 },
+        );
+      }
       return NextResponse.json({ error: 'The AI did not return a valid plan. Try again.' }, { status: 502 });
     }
     let savedRecipes = 0;
@@ -100,6 +113,7 @@ export async function POST(request: Request) {
       meals: plan.meals.map(({ recipe: _recipe, ...meal }) => meal),
       workouts: plan.workouts,
       savedRecipes,
+      ...(filteredMeals > 0 ? { filteredAllergens: true } : {}),
     });
   } catch (error: any) {
     console.error('Plan generation error:', error);

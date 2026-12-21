@@ -19,7 +19,11 @@ import { foodImageFor } from '@/lib/planner/foodImage';
 import WorkoutPicker from './WorkoutPicker';
 import MealPicker from './MealPicker';
 import DayDetailDialog from './DayDetailDialog';
+import AdaptWorkoutModal from './AdaptWorkoutModal';
+import PostWorkoutFeelModal from './PostWorkoutFeelModal';
+import type { AdaptiveTarget } from '@/lib/exercise/adaptiveMovement';
 import MenuTemplatesDialog from './MenuTemplatesDialog';
+import { RealLifePlannerTools } from './RealLifePlannerTools';
 import { RecipeDetailModal } from '@/features/health/components/RecipeDetailModal';
 import { ingredientName } from '@/lib/planner/fromRecipes';
 import type { LibraryRecipe } from '@/types/recipes';
@@ -33,7 +37,7 @@ import type { Routine, WorkoutVideo } from '@/types/exercises';
 import { supabase } from '@/lib/supabase';
 import { findProgramRoutine, programEntryTitle } from '@/lib/planner/programs';
 import { MEAL_SLOTS, addDays, parseISODate, toISODate, weekDays, weekStartOf, type MealSlot } from '@/lib/planner/week';
-import { buildGroceryList, formatGroceryQuantity, groceryDepartment, groceryDepartments } from '@/lib/planner/grocery';
+import { buildGroceryListScaled, formatGroceryQuantity, groceryDepartment, groceryDepartments } from '@/lib/planner/grocery';
 import { buildMealColumns, canAddGlucoseFromMeal } from '@/lib/pmos/mealGlucoseEntry';
 import { insertMetric, mealColumnsAvailable } from '@/services/mealGlucoseService';
 import { parseNum } from '@/features/health/pmos/shared';
@@ -46,7 +50,10 @@ import {
     deleteMenuTemplate,
     listMenuTemplates,
     listPantry,
+    listGroceryPrices,
+    loadHouseholdSettings,
     loadWeek,
+    moveWorkoutToDate,
     removePantryItem,
     requestPlan,
     saveMeal,
@@ -55,6 +62,7 @@ import {
     setDone,
     setGroceryChecked,
     planMealsFromLibrary,
+    type HouseholdSettings,
     type MealEntry,
     type MenuTemplate,
     type PantryItem,
@@ -397,6 +405,8 @@ const WeeklyPlanner: React.FC = () => {
     const [workouts, setWorkouts] = useState<WorkoutEntry[]>([]);
     const [checked, setChecked] = useState<Set<string>>(new Set());
     const [pantry, setPantry] = useState<PantryItem[]>([]);
+    const [householdSettings, setHouseholdSettings] = useState<HouseholdSettings>({ defaultServings: 1, weeklyBudget: null, currency: 'USD' });
+    const [groceryPrices, setGroceryPrices] = useState<Record<string, number>>({});
     const [videos, setVideos] = useState<WorkoutVideo[]>([]);
     const [routines, setRoutines] = useState<Routine[]>([]);
     const [loading, setLoading] = useState(true);
@@ -444,6 +454,8 @@ const WeeklyPlanner: React.FC = () => {
     const [brokenImages, setBrokenImages] = useState<Set<string>>(new Set());
     const [undo, setUndo] = useState<{ date: string; slot: MealSlot; title: string; ingredients: string[] }[] | null>(null);
     const [dayView, setDayView] = useState<string | null>(null);
+    const [adaptWorkout, setAdaptWorkout] = useState<WorkoutEntry | null>(null);
+    const [feelWorkout, setFeelWorkout] = useState<WorkoutEntry | null>(null);
     /** Recipe opened from a planned meal; `fromDay` reopens the day view when it closes. */
     const [recipeView, setRecipeView] = useState<{ meal: MealEntry; recipe: LibraryRecipe; fromDay: string | null } | null>(null);
     const [menusOpen, setMenusOpen] = useState(false);
@@ -506,6 +518,8 @@ const WeeklyPlanner: React.FC = () => {
 
     useEffect(() => {
         listPantry().then(setPantry).catch(fail);
+        loadHouseholdSettings().then(setHouseholdSettings).catch(() => undefined);
+        listGroceryPrices().then(setGroceryPrices).catch(() => undefined);
         fetchWorkoutVideos().then(setVideos).catch(() => undefined);
         (async () => {
             try {
@@ -632,13 +646,21 @@ const WeeklyPlanner: React.FC = () => {
     const emptyWorkoutDays = days.flatMap((d, day) => (workoutAt(d) ? [] : [day]));
     const emptyCount = emptyMealSlots.length + emptyWorkoutDays.length;
 
+    const groceryMeals = useMemo(
+        () => meals.map((m) => ({
+            ingredients: m.ingredients,
+            servings: Math.max(m.servings ?? 1, householdSettings.defaultServings),
+            isLeftovers: !!m.leftoversFrom,
+        })),
+        [meals, householdSettings.defaultServings],
+    );
     const grocery = useMemo(
-        () => buildGroceryList(meals.map((m) => m.ingredients), pantry.map((p) => p.name)),
-        [meals, pantry],
+        () => buildGroceryListScaled(groceryMeals, pantry.map((p) => p.name)),
+        [groceryMeals, pantry],
     );
     const inPantryCount = useMemo(
-        () => buildGroceryList(meals.map((m) => m.ingredients), []).length - grocery.length,
-        [meals, grocery],
+        () => buildGroceryListScaled(groceryMeals, []).length - grocery.length,
+        [groceryMeals, grocery],
     );
 
     const groceryCheckedCount = useMemo(
@@ -1144,6 +1166,23 @@ const WeeklyPlanner: React.FC = () => {
                     </div>
                 </div>
 
+                <RealLifePlannerTools
+                    isEs={isEs}
+                    hideNumbers={hideNumbers}
+                    today={todayISO}
+                    weekStart={weekStart}
+                    weekEnd={addDays(weekStart, 6)}
+                    meals={meals}
+                    pantry={pantry}
+                    grocery={grocery}
+                    settings={householdSettings}
+                    prices={groceryPrices}
+                    onSettingsChange={setHouseholdSettings}
+                    onPricesChange={setGroceryPrices}
+                    onMealsReload={refresh}
+                    onPantryChange={setPantry}
+                />
+
                 {notice && (
                     <div className="p-3 pl-4 rounded-xl bg-card border border-border text-sm text-muted-foreground flex items-center gap-x-3">
                         <span className="flex-1 min-w-0">{notice}</span>
@@ -1613,12 +1652,52 @@ const WeeklyPlanner: React.FC = () => {
                             }}
                             onToggle={(m) => toggle('meal', m)}
                             onToggleWorkout={(wk) => toggle('workout', wk)}
+                            onAdaptWorkout={(wk) => setAdaptWorkout(wk)}
+                            onRateWorkout={(wk) => setFeelWorkout(wk)}
                             canGlucose={canAddGlucoseFromMeal(true, mealCols)}
                             onSaveGlucose={saveGlucoseReading}
                             onClose={() => setDayView(null)}
                         />
                     );
                 })()}
+
+                {adaptWorkout && (
+                    <AdaptWorkoutModal
+                        isEs={isEs}
+                        workout={adaptWorkout}
+                        onApply={async (next: AdaptiveTarget) => {
+                            const saved = await saveWorkout({
+                                date: adaptWorkout.date,
+                                kind: next.kind,
+                                videoId: next.videoId,
+                                title: next.title,
+                                durationMinutes: next.durationMinutes,
+                            });
+                            setWorkouts((prev) => [...prev.filter((x) => x.date !== saved.date), saved]);
+                        }}
+                        onMove={async (targetDate: string) => {
+                            const { moved, current } = await moveWorkoutToDate(
+                                adaptWorkout,
+                                targetDate,
+                                { title: isEs ? 'Día de descanso' : 'Rest day' },
+                            );
+                            setWorkouts((prev) => {
+                                const filtered = prev.filter((x) => x.date !== adaptWorkout.date && x.date !== moved.date);
+                                const nextList = [...filtered, moved];
+                                if (current) nextList.push(current);
+                                return nextList;
+                            });
+                        }}
+                        onClose={() => setAdaptWorkout(null)}
+                    />
+                )}
+                {feelWorkout && (
+                    <PostWorkoutFeelModal
+                        isEs={isEs}
+                        workout={feelWorkout}
+                        onClose={() => setFeelWorkout(null)}
+                    />
+                )}
 
                 {recipeView && (
                     <RecipeDetailModal

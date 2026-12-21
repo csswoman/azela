@@ -51,4 +51,26 @@ describe('POST /api/planner/generate', () => {
     expect(body.meals[0]).not.toHaveProperty('recipe');
     expect(h.save).toHaveBeenCalledTimes(1);
   });
+  it('returns 422 when all generated meals are blocked by allergies', async () => {
+    h.gen.mockResolvedValue(JSON.stringify({
+      meals: [{ day: 0, slot: 'lunch', title: 'Tortilla de huevo', ingredients: ['2 huevos'], steps: ['Cocinar'] }],
+    }));
+    const res = await post({ includeWorkouts: false, allergies: ['huevo'], language: 'es' });
+    expect(res.status).toBe(422);
+    expect(h.save).not.toHaveBeenCalled();
+  });
+  it('flags filteredAllergens when some meals are dropped due to allergies', async () => {
+    h.gen.mockResolvedValue(JSON.stringify({
+      meals: [
+        { day: 0, slot: 'lunch', title: 'Tortilla de huevo', ingredients: ['2 huevos'], steps: ['Cocinar'] },
+        { day: 0, slot: 'dinner', title: 'Pollo a la plancha', ingredients: ['pollo', 'limón'], steps: ['Asar'] },
+      ],
+    }));
+    const res = await post({ includeWorkouts: false, allergies: ['huevo'], language: 'es' });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.meals).toHaveLength(1);
+    expect(body.meals[0].title).toBe('Pollo a la plancha');
+    expect(body.filteredAllergens).toBe(true);
+  });
 });

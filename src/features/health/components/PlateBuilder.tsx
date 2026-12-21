@@ -94,6 +94,7 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
     });
   });
 
+  const [isSamplePlate, setIsSamplePlate] = useState(true);
   const [catalogOpen, setCatalogOpen] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -129,7 +130,10 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
   const verdict = evaluatePlateProtein(plateTotals.protein, plan);
   const hasProteinFood = plate.some((i) => i.food.category === 'proteins');
   const canFit = hasProteinFood && Math.abs(plateTotals.protein - plan.perMealGrams) >= 3;
-  const handleFitToMeal = () => setPlate((prev) => fitPlateProtein(prev, plan.perMealGrams));
+  const handleFitToMeal = () => {
+    setIsSamplePlate(false);
+    setPlate((prev) => fitPlateProtein(prev, plan.perMealGrams));
+  };
   const barPct = Math.min(100, Math.round((plateTotals.protein / Math.max(plan.perMealRange[1], 1)) * 100));
 
   const filteredFoods = useMemo(() => {
@@ -149,6 +153,7 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
   }, [searchQuery, selectedCategory, lang]);
 
   const handleAddFood = (food: FoodItem) => {
+    setIsSamplePlate(false);
     setPlate((prev) => {
       const existing = prev.find((item) => item.food.id === food.id);
       if (existing) {
@@ -163,10 +168,12 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
   };
 
   const handleRemoveFood = (foodId: string) => {
+    setIsSamplePlate(false);
     setPlate((prev) => prev.filter((item) => item.food.id !== foodId));
   };
 
   const handleUpdateGrams = (foodId: string, grams: number) => {
+    setIsSamplePlate(false);
     const safeGrams = Math.max(0, Math.min(1000, grams));
     if (safeGrams === 0) {
       handleRemoveFood(foodId);
@@ -322,10 +329,17 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
       <div className="rounded-3xl bg-secondary p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-5 lg:gap-6 items-start">
         <div className="flex flex-col gap-4 min-w-0">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h3 className="text-lg font-semibold text-foreground">
-              {isEn ? 'Your plate' : 'Tu plato'}
-              {slotName && <span className="font-semibold"> · {slotName.toLowerCase()}</span>}
-            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-lg font-semibold text-foreground">
+                {isEn ? 'Your plate' : 'Tu plato'}
+                {slotName && <span className="font-semibold"> · {slotName.toLowerCase()}</span>}
+              </h3>
+              {isSamplePlate && plate.length > 0 && (
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-card text-muted-foreground text-xs font-medium">
+                  {isEn ? 'Sample plate' : 'Plato de ejemplo'}
+                </span>
+              )}
+            </div>
             <span className="text-sm text-muted-foreground tabular-nums">
               {isEn
                 ? `${plate.length} ${plate.length === 1 ? 'food' : 'foods'} · ${plateTotals.totalWeightGrams} g`
@@ -396,7 +410,7 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
             {plate.length > 0 && (
               <button
                 type="button"
-                onClick={() => setPlate([])}
+                onClick={() => { setIsSamplePlate(false); setPlate([]); }}
                 className="shrink-0 min-h-12 px-5 rounded-full bg-card text-sm font-semibold text-foreground hover:text-destructive transition-colors cursor-pointer whitespace-nowrap"
               >
                 {isEn ? 'Clear' : 'Vaciar'}

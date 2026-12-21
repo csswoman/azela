@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { isMissingColumn } from '@/lib/supabase/helpers';
 
 export const MEAL_COLUMN_NAMES = ['meal_slot', 'meal_label', 'minutes_after_meal'] as const;
 
@@ -11,9 +12,6 @@ export async function mealColumnsAvailable(): Promise<boolean> {
     return false;
   }
 }
-
-const isMissingColumn = (err: { code?: string } | null) =>
-  err?.code === '42703' || err?.code === 'PGRST204';
 
 /**
  * Inserts a pmos_metrics row for the signed-in user. If a meal column does not exist,

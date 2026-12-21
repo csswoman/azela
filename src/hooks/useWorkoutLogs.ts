@@ -7,6 +7,7 @@ import { saveWorkoutLogOffline, getUnsyncedWorkoutLogs } from '@/lib/offlineHelp
 import { db } from '@/lib/offlineDb';
 import { syncAll, withRecordSync } from '@/hooks/useOfflineSync';
 import { logSource, type LogSource, type SetEntry } from '@/lib/exercise/trainingStats';
+import { toISODate } from '@/lib/cycle/cycleEngine';
 
 export interface WorkoutLog {
   id: string;
@@ -48,12 +49,6 @@ export interface WorkoutLogInput {
 const HISTORY_DAYS = 400;
 const HISTORY_LIMIT = 3000;
 
-/** Today as YYYY-MM-DD in the user's local timezone (toISOString would give the UTC date). */
-export function localDateString(d = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 const parseSets = (v: unknown): SetEntry[] | null => {
   if (!Array.isArray(v)) return null;
   const sets = v
@@ -80,7 +75,7 @@ export function useWorkoutLogs() {
         .from('workout_logs')
         .select('*')
         .eq('user_id', user.id)
-        .gte('date', localDateString(since))
+        .gte('date', toISODate(since))
         .order('date', { ascending: false })
         .order('created_at', { ascending: false })
         .limit(HISTORY_LIMIT);
@@ -143,7 +138,7 @@ export function useWorkoutLogs() {
       const { data: { session } } = await supabase.auth.getSession();
       const user = session?.user;
       if (!user) return null;
-      const today = localDateString();
+      const today = toISODate(new Date());
       const ids: string[] = [];
       for (const { date, ...input } of inputs) {
         ids.push(await saveWorkoutLogOffline({ userId: user.id, date: date ?? today, ...input }));

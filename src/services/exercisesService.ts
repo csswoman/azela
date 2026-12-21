@@ -1,9 +1,8 @@
-import { Exercise, WorkoutVideo, BodyPart, Equipment } from '@/types/exercises';
+import { Exercise, WorkoutVideo, BodyPart } from '@/types/exercises';
 import { supabase } from '@/lib/supabase';
 import { parseYouTubeId } from '@/lib/youtube';
 import workoutVideosData from '@/data/workoutVideos.json';
 import { displayVideoTitle } from '@/data/videoTitleOverrides';
-import dataset from '@/data/exercisesDataset.json';
 import { exerciseDisplayName, cleanEnglishExerciseName } from '@/data/exerciseNamesEs';
 
 // Exercise data comes from https://github.com/hasaneyldrm/exercises-dataset (bundled JSON).
@@ -41,26 +40,31 @@ export const toExercise = (ex: DatasetExercise, lang: Lang = getLang()): Exercis
     secondaryMuscles: ex.secondaryMuscles,
 });
 
-const all = dataset as DatasetExercise[];
+let datasetPromise: Promise<DatasetExercise[]> | null = null;
+let loadedDataset: DatasetExercise[] | null = null;
+
+/** Loads the bundled exercise catalog on demand so it stays out of initial route chunks. */
+export const loadExercisesDataset = (): Promise<DatasetExercise[]> => {
+    if (loadedDataset) return Promise.resolve(loadedDataset);
+    datasetPromise ??= import('@/data/exercisesDataset.json').then((m) => {
+        loadedDataset = m.default as DatasetExercise[];
+        return loadedDataset;
+    });
+    return datasetPromise;
+};
 
 /** First `limit` exercises of the dataset. */
 export const fetchExercises = async (limit: number = 20): Promise<Exercise[]> => {
+    const all = await loadExercisesDataset();
     const lang = getLang();
     return all.slice(0, limit).map((ex) => toExercise(ex, lang));
 };
 
 export const fetchExercisesByBodyPart = async (bodyPart: BodyPart, limit: number = 15): Promise<Exercise[]> => {
+    const all = await loadExercisesDataset();
     const lang = getLang();
     return all
         .filter((ex) => ex.bodyPart === bodyPart)
-        .slice(0, limit)
-        .map((ex) => toExercise(ex, lang));
-};
-
-export const fetchExercisesByEquipment = async (equipment: Equipment, limit: number = 15): Promise<Exercise[]> => {
-    const lang = getLang();
-    return all
-        .filter((ex) => ex.equipment === equipment)
         .slice(0, limit)
         .map((ex) => toExercise(ex, lang));
 };
@@ -69,6 +73,7 @@ export const fetchExercisesByEquipment = async (equipment: Equipment, limit: num
 export const searchExercises = async (query: string, limit: number = 10): Promise<Exercise[]> => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
+    const all = await loadExercisesDataset();
     const lang = getLang();
     return all
         .filter((ex) => ex.name.toLowerCase().includes(q))
@@ -82,8 +87,8 @@ let nameIndex: { ex: DatasetExercise; es: string; en: string; key: string }[] | 
 /** Search by Spanish or English name, ignoring accents. Names that start with the query come first. */
 export const searchExercisesByName = (query: string, limit: number = 8): Exercise[] => {
     const q = fold(query.trim());
-    if (q.length < 2) return [];
-    nameIndex ??= all.map((ex) => {
+    if (q.length < 2 || !loadedDataset) return [];
+    nameIndex ??= loadedDataset.map((ex) => {
         const es = exerciseDisplayName(ex, 'es');
         const en = cleanEnglishExerciseName(ex.name);
         return { ex, es, en, key: `${fold(es)} | ${fold(en)}` };
@@ -146,7 +151,8 @@ const getFallbackVideos = (): WorkoutVideo[] =>
 
 /** Exercises for the given dataset ids, in the same order. Unknown ids are skipped. */
 export const getExercisesByIds = (ids: string[], lang: Lang = getLang()): Exercise[] => {
-    const byId = new Map(all.map((ex) => [ex.id, ex]));
+    if (!loadedDataset) return [];
+    const byId = new Map(loadedDataset.map((ex) => [ex.id, ex]));
     return ids.flatMap((id) => {
         const ex = byId.get(id);
         return ex ? [toExercise(ex, lang)] : [];
@@ -252,10 +258,14 @@ export const formatEquipmentLocalized = (eq: string, lang: 'es' | 'en' = 'es'): 
 };
 
 export const listBodyParts = (): string[] =>
-    Array.from(new Set(all.map((ex) => ex.bodyPart))).sort();
+    loadedDataset
+        ? Array.from(new Set(loadedDataset.map((ex) => ex.bodyPart))).sort()
+        : Object.keys(BODY_PART_LABELS_ES).sort();
 
 export const listEquipment = (): string[] =>
-    Array.from(new Set(all.map((ex) => ex.equipment))).sort();
+    loadedDataset
+        ? Array.from(new Set(loadedDataset.map((ex) => ex.equipment))).sort()
+        : Object.keys(EQUIPMENT_LABELS_ES).sort();
 
 export interface ExerciseQuery {
     bodyPart?: string | string[];
@@ -275,6 +285,7 @@ export const queryExercises = ({
     limit = 24,
     lang = getLang(),
 }: ExerciseQuery): { items: Exercise[]; total: number } => {
+    const all = loadedDataset ?? [];
     const q = text?.trim().toLowerCase();
     const matches = all.filter((ex) => {
         if (bodyPart) {

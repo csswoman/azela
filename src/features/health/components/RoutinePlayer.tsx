@@ -21,6 +21,8 @@ export interface RoutinePlay {
 interface Props {
   play: RoutinePlay;
   phaseKey: string | null;
+  isGuest?: boolean;
+  lightMode?: boolean;
   getLastSets?: (exerciseName: string) => { reps: number | null; weight: number | null }[] | null;
   addLog: (input: WorkoutLogInput) => Promise<string | null>;
   onClose: () => void;
@@ -28,7 +30,7 @@ interface Props {
 }
 
 /** Runs a saved routine or suggested session in the same full-screen player used by programs. */
-export const RoutinePlayer: React.FC<Props> = ({ play, phaseKey, getLastSets, addLog, onClose, onSaved }) => {
+export const RoutinePlayer: React.FC<Props> = ({ play, phaseKey, isGuest, lightMode, getLastSets, addLog, onClose, onSaved }) => {
   const { language } = useLanguage();
   const isEn = language === 'en';
   const items: ExerciseItem[] = useMemo(() => play.exercises.map((ex) => {
@@ -104,6 +106,7 @@ export const RoutinePlayer: React.FC<Props> = ({ play, phaseKey, getLastSets, ad
   return (
     <WorkoutPlayer
       programName={play.eyebrow}
+      eyebrowPrefix={play.source === 'free' ? null : undefined}
       routineName={play.title}
       estimatedMinutes={estimated}
       exercises={items}
@@ -111,7 +114,8 @@ export const RoutinePlayer: React.FC<Props> = ({ play, phaseKey, getLastSets, ad
       currentIdx={idx}
       elapsed={elapsed}
       paused={!!clock.pausedAt}
-      canLog
+      canLog={!isGuest}
+      lightMode={lightMode}
       confirm={confirm}
       loggedCount={logged}
       finishMinutes={minutes}
@@ -121,7 +125,7 @@ export const RoutinePlayer: React.FC<Props> = ({ play, phaseKey, getLastSets, ad
         const ex = play.exercises.find((x) => x.id === e.id);
         const src = ex?.gifUrl;
         return (
-          <div className="absolute inset-0 bg-black flex items-center justify-center">
+          <div className={`absolute inset-0 flex items-center justify-center ${e.videoUrl ? 'bg-black' : 'bg-white dark:brightness-90'}`}>
             {e.videoUrl
               ? <video key={e.videoUrl} src={e.videoUrl} autoPlay loop muted playsInline className="size-full object-cover" />
               : src ? <img src={src} alt={e.name} className="size-full object-contain" /> : null}
@@ -132,9 +136,10 @@ export const RoutinePlayer: React.FC<Props> = ({ play, phaseKey, getLastSets, ad
       onSelect={setIdx}
       onTogglePause={togglePause}
       onClose={() => (logged === 0 ? onClose() : requestFinish())}
+      onDiscard={onClose}
       onFinish={requestFinish}
       onKeepTraining={() => setConfirm(null)}
-      onConfirm={confirm === 'empty' ? onClose : () => void commit()}
+      onConfirm={confirm === 'empty' ? onClose : isGuest ? () => { onClose(); onSaved(''); } : () => void commit()}
       onFinishMinutes={setMinutes}
     />
   );

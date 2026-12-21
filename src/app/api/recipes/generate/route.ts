@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       phase,
       dietary,
       language,
-      existingTitles,
+      existingTitles: existingTitles.slice(0, 200),
       likes,
       avoid,
       allergies: allergyNames,

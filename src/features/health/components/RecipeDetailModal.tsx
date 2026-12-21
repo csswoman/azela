@@ -10,6 +10,7 @@ import { PmosImpactPills } from './PmosImpactPills';
 import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
 import { GlycemicScoreBadge } from './GlycemicScoreBadge';
 import { glycemicScore, ingredientSwaps } from '@/lib/nutrition/glycemicImpact';
+import { findIngredientSubstitutions, scaleIngredientText } from '@/lib/nutrition/realLife';
 import { TagEditor } from './TagEditor';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { useLanguage } from '@/i18n/LanguageContext';
@@ -27,6 +28,11 @@ interface RecipeDetailModalProps {
   suggestions: string[];
   /** Extra buttons shown under the title (e.g. "Change dish" when opened from the planner). */
   actions?: React.ReactNode;
+  /** User preferences to filter per-ingredient substitutions safely. */
+  avoid?: string[];
+  allergies?: string[];
+  /** Optional callback to save this recipe as a frequent meal. */
+  onSaveFrequent?: (recipe: LibraryRecipe) => Promise<void> | void;
 }
 
 const Icon: React.FC<{ name: string; className?: string; filled?: boolean }> = ({ name, className = '', filled }) => (
@@ -47,12 +53,22 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
   onDelete,
   suggestions,
   actions,
+  avoid = [],
+  allergies = [],
+  onSaveFrequent,
 }) => {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [ingredientsOpen, setIngredientsOpen] = useState(true);
+  const [desiredServings, setDesiredServings] = useState<number>(recipe.servings && recipe.servings > 0 ? recipe.servings : 1);
+  const [chosenSwaps, setChosenSwaps] = useState<Record<number, string>>({});
+  const [activeSwapIndex, setActiveSwapIndex] = useState<number | null>(null);
+  const [frequentSaved, setFrequentSaved] = useState(false);
   const showPmos = usePmosToolsVisible();
   const { hideNumbers } = useDisplayPrefs();
   const { language } = useLanguage();
   const isEs = language === 'es';
+  const baseServings = recipe.servings && recipe.servings > 0 ? recipe.servings : 1;
+  const scaleFactor = desiredServings / baseServings;
   const displayTitle = recipeTitle(recipe, isEs ? 'es' : 'en');
   const displayDesc = recipeDescription(recipe, isEs ? 'es' : 'en');
   const displayIngredients = recipeIngredients(recipe, isEs ? 'es' : 'en');
@@ -148,7 +164,27 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
             </div>
           </header>
 
-          {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+          {(actions || onSaveFrequent) && (
+            <div className="flex flex-wrap gap-2">
+              {actions}
+              {onSaveFrequent && (
+                <button
+                  type="button"
+                  disabled={frequentSaved}
+                  onClick={async () => {
+                    await onSaveFrequent(recipe);
+                    setFrequentSaved(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full bg-secondary hover:bg-accent text-foreground text-sm font-medium transition-colors disabled:opacity-70 cursor-pointer"
+                >
+                  <Icon name={frequentSaved ? 'check_circle' : 'bookmark_add'} className="text-[18px]" filled={frequentSaved} />
+                  {frequentSaved
+                    ? (isEs ? 'Guardada como habitual' : 'Saved as frequent')
+                    : (isEs ? 'Guardar como habitual' : 'Save as frequent')}
+                </button>
+              )}
+            </div>
+          )}
 
           {displayDesc && <p className="text-base text-muted-foreground leading-relaxed max-w-prose text-pretty">{displayDesc}</p>}
 
@@ -194,12 +230,127 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                 <div className="flex flex-col gap-6">
                   {displayIngredients.length > 0 && (
                     <section>
-                      <h3 className="text-lg font-semibold text-foreground mb-3">{isEs ? 'Ingredientes' : 'Ingredients'}</h3>
-                      <ul className="divide-y divide-border border-y border-border text-base text-foreground">
-                        {displayIngredients.map((ing, i) => (
-                          <li key={i} className="py-2.5">{ing}</li>
-                        ))}
-                      </ul>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h3 className="text-lg font-semibold text-foreground">
+                          <button
+                            type="button"
+                            onClick={() => setIngredientsOpen((v) => !v)}
+                            aria-expanded={ingredientsOpen}
+                            aria-controls="recipe-ingredients-list"
+                            className="inline-flex items-center gap-2 text-left py-1 rounded-lg hover:text-primary transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                          >
+                            <span>
+                              {isEs ? 'Ingredientes' : 'Ingredients'}
+                              <span className="ml-2 text-sm font-normal text-muted-foreground tabular-nums">
+                                ({displayIngredients.length})
+                              </span>
+                            </span>
+                            <Icon
+                              name="expand_more"
+                              className={`text-[22px] text-muted-foreground shrink-0 transition-transform duration-200 ${ingredientsOpen ? 'rotate-180' : ''}`}
+                            />
+                          </button>
+                        </h3>
+                        <div className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2 py-1" aria-label={isEs ? 'Raciones' : 'Servings'}>
+                          <button
+                            type="button"
+                            onClick={() => setDesiredServings((v) => Math.max(1, v - 1))}
+                            aria-label={isEs ? 'Menos personas' : 'Fewer servings'}
+                            className="size-8 inline-flex items-center justify-center rounded-full bg-card text-foreground hover:bg-rosa-soft cursor-pointer"
+                          >
+                            <Icon name="remove" className="text-[16px]" />
+                          </button>
+                          <span className="px-2 text-sm font-medium text-foreground tabular-nums">
+                            {desiredServings} {isEs ? (desiredServings === 1 ? 'pers.' : 'pers.') : desiredServings === 1 ? 'serv.' : 'serv.'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setDesiredServings((v) => Math.min(12, v + 1))}
+                            aria-label={isEs ? 'Más personas' : 'More servings'}
+                            className="size-8 inline-flex items-center justify-center rounded-full bg-card text-foreground hover:bg-rosa-soft cursor-pointer"
+                          >
+                            <Icon name="add" className="text-[16px]" />
+                          </button>
+                        </div>
+                      </div>
+                      {ingredientsOpen && (
+                        <ul id="recipe-ingredients-list" className="divide-y divide-border border-y border-border text-base text-foreground">
+                          {displayIngredients.map((ing, i) => {
+                            const scaled = scaleIngredientText(ing, scaleFactor);
+                            const options = findIngredientSubstitutions(ing, { avoid, allergies });
+                            const replacement = chosenSwaps[i];
+                            const open = activeSwapIndex === i;
+                            return (
+                              <li key={i} className="py-2.5 flex flex-col gap-2">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0 flex-1">
+                                    <span className={replacement ? 'line-through text-muted-foreground text-sm block' : ''}>{scaled}</span>
+                                    {replacement && (
+                                      <span className="text-vino font-medium text-sm inline-flex items-center gap-1 mt-0.5">
+                                        <Icon name="swap_horiz" className="text-[16px]" />
+                                        {replacement}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {options.length > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setActiveSwapIndex(open ? null : i)}
+                                      className="shrink-0 min-h-8 px-3 rounded-full bg-secondary hover:bg-rosa-soft text-xs font-semibold text-foreground hover:text-vino transition-colors cursor-pointer inline-flex items-center gap-1"
+                                    >
+                                      <Icon name="swap_horiz" className="text-[15px]" />
+                                      {isEs ? 'Sustituir' : 'Swap'}
+                                    </button>
+                                  )}
+                                </div>
+                                {open && options.length > 0 && (
+                                  <div className="flex flex-wrap gap-2 ps-1">
+                                    {replacement && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setChosenSwaps((prev) => {
+                                            const copy = { ...prev };
+                                            delete copy[i];
+                                            return copy;
+                                          });
+                                          setActiveSwapIndex(null);
+                                        }}
+                                        className="min-h-8 px-3 rounded-full border border-border text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                                      >
+                                        {isEs ? 'Usar original' : 'Use original'}
+                                      </button>
+                                    )}
+                                    {options.map((opt) => {
+                                      const label = isEs ? opt.labelEs : opt.labelEn;
+                                      const reason = isEs ? opt.reasonEs : opt.reasonEn;
+                                      const active = replacement === label;
+                                      return (
+                                        <button
+                                          key={opt.labelEs}
+                                          type="button"
+                                          onClick={() => {
+                                            setChosenSwaps((prev) => ({ ...prev, [i]: label }));
+                                            setActiveSwapIndex(null);
+                                          }}
+                                          title={reason}
+                                          className={`min-h-8 px-3 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                                            active
+                                              ? 'bg-rosa-soft border-rosa text-vino'
+                                              : 'bg-card border-border hover:bg-secondary text-foreground'
+                                          }`}
+                                        >
+                                          {label} · <span className="text-muted-foreground font-normal">{reason}</span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
                     </section>
                   )}
                   {displaySteps.length > 0 && (

@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { getSessionUserId } from '@/lib/supabase/helpers';
 import { aiFetch } from '@/lib/ai/consent';
 import { titleKey, isSimilarTitle, findSimilarImage } from '@/lib/recipes/normalize';
 import type { LibraryRecipe, NewRecipe, Recipe, RecipeLanguage } from '@/types/recipes';
@@ -18,14 +19,7 @@ export const normalizeTag = (tag: string) => tag.trim().replace(/\s+/g, ' ');
 export const cleanTags = (tags: string[]) =>
     Array.from(new Set(tags.map(normalizeTag).filter(Boolean)));
 
-async function currentUserId(): Promise<string | null> {
-    try {
-        const { data: { session } } = await supabase.auth.getSession();
-        return session?.user?.id ?? null;
-    } catch {
-        return null;
-    }
-}
+const currentUserId = () => getSessionUserId(supabase);
 
 const STATE_NAME = 'recipe_state';
 const CUSTOM_NAME = 'custom_recipes';
@@ -120,6 +114,7 @@ function indexByTitle<T>(items: T[], getId: (item: T) => string, getTitle: (item
     const byId = new Map<string, T>();
     const byLower = new Map<string, T>();
     const byKey = new Map<string, T>();
+    const byWord = new Map<string, T[]>();
     for (const item of items) {
         const id = getId(item);
         if (!byId.has(id)) byId.set(id, item);
@@ -127,8 +122,39 @@ function indexByTitle<T>(items: T[], getId: (item: T) => string, getTitle: (item
         if (!byLower.has(lower)) byLower.set(lower, item);
         const key = titleKey(getTitle(item));
         if (key && !byKey.has(key)) byKey.set(key, item);
+        for (const w of key.split(' ')) {
+            if (w.length < 4) continue;
+            const bucket = byWord.get(w);
+            if (bucket) bucket.push(item);
+            else byWord.set(w, [item]);
+        }
     }
-    return { byId, byLower, byKey };
+    return { byId, byLower, byKey, byWord };
+}
+
+function findWordCandidates<T>(byWord: Map<string, T[]>, title: string): T[] {
+    const seen = new Set<T>();
+    for (const w of titleKey(title).split(' ')) {
+        if (w.length < 4) continue;
+        for (const item of byWord.get(w) ?? []) seen.add(item);
+    }
+    return Array.from(seen);
+}
+
+async function fetchAllRemoteRecipes(): Promise<any[]> {
+    const PAGE = 1000;
+    const rows: any[] = [];
+    for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase
+            .from('recipes')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .range(from, from + PAGE - 1);
+        if (error) throw error;
+        if (!data?.length) return rows;
+        rows.push(...data);
+        if (data.length < PAGE) return rows;
+    }
 }
 
 /** Catalog recipes, the user's private recipes, and the user's favorites/tags on them. */
@@ -155,23 +181,23 @@ export async function listLibrary(): Promise<LibraryRecipe[]> {
     }
 
     try {
-        const [recipesRes, stateRes] = await Promise.all([
-            supabase.from('recipes').select('*').order('created_at', { ascending: false }).limit(1000),
-            supabase.from('user_recipes').select('recipe_id, is_favorite, tags').eq('user_id', userId),
+        const [remoteRows, stateRes] = await Promise.all([
+            fetchAllRemoteRecipes(),
+            Promise.resolve().then(() => supabase.from('user_recipes').select('recipe_id, is_favorite, tags').eq('user_id', userId)),
         ]);
 
         const remoteState = new Map<string, { is_favorite: boolean; tags: string[] }>();
         (stateRes.data ?? []).forEach((s: any) => remoteState.set(s.recipe_id, s));
 
         const baseIndex = indexByTitle(baseRecipes, (c) => c.id, (c) => c.title);
-        const remoteRecipes: LibraryRecipe[] = (recipesRes.data ?? []).map((row) => {
+        const remoteRecipes: LibraryRecipe[] = remoteRows.map((row) => {
             const s = remoteState.get(row.id);
             const r = rowToRecipe(row);
             const cat =
                 baseIndex.byId.get(row.id) ??
                 baseIndex.byLower.get(row.title.toLowerCase()) ??
                 baseIndex.byKey.get(titleKey(row.title)) ??
-                baseRecipes.find((c) => isSimilarTitle(c.title, row.title));
+                findWordCandidates(baseIndex.byWord, row.title).find((c) => isSimilarTitle(c.title, row.title));
             return enrichFromCatalog({ ...r, isFavorite: !!s?.is_favorite, myTags: s?.tags ?? [] }, cat);
         });
 
@@ -186,8 +212,9 @@ export async function listLibrary(): Promise<LibraryRecipe[]> {
             const hit =
                 remoteIndex.byId.get(cat.id) ??
                 remoteIndex.byLower.get(cat.title.toLowerCase()) ??
-                remoteIndex.byKey.get(titleKey(cat.title));
-            const existingIndex = hit ? hit.i : remoteRecipes.findIndex((m) => isSimilarTitle(m.title, cat.title));
+                remoteIndex.byKey.get(titleKey(cat.title)) ??
+                findWordCandidates(remoteIndex.byWord, cat.title).find((m) => isSimilarTitle(m.r.title, cat.title));
+            const existingIndex = hit ? hit.i : -1;
             if (existingIndex === -1) {
                 const s = remoteState.get(cat.id);
                 merged.push({
@@ -198,6 +225,12 @@ export async function listLibrary(): Promise<LibraryRecipe[]> {
             } else {
                 merged[existingIndex] = enrichFromCatalog(merged[existingIndex], cat);
             }
+        }
+
+        // Include recipes saved locally during an offline/failed write for this account.
+        const mergedIds = new Set(merged.map((m) => m.id));
+        for (let i = localCustom.length - 1; i >= 0; i--) {
+            if (!mergedIds.has(localCustom[i].id)) merged.unshift(localCustom[i]);
         }
 
         const withPhoto = merged.filter((m) => m.imageUrl);
@@ -348,8 +381,16 @@ export async function createCustomRecipe(input: NewRecipe): Promise<LibraryRecip
     }
 }
 
-/** Deletes a private recipe (RLS only allows the owner). */
+/** Deletes a private recipe (RLS only allows the owner, or removes a local fallback). */
 export async function deleteOwnRecipe(recipeId: string): Promise<void> {
+    if (recipeId.startsWith('custom-')) {
+        const userId = await currentUserId();
+        if (typeof window !== 'undefined') {
+            const next = getLocalCustomRecipes(userId).filter((r) => r.id !== recipeId);
+            writeUserJson(userId, CUSTOM_NAME, next);
+        }
+        return;
+    }
     const { error } = await supabase.from('recipes').delete().eq('id', recipeId);
     if (error) throw error;
 }

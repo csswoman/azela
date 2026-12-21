@@ -8,7 +8,7 @@ vi.mock('@/lib/supabase', async () => {
 });
 
 import { installBrowser } from '../test/hookHarness';
-import { listLibrary, listRecipePhotos, saveUserState, createCustomRecipe, migrateLegacyRecipes } from './recipesService';
+import { listLibrary, listRecipePhotos, saveUserState, createCustomRecipe, deleteOwnRecipe, migrateLegacyRecipes } from './recipesService';
 import { CATALOG_RECIPES } from '@/data/seedRecipes';
 import { clearPersonalKeys, userKey, writeUserJson } from '@/lib/privacy/userStorage';
 import type { NewRecipe } from '@/types/recipes';
@@ -119,6 +119,17 @@ describe('recipesService local storage', () => {
     clearPersonalKeys();
     expect(storage.keys().filter((k) => k.startsWith('cs:u:'))).toEqual([]);
     expect(await fav()).toBe(false);
+  });
+
+  it('includes local fallback recipes when online and removes them via deleteOwnRecipe', async () => {
+    fake().state.sessionUserId = 'a';
+    const original = fake().supabase.from;
+    fake().supabase.from = () => { throw new Error('offline'); };
+    const localRecipe = await createCustomRecipe(input);
+    fake().supabase.from = original;
+    expect((await listLibrary()).some((r) => r.id === localRecipe.id)).toBe(true);
+    await deleteOwnRecipe(localRecipe.id);
+    expect((await listLibrary()).some((r) => r.id === localRecipe.id)).toBe(false);
   });
 });
 

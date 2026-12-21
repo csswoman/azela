@@ -75,11 +75,11 @@ function ComparisonRow({
       <p className="text-sm text-foreground tabular-nums">
         <span className="font-semibold">{Math.round(cmp.currentAvg)} mg/dL</span>{' '}
         <span className="text-muted-foreground">
-          {`${curText} (n=${cmp.currentCount})`}
+          {`${curText} (${cmp.currentCount})`}
         </span>
         <span className="text-muted-foreground"> · </span>
         <span className="text-muted-foreground">
-          {`${prevText}: ${Math.round(cmp.previousAvg)} mg/dL (n=${cmp.previousCount})`}
+          {`${prevText}: ${Math.round(cmp.previousAvg)} mg/dL (${cmp.previousCount})`}
         </span>
       </p>
     </li>
@@ -179,7 +179,7 @@ export const PostMealGlucoseTrendsCard: React.FC<{ isEs: boolean }> = ({ isEs })
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 id="post-meal-trends-title" className="text-foreground text-lg sm:text-xl font-semibold text-balance flex items-center gap-2">
-            <Icon name="show_chart" size={20} className="text-vino" />
+            <Icon name="show_chart" size={20} className="text-primary" />
             {isEs ? 'Tendencias de glucosa post-comida' : 'Post-meal glucose trends'}
           </h3>
           <p className="text-sm text-muted-foreground text-pretty mt-0.5">
@@ -190,7 +190,7 @@ export const PostMealGlucoseTrendsCard: React.FC<{ isEs: boolean }> = ({ isEs })
         </div>
         <Link
           href="/pmos?tab=labs"
-          className="inline-flex items-center gap-1 min-h-10 text-sm font-semibold text-vino hover:underline underline-offset-4"
+          className="inline-flex items-center gap-1 min-h-10 text-sm font-semibold text-primary hover:underline underline-offset-4"
         >
           {isEs ? 'Registrar lectura' : 'Log reading'}
           <Icon name="arrow_forward" size={14} />
@@ -291,7 +291,7 @@ export const TrendsPostMealGlucoseCard: React.FC<{
         </div>
         <Link
           href="/pmos?tab=labs"
-          className="inline-flex items-center gap-1 min-h-10 text-sm font-semibold text-vino hover:underline underline-offset-4"
+          className="inline-flex items-center gap-1 min-h-10 text-sm font-semibold text-primary hover:underline underline-offset-4"
         >
           {es ? 'Ver o registrar en SOMP' : 'View or log in PMOS'}
           <Icon name="arrow_forward" size={14} />

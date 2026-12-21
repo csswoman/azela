@@ -3,7 +3,7 @@ import { useRecordsRevision } from '@/hooks/useRecordsRevision';
 import { readDailyLogs } from '@/lib/sync/readRecords';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchWorkoutVideos, getExercisesByIds } from '@/services/exercisesService';
+import { fetchWorkoutVideos, getExercisesByIds, loadExercisesDataset } from '@/services/exercisesService';
 import { Exercise, WorkoutVideo, Routine, VideoCategory, VideoIntensity } from '@/types/exercises';
 import phaseData from '@/data/phaseExercises.json';
 import { supabase } from '@/lib/supabase';
@@ -30,6 +30,7 @@ import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
 import { usesHormonalContraception } from '@/features/setup/onboarding';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 import { OneRepMaxCalculator } from './components/OneRepMaxCalculator';
+import { ActivityExperienceCard } from './components/ActivityExperienceCard';
 import { exerciseDisplayName } from '@/data/exerciseNamesEs';
 
 const VIDEOS_PAGE = 9;
@@ -127,7 +128,7 @@ const ExerciseThumb: React.FC<{ gifUrl?: string; videoUrl?: string; alt: string 
   const [failed, setFailed] = useState(false);
   if (gifUrl && !failed) {
     return (
-      <div className="size-full bg-white dark:brightness-90 relative flex items-center justify-center">
+      <div className="size-full overflow-hidden rounded-[inherit] bg-white dark:brightness-90 relative flex items-center justify-center">
         {!loaded && (
           <div aria-hidden className="absolute inset-0 bg-secondary animate-pulse flex items-center justify-center">
             <span className="material-symbols-outlined text-muted-foreground !text-2xl">fitness_center</span>
@@ -196,12 +197,38 @@ const Routines: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [userRoutines, setUserRoutines] = useState<Routine[]>([]);
+  const [routinesLoading, setRoutinesLoading] = useState(true);
   const [addRequest, setAddRequest] = useState<AddToRoutineRequest | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [quickDoneIds, setQuickDoneIds] = useState<Record<string, boolean>>({});
   const [activeVideo, setActiveVideo] = useState<WorkoutVideo | null>(null);
   const [play, setPlay] = useState<RoutinePlay | null>(null);
   const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
   const [calculadoraOpen, setCalculadoraOpen] = useState(false);
+  const [intensityMenuOpen, setIntensityMenuOpen] = useState(false);
+  const intensityMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!calculadoraOpen && !intensityMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCalculadoraOpen(false);
+        setIntensityMenuOpen(false);
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (intensityMenuOpen && intensityMenuRef.current && !intensityMenuRef.current.contains(e.target as Node)) {
+        setIntensityMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [calculadoraOpen, intensityMenuOpen]);
   const [logOpen, setLogOpen] = useState(false);
   const [logDate, setLogDate] = useState<string | null>(null);
   const [logEditing, setLogEditing] = useState<{ ids: string[]; date: string; title: string; minutes: number; feeling: number | null; notes: string | null } | null>(null);
@@ -282,6 +309,7 @@ const Routines: React.FC = () => {
         setLoading(true);
         const currentPhaseData = (phaseData as any)[viewKey];
         if (currentPhaseData) {
+          await loadExercisesDataset();
           setRecommendedExercises(getExercisesByIds(currentPhaseData.exerciseIds));
         }
 
@@ -301,6 +329,7 @@ const Routines: React.FC = () => {
   }, [cycleLoading, viewKey, reloadKey]);
 
   const fetchUserRoutines = async () => {
+    setRoutinesLoading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
@@ -313,6 +342,8 @@ const Routines: React.FC = () => {
     } catch (err) {
       console.error('Error fetching user routines:', err);
       showToast(isEs ? 'No pudimos cargar tus rutinas guardadas.' : 'Could not load your saved routines.');
+    } finally {
+      setRoutinesLoading(false);
     }
   };
 
@@ -325,8 +356,17 @@ const Routines: React.FC = () => {
   };
   // The plan shows one routine per day: picking one replaces the previous one on that day.
   const assignDay = async (weekday: number, routineId: string | null) => {
+    const previous = userRoutines.filter((x) => x.id !== routineId && routineDays(x).includes(weekday));
+    if (routineId && previous.length > 0) {
+      const dayLabel = weekdayNames[weekday];
+      const ok = window.confirm(
+        isEs
+          ? `¿Reemplazar "${previous[0].name}" el ${dayLabel}?`
+          : `Replace "${previous[0].name}" on ${dayLabel}?`,
+      );
+      if (!ok) return;
+    }
     try {
-      const previous = userRoutines.filter((x) => x.id !== routineId && routineDays(x).includes(weekday));
       for (const r of previous) await updateRoutineDays(r, routineDays(r).filter((d) => d !== weekday));
       const chosen = userRoutines.find((r) => r.id === routineId);
       if (chosen && !routineDays(chosen).includes(weekday)) await updateRoutineDays(chosen, [...routineDays(chosen), weekday]);
@@ -344,8 +384,9 @@ const Routines: React.FC = () => {
   };
 
   const showToast = (message: string) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast(message);
-    setTimeout(() => setToast(null), 4000);
+    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
   };
   // Guests get the sign-up prompt: routines are saved to the account.
   const openAddToRoutine = (request: AddToRoutineRequest) => (isGuest ? promptSignup() : setAddRequest(request));
@@ -367,8 +408,32 @@ const Routines: React.FC = () => {
   const startRoutine = (r: Routine) => (isGuest ? promptSignup() : setPlay({ title: r.name, eyebrow: isEs ? 'Mi rutina' : 'My routine', exercises: r.exercises, refId: r.id, source: 'routine' }));
   const carouselRef = useRef<HTMLOListElement>(null);
   const [canScroll, setCanScroll] = useState({ left: false, right: false });
-  const startPhaseSession = () => (isGuest ? promptSignup() : setPlay({ title: eff.label[isEs ? 'es' : 'en'], eyebrow: todayContextEyebrow, exercises: sessionExercises, refId: null, source: 'free' }));
+  const startPhaseSession = () => setPlay({ title: eff.label[isEs ? 'es' : 'en'], eyebrow: todayContextEyebrow, exercises: sessionExercises, refId: null, source: 'free' });
   const sessionExercises = recommendedExercises.slice(0, eff.count);
+  const toggleQuickExercise = async (ex: Exercise) => {
+    if (isGuest) return promptSignup();
+    const name = exerciseDisplayName(ex, language);
+    const already = quickDoneIds[ex.id] || workoutLogs.logs.some((l) => l.date === today && l.exercise === name.slice(0, 80));
+    if (already) return;
+    setQuickDoneIds((prev) => ({ ...prev, [ex.id]: true }));
+    const setsCount = effortId === 'gentle' ? 2 : effortId === 'strong' ? 4 : 3;
+    const ok = await workoutLogs.addLog({
+      exercise: name.slice(0, 80),
+      sets: setsCount,
+      weightKg: null,
+      durationMinutes: null,
+      feeling: 3,
+      notes: isEs ? 'Registro en 1 toque' : '1-tap log',
+      phase: phaseReliable ? phaseKey : null,
+      source: 'free',
+    });
+    if (ok) {
+      showToast(isEs ? `${name} registrado.` : `${name} logged.`);
+    } else {
+      setQuickDoneIds((prev) => ({ ...prev, [ex.id]: false }));
+      showToast(isEs ? 'No se pudo guardar. Intenta de nuevo.' : 'Could not save. Please try again.');
+    }
+  };
 
   useEffect(() => {
     const el = carouselRef.current;
@@ -438,8 +503,8 @@ const Routines: React.FC = () => {
   const todayWeekday = (new Date().getDay() + 6) % 7;
 
   return (
-    <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
-      <div className="w-full max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 flex flex-col gap-4 sm:gap-6 pb-40">
+    <div className="flex-1 min-w-0 overflow-y-auto h-full relative scrollbar-hide">
+      <div className="w-full min-w-0 max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-8 flex flex-col gap-3 sm:gap-6 pb-40">
 
         <header className="grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[1fr_auto_1fr] items-center gap-3 xl:gap-6">
           <div className="min-w-0">
@@ -498,8 +563,8 @@ const Routines: React.FC = () => {
         )}
 
         {/* Hoy */}
-        <div role="tabpanel" id="routines-panel-today" aria-labelledby="routines-tab-today" className={view === 'today' ? 'flex flex-col gap-4 sm:gap-6 tab-panel-in' : 'hidden'}>
-          <section className={card}>
+        <div role="tabpanel" id="routines-panel-today" aria-labelledby="routines-tab-today" className={view === 'today' ? 'flex flex-col gap-4 sm:gap-6 min-w-0 tab-panel-in' : 'hidden'}>
+          <section className={`${card} max-sm:p-4 min-w-0`}>
             {paused ? (
               <div className="flex flex-col gap-1">
                 <h2 className="text-xl font-semibold text-foreground">{isEs ? 'Modo embarazo' : 'Pregnancy mode'}</h2>
@@ -527,7 +592,7 @@ const Routines: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="relative mt-5">
+                <div className="relative mt-3 sm:mt-5">
                 {(['chevron_left', 'chevron_right'] as const).map((n, d) => {
                   const show = d ? canScroll.right : canScroll.left;
                   if (!show) return null;
@@ -537,15 +602,26 @@ const Routines: React.FC = () => {
                     </button>
                   );
                 })}
-                <ol ref={carouselRef} className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {loading ? [...Array(eff.count)].map((_, i) => <li key={i} className="shrink-0 w-[70%] sm:w-[40%] lg:w-[calc(25%-12px)] aspect-[4/3] rounded-[20px] bg-secondary animate-pulse" />) : sessionExercises.map((ex, i) => {
+                <ol ref={carouselRef} className="flex gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {loading ? [...Array(eff.count)].map((_, i) => <li key={i} className="shrink-0 w-[58%] sm:w-[40%] lg:w-[calc(25%-12px)] aspect-[16/10] sm:aspect-[4/3] rounded-[20px] bg-secondary animate-pulse" />) : sessionExercises.map((ex, i) => {
                     const name = exerciseDisplayName(ex, language);
                     const setsLabel = effortId === 'gentle' ? (isEs ? '2 × 10 · suave' : '2 × 10 · gentle') : effortId === 'strong' ? '4 × 10' : '3 × 12';
+                    const isDone = !!quickDoneIds[ex.id] || workoutLogs.logs.some((l) => l.date === today && l.exercise === name.slice(0, 80));
                     return (
-                      <li key={ex.id} className="min-w-0 shrink-0 snap-start w-[70%] sm:w-[40%] lg:w-[calc(25%-12px)]">
-                        <div className="relative aspect-[4/3] rounded-[20px] overflow-hidden border border-border bg-secondary">
+                      <li key={ex.id} className="min-w-0 shrink-0 snap-start w-[58%] sm:w-[40%] lg:w-[calc(25%-12px)]">
+                        <div className="relative aspect-[16/10] sm:aspect-[4/3] rounded-[20px] overflow-hidden border border-border bg-secondary">
                           <ExerciseThumb gifUrl={ex.gifUrl} videoUrl={ex.videoUrl} alt={name} />
                           <span aria-hidden className="absolute top-2 left-2 size-7 rounded-full bg-card border border-border text-foreground text-xs font-bold flex items-center justify-center">{i + 1}</span>
+                          <button
+                            type="button"
+                            onClick={() => void toggleQuickExercise(ex)}
+                            aria-pressed={isDone}
+                            aria-label={isDone ? (isEs ? `${name} completado` : `${name} completed`) : (isEs ? `Marcar ${name} como hecho` : `Mark ${name} done`)}
+                            title={isDone ? (isEs ? 'Completado hoy' : 'Completed today') : (isEs ? 'Marcar como hecho' : 'Mark as done')}
+                            className={`absolute top-2 right-2 size-10 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${isDone ? 'bg-verde border-verde text-white dark:text-[#2A1A22]' : 'bg-card/90 border-border text-foreground hover:border-primary/50'}`}
+                          >
+                            <span aria-hidden className="material-symbols-outlined !text-lg">check</span>
+                          </button>
                         </div>
                         <p className="mt-2 text-sm font-semibold leading-snug text-foreground line-clamp-2">{name}</p>
                         <p className="text-xs font-semibold text-vino tabular-nums">{setsLabel}</p>
@@ -555,8 +631,12 @@ const Routines: React.FC = () => {
                 </ol>
                 </div>
 
-                <div className="mt-5 flex items-center justify-between gap-3">
-                  <p className="text-xs text-muted-foreground tabular-nums">~{sessionExercises.length * 5} min · {sessionExercises.length} {pick(COPY.exercises, language)}</p>
+                <div className="mt-3 sm:mt-5 flex items-center justify-between gap-3">
+                  {loading ? (
+                    <span className="h-4 w-32 rounded-full bg-secondary animate-pulse" aria-hidden />
+                  ) : (
+                    <p className="text-xs text-muted-foreground tabular-nums">~{sessionExercises.length * 5} min · {sessionExercises.length} {pick(COPY.exercises, language)}</p>
+                  )}
                   <button type="button" onClick={startPhaseSession} disabled={sessionExercises.length === 0} className={`${primaryBtn} min-h-11 px-6`}>
                     <span aria-hidden className="material-symbols-outlined !text-lg">play_arrow</span>
                     {isEs ? 'Empezar sesión' : 'Start session'}
@@ -578,7 +658,12 @@ const Routines: React.FC = () => {
                     <h3 className="text-base font-semibold text-foreground">{isEs ? 'Mis rutinas' : 'My routines'}</h3>
                     <button type="button" onClick={() => setView('routines')} className="text-sm font-semibold text-vino hover:underline cursor-pointer">{isEs ? 'Ver todas →' : 'See all →'}</button>
                   </div>
-                  {userRoutines.length === 0 ? (
+                  {routinesLoading ? (
+                  <div className="mt-3 flex flex-col gap-2">
+                    <div className="h-16 rounded-2xl bg-secondary animate-pulse" />
+                    <div className="h-16 rounded-2xl bg-secondary animate-pulse" />
+                  </div>
+                ) : userRoutines.length === 0 ? (
                     <p className="text-sm text-muted-foreground mt-3">
                       {isEs ? 'Aún no tienes rutinas. ' : 'No routines yet. '}
                       <button type="button" onClick={() => setView('routines')} className="font-semibold text-vino hover:underline cursor-pointer">{isEs ? 'Crea la primera' : 'Create your first'}</button>
@@ -678,32 +763,40 @@ const Routines: React.FC = () => {
                   )}
                 </section>
               </div>
+              <ActivityExperienceCard logs={workoutLogs.logs} isEs={isEs} />
             </>
           )}
         </div>
 
         {/* Explorar */}
         <div role="tabpanel" id="routines-panel-explore" aria-labelledby="routines-tab-explore" className={view === 'explore' ? 'flex flex-col gap-4 sm:gap-6 tab-panel-in' : 'hidden'}>
-          <div className={`bg-card flex flex-wrap items-center gap-x-4 gap-y-3 ${section === 'programs' ? 'self-start rounded-full p-1.5' : 'rounded-card p-3 sm:p-4'}`}>
-            <div role="group" aria-label={isEs ? 'Qué explorar' : 'What to explore'} className="flex gap-0.5 p-1 rounded-full bg-segmented">
-              {([['programs', isEs ? 'Programas' : 'Programs'], ['videos', 'Videos'], ['exercises', isEs ? 'Ejercicios' : 'Exercises']] as const).map(([id, label]) => (
-                <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)} className={seg(section === id)}>{label}</button>
-              ))}
+          <div className="border-b border-border flex items-center gap-6 px-1">
+            <div role="group" aria-label={isEs ? 'Qué explorar' : 'What to explore'} className="flex items-center gap-5">
+              {([['programs', isEs ? 'Programas' : 'Programs'], ['videos', 'Videos'], ['exercises', isEs ? 'Ejercicios' : 'Exercises']] as const).map(([id, label]) => {
+                const active = section === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSection(id)}
+                    className={`min-h-10 pb-2 text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
+                      active ? 'border-vino text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
-            {section !== 'programs' && (
-              <div role="group" aria-label={isEs ? 'Fase' : 'Phase'} className="flex flex-wrap gap-2">
-                <button type="button" aria-pressed={explorePhase === null} onClick={() => { setExplorePhase(null); setShowAllPhaseEx(false); }} className={chip(explorePhase === null)}>{section === 'exercises' ? (phaseReliable ? (isEs ? 'Mi fase' : 'My phase') : !isGuest ? (energyToday != null ? (isEs ? 'Según mi energía' : 'By my energy') : (isEs ? 'Sugeridos hoy' : 'Suggested today')) : (isEs ? 'Todas' : 'All')) : (isEs ? 'Todas' : 'All')}</button>
-                {Object.keys(phaseNames).map((k) => (
-                  <button key={k} type="button" aria-pressed={explorePhase === k} onClick={() => { setExplorePhase(k); setShowAllPhaseEx(false); }} className={chip(explorePhase === k)}>{phaseNames[k]}</button>
-                ))}
-              </div>
-            )}
           </div>
 
           {section === 'programs' && (
             <ProgramsExplorer
               onAddToRoutine={openAddToRoutine}
-              phaseKey={phaseKey}
+              phaseKey={phaseReliable ? phaseKey : undefined}
+              energyLevel={energyToday}
+              onNotify={showToast}
               getLastSets={isGuest ? undefined : getLastSets}
               onLogWorkout={isGuest ? undefined : (entry) => workoutLogs.addLogWithId({ ...entry, feeling: 3, phase: phaseReliable ? phaseKey : null })}
               onFinishSession={isGuest ? undefined : ({ sessionId, refId, label, durationMinutes, exercisesLogged }) => {
@@ -726,23 +819,64 @@ const Routines: React.FC = () => {
 
           {section === 'videos' && (
             <section className="flex flex-col gap-4">
-              <div className="bg-card rounded-card p-3 sm:p-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-                <div role="group" aria-label={isEs ? 'Disciplina' : 'Discipline'} className="flex flex-wrap gap-2">
-                  {CATEGORIES.map((cat) => (
-                    <button key={cat.id} type="button" aria-pressed={videoCategory === cat.id} onClick={() => { setVideoCategory(cat.id); setVideosShown(VIDEOS_PAGE); }} className={chip(videoCategory === cat.id)}>{cat.label}</button>
+              <div className="bg-card rounded-card p-3 sm:p-4 flex flex-col gap-3">
+                <div role="group" aria-label={isEs ? 'Fase' : 'Phase'} className="flex flex-wrap gap-2">
+                  <button type="button" aria-pressed={explorePhase === null} onClick={() => { setExplorePhase(null); setShowAllPhaseEx(false); }} className={chip(explorePhase === null)}>{isEs ? 'Todas' : 'All'}</button>
+                  {Object.keys(phaseNames).map((k) => (
+                    <button key={k} type="button" aria-pressed={explorePhase === k} onClick={() => { setExplorePhase(k); setShowAllPhaseEx(false); }} className={chip(explorePhase === k)}>{phaseNames[k]}</button>
                   ))}
                 </div>
-                <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <span>{isEs ? 'Intensidad' : 'Intensity'}</span>
-                  <select
-                    value={videoIntensity}
-                    onChange={(e) => { setVideoIntensity(e.target.value as VideoIntensity | 'all'); setVideosShown(VIDEOS_PAGE); }}
-                    className="min-h-10 rounded-full border border-border bg-secondary px-3 text-sm font-medium text-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-primary"
-                  >
-                    {INTENSITIES.map((lvl) => <option key={lvl.id} value={lvl.id}>{lvl.label}</option>)}
-                  </select>
-                </label>
-                <span className="text-sm text-muted-foreground tabular-nums ml-auto" aria-live="polite">{visibleVideos.length} videos</span>
+                <div className="border-t border-border/60 pt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
+                  <div role="group" aria-label={isEs ? 'Disciplina' : 'Discipline'} className="flex flex-wrap gap-2">
+                    {CATEGORIES.map((cat) => (
+                      <button key={cat.id} type="button" aria-pressed={videoCategory === cat.id} onClick={() => { setVideoCategory(cat.id); setVideosShown(VIDEOS_PAGE); }} className={chip(videoCategory === cat.id)}>{cat.label}</button>
+                    ))}
+                  </div>
+                  <div ref={intensityMenuRef} className="relative flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <span>{isEs ? 'Intensidad' : 'Intensity'}</span>
+                    <button
+                      type="button"
+                      aria-label={isEs ? 'Intensidad' : 'Intensity'}
+                      aria-haspopup="listbox"
+                      aria-expanded={intensityMenuOpen}
+                      onClick={() => setIntensityMenuOpen((v) => !v)}
+                      className="h-10 pl-3.5 pr-3 rounded-full border border-border bg-secondary text-sm font-medium text-foreground inline-flex items-center gap-1.5 hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+                    >
+                      <span>{INTENSITIES.find((l) => l.id === videoIntensity)?.label ?? (isEs ? 'Todas' : 'All')}</span>
+                      <span aria-hidden="true" className="material-symbols-outlined !text-[18px] text-muted-foreground">expand_more</span>
+                    </button>
+                    {intensityMenuOpen && (
+                      <ul
+                        role="listbox"
+                        aria-label={isEs ? 'Opciones de intensidad' : 'Intensity options'}
+                        className="absolute right-0 top-full mt-1.5 z-30 min-w-40 rounded-2xl border border-border bg-card p-1 flex flex-col gap-0.5"
+                      >
+                        {INTENSITIES.map((lvl) => {
+                          const selected = videoIntensity === lvl.id;
+                          return (
+                            <li key={lvl.id} role="option" aria-selected={selected}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setVideoIntensity(lvl.id as VideoIntensity | 'all');
+                                  setVideosShown(VIDEOS_PAGE);
+                                  setIntensityMenuOpen(false);
+                                }}
+                                className={`w-full min-h-9 px-3 rounded-xl text-left text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
+                                  selected ? 'bg-rosa-soft text-vino' : 'text-foreground hover:bg-secondary'
+                                }`}
+                              >
+                                <span>{lvl.label}</span>
+                                {selected && <span aria-hidden="true" className="material-symbols-outlined !text-[16px]">check</span>}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                  <span className="text-sm text-muted-foreground tabular-nums ml-auto" aria-live="polite">{visibleVideos.length} videos</span>
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-5">
                 {loading ? (
@@ -770,6 +904,12 @@ const Routines: React.FC = () => {
 
           {section === 'exercises' && (
             <section className="flex flex-col gap-4">
+              <div role="group" aria-label={isEs ? 'Fase' : 'Phase'} className="bg-card rounded-card p-3 sm:p-4 flex flex-wrap gap-2">
+                <button type="button" aria-pressed={explorePhase === null} onClick={() => { setExplorePhase(null); setShowAllPhaseEx(false); }} className={chip(explorePhase === null)}>{phaseReliable ? (isEs ? 'Mi fase' : 'My phase') : !isGuest ? (energyToday != null ? (isEs ? 'Según mi energía' : 'By my energy') : (isEs ? 'Sugeridos hoy' : 'Suggested today')) : (isEs ? 'Todas' : 'All')}</button>
+                {Object.keys(phaseNames).map((k) => (
+                  <button key={k} type="button" aria-pressed={explorePhase === k} onClick={() => { setExplorePhase(k); setShowAllPhaseEx(false); }} className={chip(explorePhase === k)}>{phaseNames[k]}</button>
+                ))}
+              </div>
               {!isGuest && !phaseReliable && (
                 <p className="text-sm text-muted-foreground px-1">
                   {energyToday != null
@@ -840,7 +980,12 @@ const Routines: React.FC = () => {
                   <h2 className="text-base font-semibold text-foreground">{isEs ? 'Tus rutinas' : 'Your routines'}</h2>
                   <span className="text-xs text-muted-foreground">{userRoutines.length} {userRoutines.length === 1 ? (isEs ? 'rutina' : 'routine') : (isEs ? 'rutinas' : 'routines')}</span>
                 </div>
-                {userRoutines.length === 0 ? (
+                {routinesLoading ? (
+                  <div className="mt-3 flex flex-col gap-2">
+                    <div className="h-16 rounded-2xl bg-secondary animate-pulse" />
+                    <div className="h-16 rounded-2xl bg-secondary animate-pulse" />
+                  </div>
+                ) : userRoutines.length === 0 ? (
                   <p className="text-sm text-muted-foreground mt-3">{isEs ? 'Aún no tienes rutinas guardadas. Crea una abajo.' : 'No saved routines yet. Create one below.'}</p>
                 ) : (
                   <ul className="mt-3 flex flex-col gap-2">
@@ -879,6 +1024,9 @@ const Routines: React.FC = () => {
                         <span className={`text-xs font-semibold capitalize ${assigned ? 'text-vino' : 'text-muted-foreground'}`}>{name}</span>
                         <span aria-hidden className={`material-symbols-outlined !text-xl ${assigned ? 'text-rosa' : 'text-muted-foreground'}`}>{assigned ? 'fitness_center' : 'bedtime'}</span>
                         <span className="text-xs leading-tight text-muted-foreground line-clamp-2">{assigned?.name ?? (isEs ? 'Descanso' : 'Rest')}</span>
+                        {userRoutines.length > 0 && (
+                          <span aria-hidden className="material-symbols-outlined !text-sm text-muted-foreground mt-auto">expand_more</span>
+                        )}
                         <select
                           aria-label={`${isEs ? 'Rutina del' : 'Routine for'} ${name}`}
                           value={assigned?.id ?? ''}
@@ -948,10 +1096,12 @@ const Routines: React.FC = () => {
           <RoutinePlayer
             play={play}
             phaseKey={phaseReliable ? phaseKey : null}
+            isGuest={isGuest}
+            lightMode={play.source === 'free' && effortId === 'gentle'}
             getLastSets={getLastSets}
             addLog={workoutLogs.addLogWithId}
             onClose={() => setPlay(null)}
-            onSaved={showToast}
+            onSaved={(msg) => (isGuest ? promptSignup() : showToast(msg))}
           />
         )}
 

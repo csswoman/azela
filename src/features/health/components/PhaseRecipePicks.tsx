@@ -4,6 +4,8 @@ import React from 'react';
 import type { RecipeMatch } from '@/lib/cycle/phaseSuggestions';
 import { recipeTitle } from '@/lib/recipes/normalize';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
+import { Icon } from '@/components/ui/Icon';
 
 interface PickRecipe {
   id: string;
@@ -30,6 +32,7 @@ interface Props<R extends PickRecipe> {
 /** Recipes ranked for the current phase, each with the reasons it fits (nutrients/foods). */
 export function PhaseRecipePicks<R extends PickRecipe>({ matches, onOpen, compact = false, carousel = false, twoCols = false, onScrollProgress }: Props<R>) {
   const { language } = useLanguage();
+  const { hideNumbers } = useDisplayPrefs();
   const isEs = language === 'es';
   const listRef = React.useRef<HTMLUListElement>(null);
   const [activeIdx, setActiveIdx] = React.useState(0);
@@ -52,7 +55,8 @@ export function PhaseRecipePicks<R extends PickRecipe>({ matches, onOpen, compac
     const el = listRef.current;
     if (!el) return;
     const clamped = Math.max(0, Math.min(idx, matches.length - 1));
-    el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' });
+    const target = el.children[clamped] as HTMLElement | undefined;
+    el.scrollTo({ left: target ? target.offsetLeft : clamped * el.clientWidth, behavior: 'smooth' });
     setActiveIdx(clamped);
   };
   const tall = compact;
@@ -63,8 +67,11 @@ export function PhaseRecipePicks<R extends PickRecipe>({ matches, onOpen, compac
     const specific = reasons.filter((r) => !/anti-?inflam/i.test(r));
     return (specific.length ? specific : reasons).slice(0, 1);
   };
-  /** "15 min · 22 g proteína" when the recipe has the data. */
-  const meta = (r: PickRecipe) => [r.readyInMinutes ? `${r.readyInMinutes} min` : '', r.nutrition?.protein ? `${Math.round(r.nutrition.protein)} g ${isEs ? 'proteína' : 'protein'}` : ''].filter(Boolean).join(' · ');
+  /** "15 min · 22 g proteína" when the recipe has the data (omitting protein grams in no-numbers mode). */
+  const meta = (r: PickRecipe) => [
+    r.readyInMinutes ? `${r.readyInMinutes} min` : '',
+    !hideNumbers && r.nutrition?.protein ? `${Math.round(r.nutrition.protein)} g ${isEs ? 'proteína' : 'protein'}` : '',
+  ].filter(Boolean).join(' · ');
   const singleCompact = compact && !carousel && matches.length === 1;
   const list = (
     <ul
@@ -91,12 +98,12 @@ export function PhaseRecipePicks<R extends PickRecipe>({ matches, onOpen, compac
       {matches.map(({ recipe, reasons }) => {
         const title = recipeTitle(recipe, isEs ? 'es' : 'en');
         return (
-        <li key={recipe.id} className={largeCarousel ? 'w-full shrink-0 snap-start sm:w-auto' : carousel ? 'w-56 sm:w-64 shrink-0 snap-start' : compact && !singleCompact ? 'max-sm:w-[44%] max-sm:shrink-0 snap-start' : undefined}>
+        <li key={recipe.id} className={largeCarousel ? 'w-full min-w-full shrink-0 snap-start sm:w-auto sm:min-w-0' : carousel ? 'w-56 sm:w-64 shrink-0 snap-start' : compact && !singleCompact ? 'max-sm:w-[44%] max-sm:shrink-0 snap-start' : undefined}>
           <button
             type="button"
             onClick={() => onOpen(recipe)}
             className={carousel && !largeCarousel
-              ? 'group w-full h-full text-left flex items-center gap-3 rounded-2xl bg-card/90 hover:bg-card shadow-sm hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98] transition-[transform,box-shadow,background-color] duration-200 ease-out p-2 pr-4 cursor-pointer'
+              ? 'group w-full h-full text-left flex items-center gap-3 rounded-2xl border border-border bg-card/90 hover:bg-card motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98] transition-[transform,colors] duration-200 ease-out p-2 pr-4 cursor-pointer'
               : `group w-full h-full text-left flex gap-3 transition-[transform,colors] duration-200 ease-out motion-safe:active:scale-[0.985] cursor-pointer ${tall ? 'flex-col gap-2' : 'rounded-xl border border-border bg-card hover:border-primary/50 p-2 pr-3 items-center'}`}
           >
             <div className={`${tall ? 'w-full aspect-[4/3] sm:aspect-auto sm:flex-1 sm:min-h-40 sm:max-h-72 rounded-xl' : carousel ? 'size-14 rounded-xl' : 'size-14 rounded-lg'} shrink-0 overflow-hidden bg-muted`}>
@@ -129,18 +136,18 @@ export function PhaseRecipePicks<R extends PickRecipe>({ matches, onOpen, compac
                 onClick={() => scrollTo(activeIdx - 1)}
                 disabled={activeIdx === 0}
                 aria-label={isEs ? 'Receta anterior' : 'Previous recipe'}
-                className="grid place-items-center size-10 rounded-full bg-muted text-foreground hover:bg-segmented disabled:opacity-40 cursor-pointer disabled:cursor-default transition-colors text-base font-semibold"
+                className="grid place-items-center size-11 rounded-full bg-muted text-foreground hover:bg-segmented disabled:opacity-40 cursor-pointer disabled:cursor-default transition-colors"
               >
-                ‹
+                <Icon name="chevron_left" size={20} />
               </button>
               <button
                 type="button"
                 onClick={() => scrollTo(activeIdx + 1)}
                 disabled={activeIdx >= matches.length - 1}
                 aria-label={isEs ? 'Siguiente receta' : 'Next recipe'}
-                className="grid place-items-center size-10 rounded-full bg-muted text-foreground hover:bg-segmented disabled:opacity-40 cursor-pointer disabled:cursor-default transition-colors text-base font-semibold"
+                className="grid place-items-center size-11 rounded-full bg-muted text-foreground hover:bg-segmented disabled:opacity-40 cursor-pointer disabled:cursor-default transition-colors"
               >
-                ›
+                <Icon name="chevron_right" size={20} />
               </button>
             </div>
           </div>
@@ -148,7 +155,7 @@ export function PhaseRecipePicks<R extends PickRecipe>({ matches, onOpen, compac
       </div>
     );
   }
-  const arrow = 'hidden sm:flex absolute top-1/2 -translate-y-1/2 size-9 items-center justify-center rounded-full bg-card shadow-sm text-foreground hover:bg-accent motion-safe:hover:scale-105 motion-safe:active:scale-95 transition-[transform,background-color] duration-150';
+  const arrow = 'hidden sm:flex absolute top-1/2 -translate-y-1/2 size-10 items-center justify-center rounded-full border border-border bg-card text-foreground hover:bg-accent motion-safe:hover:scale-105 motion-safe:active:scale-95 transition-[transform,background-color] duration-150';
   return (
     <div className={`relative ${canScroll.left ? 'sm:pl-11' : ''} ${canScroll.right ? 'sm:pr-11' : ''}`}>
       {list}

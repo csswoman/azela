@@ -44,9 +44,65 @@ export const VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "AFROBEATS DANCE WORKOUT | WEIGHT LOSS | HOME CARDIO": "AFROBEATS DANCE WORKOUT | HOME CARDIO",
 };
 
-export function displayVideoTitle(title: string): string {
+export const VIDEO_TITLE_ES: Record<string, string> = {
+  "45 min BEGINNER BELLY DANCE Workout | Easy Moves & Fun Combo! 💃": "Danza del vientre para principiantes: pasos fáciles y combo",
+  "30 MIN Beginner Belly Dance Workout | 2 Moves + 1 Fun Combo! 💃": "Danza del vientre para principiantes: 2 pasos y combo",
+  "Learn 5 Belly Dance SHIMMIES! 💃 Beginner Friendly": "5 vibraciones de danza del vientre para principiantes",
+  "30 MIN Belly Dance Workout | Loosen Up & Feel GOOD! 💃": "Danza del vientre: suelta el cuerpo y disfruta",
+  "Egyptian Belly Dance | Learn the BALADI Rhythm + Moves 💃": "Danza del vientre egipcia: ritmo baladi y pasos",
+  "Need a Pick-Me-Up? Try This 30 MIN Belly Dance! 💃": "Danza del vientre para activar tu energía",
+  "40 MIN Belly Dance Workout | Learn the Moves + DANCE! 💃": "Danza del vientre: aprende los pasos y baila",
+  "20 MIN Belly Dance Pick-Me-Up! 💃 Learn This Combo": "Combo de danza del vientre para animarte",
+  "50 MIN Belly Dance FITNESS Workout | Low Impact + FUN! 💃": "Danza del vientre fitness de bajo impacto",
+  "60 MIN Belly Dance Class | Learn Step-by-Step + DANCE! 💃": "Clase paso a paso de danza del vientre",
+  "30 MIN Belly Dance to Loosen Up & Feel AMAZING! 💃✨": "Danza del vientre para soltar tensión",
+  "20 MIN Belly Dance SHIMMY Cardio Workout 💃🔥": "Cardio de danza del vientre con shimmies",
+  "Belly Dance HIP DROPS + The Torso Triangle?! 🔺💃": "Danza del vientre: caídas de cadera y torso",
+  "30 MIN Belly Dance Workout | Fun, Gentle & Low Impact 💃": "Danza del vientre suave y de bajo impacto",
+  "Intermediate Belly Dance COMBOS You’ll Actually Use! 💃🔥": "Combos intermedios de danza del vientre",
+  "30 MIN Belly Dance to RECONNECT With Your Body 💛": "Danza del vientre para reconectar con tu cuerpo",
+  "Belly Dance UNDULATIONS for a Stronger Core 💃✨": "Ondulaciones de danza del vientre para el core",
+  "30 MIN Belly Dance Fitness Workout | Learn the Hagalla Shimmy 💃🔥": "Danza del vientre fitness: paso Hagalla",
+  "Low Impact, High Burn: 25 Min Hips, Shimmies and Figure 8s! Egyptian Dance Tutorial": "Danza egipcia de bajo impacto: caderas y ochos",
+  "I Did This 15 Min Belly Dance Ab Workout Every Day For a Week and THIS Happened to My Stomach 🔥": "Rutina de abdomen con danza del vientre",
+  "20 Min Full Body Belly Dance Workout | Shimmys, Hips & Cardio 🔥 (You Will SWEAT)": "Danza del vientre cuerpo completo: caderas y cardio",
+  "30 MIN Raq Sharqi Belly Dance Class ✨  Elegant Arms, Graceful Hips & Feminine Flow": "Clase de Raq Sharqi: brazos, caderas y fluidez",
+  "10-Minute Deep Core Ab Reset": "Activación profunda de core y abdomen",
+  "WALKING 5000 STEPS | 30 MINUTES | FUN CARDIO | NO EQUIPMENT": "Caminata de 5000 pasos en casa sin equipo",
+  "24 MIN DANCE PARTY WORKOUT 🎉 | FUN CARDIO + APP LAUNCH": "Cardio baile de fiesta en casa",
+  "19 MIN TATE MCRAE DANCE WORKOUT | Weight loss | Dance Cardio 💗": "Cardio baile estilo Tate McRae",
+  "15 MIN ZARA LARSSON DANCE WORKOUT 🌸 | Feel sexy | Fun Cardio": "Cardio baile estilo Zara Larsson",
+  "AFROBEATS DANCE WORKOUT | 15 MIN | beginners friendly & fun cardio 🔥": "Cardio baile Afrobeats para principiantes",
+  "20 MIN SHAKIRA DANCE WORKOUT | HIPS WORKOUT | FUN CARDIO": "Cardio baile estilo Shakira y caderas",
+  "17 MIN TYLA DANCE WORKOUT 🌸 | Feel sexy | Fun Cardio": "Cardio baile estilo Tyla",
+  "12 MIN FIFA WORLD CUP DANCE WORKOUT | SHAKIRA ANTHEMS | FUN CARDIO ⚽️🏆": "Cardio baile con clásicos de Shakira",
+  "MICHAEL JACKSON DANCE WORKOUT | 20 MINUTES | FUN CARDIO | Burn Calories & Have Fun! ⭐": "Cardio baile estilo Michael Jackson",
+  "DO THIS EVERY MORNING ☀️ 15 MIN DANCE WORKOUT | Feel Good Cardio": "Cardio baile de mañana para empezar el día",
+  "20 MIN AFROBEATS DANCE WORKOUT 🔥Fun Cardio": "Cardio baile Afrobeats",
+  "CARIBBEAN DANCE WORKOUT | 20 MIN | FUN CARDIO": "Cardio baile caribeño",
+  "AFRO LATINO | 20 MIN DANCE WORKOUT | FUN CARDIO Afro, Latin & Caribbean Vibes": "Cardio baile afrolatino y caribeño",
+  "15 MIN AFROBEATS DANCE WORKOUT | beginners friendly & fun cardio 🔥": "Cardio baile Afrobeats suave para principiantes",
+  "15 MIN BRAZILIAN DANCE WORKOUT 🇧🇷 Fun Cardio & Party Vibes": "Cardio baile brasileño",
+  "AFROTRENDY DANCE WORKOUT | AMAPIANO | TIKTOK SONGS | FUN CARDIO | 20 MINUTES": "Cardio baile Afrobeats y Amapiano",
+  "AFRO PILATES 🔥 Dynamic Pilates Workout | Core, Legs & Full Body Burn | Low impact": "Afro Pilates dinámico de bajo impacto",
+  "12 MIN FEEL GOOD DANCE WORKOUT ✨ Beginner Friendly | Mood Booster": "Cardio baile suave para levantar el ánimo",
+  "25 MIN REGGAETON DANCE WORKOUT 🔥 Full Body Cardio & Party Vibes": "Cardio baile de reguetón cuerpo completo",
+  "FULL BODY | CARDIO HIIT | 20 MINUTES | BEGINNERS |WITHOUT EQUIPMENT": "Cardio HIIT cuerpo completo para principiantes",
+  "FULL BODY WORKOUT | SCULPT, LIFT & STRETCH | 20 MINUTES 💦 with Lash Latex by @YSLBeautyOfficial": "Cuerpo completo: fuerza y estiramiento",
+  "GOSPEL DANCE WORKOUT | 17 MINUTES | FUN CARDIO 💦": "Cardio baile góspel",
+  "SLAY & SWEAT 💦 | HIP-HOP DANCE WORKOUT | 2 PART | 20 MINUTES | FUN CARDIO": "Cardio baile hip-hop",
+  "AFRO LATINO | FUN CARDIO | 20 MINUTES": "Cardio afrolatino",
+  "DANCEHALL vs AFRO | DANCE WORKOUT | 15 MINUTES | FUN CARDIO": "Cardio baile dancehall y afro",
+  "POP & RN’B WORKOUT | GIRL BOSS | HOME CARDIO | 15 MINUTES": "Cardio baile pop y R&B en casa",
+  "AFROBEATS DANCE WORKOUT | WEIGHT LOSS | HOME CARDIO": "Cardio baile Afrobeats en casa",
+  "STEP WORKOUT I 30 MINUTES I FUN CARDIO": "Cardio rítmico con step",
+  "SUMMER DANCE WORKOUT | CARDIO DANCE | 15 MINUTES": "Cardio baile de verano",
+  "SUMMER DANCE WORKOUT | CARDIO DANCE  | 20 MINUTES": "Cardio baile de verano en casa",
+};
+
+export function displayVideoTitle(title: string, lang: 'es' | 'en' = 'es'): string {
   // Brand rule: no emojis in the UI, including third-party titles.
-  const shown = VIDEO_TITLE_OVERRIDES[title] ?? title;
+  const shown = (lang === 'es' ? VIDEO_TITLE_ES[title] : undefined) ?? VIDEO_TITLE_OVERRIDES[title] ?? title;
   let t = shown.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '');
   // Keep the first segment before " | " and drop durations: the card already shows them in its chip.
   let head = t.split(/\s+[|\-–]\s+/)[0].replace(/\(?\b\d+\s*(?:min(?:utes?|utos?)?|m)\b\.?\)?/gi, '').replace(/^[\s:,.\-–]+|[\s:,.\-–]+$/g, '');

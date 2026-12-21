@@ -275,12 +275,28 @@ export const groceryKey = (label: string): string =>
  * Items repeated across meals are merged; items already in the pantry are left out.
  */
 export function buildGroceryList(mealIngredients: string[][], pantry: string[]): GroceryItem[] {
+  return buildGroceryListScaled(
+    mealIngredients.map((ingredients) => ({ ingredients, servings: 1 })),
+    pantry,
+  );
+}
+
+/**
+ * Same as buildGroceryList, but scales each meal's numeric quantities by its `servings`
+ * and skips meals marked as reusing leftovers (`isLeftovers: true`).
+ */
+export function buildGroceryListScaled(
+  meals: { ingredients: string[]; servings?: number; isLeftovers?: boolean }[],
+  pantry: string[],
+): GroceryItem[] {
   const have = pantry.map(normalizeItem).filter(Boolean);
   const items = new Map<string, GroceryItem>();
 
-  for (const ingredients of mealIngredients) {
+  for (const meal of meals) {
+    if (meal.isLeftovers) continue;
+    const factor = Math.max(1, Number.isFinite(meal.servings) ? (meal.servings as number) : 1);
     const seenInMeal = new Set<string>();
-    for (const raw of ingredients) {
+    for (const raw of meal.ingredients) {
       const label = groceryLabel(raw);
       if (!label) continue;
       const key = groceryKey(label);
@@ -304,7 +320,7 @@ export function buildGroceryList(mealIngredients: string[][], pantry: string[]):
       if (quantity) {
         const [unit, amount] = quantity;
         item.quantities ??= {};
-        item.quantities[unit] = (item.quantities[unit] ?? 0) + amount;
+        item.quantities[unit] = (item.quantities[unit] ?? 0) + amount * factor;
       }
       seenInMeal.add(key);
     }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import type { NewRecipe, NutritionInfo, RecipeBudget, RecipeLanguage } from '@/types/recipes';
@@ -16,6 +16,14 @@ interface RecipeFormProps {
 
 const inputClass =
   'w-full px-4 py-2.5 bg-secondary border border-transparent rounded-2xl text-sm text-foreground placeholder:text-muted-foreground focus:border-rosa focus:bg-card focus:outline-none';
+
+const FORM_MEALS = [
+  { id: 'desayuno', es: 'Desayuno', en: 'Breakfast' },
+  { id: 'almuerzo', es: 'Almuerzo', en: 'Lunch' },
+  { id: 'cena', es: 'Cena', en: 'Dinner' },
+  { id: 'snack', es: 'Snacks', en: 'Snacks' },
+  { id: 'postre', es: 'Postres', en: 'Desserts' },
+] as const;
 
 export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, language, suggestions }) => {
   const { hideNumbers } = useDisplayPrefs();
@@ -35,6 +43,7 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
   const [servings, setServings] = useState('');
   const [ingredients, setIngredients] = useState('');
   const [steps, setSteps] = useState('');
+  const [meal, setMeal] = useState<string | null>(null);
   const [budget, setBudget] = useState<RecipeBudget | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -42,7 +51,7 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const isDirty = Boolean(
-    title.trim() || description.trim() || ingredients.trim() || steps.trim() || tags.length > 0 || minutes.trim() || servings.trim() || budget !== null,
+    title.trim() || description.trim() || ingredients.trim() || steps.trim() || tags.length > 0 || minutes.trim() || servings.trim() || budget !== null || meal !== null,
   );
 
   const requestClose = () => {
@@ -54,13 +63,16 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
     onClose();
   };
 
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') requestClose();
+      if (e.key === 'Escape') requestCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, []);
 
   const toPositiveInt = (v: string) => {
     const n = parseInt(v, 10);
@@ -75,6 +87,7 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
     }
     setSaving(true);
     setError(null);
+    const combinedTags = meal && !tags.some((t) => t.toLowerCase() === meal) ? [meal, ...tags] : tags;
     try {
       await onSubmit({
         title,
@@ -85,7 +98,7 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
         ingredients: ingredients.split('\n').map((l) => l.trim()).filter(Boolean),
         steps: steps.split('\n').map((l) => l.trim()).filter(Boolean),
         budget,
-        tags,
+        tags: combinedTags,
         nutrition: !hideNumbers && Object.values(nutrition).some((value) => value != null) ? nutrition : undefined,
       });
       onClose();
@@ -163,6 +176,28 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
           </fieldset>
         )}
         <div>
+          <span className="block text-sm font-bold text-foreground mb-2">{isEn ? 'Meal (optional)' : 'Comida (opcional)'}</span>
+          <div className="flex flex-wrap gap-2">
+            {FORM_MEALS.map((m) => {
+              const active = meal === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setMeal(active ? null : m.id)}
+                  className={`min-h-10 px-4 rounded-full text-sm border transition-colors cursor-pointer ${
+                    active ? 'bg-rosa-soft border-[1.5px] border-rosa text-vino font-semibold' : 'bg-secondary border-transparent text-foreground hover:border-border'
+                  }`}
+                >
+                  {isEn ? m.en : m.es}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
           <span className="block text-sm font-bold text-foreground mb-2">{isEn ? 'Budget (optional)' : 'Presupuesto (opcional)'}</span>
           <div className="flex flex-wrap gap-2">
             {RECIPE_BUDGETS.map((b) => {
@@ -173,8 +208,8 @@ export const RecipeForm: React.FC<RecipeFormProps> = ({ onSubmit, onClose, langu
                   type="button"
                   aria-pressed={active}
                   onClick={() => setBudget(active ? null : b)}
-                  className={`min-h-10 px-4 rounded-full text-sm font-medium border transition-colors ${
-                    active ? 'bg-foreground text-background border-foreground font-semibold' : 'bg-secondary border-transparent text-foreground hover:border-border'
+                  className={`min-h-10 px-4 rounded-full text-sm border transition-colors cursor-pointer ${
+                    active ? 'bg-rosa-soft border-[1.5px] border-rosa text-vino font-semibold' : 'bg-secondary border-transparent text-foreground hover:border-border'
                   }`}
                 >
                   {BUDGET_LABELS[b][language]}

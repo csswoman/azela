@@ -21,6 +21,7 @@ import {
   getExercisesByIds,
   listBodyParts,
   listEquipment,
+  loadExercisesDataset,
   queryExercises,
 } from '@/services/exercisesService';
 import phaseData from '@/data/phaseExercises.json';
@@ -171,8 +172,15 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
   const bodyPartLabel = (bp: string) => formatBodyPartLocalized(bp, language);
   const equipmentLabel = (eq: string) => formatEquipmentLocalized(eq, language);
 
-  const bodyParts = useMemo(() => listBodyParts(), []);
-  const equipments = useMemo(() => listEquipment(), []);
+  const [datasetReady, setDatasetReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    loadExercisesDataset().then(() => { if (active) setDatasetReady(true); });
+    return () => { active = false; };
+  }, []);
+
+  const bodyParts = useMemo(() => listBodyParts(), [datasetReady]);
+  const equipments = useMemo(() => listEquipment(), [datasetReady]);
 
   const [macroZone, setMacroZone] = useState<string>('all');
   const [bodyPart, setBodyPart] = useState('');
@@ -228,9 +236,12 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
 
   useEffect(() => {
     if (!draftLoaded || editing) return;
-    try {
-      writeRoutineDraft(userId, selected.length === 0 && !name ? null : { selected, name, goal, testSets, weekdays });
-    } catch { /* storage full or blocked */ }
+    const timer = setTimeout(() => {
+      try {
+        writeRoutineDraft(userId, selected.length === 0 && !name ? null : { selected, name, goal, testSets, weekdays });
+      } catch { /* storage full or blocked */ }
+    }, 300);
+    return () => clearTimeout(timer);
   }, [draftLoaded, selected, name, goal, testSets, weekdays, userId]);
 
   const effectiveBodyPart = useMemo(() => {
@@ -242,7 +253,7 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
 
   const { items, total } = useMemo(
     () => queryExercises({ bodyPart: effectiveBodyPart, equipment, text, limit: shown, lang: language }),
-    [effectiveBodyPart, equipment, text, shown, language],
+    [effectiveBodyPart, equipment, text, shown, language, datasetReady],
   );
 
   const selectedIds = new Set(selected.map((e) => e.id));
@@ -278,6 +289,9 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
 
   const effectivePhaseKey = phaseKey || effortPhaseFallback(effort);
   const loadPhaseTemplate = () => {
+    if (selected.length > 0 && !window.confirm(isEn ? 'Replace your current exercises with this template?' : '¿Reemplazar tus ejercicios actuales con esta plantilla?')) {
+      return;
+    }
     try {
       const pData = (phaseData as any)[effectivePhaseKey];
       if (pData?.exerciseIds) {
@@ -349,7 +363,7 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
 
   const dayList = (days: number[]) => days.map((d) => (isEn ? WEEKDAY_SHORT_EN : WEEKDAY_SHORT_ES)[d].toLowerCase()).join(', ');
   const phaseCopy = resolvePhaseTabWhy({ phaseKey, effort, hasEnergy, lang: language });
-  const chip = (active: boolean) => `min-h-10 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer ${active ? 'bg-foreground text-background' : 'bg-secondary text-foreground hover:bg-segmented'}`;
+  const chip = (active: boolean) => `min-h-10 px-4 rounded-full text-sm font-semibold border transition-colors cursor-pointer ${active ? 'bg-rosa-soft text-vino border-primary/40' : 'bg-secondary text-foreground border-transparent hover:border-border'}`;
   const label = 'text-xs font-bold tracking-wider uppercase text-verde-ink';
   const goalCopy = (isEn ? GOAL_COPY_EN : GOAL_COPY_ES)[goal];
   const weekdayLetters = isEn ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -357,7 +371,7 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
   const suggested = useMemo(() => {
     const ids = (phaseData as any)[effectivePhaseKey]?.exerciseIds as string[] | undefined;
     return showSuggested && ids ? getExercisesByIds(ids.slice(0, 4)) : [];
-  }, [effectivePhaseKey, showSuggested]);
+  }, [effectivePhaseKey, showSuggested, datasetReady]);
   const move = (i: number, dir: -1 | 1) => setSelected((prev) => {
     const j = i + dir;
     if (j < 0 || j >= prev.length) return prev;
@@ -495,9 +509,9 @@ const RoutineBuilderInner: React.FC<Props & { userId: string | null }> = ({ phas
                 return (
                   <li key={e.id} className="rounded-2xl bg-secondary p-2.5">
                     <div className="flex items-center gap-2.5">
-                      <span className="flex flex-col shrink-0">
-                        <button type="button" aria-label={isEn ? 'Move up' : 'Subir'} disabled={i === 0} onClick={() => move(i, -1)} className="disabled:opacity-30 cursor-pointer leading-none"><span aria-hidden className="material-symbols-outlined text-lg">keyboard_arrow_up</span></button>
-                        <button type="button" aria-label={isEn ? 'Move down' : 'Bajar'} disabled={i === selected.length - 1} onClick={() => move(i, 1)} className="disabled:opacity-30 cursor-pointer leading-none"><span aria-hidden className="material-symbols-outlined text-lg">keyboard_arrow_down</span></button>
+                      <span className="flex items-center gap-0.5 shrink-0">
+                        <button type="button" aria-label={isEn ? 'Move up' : 'Subir'} disabled={i === 0} onClick={() => move(i, -1)} className="size-10 rounded-full flex items-center justify-center hover:bg-card disabled:opacity-30 cursor-pointer"><span aria-hidden className="material-symbols-outlined text-lg">keyboard_arrow_up</span></button>
+                        <button type="button" aria-label={isEn ? 'Move down' : 'Bajar'} disabled={i === selected.length - 1} onClick={() => move(i, 1)} className="size-10 rounded-full flex items-center justify-center hover:bg-card disabled:opacity-30 cursor-pointer"><span aria-hidden className="material-symbols-outlined text-lg">keyboard_arrow_down</span></button>
                       </span>
                       <ExerciseHoverThumb gifUrl={e.gifUrl} name={displayName} />
                       <span className="min-w-0 flex-1">
