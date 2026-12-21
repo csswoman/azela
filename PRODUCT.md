@@ -47,7 +47,7 @@ Nombre: Azela. Sin emojis ni glifos como sustituto de iconos en la UI (se usa Ma
 - Registro diario primero: cada pantalla ayuda a registrar rápido y a ver avances.
 - Síntomas y contexto personal antes que una fase estimada. Sin datos suficientes, mostrar incertidumbre.
 - Compartir es una decisión explícita: explicar contenido, destino y límites antes de exportar o compartir con la pareja.
-- Gamificación amable (idea en diseño, no implementada): sin rachas punitivas ni plantas que mueren. Véase [jardín botánico](docs/jardin-gamificacion-design.md).
+- Gamificación amable y opcional en [Mi jardín](docs/jardin-gamificacion-design.md). El diseño, el progreso y las reflexiones semanales se sincronizan por cuenta. El historial se reconstruye a partir de los registros disponibles. Sin rachas punitivas ni plantas que mueren.
 - Español natural desde el inicio; adaptar alimentos y ejemplos a las usuarias objetivo con investigación local.
 - Sugerir, no diagnosticar.
 - PMOS es central, no una opción secundaria.

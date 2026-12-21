@@ -2,7 +2,20 @@
 
 **Fecha:** 23 de noviembre de 2026  
 **Proyecto:** Azela  
-**Estado:** Documento de Brainstorming / Especificación (Sin implementación)  
+**Estado** · Implementado en `/garden`. Las secciones de diseño originales se conservan como referencia.
+
+## Funcionamiento actual
+
+Las ocho plantas representan hidratación, movimiento, descanso, ánimo, diario, productos de cuidado personal, inicio o cierre de seguimientos y reflexión semanal. El sueño importado solo cuenta para descanso. Cada planta suma como máximo un cuidado por día, independientemente de la cantidad registrada. Las pausas no restan progreso.
+
+El crecimiento pasa por brote, capullo, floración, plena floración, ramo y madurez al acumular 0, 1, 3, 7, 21 y 60 cuidados. La colección sigue hasta 180 cuidados entre todas las plantas. Se pueden elegir macetas, especies, colores, orden, plantas visibles, visitantes y ambiente. El tema estacional cambia con el mes seleccionado.
+
+La migración `20261229000000_botanical_garden.sql` incorpora la función `garden_months`, que reconstruye los meses anteriores con recuentos por planta. El mes actual combina las lecturas sincronizadas con los registros locales pendientes. El historial muestra el crecimiento acumulado con la distribución actual. Las correcciones de registros no revocan hitos ya obtenidos.
+
+La tabla privada `garden_state` guarda el diseño, los máximos mensuales y las fechas de reflexión. Los cambios concurrentes de diseño se combinan por propiedad y planta. Si se edita la misma propiedad prevalece el último cambio local sincronizado. Las reflexiones de la misma semana se cuentan una vez. El navegador conserva una copia por cuenta, los tipos de hábito y los días de actividad del mes en curso. Cerrar sesión borra la copia local. Si hay cambios pendientes, hay que sincronizarlos antes de confirmar la salida para conservarlos.
+
+Sin conexión se usan los datos disponibles en el dispositivo y se avisa de la lectura parcial. Una primera carga en un dispositivo nuevo requiere conexión para recuperar el historial. El jardín es independiente de Gemini.
+
 **Documentos relacionados:** [PRODUCT.md](file:///d:/proyectos/cycle-sync/PRODUCT.md), [comparativa-josie.md](file:///d:/proyectos/cycle-sync/docs/comparativa-josie.md), [Botanical.tsx](file:///d:/proyectos/cycle-sync/src/components/ui/Botanical.tsx)
 
 ---
