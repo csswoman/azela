@@ -53,12 +53,15 @@ function PhoneFrame({ featureKey, children }: { featureKey: string; children: Re
     let rafId = 0;
     let timerId = 0;
     let cancelled = false;
+    let inView = false;
+
+    const isPaused = () => pausedRef.current || !inView || document.hidden;
 
     const animateScroll = (from: number, to: number, duration: number, onDone: () => void) => {
       const start = performance.now();
       const step = (now: number) => {
         if (cancelled) return;
-        if (pausedRef.current) {
+        if (isPaused()) {
           timerId = window.setTimeout(() => {
             if (!cancelled) animateScroll(el.scrollTop, to, duration, onDone);
           }, 400);
@@ -78,6 +81,10 @@ function PhoneFrame({ featureKey, children }: { featureKey: string; children: Re
 
     const runCycle = () => {
       if (cancelled) return;
+      if (isPaused()) {
+        timerId = window.setTimeout(runCycle, 400);
+        return;
+      }
       const maxScroll = el.scrollHeight - el.clientHeight;
       if (maxScroll <= 12) return;
       animateScroll(0, maxScroll, Math.max(2200, maxScroll * 18), () => {
@@ -90,9 +97,18 @@ function PhoneFrame({ featureKey, children }: { featureKey: string; children: Re
       });
     };
 
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry.isIntersecting;
+      },
+      { threshold: 0.1 },
+    );
+    observer.observe(el);
+
     timerId = window.setTimeout(runCycle, 1000);
     return () => {
       cancelled = true;
+      observer.disconnect();
       cancelAnimationFrame(rafId);
       clearTimeout(timerId);
     };

@@ -24,7 +24,6 @@ export function BodiesBand({ language }: { language: 'es' | 'en' }) {
       <div className={s.inner}>
         <div className={s.header}>
           <div data-reveal>
-            <p className={s.eyebrow}>{b.eyebrow}</p>
             <h2 id="bodies-title">{b.title}</h2>
           </div>
           <p className={s.intro} data-reveal style={stagger(1)}>{b.body}</p>

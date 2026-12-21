@@ -20,8 +20,7 @@ export function HowItWorks({ language }: { language: 'es' | 'en' }) {
   return (
     <section id="how-it-works" className={s.band} aria-labelledby="how-it-works-title">
       <div className={s.inner}>
-        <p className={s.eyebrow} data-reveal>{copy.eyebrow}</p>
-        <h2 id="how-it-works-title" className={s.title} data-reveal style={stagger(1)}>{copy.title}</h2>
+        <h2 id="how-it-works-title" className={s.title} data-reveal>{copy.title}</h2>
         <div className={s.grid}>
           <article className={s.card} data-reveal="scale" style={stagger(0 * 1.5 + 1)}>
             <div>

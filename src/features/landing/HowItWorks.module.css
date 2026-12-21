@@ -4,8 +4,6 @@
   overflow: clip;
   background:
     linear-gradient(180deg, var(--background) 0%, transparent 16%, transparent 84%, var(--background) 100%),
-    radial-gradient(520px circle at calc(100% - 120px) 40px, light-dark(#f9c1d68c, #68374f80), transparent 68%),
-    radial-gradient(420px circle at 90px calc(100% - 10px), light-dark(#ffdcc7a6, #593b3380), transparent 68%),
     var(--surface);
   padding-block: 96px;
 }
@@ -15,28 +13,7 @@
   margin-inline: auto;
 }
 
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--primary);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  line-height: 1.4;
-}
-
-.eyebrow::before {
-  content: '';
-  width: 28px;
-  height: 2px;
-  border-radius: 2px;
-  background: currentColor;
-}
-
 .title {
-  margin-top: 10px;
   font-size: clamp(2rem, 3.6vw, 3rem);
   font-weight: 650;
   letter-spacing: -0.035em;

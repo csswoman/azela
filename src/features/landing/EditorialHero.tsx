@@ -56,9 +56,7 @@ export function EditorialHero({ language }: { language: 'es' | 'en' }) {
   }, [paused, videoFailed]);
 
   return <section className={styles.hero} data-paused={paused} aria-labelledby="landing-title">
-    <div className={styles.sky} aria-hidden="true">
-      <div className={styles.warmth} />
-    </div>
+    <div className={styles.sky} aria-hidden="true" />
     <div className={styles.art} aria-hidden="true">
       {!videoFailed ? (
         <video

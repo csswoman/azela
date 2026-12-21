@@ -16,7 +16,7 @@ type Lang = 'es' | 'en';
  * is the real dashboard component fed with the same sample cycle guests see.
  */
 
-const pill = 'inline-flex items-center justify-center gap-1.5 min-h-9 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer';
+const pill = 'inline-flex items-center justify-center gap-1.5 min-h-10 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer';
 const pillMuted = `${pill} bg-muted text-foreground hover:bg-segmented`;
 
 function Screen({ children, lang, title, subtitle, action }: { children: ReactNode; lang: Lang; title: string; subtitle?: string; action?: ReactNode }) {
@@ -73,7 +73,7 @@ function CheckRow({ checked, onChange, label, detail, task = true, className = '
   return (
     <label className={`flex items-center gap-2.5 min-h-9 rounded-lg bg-muted px-2.5 py-1.5 cursor-pointer transition-colors min-w-0 ${checked && task ? 'bg-verde-soft/60' : ''} ${className}`}>
       <input type="checkbox" checked={checked} onChange={onChange} className="sr-only peer" />
-      <span className={`size-4.5 rounded-md grid place-items-center shrink-0 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground ${checked ? (task ? 'bg-verde text-white dark:text-[#2A1A22]' : 'bg-primary text-primary-foreground') : 'border-[1.5px] border-border-empty bg-card'}`} aria-hidden="true">
+      <span className={`size-4.5 rounded-md grid place-items-center shrink-0 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground ${checked ? (task ? 'bg-verde text-[var(--color-on-accent)]' : 'bg-primary text-primary-foreground') : 'border-[1.5px] border-border-empty bg-card'}`} aria-hidden="true">
         {checked && <Icon name="check" size={13} weight="bold" />}
       </span>
       <span className={`flex-1 min-w-0 text-xs leading-snug truncate ${checked && task ? 'text-muted-foreground line-through decoration-1' : 'text-foreground'}`}>{label}</span>
@@ -91,7 +91,7 @@ const SEVERITY = {
   es: ['Sin marcar', 'Leve', 'Moderada', 'Intensa'],
   en: ['Not rated', 'Mild', 'Moderate', 'Severe'],
 };
-const SEVERITY_TONE = ['bg-muted text-muted-foreground', 'bg-rosa-soft text-vino', 'bg-durazno-soft text-durazno-ink', 'bg-vino text-white dark:text-[#2A1A22]'];
+const SEVERITY_TONE = ['bg-muted text-muted-foreground', 'bg-rosa-soft text-vino', 'bg-durazno-soft text-durazno-ink', 'bg-vino text-[var(--color-on-accent)]'];
 
 const LAB_MARKERS = {
   glucose: {
@@ -126,7 +126,7 @@ function PmosDemo({ lang }: { lang: Lang }) {
 
   return (
     <Screen lang={lang} title={es ? 'SOMP hoy' : 'PMOS today'} subtitle={es ? 'Síntomas, tomas y evolución.' : 'Symptoms, doses & trends.'}>
-      <div className="rounded-xl border border-border p-2.5 flex flex-col gap-2">
+      <div className="border-y border-border-separator py-2.5 flex flex-col gap-2">
         <Row icon="monitor_heart" tone="bg-rosa-soft text-vino" label={es ? 'Síntomas' : 'Symptoms'} value={<span aria-live="polite">{summary}</span>} />
         <div className="h-px bg-border-separator" />
         <div className="flex items-center justify-between gap-2 min-w-0">
@@ -156,19 +156,19 @@ function PmosDemo({ lang }: { lang: Lang }) {
           </button>
         ))}
       </div>
-      <div className="rounded-xl bg-muted p-2.5 flex flex-col gap-2">
+      <div className="border-t border-border-separator pt-2.5 flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2 min-w-0">
           <span className="text-xs font-semibold text-foreground truncate">{es ? 'Laboratorio' : 'Lab trends'}</span>
           <span className={`rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums shrink-0 ${lab.tone}`}>{lab.points[0]} → {lab.points[3]} {lab.unit}</span>
         </div>
-        <div className="flex gap-1" role="group" aria-label={es ? 'Marcadores' : 'Markers'}>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={es ? 'Marcadores' : 'Markers'}>
           {(Object.keys(LAB_MARKERS) as (keyof typeof LAB_MARKERS)[]).map((k) => (
             <button
               key={k}
               type="button"
               aria-pressed={marker === k}
               onClick={() => setMarker(k)}
-              className={`flex-1 min-w-0 min-h-7 rounded-md px-1 text-xs font-medium cursor-pointer transition-colors truncate ${marker === k ? 'bg-foreground text-background' : 'bg-card text-muted-foreground hover:text-foreground'}`}
+              className={`min-h-10 rounded-md px-2.5 text-xs font-medium cursor-pointer transition-colors ${marker === k ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground hover:text-foreground'}`}
             >
               {LAB_MARKERS[k][lang]}
             </button>
@@ -181,19 +181,19 @@ function PmosDemo({ lang }: { lang: Lang }) {
           ))}
         </svg>
       </div>
-      <div className="rounded-xl border border-border p-2.5 flex flex-col gap-1.5">
+      <div className="border-t border-border-separator pt-2.5 flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-foreground">{es ? 'Antes y después · 28 d' : 'Before & after · 28 d'}</span>
           <span className="rounded-md bg-verde-soft text-verde-ink px-2 py-0.5 text-xs font-medium">{es ? 'Inositol' : 'Inositol'}</span>
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          <div className="rounded-lg bg-muted p-2">
-            <p className="text-[11px] leading-tight text-muted-foreground">{es ? 'Fatiga' : 'Fatigue'}</p>
-            <p className="text-[11px] leading-tight font-semibold text-foreground tabular-nums mt-0.5">{es ? 'Moderada → Leve' : 'Moderate → Mild'}</p>
+        <div className="grid grid-cols-2 gap-3 pt-1">
+          <div>
+            <p className="text-xs leading-tight text-muted-foreground">{es ? 'Fatiga' : 'Fatigue'}</p>
+            <p className="text-xs leading-tight font-semibold text-foreground tabular-nums mt-0.5">{es ? 'Moderada → Leve' : 'Moderate → Mild'}</p>
           </div>
-          <div className="rounded-lg bg-muted p-2">
-            <p className="text-[11px] leading-tight text-muted-foreground">{es ? 'Antojos' : 'Cravings'}</p>
-            <p className="text-[11px] leading-tight font-semibold text-foreground tabular-nums mt-0.5">n = 14 / 16 d</p>
+          <div>
+            <p className="text-xs leading-tight text-muted-foreground">{es ? 'Antojos' : 'Cravings'}</p>
+            <p className="text-xs leading-tight font-semibold text-foreground tabular-nums mt-0.5">n = 14 / 16 d</p>
           </div>
         </div>
       </div>
@@ -239,7 +239,7 @@ function CycleDemo({ lang }: { lang: Lang }) {
       subtitle={es ? 'Confianza baja · ciclos de 29–41 d' : 'Low confidence · 29–41 d cycles'}
       action={<span className="rounded-md bg-rosa-soft text-vino px-2 py-0.5 text-xs font-semibold shrink-0">{es ? 'Regla ~13 d' : 'Period ~13 d'}</span>}
     >
-      <div className="flex items-center gap-3 rounded-xl border border-border p-2.5 min-w-0">
+      <div className="flex items-center gap-3 border-y border-border-separator py-2.5 min-w-0">
         <span className="relative size-24 shrink-0 grid place-items-center">
           <svg viewBox="0 0 104 104" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
             <circle cx="52" cy="52" r={r} fill="none" strokeWidth="8" className="stroke-muted" />
@@ -458,11 +458,11 @@ function NutritionDemo({ lang }: { lang: Lang }) {
         <span className="inline-flex items-center gap-1.5 font-medium truncate"><Icon name="monitoring" size={14} className="shrink-0" />{es ? 'Glucosa poscomida' : 'Post-meal glucose'}</span>
         <span className="font-semibold shrink-0">{es ? 'Estable' : 'Steady'}</span>
       </div>
-      <div className="rounded-xl bg-muted px-2.5 py-2 flex items-center justify-between gap-2 text-xs min-w-0">
+      <div className="border-t border-border-separator pt-2.5 flex items-center justify-between gap-2 text-xs min-w-0">
         <span className="inline-flex items-center gap-1.5 text-foreground font-medium truncate"><Icon name="qr_code_scanner" size={14} className="text-primary shrink-0" />{es ? 'Foto, texto o código' : 'Photo, text or barcode'}</span>
-        <span className="rounded-md bg-card px-2 py-0.5 text-muted-foreground font-medium shrink-0">{es ? 'Analizar' : 'Scan'}</span>
+        <span className="rounded-md bg-muted px-2 py-0.5 text-muted-foreground font-medium shrink-0">{es ? 'Analizar' : 'Scan'}</span>
       </div>
-      <div className="flex items-center justify-between gap-2 rounded-xl border border-border p-2 min-w-0">
+      <div className="flex items-center justify-between gap-2 border-t border-border-separator pt-2.5 min-w-0">
         <span className="text-xs text-muted-foreground truncate" role="status">
           <Icon name="task_alt" size={14} className="inline -mt-0.5 mr-1" />
           {noNumbers
@@ -661,7 +661,7 @@ function MovementDemo({ lang }: { lang: Lang }) {
           );
         })}
       </ol>
-      <div className="rounded-xl bg-muted p-2.5 flex items-center justify-between gap-2 text-xs min-w-0">
+      <div className="border-t border-border-separator pt-2.5 flex items-center justify-between gap-2 text-xs min-w-0">
         <div className="min-w-0">
           <p className="font-semibold text-foreground truncate">{es ? 'Resumen semanal' : 'Weekly summary'}</p>
           <p className="text-muted-foreground truncate">{es ? 'Pilates · Fuerza · Movilidad' : 'Pilates · Strength · Mobility'}</p>
@@ -707,9 +707,9 @@ function CareDemo({ lang }: { lang: Lang }) {
           ))}
         </div>
       </div>
-      <div className="rounded-xl bg-muted p-2 flex items-center justify-between gap-2 min-w-0">
+      <div className="border-t border-border-separator pt-2.5 flex items-center justify-between gap-2 min-w-0">
         <Row icon="skincare" tone="bg-agua-soft text-agua-ink" label={es ? 'Producto' : 'Product'} value={productActive ? (es ? 'Sérum · 3 nov' : 'Serum · Nov 3') : (es ? 'Pausado' : 'Paused')} />
-        <button type="button" onClick={() => setProductActive((v) => !v)} className={`rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer shrink-0 transition-colors ${productActive ? 'bg-verde-soft text-verde-ink' : 'bg-card text-muted-foreground'}`}>
+        <button type="button" onClick={() => setProductActive((v) => !v)} className={`min-h-10 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer shrink-0 transition-colors ${productActive ? 'bg-verde-soft text-verde-ink' : 'bg-muted text-muted-foreground'}`}>
           {productActive ? (es ? 'Activo' : 'Active') : (es ? 'Pausado' : 'Paused')}
         </button>
       </div>
@@ -762,9 +762,9 @@ function HabitsDemo({ lang }: { lang: Lang }) {
       <div className="flex items-center justify-between gap-2 rounded-xl bg-agua-soft px-2.5 py-2 min-w-0">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-agua-ink truncate"><Icon name="water_drop" size={16} className="shrink-0" />{es ? 'Agua' : 'Water'}</span>
         <span className="inline-flex items-center gap-1.5 shrink-0">
-          <button type="button" aria-label={es ? 'Quitar un vaso' : 'Remove a glass'} disabled={water === 0} onClick={() => setWater((v) => v - 1)} className="size-8 grid place-items-center rounded-lg bg-card text-foreground disabled:opacity-40 cursor-pointer"><Icon name="remove" size={15} /></button>
+          <button type="button" aria-label={es ? 'Quitar un vaso' : 'Remove a glass'} disabled={water === 0} onClick={() => setWater((v) => v - 1)} className="size-10 grid place-items-center rounded-lg bg-card text-foreground disabled:opacity-40 cursor-pointer"><Icon name="remove" size={15} /></button>
           <output className="w-5 text-center text-sm font-semibold tabular-nums">{water}</output>
-          <button type="button" aria-label={es ? 'Añadir un vaso' : 'Add a glass'} disabled={water === 8} onClick={() => setWater((v) => v + 1)} className="size-8 grid place-items-center rounded-lg bg-card text-foreground disabled:opacity-40 cursor-pointer"><Icon name="add" size={15} /></button>
+          <button type="button" aria-label={es ? 'Añadir un vaso' : 'Add a glass'} disabled={water === 8} onClick={() => setWater((v) => v + 1)} className="size-10 grid place-items-center rounded-lg bg-card text-foreground disabled:opacity-40 cursor-pointer"><Icon name="add" size={15} /></button>
         </span>
       </div>
       <div className="flex flex-col gap-1.5">
@@ -772,7 +772,7 @@ function HabitsDemo({ lang }: { lang: Lang }) {
         <CheckRow label={es ? 'Pausa consciente (5 min)' : 'Mindful break (5 min)'} checked={pause} onChange={() => setPause((v) => !v)} />
         <CheckRow label={es ? 'Mi meta: Té de menta' : 'My goal: Spearmint tea'} checked={custom} onChange={() => setCustom((v) => !v)} />
       </div>
-      <div className="rounded-xl bg-muted p-2.5 flex flex-col gap-2">
+      <div className="border-t border-border-separator pt-2.5 flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="font-semibold text-foreground">{es ? 'Tu semana' : 'This week'}</span>
           <span className="text-muted-foreground">{es ? 'Ritmo amable' : 'Gentle pace'}</span>
@@ -780,7 +780,7 @@ function HabitsDemo({ lang }: { lang: Lang }) {
         <div className="grid grid-cols-7 gap-1.5 items-end h-12" aria-hidden="true">
           {weekDays.map((d, i) => (
             <div key={d} className="flex flex-col items-center gap-1 h-full justify-end">
-              <div className="w-full rounded-sm bg-card h-8 flex items-end overflow-hidden">
+              <div className="w-full rounded-sm bg-muted h-8 flex items-end overflow-hidden">
                 <div className="w-full rounded-sm bg-verde transition-all" style={{ height: `${Math.round(weekFill[i] * 100)}%` }} />
               </div>
               <span className="text-xs text-muted-foreground">{d}</span>
@@ -879,13 +879,13 @@ function PartnerDemo({ lang }: { lang: Lang }) {
       <div className="rounded-xl bg-rosa-soft/75 p-2.5 flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="font-semibold text-vino">{es ? 'Tarjeta rápida (24 h)' : 'Quick card (24 h)'}</span>
-          <button type="button" onClick={() => setNoteIdx((i) => (i + 1) % notes.length)} className="rounded-md bg-card px-2 py-0.5 text-xs font-medium text-foreground cursor-pointer">
+          <button type="button" onClick={() => setNoteIdx((i) => (i + 1) % notes.length)} className="min-h-9 rounded-md bg-card px-2.5 py-1 text-xs font-medium text-foreground cursor-pointer">
             {es ? 'Cambiar frase' : 'Next phrase'}
           </button>
         </div>
         <p className="text-xs text-foreground leading-snug">«{notes[noteIdx]}»</p>
       </div>
-      <div className="rounded-xl border border-border p-2.5 flex flex-col gap-1.5 min-w-0" aria-live="polite">
+      <div className="border-y border-border-separator py-2.5 flex flex-col gap-1.5 min-w-0" aria-live="polite">
         <p className="text-xs font-medium text-muted-foreground">{es ? 'Vista de tu pareja' : 'Partner view'}</p>
         {options.map(([label, preview], i) => (
           <p key={label} className={`flex items-start gap-2 text-xs leading-snug min-w-0 ${shared[i] ? 'text-foreground' : 'text-muted-foreground'}`}>
@@ -894,12 +894,12 @@ function PartnerDemo({ lang }: { lang: Lang }) {
           </p>
         ))}
       </div>
-      <div className="rounded-xl bg-muted p-2.5 flex flex-col gap-1.5">
-        <div className="flex gap-1">
-          <button type="button" onClick={() => setInviteMode('code')} className={`flex-1 min-h-7 rounded-md text-xs font-medium cursor-pointer ${inviteMode === 'code' ? 'bg-foreground text-background' : 'bg-card text-muted-foreground'}`}>
+      <div className="border-t border-border-separator pt-2.5 flex flex-col gap-1.5">
+        <div className="flex gap-1.5">
+          <button type="button" onClick={() => setInviteMode('code')} className={`flex-1 min-h-10 rounded-md text-xs font-medium cursor-pointer ${inviteMode === 'code' ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground'}`}>
             {es ? 'Código · 24 h' : 'Code · 24 h'}
           </button>
-          <button type="button" onClick={() => setInviteMode('email')} className={`flex-1 min-h-7 rounded-md text-xs font-medium cursor-pointer ${inviteMode === 'email' ? 'bg-foreground text-background' : 'bg-card text-muted-foreground'}`}>
+          <button type="button" onClick={() => setInviteMode('email')} className={`flex-1 min-h-10 rounded-md text-xs font-medium cursor-pointer ${inviteMode === 'email' ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground'}`}>
             {es ? 'Correo · 7 d' : 'Email · 7 d'}
           </button>
         </div>

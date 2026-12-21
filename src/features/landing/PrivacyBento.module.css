@@ -79,7 +79,7 @@
 .photoOne {
   position: relative;
   overflow: hidden;
-  background: radial-gradient(ellipse at 30% 20%, var(--peach), transparent 70%), var(--blush);
+  background: var(--blush);
   border-radius: 28px 28px 28px 64px;
   min-height: 290px;
 }
@@ -87,7 +87,7 @@
 .photoTwo {
   position: relative;
   overflow: hidden;
-  background: radial-gradient(ellipse at 70% 20%, light-dark(#ede4f4, #34283d), transparent 70%), var(--surface);
+  background: var(--surface);
   border-radius: 28px 28px 64px 28px;
   min-height: 260px;
 }
@@ -219,11 +219,9 @@
   transform: translateX(14px);
 }
 
-/* Deep plum in both schemes, lit from the top-right corner instead of a flat fill. */
+/* Deep plum in both schemes, without radial spotlight glow. */
 .offlineCard {
-  background:
-    radial-gradient(circle at 100% 0%, light-dark(#ce235e80, #ffa6c629), transparent 55%),
-    linear-gradient(160deg, light-dark(#7d1238, #4a2539), light-dark(#5a0a28, #2c1c27));
+  background: linear-gradient(160deg, light-dark(#7d1238, #4a2539), light-dark(#5a0a28, #2c1c27));
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -728,8 +726,8 @@
   }
 
   .toggleRow {
-    min-height: 40px;
-    padding: 6px 12px;
+    min-height: 46px;
+    padding: 10px 12px;
     font-size: 12.5px;
   }
 

@@ -1,8 +1,6 @@
 .band { position: relative; isolation: isolate; overflow: clip; padding: 104px 0 72px; background: linear-gradient(180deg, var(--background), light-dark(#f6e9f1, #2a2029) 55%, var(--background)); }
 .inner { width: min(1248px, calc(100% - 96px)); margin-inline: auto; }
 .header { display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: end; }
-.eyebrow { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--primary); margin-bottom: 14px; }
-.eyebrow::before { content: ''; width: 28px; height: 2px; border-radius: 2px; background: currentColor; }
 .header h2 { font-size: clamp(2rem, 3.6vw, 3.4rem); line-height: 1.08; max-width: 640px; }
 .intro { font-size: 17px; line-height: 1.7; max-width: 540px; padding-bottom: 6px; }
 
