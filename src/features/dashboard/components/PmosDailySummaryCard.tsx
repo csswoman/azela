@@ -41,8 +41,9 @@ const COLLAPSE_KEY = 'pmos_daily_summary_open';
 const COPY = {
     es: {
         title: 'Resumen SOMP de hoy',
-        collapse: 'Ocultar resumen SOMP',
-        expand: 'Mostrar resumen SOMP',
+        defaultTitle: 'Resumen de hoy',
+        collapse: 'Ocultar resumen',
+        expand: 'Mostrar resumen',
         symptomsTitle: 'Síntomas y piel hoy',
         guestSymptoms: 'Fatiga leve · piel estable',
         guestSymptomSub: 'Síntoma más severo: Cansancio · Leve',
@@ -88,8 +89,9 @@ const COPY = {
     },
     en: {
         title: 'Today’s PMOS snapshot',
-        collapse: 'Collapse PMOS snapshot',
-        expand: 'Expand PMOS snapshot',
+        defaultTitle: 'Today’s summary',
+        collapse: 'Collapse summary',
+        expand: 'Expand summary',
         symptomsTitle: 'Symptoms & skin today',
         guestSymptoms: 'Mild fatigue · stable skin',
         guestSymptomSub: 'Most severe symptom: Fatigue · Mild',
@@ -155,14 +157,16 @@ export interface GuestCheckinDraft {
 export const PmosDailySummaryCard: React.FC<{
     heightCm?: number | null;
     userName?: string;
+    isPmos?: boolean;
     checkin: TodayCheckinState;
     guestCheckin?: GuestCheckinDraft;
     onGuestCheckinChange?: (next: GuestCheckinDraft) => void;
     onPromptSignup?: () => void;
-}> = ({ heightCm = null, userName, checkin, guestCheckin, onGuestCheckinChange, onPromptSignup }) => {
+}> = ({ heightCm = null, userName, isPmos = true, checkin, guestCheckin, onGuestCheckinChange, onPromptSignup }) => {
     const { language } = useLanguage();
     const lang = language === 'es' ? 'es' : 'en';
     const c = COPY[lang];
+    const cardTitle = isPmos ? c.title : c.defaultTitle;
     const { isGuest } = useGuest();
     const { hideNumbers } = useDisplayPrefs();
     const userId = useAppStore((s) => s.user?.id ?? null);
@@ -436,12 +440,12 @@ export const PmosDailySummaryCard: React.FC<{
                     type="button"
                     aria-expanded={open}
                     aria-controls={bodyId}
-                    aria-label={open ? `${c.title}: ${c.collapse}` : `${c.title}: ${c.expand}`}
+                    aria-label={open ? `${cardTitle}: ${c.collapse}` : `${cardTitle}: ${c.expand}`}
                     onClick={toggleOpen}
                     className="w-full min-h-10 flex items-center justify-between gap-3 text-left rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary cursor-pointer"
                 >
                     <span className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                        <span className="shrink-0">{c.title}</span>
+                        <span className="shrink-0">{cardTitle}</span>
                         {!open && collapsedItems.length > 0 && (
                             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-normal text-muted-foreground tabular-nums">
                                 {collapsedItems.map((item, idx) => (
@@ -638,8 +642,8 @@ export const PmosDailySummaryCard: React.FC<{
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                             {isGuest ? (
-                                <Link href="/pmos" className={PILL_BTN}>
-                                    {c.viewKit}
+                                <Link href={isPmos ? '/pmos' : '/log'} className={PILL_BTN}>
+                                    {isPmos ? c.viewKit : c.fullLog}
                                 </Link>
                             ) : nextDose ? (
                                 <>
@@ -689,7 +693,7 @@ export const PmosDailySummaryCard: React.FC<{
                     </div>
                 </div>
 
-                {pendingGlucose && (
+                {isPmos && pendingGlucose && (
                     <Link
                         href={pendingGlucose.href}
                         className="flex items-center justify-between gap-3 rounded-2xl bg-durazno-soft/75 text-durazno-ink px-4 py-2.5 min-h-10 text-xs font-medium hover:bg-durazno-soft transition-colors"

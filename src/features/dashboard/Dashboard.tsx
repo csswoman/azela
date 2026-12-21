@@ -22,9 +22,10 @@ import {
     getEffectiveFocusAreas,
     hasCustomFocus,
     hasFocusArea,
-    showsPmosTools,
+    resolveHomeSummaryMode,
     usesHormonalContraception,
     type FocusArea,
+    type HomeSummaryMode,
 } from '@/features/setup/onboarding';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 import { dashboardText } from './dashboardText';
@@ -88,16 +89,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
         window.addEventListener('offline', refresh);
         window.addEventListener(RECORDS_REFRESH_EVENT, refresh);
         window.addEventListener(TODAY_CHANGED_EVENT, refresh);
-        const customFocus = hasCustomFocus(overview.answers);
-    const activeFocusAreas = customFocus ? getEffectiveFocusAreas(overview.answers) : [];
-    const showPmosSnapshot =
-        !overview.paused &&
-        (!customFocus ||
-            showsPmosTools(overview.answers) ||
-            hasFocusArea(overview.answers, 'symptoms') ||
-            hasFocusArea(overview.answers, 'medications'));
-
-    return () => {
+        return () => {
             window.removeEventListener('online', refresh);
             window.removeEventListener('offline', refresh);
             window.removeEventListener(RECORDS_REFRESH_EVENT, refresh);
@@ -115,12 +107,42 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
 
     const customFocus = hasCustomFocus(overview.answers);
     const activeFocusAreas = customFocus ? getEffectiveFocusAreas(overview.answers) : [];
-    const showPmosSnapshot =
+    const homeMode: HomeSummaryMode = resolveHomeSummaryMode(overview.answers, {
+        hasCycleData: overview.hasHistory,
+        isIrregular: overview.info?.irregular,
+        isHormonal: usesHormonalContraception(overview.answers),
+    });
+    const isPmosMode = homeMode === 'pmos';
+    const showTodaySummary =
         !overview.paused &&
         (!customFocus ||
-            showsPmosTools(overview.answers) ||
+            isPmosMode ||
             hasFocusArea(overview.answers, 'symptoms') ||
-            hasFocusArea(overview.answers, 'medications'));
+            hasFocusArea(overview.answers, 'medications') ||
+            hasFocusArea(overview.answers, 'wellbeing'));
+    const modeLinks: Record<HomeSummaryMode, Array<{ href: string; icon: string; es: string; en: string }>> = {
+        pmos: [
+            { href: '/medications', icon: 'medication', es: 'Tratamientos', en: 'Treatments' },
+            { href: '/trends', icon: 'monitoring', es: 'Evolución', en: 'Trends' },
+            { href: '/pmos#screening', icon: 'event_available', es: 'Controles', en: 'Controls' },
+        ],
+        exploring: [
+            { href: '/visit', icon: 'help', es: 'Preguntas para consulta', en: 'Visit questions' },
+            { href: '/log#log-card-symptoms', icon: 'vital_signs', es: 'Registrar síntomas', en: 'Log symptoms' },
+        ],
+        variable: [
+            { href: '/period-history', icon: 'calendar_month', es: 'Fechas observadas', en: 'Observed dates' },
+            { href: '/log', icon: 'bolt', es: 'Energía y síntomas', en: 'Energy & symptoms' },
+        ],
+        predictable: [
+            { href: '/period-history', icon: 'event_available', es: 'Intervalo estimado', en: 'Estimated window' },
+            { href: '/trends', icon: 'insights', es: 'Síntomas habituales', en: 'Usual symptoms' },
+        ],
+        empty: [
+            { href: '/log', icon: 'edit_calendar', es: 'Primer registro', en: 'First check-in' },
+            { href: '/period-history', icon: 'history', es: 'Añadir historial', en: 'Add history' },
+        ],
+    };
 
     return (
         <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
@@ -201,10 +223,28 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                         </Link>
                     </nav>
                 )}
-                {showPmosSnapshot && (
+                {!customFocus && !overview.paused && (
+                    <nav
+                        aria-label={lang === 'es' ? 'Accesos según tu perfil' : 'Quick links for your profile'}
+                        className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-0.5"
+                    >
+                        {modeLinks[homeMode].map((item) => (
+                            <Link
+                                key={item.href}
+                                href={item.href}
+                                className="shrink-0 inline-flex items-center gap-2 min-h-10 px-4 rounded-full bg-card border border-border text-sm font-medium text-foreground hover:bg-segmented transition-colors"
+                            >
+                                <Icon name={item.icon} size={18} className="text-primary" />
+                                <span className="whitespace-nowrap">{item[lang]}</span>
+                            </Link>
+                        ))}
+                    </nav>
+                )}
+                {showTodaySummary && (
                     <PmosDailySummaryCard
                         heightCm={overview.heightCm}
                         userName={firstName}
+                        isPmos={isPmosMode}
                         checkin={checkin}
                         guestCheckin={guestCheckin}
                         onGuestCheckinChange={setGuestCheckin}

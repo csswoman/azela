@@ -196,13 +196,6 @@ const DailyLog: React.FC = () => {
   const isDetailedLog = loggingMode === 'detailed';
   const [showBodyInEssential, setShowBodyInEssential] = useState(false);
   const [showSymptomsInEssential, setShowSymptomsInEssential] = useState(false);
-  const showSymptomCard =
-    isDetailedLog ||
-    showSymptomsInEssential ||
-    hasFocusArea(onboarding, 'symptoms') ||
-    hasFocusArea(onboarding, 'pmos') ||
-    Object.keys(symptomScores).length > 0;
-  const showBodyCard = isDetailedLog || showBodyInEssential || bodyDirty;
   const setLoggingMode = (next: LoggingMode) => {
     if (next === loggingMode) return;
     void persistOnboardingAnswers({ ...onboarding, loggingMode: next });
@@ -598,6 +591,18 @@ const DailyLog: React.FC = () => {
     () => getPreviousDayActiveSymptoms(pmosEntryFor(previousDateIso), lang),
     [lang, pmosEntryFor, previousDateIso],
   );
+  const isMenstrualDay = !hormonal && cycleInfo?.phase === 'Menstrual';
+  const hasHardDayFollowUp = previousDaySymptoms.length > 0;
+  const showSymptomCard =
+    isDetailedLog ||
+    showSymptomsInEssential ||
+    isMenstrualDay ||
+    hasHardDayFollowUp ||
+    Boolean(onboarding.recurrentPain) ||
+    hasFocusArea(onboarding, 'symptoms') ||
+    hasFocusArea(onboarding, 'pmos') ||
+    Object.keys(symptomScores).length > 0;
+  const showBodyCard = isDetailedLog || showBodyInEssential || bodyDirty;
   const daySymptomDetails = useMemo(
     () => symptomDetailsFor(selectedDate),
     [selectedDate, symptomDetailsFor],
@@ -639,8 +644,8 @@ const DailyLog: React.FC = () => {
     if (saving) return { icon: 'sync', text: es ? 'Guardando…' : 'Saving…' };
     if (saveError) return { icon: 'warning', text: es ? 'Error al guardar' : 'Could not save' };
     if (dirtyDaily || dirtySymptoms || bodyDirty) return { icon: 'sync', text: es ? 'Cambios sin guardar' : 'Unsaved changes' };
-    if (pendingSync) return { icon: 'wifi_off', text: es ? 'Guardado sin conexión' : 'Saved offline' };
-    if (saved) return { icon: 'cloud_done', text: es ? 'Guardado y sincronizado' : 'Saved and synced' };
+    if (pendingSync) return { icon: 'wifi_off', text: es ? 'Guardado en este dispositivo · pendiente de sincronizar' : 'Saved on this device · pending sync' };
+    if (saved) return { icon: 'cloud_done', text: es ? 'Sincronizado' : 'Synced' };
     return { icon: 'cloud_done', text: es ? 'Listo para registrar' : 'Ready to log' };
   })();
 
@@ -984,38 +989,58 @@ const DailyLog: React.FC = () => {
           {/* Left Column (Main Cards) */}
           <div className="order-2 lg:order-none lg:col-span-8 flex flex-col gap-6 min-w-0">
             {/* Essential vs Detailed toggle */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <p className="text-xs font-medium text-text-tertiary">
-                {es
-                  ? (isDetailedLog ? 'Mostrando todos los paneles' : 'Vista rápida: solo lo esencial')
-                  : (isDetailedLog ? 'Showing all panels' : 'Quick view: essentials only')}
-              </p>
-              <div
-                role="group"
-                aria-label={es ? 'Nivel de detalle del registro' : 'Log detail level'}
-                className="inline-flex items-center p-1 rounded-full bg-segmented"
-              >
-                {(['essential', 'detailed'] as const).map((mode) => {
-                  const active = loggingMode === mode;
-                  return (
-                    <button
-                      key={mode}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setLoggingMode(mode)}
-                      className={`min-h-8 px-3.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#2A1A22] text-white dark:bg-[#F5EEF4] dark:text-[#2A1A22]'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {mode === 'essential'
-                        ? (es ? 'Esencial' : 'Essential')
-                        : (es ? 'Detallado' : 'Detailed')}
-                    </button>
-                  );
-                })}
+            <div className="flex flex-col gap-2 px-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-text-tertiary">
+                  {es
+                    ? (isDetailedLog ? 'Mostrando todos los paneles' : 'Vista rápida: solo lo esencial. Puedes terminar en cualquier paso.')
+                    : (isDetailedLog ? 'Showing all panels' : 'Quick view: essentials only. You can finish at any step.')}
+                </p>
+                <div
+                  role="group"
+                  aria-label={es ? 'Nivel de detalle del registro' : 'Log detail level'}
+                  className="inline-flex items-center p-1 rounded-full bg-segmented"
+                >
+                  {(['essential', 'detailed'] as const).map((mode) => {
+                    const active = loggingMode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setLoggingMode(mode)}
+                        className={`min-h-8 px-3.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#2A1A22] text-white dark:bg-[#F5EEF4] dark:text-[#2A1A22]'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {mode === 'essential'
+                          ? (es ? 'Esencial' : 'Essential')
+                          : (es ? 'Detallado' : 'Detailed')}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+              {!isDetailedLog && (isMenstrualDay || hasHardDayFollowUp || medDoses.length > 0) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted/70 border border-border px-3.5 py-2 text-xs text-foreground">
+                  <span className="min-w-0">
+                    {isMenstrualDay
+                      ? (es ? 'Durante tu regla priorizamos sangrado y dolor.' : 'During your period we prioritize bleeding and pain.')
+                      : hasHardDayFollowUp
+                        ? (es ? 'Ayer registraste molestias: cuéntanos si mejoraron hoy.' : 'You logged symptoms yesterday: check in on how they feel today.')
+                        : (es ? 'Tienes tomas activas hoy: puedes marcar tomas y efectos secundarios.' : 'You have scheduled doses today: log doses and side effects.')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setLoggingMode('detailed')}
+                    className="font-semibold text-vino hover:underline cursor-pointer shrink-0"
+                  >
+                    {es ? 'Abrir formulario completo' : 'Open full form'}
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Card 1: ¿Cómo te sientes hoy? */}
