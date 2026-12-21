@@ -88,7 +88,7 @@ export const InsightsCard: React.FC<{ lang: Lang; data: PMOSOverviewData; disclo
 /* ---------------- Cycle status and ovulation ---------------- */
 
 const OV_STYLE: Record<OvulationStatus, { cls: string; es: string; en: string }> = {
-  confirmed: { cls: 'bg-verde-soft text-verde-ink', es: 'Confirmada', en: 'Confirmed' },
+  confirmed: { cls: 'bg-verde-soft text-verde-ink', es: 'Compatible', en: 'Compatible' },
   possible: { cls: 'bg-durazno-soft text-durazno-ink', es: 'Posible (LH)', en: 'Possible (LH)' },
   not_detected: { cls: 'bg-durazno-soft text-durazno-ink', es: 'No detectada', en: 'Not detected' },
   in_progress: { cls: 'bg-secondary text-muted-foreground', es: 'En curso', en: 'In progress' },
@@ -124,8 +124,8 @@ export const CycleStatusCard: React.FC<{ lang: Lang; data: PMOSOverviewData; dis
   const subtitle = data.hormonal
     ? (es ? 'Con anticonceptivo hormonal no se sigue la ovulación' : 'Ovulation is not tracked on hormonal contraception')
     : finished > 0
-      ? (es ? `${confirmed} de ${finished} ciclos con ovulación confirmada` : `${confirmed} of ${finished} cycles with confirmed ovulation`)
-      : (es ? 'Ovulación confirmada por cada ciclo' : 'Confirmed ovulation per cycle');
+      ? (es ? `${confirmed} de ${finished} ciclos con señales compatibles de ovulación` : `${confirmed} of ${finished} cycles with ovulation-compatible signals`)
+      : (es ? 'Señales compatibles por cada ciclo' : 'Compatible signals per cycle');
 
   const cycleSummary = gap ? (es ? `${gap.days} días` : `${gap.days} days`) : undefined;
 
@@ -170,7 +170,11 @@ export const CycleStatusCard: React.FC<{ lang: Lang; data: PMOSOverviewData; dis
                   </span>
                   <span className="flex flex-col items-end gap-0.5">
                     <span className={`text-sm font-semibold rounded-full px-3 py-1.5 whitespace-nowrap ${OV_STYLE[h.status].cls}`}>
-                      {OV_STYLE[h.status][lang]}
+                      {h.status === 'confirmed'
+                        ? (h.confirmedBy === 'progesterone'
+                          ? (es ? 'Respaldada (progesterona)' : 'Supported (progesterone)')
+                          : (es ? 'Compatible (temp. basal)' : 'Compatible (BBT)'))
+                        : OV_STYLE[h.status][lang]}
                       {h.ovulationDate ? ` · ${fmtShort(h.ovulationDate, lang, false)}` : ''}
                     </span>
                     {h.lhUnreliable && <span className="text-xs text-muted-foreground">{es ? 'LH positiva varios días: no cuenta' : 'LH positive many days: not counted'}</span>}
@@ -183,8 +187,8 @@ export const CycleStatusCard: React.FC<{ lang: Lang; data: PMOSOverviewData; dis
             <Icon name="info" size={20} className="mt-0.5 shrink-0 text-muted-foreground" />
             <p className="text-sm text-muted-foreground text-pretty">
               {es
-                ? 'Se confirma con una subida sostenida de temperatura basal, o con progesterona de 3 ng/mL o más en la segunda mitad del ciclo. Un LH positivo solo no la confirma en PMOS. '
-                : 'Confirmed by a sustained basal temperature rise, or a progesterone of 3 ng/mL or more in the second half of the cycle. A positive LH alone does not confirm it with PMOS. '}
+                ? 'Un cambio sostenido de temperatura basal es compatible con una posible ovulación, pero por sí solo no la confirma. Una progesterona de 3 ng/mL o más en la segunda mitad del ciclo aporta respaldo de laboratorio. Un LH positivo solo no basta en SOMP. '
+                : 'A sustained basal temperature shift is compatible with possible ovulation, but does not confirm it on its own. A progesterone of 3 ng/mL or more in the second half of the cycle provides lab support. A positive LH alone is not enough with PMOS. '}
               <Link href="/log?tab=body" className="font-semibold text-vino hover:underline"><LinkArrow>{es ? 'Registra temperatura y LH' : 'Log temperature and LH'}</LinkArrow></Link>
             </p>
           </div>

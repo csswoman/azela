@@ -359,8 +359,8 @@ export function phaseSymptomInsight(input: InsightInput): Insight | null {
   if (!g) return null;
   const higher = g.a > g.b;
   return { id: 'phase-symptoms', tone: higher ? 'attention' : 'neutral', icon: 'moon_stars',
-    es: `En ${cyc.length} ciclos con ovulación confirmada por temperatura, tu puntaje de síntomas SOMP promedia ${g.a} después de ovular y ${g.b} antes. Es un patrón de tu registro, no una causa.`,
-    en: `Across ${cyc.length} cycles with temperature-confirmed ovulation, your PMOS symptom score averages ${g.a} after ovulation and ${g.b} before. This is a pattern in your log, not a cause.` };
+    es: `En ${cyc.length} ciclos con cambio de temperatura compatible con una posible ovulación, tu puntaje de síntomas SOMP promedia ${g.a} después del cambio y ${g.b} antes. Es un patrón de tu registro, no una causa ni una confirmación ovulatoria.`,
+    en: `Across ${cyc.length} cycles with a temperature shift compatible with possible ovulation, your PMOS symptom score averages ${g.a} after the shift and ${g.b} before. This is a pattern in your log, not a cause or ovulation confirmation.` };
 }
 /** Waist trend vs cycle length. Hidden in "no numbers" mode. */
 export function waistCycleInsight(input: InsightInput): Insight | null {

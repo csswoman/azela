@@ -136,7 +136,8 @@ describe('phase 6 insights', () => {
     })));
     const symptomTotals = Array.from({ length: 56 }, (_, i) => ({ date: parse('2026-01-01', i), total: i % 28 < 14 ? 3 : 9 }));
     const input = { ...base, today: '2026-03-01', periodStarts: starts, signs, symptomTotals };
-    expect(phaseSymptomInsight(input)?.es).toContain('después de ovular');
+    expect(phaseSymptomInsight(input)?.es).toContain('después del cambio');
+    expect(phaseSymptomInsight(input)?.es).toContain('compatible con una posible ovulación');
     expect(phaseSymptomInsight({ ...input, hormonal: true })).toBeNull();
     expect(phaseSymptomInsight({ ...input, signs: [] })).toBeNull();
   });

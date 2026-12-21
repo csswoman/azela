@@ -603,8 +603,8 @@ const PeriodHistory: React.FC = () => {
                                     {t.ovulationLabel}
                                     <InfoTooltip label={es ? 'Sobre la ovulación' : 'About ovulation'} className="-my-1 size-6">
                                         <p>{es
-                                            ? 'Día pico estimado: suele ocurrir unos 14 días antes de la siguiente regla. Si registras temperatura basal, podemos confirmarla.'
-                                            : 'Estimated peak day: usually about 14 days before the next period. Logging basal temperature lets us confirm it.'}</p>
+                                            ? 'Día pico estimado: suele ocurrir unos 14 días antes de la siguiente regla. Un cambio sostenido de temperatura basal es compatible con una posible ovulación, pero por sí solo no la confirma.'
+                                            : 'Estimated peak day: usually about 14 days before the next period. A sustained basal temperature shift is compatible with possible ovulation, but does not confirm it on its own.'}</p>
                                         {estimate.irregular && <p>{es
                                             ? 'Con ciclos largos o variables, algunos ciclos pueden no tener ovulación.'
                                             : 'With long or variable cycles, some cycles may have no ovulation.'}</p>}
@@ -626,8 +626,8 @@ const PeriodHistory: React.FC = () => {
                                         {answers.goal === 'fertility' && <p className="text-xs">{t.forecastFertilityTip}</p>}
                                         {showSompFertileNote && (
                                             <p className="text-xs text-muted-foreground">{es
-                                                ? 'Con SOMP, la ovulación puede ser irregular o no producirse en todos los ciclos. Esta ventana es una estimación; confirmarla con temperatura basal la hace más fiable.'
-                                                : 'With PCOS, ovulation can be irregular or skip some cycles. This window is an estimate; confirming it with basal temperature makes it more reliable.'}</p>
+                                                ? 'Con SOMP, la ovulación puede ser irregular o no producirse en todos los ciclos. Esta ventana es una estimación; un cambio de temperatura basal es compatible con una posible ovulación, pero por sí solo no la confirma.'
+                                                : 'With PMOS, ovulation can be irregular or skip some cycles. This window is an estimate; a basal temperature shift is compatible with possible ovulation, but does not confirm it on its own.'}</p>
                                         )}
                                     </InfoTooltip>
                                 </dt>

@@ -220,7 +220,7 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
                   hasSpotting ? (es ? 'manchado' : 'spotting') : '',
                   hasUncertain ? (es ? 'sangrado incierto' : 'uncertain bleeding') : '',
                   hasSex ? (es ? 'relación sexual' : 'sexual activity') : '',
-                  isConfirmed ? (es ? 'ovulación confirmada' : 'confirmed ovulation') : isOvulation ? (es ? 'ovulación estimada' : 'estimated ovulation') : isFertile ? (es ? 'ventana fértil' : 'fertile window') : '',
+                  isConfirmed ? (es ? 'cambio de temperatura compatible con posible ovulación' : 'temperature shift compatible with possible ovulation') : isOvulation ? (es ? 'ovulación estimada' : 'estimated ovulation') : isFertile ? (es ? 'ventana fértil' : 'fertile window') : '',
                 ].filter(Boolean).join(', ')}
                 className={`relative z-10 size-11 flex items-center justify-center rounded-full text-[15px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${cls} ${todayCls} ${future && !fertileish && !isToday ? 'text-text-tertiary/70' : ''} ${anchor === iso ? 'ring-2 ring-vino ring-offset-2 ring-offset-card' : ''}`}
               >
@@ -238,7 +238,7 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
         {saved.length > 0 && <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-rosa-soft" />{es ? 'Regla guardada' : 'Saved period'}</span>}
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-rosa" />{es ? 'Nueva' : 'New'}</span>
         {fertileDays.length > 0 && <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-verde-soft" />{t.legendFertile}</span>}
-        {confirmedOvulationDays.length > 0 && <span className="flex items-center gap-1.5"><span className="size-3 rounded-full ring-2 ring-verde" />{es ? 'Ovulación confirmada' : 'Confirmed ovulation'}</span>}
+        {confirmedOvulationDays.length > 0 && <span className="flex items-center gap-1.5"><span className="size-3 rounded-full ring-2 ring-verde" />{es ? 'Cambio de temperatura compatible con una posible ovulación' : 'Temp. shift compatible with possible ovulation'}</span>}
         {Object.keys(flowByDay).length > 0 && <span className="flex items-center gap-1.5"><span className="h-1 w-3 rounded-full bg-vino" />{es ? 'Intensidad' : 'Intensity'}</span>}
         {spottingDays.length > 0 && <span className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-rosa" />{es ? 'Manchado' : 'Spotting'}</span>}
         {uncertainDays.length > 0 && <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-durazno-soft border border-dashed border-durazno" />{es ? 'Sangrado incierto' : 'Uncertain bleeding'}</span>}
