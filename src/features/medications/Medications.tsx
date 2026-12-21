@@ -22,6 +22,7 @@ import MedicationCalendar from './components/MedicationCalendar';
 import MedicationCareTips from './components/MedicationCareTips';
 import SideEffectsLog from './components/SideEffectsLog';
 import TreatmentDetail from './components/TreatmentDetail';
+import { HormonalContraceptionCard } from './components/HormonalContraceptionCard';
 
 export interface MedicationSummary { taken: number; total: number }
 
@@ -619,6 +620,7 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
         </div>
       )}
 
+      {!loading && !embedded && <HormonalContraceptionCard lang={lang} />}
       {!loading && !embedded && <TreatmentComparison lang={lang} revision={medications.map((m) => `${m.id}:${m.start_date}:${m.dose}`).join('|')} />}
       <p className="flex items-start gap-2 text-sm text-muted-foreground leading-relaxed max-w-[75ch]">
         <Icon name="info" size={14} className="mt-0.5 shrink-0" /> {t.disclaimer}

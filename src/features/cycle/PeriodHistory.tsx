@@ -9,6 +9,9 @@ import { CycleAnalysisCard } from './CycleAnalysisCard';
 import { CycleOverlayCard } from './CycleOverlayCard';
 import LastCycleSummaryCard from './LastCycleSummaryCard';
 import { ReliefLibraryCard } from './PainReliefCard';
+import { MenstrualPrepCard } from './MenstrualPrepCard';
+import { LifeEventsCard } from './LifeEventsCard';
+import { EmotionalWellbeingCard } from './EmotionalWellbeingCard';
 import PremenstrualPatternCard from './PremenstrualPatternCard';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
@@ -1088,9 +1091,19 @@ const PeriodHistory: React.FC = () => {
                                 <CycleOverlayCard periods={periods} lang={locale} />
                             </div>
                         )}
-                        <div className="mt-4 grid grid-cols-1 gap-4">
+                        <div id="pain-relief" className="mt-4 grid grid-cols-1 gap-4">
                             <LastCycleSummaryCard periods={periods} signs={signs} lang={locale} />
                             <ReliefLibraryCard lang={locale} />
+                            <MenstrualPrepCard
+                                estimate={estimate}
+                                daysToPeriod={projections[0] ? daysBetween(new Date(), projections[0].periodStart) : null}
+                                paused={latestStart ? predictionsPaused(latestStart, pregnancies, toISODate(new Date())) : false}
+                                hormonalSuppressed={usesHormonalContraception(answers)}
+                                predictionsDisabled={hidePredictions}
+                                lang={locale}
+                            />
+                            <LifeEventsCard lang={locale} />
+                            <EmotionalWellbeingCard lang={locale} />
                         </div>
                     </div>
                 )}

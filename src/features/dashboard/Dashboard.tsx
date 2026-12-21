@@ -28,6 +28,16 @@ import {
     type HomeSummaryMode,
 } from '@/features/setup/onboarding';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
+import {
+    DIFFICULT_DAY_EVENT,
+    readDifficultDayState,
+    setDifficultDayMode,
+    shouldSuggestDifficultDay,
+    type DifficultDayState,
+} from '@/lib/today/difficultDayMode';
+import { readHormonalHistory, shouldSuppressPhaseEstimates } from '@/lib/medications/hormonal';
+import { toISODate } from '@/lib/cycle/cycleEngine';
+import { DifficultDayBanner } from './components/DifficultDayBanner';
 import { dashboardText } from './dashboardText';
 
 
@@ -68,10 +78,30 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
     const [guestCheckin, setGuestCheckin] = useState<GuestCheckinDraft>({ mood: null, energy: null });
     const [online, setOnline] = useState(true);
     const [pendingSync, setPendingSync] = useState(0);
+    const [difficultDay, setDifficultDay] = useState<DifficultDayState>({ active: false, source: null, updatedAt: '' });
+    const [hormonalSuppressed, setHormonalSuppressed] = useState(false);
+    useEffect(() => {
+        const refreshModes = () => {
+            setDifficultDay(readDifficultDayState(userId));
+            const sup = shouldSuppressPhaseEstimates(
+                readHormonalHistory(userId),
+                toISODate(new Date()),
+                usesHormonalContraception(overview.answers),
+            );
+            setHormonalSuppressed(sup.suppressed);
+        };
+        refreshModes();
+        window.addEventListener(DIFFICULT_DAY_EVENT, refreshModes);
+        return () => window.removeEventListener(DIFFICULT_DAY_EVENT, refreshModes);
+    }, [userId, overview.answers]);
+    const suggestDifficultDay = shouldSuggestDifficultDay({
+        energy: isGuest ? guestCheckin.energy : checkin.log.energyLevel,
+        mood: isGuest ? guestCheckin.mood : checkin.log.mood,
+    });
     // Guests see the sample luteal phase; signed-in accounts without a reliable phase get symptom/energy guidance instead.
-    const phaseReliable = !!overview.info && !overview.paused && !overview.predictionsDisabled && !phaseIsUnreliable({
+    const phaseReliable = !!overview.info && !overview.paused && !overview.predictionsDisabled && !hormonalSuppressed && !phaseIsUnreliable({
         ...overview.info,
-        hormonal: usesHormonalContraception(overview.answers),
+        hormonal: usesHormonalContraception(overview.answers) || hormonalSuppressed,
     });
     const phase = overview.info?.phase ?? (isGuest ? CyclePhase.LUTEAL : null);
     const activePhase = previewPhase ?? (phaseReliable || isGuest ? phase : null);
@@ -195,8 +225,17 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                     )}
                 </header>
                 <AppointmentBanner />
-                <ProfileNudge overview={overview} lang={lang} />
-                {customFocus && activeFocusAreas.length > 0 && (
+                {!isGuest && (
+                    <DifficultDayBanner
+                        active={difficultDay.active}
+                        suggested={suggestDifficultDay}
+                        lang={lang}
+                        onEnter={(source) => setDifficultDay(setDifficultDayMode(userId, true, source))}
+                        onExit={() => setDifficultDay(setDifficultDayMode(userId, false, 'manual'))}
+                    />
+                )}
+                {!difficultDay.active && <ProfileNudge overview={overview} lang={lang} />}
+                {!difficultDay.active && customFocus && activeFocusAreas.length > 0 && (
                     <nav
                         aria-label={lang === 'es' ? 'Accesos rápidos' : 'Quick actions'}
                         className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-0.5"
@@ -223,7 +262,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                         </Link>
                     </nav>
                 )}
-                {!customFocus && !overview.paused && (
+                {!difficultDay.active && !customFocus && !overview.paused && (
                     <nav
                         aria-label={lang === 'es' ? 'Accesos según tu perfil' : 'Quick links for your profile'}
                         className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-0.5"
@@ -251,23 +290,27 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                         onPromptSignup={promptSignup}
                     />
                 )}
-                <div className="grid gap-6 lg:grid-cols-2">
-                    <div className="flex flex-col gap-6 min-w-0 [&>*:first-child]:flex-1">
-                        {overview.paused
-                            ? <PregnancyHero overview={overview} lang={lang} />
-                            : <CycleHero overview={overview} previewPhase={previewPhase} onPreviewPhase={setPreviewPhase} />}
-                        <FertilityWindowCard overview={overview} lang={lang} />
-                    </div>
-                    <TodayNumbers
-                        guestTodayEnergy={guestCheckin.energy}
-                        onGuestEnergyPick={(value) => setGuestCheckin((prev) => ({ ...prev, energy: value }))}
-                        phase={activePhase}
-                    />
-                </div>
-                {!overview.paused && (
-                    <div className="grid gap-6 lg:grid-cols-2">
-                        <PhaseRecommendations phase={activePhase} answers={overview.answers} todayEnergy={isGuest ? guestCheckin.energy : checkin.log.energyLevel} />
-                    </div>
+                {!difficultDay.active && (
+                    <>
+                        <div className="grid gap-6 lg:grid-cols-2">
+                            <div className="flex flex-col gap-6 min-w-0 [&>*:first-child]:flex-1">
+                                {overview.paused
+                                    ? <PregnancyHero overview={overview} lang={lang} />
+                                    : <CycleHero overview={overview} previewPhase={previewPhase} onPreviewPhase={setPreviewPhase} />}
+                                <FertilityWindowCard overview={overview} lang={lang} />
+                            </div>
+                            <TodayNumbers
+                                guestTodayEnergy={guestCheckin.energy}
+                                onGuestEnergyPick={(value) => setGuestCheckin((prev) => ({ ...prev, energy: value }))}
+                                phase={activePhase}
+                            />
+                        </div>
+                        {!overview.paused && (
+                            <div className="grid gap-6 lg:grid-cols-2">
+                                <PhaseRecommendations phase={activePhase} answers={overview.answers} todayEnergy={isGuest ? guestCheckin.energy : checkin.log.energyLevel} />
+                            </div>
+                        )}
+                    </>
                 )}
                 <footer className="pt-2 text-center">
                     <p className="text-xs text-muted-foreground mx-auto text-pretty">{text.disclaimer}</p>
