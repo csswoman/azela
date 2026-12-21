@@ -12,6 +12,7 @@ import {
   buildLabChartEvents, filterLabPointsByRange, LAB_TIME_RANGES, partitionLabChartEvents, summarizeLabSeries, type LabTimeRange,
 } from '@/lib/pmos/labHistory';
 import { convertToCanonical, unitOptions } from '@/lib/pmos/units';
+import { getMarkerExplainer, inspectLabCompatibility, KIND_LABEL } from '@/lib/pmos/markerExplainer';
 import { Icon } from '@/components/ui/Icon';
 import LabScanDialog from './LabScanDialog';
 import { parseNum, todayLocal } from './shared';
@@ -217,6 +218,11 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
 
   const selectedLabel = isFai ? t.fai : markerLabel(selected!, lang);
   const selectedUnit = isFai ? '%' : selected!.unit;
+  const explainer = getMarkerExplainer(marker);
+  const compatibility = useMemo(
+    () => inspectLabCompatibility(marker, history),
+    [marker, history],
+  );
   const hasTypicalBand = effectiveSelectedRange.low != null || effectiveSelectedRange.high != null;
   const hasMedStartEvent = onChartEvents.some((e) => e.kind === 'medication');
   const hasDoseChangeEvent = onChartEvents.some((e) => e.kind === 'dose');
@@ -419,6 +425,53 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
               </div>
               {summary.count > 0 && (
                 <span className="text-sm text-muted-foreground tabular-nums">{t.entriesCount(summary.count)}</span>
+              )}
+            </div>
+
+            <div className="rounded-2xl bg-secondary p-4 flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-card border border-border text-foreground">
+                  {KIND_LABEL[explainer.kind][lang]}
+                </span>
+                {explainer.methodSensitive && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-durazno-soft text-durazno-ink">
+                    {lang === 'es' ? 'Sensible al método de lab' : 'Lab method-sensitive'}
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-foreground leading-relaxed">
+                {lang === 'es' ? explainer.whatEs : explainer.whatEn}
+              </p>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {lang === 'es' ? explainer.contextEs : explainer.contextEn}
+              </p>
+              <p className="text-xs text-vino font-medium leading-relaxed">
+                {lang === 'es' ? `Pregunta sugerida: ${explainer.questionEs}` : `Suggested question: ${explainer.questionEn}`}
+              </p>
+              {(compatibility.hasIncompatibleUnit || compatibility.hasMixedUnits || (history.length > 0 && compatibility.missingRangeCount > 0)) && (
+                <div className="rounded-xl bg-durazno-soft/70 px-3 py-2 text-xs text-foreground flex flex-col gap-1">
+                  {compatibility.hasIncompatibleUnit && (
+                    <p>
+                      {lang === 'es'
+                        ? 'Hay un resultado con una unidad no compatible con este marcador. Sepáralo antes de comparar tendencias.'
+                        : 'One or more results use a unit incompatible with this marker. Separate them before comparing trends.'}
+                    </p>
+                  )}
+                  {!compatibility.hasIncompatibleUnit && compatibility.hasMixedUnits && (
+                    <p>
+                      {lang === 'es'
+                        ? `Se detectaron unidades distintas (${compatibility.distinctUnits.join(', ')}). Verifica la conversión antes de comparar.`
+                        : `Mixed units detected (${compatibility.distinctUnits.join(', ')}). Verify conversion before comparing.`}
+                    </p>
+                  )}
+                  {history.length > 0 && compatibility.missingRangeCount > 0 && (
+                    <p>
+                      {lang === 'es'
+                        ? `${compatibility.missingRangeCount} de ${history.length} resultados no incluyen el rango de referencia de tu laboratorio.`
+                        : `${compatibility.missingRangeCount} of ${history.length} results are missing your lab's reference range.`}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
 

@@ -15,14 +15,45 @@ import { isOnMetformin } from './metformin';
 
 export type ScreeningKey = 'glucose' | 'lipids' | 'blood_pressure' | 'vitamin_b12';
 
+export type ScreeningSource = 'clinician' | 'guideline' | 'personal';
+
+export interface ScreeningChangeEvent {
+  date: string;
+  field: string;
+  summary: string;
+}
+
+export interface ScreeningOverride {
+  /** Next date agreed with a clinician — takes priority over guideline-calculated `due`. */
+  agreedDueDate?: string | null;
+  source?: ScreeningSource;
+  pendingReview?: boolean;
+  /** Date an external exam was completed when the lab result is not available yet. */
+  externalCompletedDate?: string | null;
+  note?: string;
+  history?: ScreeningChangeEvent[];
+}
+
 export interface ScreeningItem {
   key: ScreeningKey;
   /** Latest date found, or null when never logged. */
   last: string | null;
-  /** Date when the next check is suggested. */
+  /** Date when the next check is suggested (clinician agreed date takes priority). */
   due: string | null;
-  /** 'soon' = due within SOON_DAYS. */
-  status: 'never' | 'due' | 'soon' | 'ok';
+  /** 'soon' = due within SOON_DAYS; 'awaiting_result' = external exam completed without result yet. */
+  status: 'never' | 'due' | 'soon' | 'ok' | 'awaiting_result';
+  /** Origin of the active due date or plan. */
+  source?: ScreeningSource;
+  /** True when the displayed `due` date comes from an agreed clinician date. */
+  agreedDateUsed?: boolean;
+  /** True when flagged as pending clinician review. */
+  pendingReview?: boolean;
+  /** Date of an external exam completed without lab result available yet. */
+  externalCompletedDate?: string | null;
+  /** Optional short note saved with the override. */
+  note?: string;
+  /** History of schedule/status changes. */
+  history?: ScreeningChangeEvent[];
   /** Whole days past `due` when status is 'due' (0 = due today). */
   overdueDays?: number;
   /** Whole days remaining until `due` when status is 'soon' or 'ok'. */
@@ -62,6 +93,8 @@ export interface ScreeningInput {
   onMetformin: boolean;
   /** Without it, risk is unknown and glucose stays yearly. */
   risk?: DiabetesRiskInput;
+  /** Optional user/clinician agreed dates, external completed exams, and change history. */
+  overrides?: Partial<Record<ScreeningKey, ScreeningOverride>>;
 }
 
 function addMonths(iso: string, months: number): string {
@@ -116,18 +149,46 @@ export function screeningPlan(input: ScreeningInput, today: string): ScreeningIt
 
   return keys.map((key) => {
     const extra = key === 'glucose' ? { preferOgtt, riskFactors: factors } : {};
+    const override = input.overrides?.[key];
     const last = lastBy[key];
-    if (!last) return { key, last: null, due: null, status: 'never' as const, ...extra };
-    const due = addMonths(last, months[key]);
+    const overrideMeta = override ? {
+      source: override.source ?? (override.agreedDueDate ? 'clinician' as const : 'guideline' as const),
+      pendingReview: !!override.pendingReview,
+      externalCompletedDate: override.externalCompletedDate ?? null,
+      note: override.note,
+      history: override.history ?? [],
+    } : { source: 'guideline' as const };
+
+    const extDate = override?.externalCompletedDate?.slice(0, 10) ?? null;
+    if (extDate && (!last || extDate > last)) {
+      return {
+        key,
+        last,
+        due: override?.agreedDueDate?.slice(0, 10) ?? (last ? addMonths(last, months[key]) : null),
+        status: 'awaiting_result' as const,
+        agreedDateUsed: !!override?.agreedDueDate,
+        ...overrideMeta,
+        ...extra,
+      };
+    }
+
+    const agreedDue = override?.agreedDueDate?.slice(0, 10) ?? null;
+    const due = agreedDue ?? (last ? addMonths(last, months[key]) : null);
+    if (!due) return { key, last: null, due: null, status: 'never' as const, agreedDateUsed: false, ...overrideMeta, ...extra };
+
     const status = due <= today ? 'due' as const : addDays(today, SOON_DAYS) >= due ? 'soon' as const : 'ok' as const;
-    if (status === 'due') return { key, last, due, status, overdueDays: Math.max(0, daysBetween(due, today)), ...extra };
-    return { key, last, due, status, daysUntilDue: Math.max(0, daysBetween(today, due)), ...extra };
+    if (status === 'due') {
+      return { key, last, due, status, agreedDateUsed: !!agreedDue, overdueDays: Math.max(0, daysBetween(due, today)), ...overrideMeta, ...extra };
+    }
+    return { key, last, due, status, agreedDateUsed: !!agreedDue, daysUntilDue: Math.max(0, daysBetween(today, due)), ...overrideMeta, ...extra };
   });
 }
 
 export interface ScreeningGroups {
   /** Past-due checks sorted most-overdue first. */
   due: ScreeningItem[];
+  /** Checks completed externally while waiting for lab results. */
+  awaitingResult: ScreeningItem[];
   /** Checks never logged yet. */
   never: ScreeningItem[];
   /** Checks due within SOON_DAYS, sorted soonest first. */
@@ -140,6 +201,7 @@ export interface ScreeningGroups {
 export function groupScreeningPlan(plan: ScreeningItem[]): ScreeningGroups {
   return {
     due: plan.filter((p) => p.status === 'due').sort((a, b) => (b.overdueDays ?? 0) - (a.overdueDays ?? 0)),
+    awaitingResult: plan.filter((p) => p.status === 'awaiting_result'),
     never: plan.filter((p) => p.status === 'never'),
     soon: plan.filter((p) => p.status === 'soon').sort((a, b) => (a.daysUntilDue ?? 0) - (b.daysUntilDue ?? 0)),
     ok: plan.filter((p) => p.status === 'ok').sort((a, b) => (a.daysUntilDue ?? 0) - (b.daysUntilDue ?? 0)),
