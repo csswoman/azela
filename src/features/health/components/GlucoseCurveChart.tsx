@@ -84,11 +84,14 @@ export const GlucoseCurveChart: React.FC<GlucoseCurveChartProps> = ({
         <h4 className="flex items-center gap-2 text-foreground text-sm sm:text-base font-semibold">
           <Icon name="show_chart" size={20} className="text-primary shrink-0" />
           <span>{isEs ? 'Curva de glucosa estimada' : 'Estimated glucose curve'}</span>
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-secondary text-muted-foreground border border-border">
+            {isEs ? 'Simulada' : 'Simulated'}
+          </span>
           <InfoTooltip label={isEs ? 'Qué representa la curva' : 'What this curve shows'}>
             <p>
               {isEs
-                ? 'Proyección estimada de respuesta glucémica durante las 3 horas posteriores a la comida. La fibra, proteína y grasas saludables amortiguan el pico.'
-                : 'Projected glucose response over 3 hours post-meal. Fiber, protein, and healthy fats blunt the spike.'}
+                ? 'Proyección estimada de respuesta glucémica durante las 3 horas posteriores a la comida. La fibra, proteína y grasas saludables amortiguan el pico. No es una lectura real de glucómetro ni CGM.'
+                : 'Projected glucose response over 3 hours post-meal. Fiber, protein, and healthy fats blunt the spike. It is not a real glucometer or CGM reading.'}
             </p>
           </InfoTooltip>
         </h4>

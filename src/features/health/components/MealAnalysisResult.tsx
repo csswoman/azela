@@ -8,6 +8,18 @@ import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { ingredientSwaps } from '@/lib/nutrition/glycemicImpact';
 import { GlucoseCurveChart } from './GlucoseCurveChart';
 import { PmosImpactPills } from './PmosImpactPills';
+import { useAppStore } from '@/stores/appStore';
+import {
+  DISCOMFORT_OPTIONS,
+  hasAnyFeedback,
+  SATIETY_OPTIONS,
+  SATISFACTION_OPTIONS,
+  saveMealFeedbackEntry,
+  toggleDiscomfort,
+  type DigestiveDiscomfort,
+  type SatietyLevel,
+  type SatisfactionLevel,
+} from '@/lib/nutrition/mealFeedback';
 
 interface MealAnalysisResultProps {
   result: MealAnalysis;
@@ -52,9 +64,14 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({
   result, isEs, pmos, image, when, onDelete, onAddToDay, inToday = false, onSaveRecipe,
 }) => {
   const { hideNumbers } = useDisplayPrefs();
+  const userId = useAppStore((s) => s.user?.id ?? null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [dayState, setDayState] = useState<'idle' | 'busy' | 'error'>('idle');
   const [recipeState, setRecipeState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const [satiety, setSatiety] = useState<SatietyLevel | null>(null);
+  const [satisfaction, setSatisfaction] = useState<SatisfactionLevel | null>(null);
+  const [discomforts, setDiscomforts] = useState<DigestiveDiscomfort[]>([]);
+  const [feedbackSaved, setFeedbackSaved] = useState(false);
 
   const { foods, score, fiber, sugars } = result;
   const { calories, macros, protein } = hideNumbers ? { calories: null, macros: null, protein: null } : result;
@@ -282,6 +299,105 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({
           )}
         </div>
       )}
+
+      {/* Optional qualitative post-meal feedback (compatible with number-free mode) */}
+      <details className="group rounded-2xl bg-secondary">
+        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden min-h-12 px-5 flex items-center justify-between gap-2 text-sm font-semibold text-foreground">
+          <span>
+            {isEs ? '¿Cómo te sentó esta comida? (opcional)' : 'How did this meal feel? (optional)'}
+            {feedbackSaved && (
+              <span className="ml-2 text-xs font-semibold text-leaf">
+                {isEs ? '· Guardado' : '· Saved'}
+              </span>
+            )}
+          </span>
+          <Icon name="expand_more" size={18} className="transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="px-5 pb-4 flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-muted-foreground">{isEs ? 'Saciedad' : 'Satiety'}</span>
+            <div className="flex flex-wrap gap-1.5">
+              {SATIETY_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={satiety === opt.id}
+                  onClick={() => { setSatiety((prev) => (prev === opt.id ? null : opt.id)); setFeedbackSaved(false); }}
+                  className={`min-h-9 px-3 rounded-full text-xs font-semibold border transition-colors ${
+                    satiety === opt.id
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-card text-foreground border-border hover:bg-accent'
+                  }`}
+                >
+                  {isEs ? opt.es : opt.en}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-muted-foreground">{isEs ? 'Satisfacción' : 'Satisfaction'}</span>
+            <div className="flex flex-wrap gap-1.5">
+              {SATISFACTION_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={satisfaction === opt.id}
+                  onClick={() => { setSatisfaction((prev) => (prev === opt.id ? null : opt.id)); setFeedbackSaved(false); }}
+                  className={`min-h-9 px-3 rounded-full text-xs font-semibold border transition-colors ${
+                    satisfaction === opt.id
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-card text-foreground border-border hover:bg-accent'
+                  }`}
+                >
+                  {isEs ? opt.es : opt.en}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-muted-foreground">{isEs ? 'Molestias digestivas' : 'Digestive discomfort'}</span>
+            <div className="flex flex-wrap gap-1.5">
+              {DISCOMFORT_OPTIONS.map((opt) => {
+                const active = discomforts.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => { setDiscomforts((prev) => toggleDiscomfort(prev, opt.id)); setFeedbackSaved(false); }}
+                    className={`min-h-9 px-3 rounded-full text-xs font-semibold border transition-colors ${
+                      active
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-card text-foreground border-border hover:bg-accent'
+                    }`}
+                  >
+                    {isEs ? opt.es : opt.en}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <span className="text-xs text-muted-foreground">
+              {isEs ? 'Se guarda en este dispositivo, sin números.' : 'Saved on this device, without numbers.'}
+            </span>
+            <button
+              type="button"
+              disabled={!hasAnyFeedback({ satiety, satisfaction, discomforts })}
+              onClick={() => {
+                const saved = saveMealFeedbackEntry(userId, { mealTitle: title, satiety, satisfaction, discomforts });
+                if (saved) setFeedbackSaved(true);
+              }}
+              className="min-h-9 px-4 rounded-full bg-card border border-border text-xs font-semibold text-foreground hover:bg-accent disabled:opacity-50"
+            >
+              {feedbackSaved ? (isEs ? 'Guardado' : 'Saved') : (isEs ? 'Guardar sensación' : 'Save feeling')}
+            </button>
+          </div>
+        </div>
+      </details>
 
       {/* Estimated glucose curve, on demand */}
       {!hideNumbers && macros && fiber && sugars && (

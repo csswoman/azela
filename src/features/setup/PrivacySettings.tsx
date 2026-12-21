@@ -21,6 +21,13 @@ import {
   type ExportHistoryEntry,
 } from '@/lib/privacy/exportHistory';
 import {
+  CONSENT_HISTORY_CHANGED_EVENT,
+  clearConsentHistory,
+  loadConsentHistory,
+  recordConsentEvent,
+  type ConsentHistoryEntry,
+} from '@/lib/privacy/consentHistory';
+import {
   loadNotificationPrefs,
   saveNotificationPrefs,
 } from '@/lib/privacy/notificationPrefs';
@@ -94,6 +101,8 @@ const PrivacySettings: React.FC<PrivacySettingsProps> = ({ aiConsents, onAiConse
   const [csvCategory, setCsvCategory] = useState<string>('daily_logs');
   const [exportingCsv, setExportingCsv] = useState(false);
   const [history, setHistory] = useState<ExportHistoryEntry[]>([]);
+  const [consentHistory, setConsentHistory] = useState<ConsentHistoryEntry[]>([]);
+  const [quickHidden, setQuickHidden] = useState(false);
 
   const [sessionBusy, setSessionBusy] = useState<'others' | 'global' | null>(null);
   const [deviceLabel] = useState(() => describeCurrentDevice());
@@ -122,11 +131,20 @@ const PrivacySettings: React.FC<PrivacySettingsProps> = ({ aiConsents, onAiConse
     setHistory(loadExportHistory(userId));
   }, [userId]);
 
+  const refreshConsentHistory = useCallback(() => {
+    setConsentHistory(loadConsentHistory(userId));
+  }, [userId]);
+
   useEffect(() => {
     refreshHistory();
+    refreshConsentHistory();
     window.addEventListener(EXPORT_HISTORY_CHANGED_EVENT, refreshHistory);
-    return () => window.removeEventListener(EXPORT_HISTORY_CHANGED_EVENT, refreshHistory);
-  }, [refreshHistory]);
+    window.addEventListener(CONSENT_HISTORY_CHANGED_EVENT, refreshConsentHistory);
+    return () => {
+      window.removeEventListener(EXPORT_HISTORY_CHANGED_EVENT, refreshHistory);
+      window.removeEventListener(CONSENT_HISTORY_CHANGED_EVENT, refreshConsentHistory);
+    };
+  }, [refreshHistory, refreshConsentHistory]);
 
   useEffect(() => {
     if (!userId) {
@@ -154,6 +172,12 @@ const PrivacySettings: React.FC<PrivacySettingsProps> = ({ aiConsents, onAiConse
     const ok = await updateAiConsents({ [scope]: enabled });
     if (ok) {
       onAiConsentsChange({ ...(aiConsents ?? EMPTY_AI_CONSENTS), [scope]: enabled });
+      recordConsentEvent(userId, {
+        scope: `ai:${scope}`,
+        labelEs: `IA · ${AI_CONSENT_SCOPE_META[scope].es.title}`,
+        labelEn: `AI · ${AI_CONSENT_SCOPE_META[scope].en.title}`,
+        action: enabled ? 'granted' : 'revoked',
+      });
       setMsg({ area: 'ai', ok: true, text: es ? 'Preferencia de IA actualizada.' : 'AI preference updated.' });
     } else {
       setMsg({ area: 'ai', ok: false, text: es ? 'No se pudo actualizar el permiso. Inténtalo de nuevo.' : 'Could not update the permission. Try again.' });
@@ -164,7 +188,15 @@ const PrivacySettings: React.FC<PrivacySettingsProps> = ({ aiConsents, onAiConse
   const withdrawAi = async () => {
     setSavingAi(true);
     const ok = await revokeAiConsent();
-    if (ok) onAiConsentsChange(EMPTY_AI_CONSENTS);
+    if (ok) {
+      onAiConsentsChange(EMPTY_AI_CONSENTS);
+      recordConsentEvent(userId, {
+        scope: 'ai:all',
+        labelEs: 'Todos los permisos de IA',
+        labelEn: 'All AI permissions',
+        action: 'revoked',
+      });
+    }
     setMsg(ok
       ? { area: 'ai', ok: true, text: es ? 'Permisos de IA retirados.' : 'AI permissions withdrawn.' }
       : { area: 'ai', ok: false, text: es ? 'No se pudo retirar el permiso. Inténtalo de nuevo.' : 'Could not withdraw the permission. Try again.' });
@@ -435,6 +467,29 @@ const PrivacySettings: React.FC<PrivacySettingsProps> = ({ aiConsents, onAiConse
 
   return (
     <div className="flex flex-col gap-5">
+      {quickHidden && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={es ? 'Pantalla oculta' : 'Hidden screen'}
+          className="fixed inset-0 z-[999] bg-background flex flex-col items-center justify-center gap-4 p-6 text-center"
+        >
+          <div className="size-14 rounded-2xl bg-secondary text-foreground flex items-center justify-center">
+            <Icon name="visibility_off" size={28} />
+          </div>
+          <p className="text-base font-semibold text-foreground">
+            {es ? 'Contenido oculto' : 'Content hidden'}
+          </p>
+          <button
+            type="button"
+            onClick={() => setQuickHidden(false)}
+            className={btnPrimary}
+          >
+            {es ? 'Volver a mostrar' : 'Show again'}
+          </button>
+        </div>
+      )}
+
       {/* 1. Centro de privacidad: resumen unificado de permisos */}
       <SettingsPanel
         icon="shield_lock"
@@ -540,6 +595,24 @@ const PrivacySettings: React.FC<PrivacySettingsProps> = ({ aiConsents, onAiConse
               onChange={toggleDiscreetNotif}
             />
             <Msg area="notif" />
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-foreground">{es ? 'Ocultación rápida' : 'Quick hide'}</p>
+                <p className="text-xs text-muted-foreground">
+                  {es
+                    ? 'Cubre el contenido de inmediato si alguien mira tu pantalla.'
+                    : 'Immediately covers content if someone glances at your screen.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => (hasPin ? lockNow() : setQuickHidden(true))}
+                className={btnSoft}
+              >
+                <Icon name="visibility_off" size={16} />
+                {es ? 'Ocultar ahora' : 'Hide now'}
+              </button>
+            </div>
           </div>
         </div>
       </SettingsPanel>
@@ -712,6 +785,45 @@ const PrivacySettings: React.FC<PrivacySettingsProps> = ({ aiConsents, onAiConse
                 />
               );
             })}
+          </div>
+
+          <div className="flex flex-col gap-2.5 pt-2 border-t border-border/60">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-bold text-foreground flex items-center gap-2">
+                <Icon name="history" size={16} className="text-muted-foreground" />
+                {es ? 'Historial de consentimientos y revocaciones' : 'Consent & revocation history'}
+              </p>
+              {consentHistory.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => { clearConsentHistory(userId); refreshConsentHistory(); }}
+                  className="text-xs font-semibold text-muted-foreground hover:text-foreground underline underline-offset-4"
+                >
+                  {es ? 'Limpiar' : 'Clear'}
+                </button>
+              )}
+            </div>
+            {consentHistory.length === 0 ? (
+              <p className="text-xs text-muted-foreground rounded-2xl border border-border px-4 py-3">
+                {es
+                  ? 'Aún no hay cambios de consentimiento registrados en este dispositivo.'
+                  : 'No consent changes recorded on this device yet.'}
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {consentHistory.slice(0, 10).map((entry) => (
+                  <li key={entry.id} className="rounded-2xl border border-border px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="flex items-center gap-2 font-semibold text-foreground">
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${entry.action === 'granted' ? 'bg-verde-soft text-verde-ink' : 'bg-secondary text-muted-foreground'}`}>
+                        {entry.action === 'granted' ? (es ? 'Activado' : 'Granted') : (es ? 'Revocado' : 'Revoked')}
+                      </span>
+                      <span>{es ? entry.labelEs : entry.labelEn}</span>
+                    </span>
+                    <span className="text-muted-foreground">{formatDate(entry.createdAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       </SettingsPanel>

@@ -9,7 +9,7 @@ import { VideoTab } from './components/VideoTab';
 import { VerifiedModePanel } from './components/VerifiedModePanel';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
-import type { SavedConversation } from '@/lib/ai/chatHistory';
+import { CONVERSATION_RETENTION_DAYS, MAX_CONVERSATIONS, type SavedConversation } from '@/lib/ai/chatHistory';
 
 interface SmartAssistantProps {
   onClose: () => void;
@@ -398,8 +398,8 @@ const SmartAssistant: React.FC<SmartAssistantProps> = ({ onClose }) => {
                     </p>
                     <p className="mt-1 text-xs">
                       {es
-                        ? 'Tus chats y análisis de imagen o video aparecerán aquí para que puedas volver a consultarlos o exportarlos.'
-                        : 'Your chats and image or video analyses will appear here so you can revisit or export them.'}
+                        ? `Tus chats y análisis de imagen o video aparecerán aquí. Conservación local: hasta ${MAX_CONVERSATIONS} conversaciones o ${CONVERSATION_RETENTION_DAYS} días.`
+                        : `Your chats and image or video analyses will appear here. Local retention: up to ${MAX_CONVERSATIONS} conversations or ${CONVERSATION_RETENTION_DAYS} days.`}
                     </p>
                   </div>
                 ) : (

@@ -9,7 +9,9 @@ import {
     buildShortenedWorkout,
     pickLighterAlternative,
     pickMobilityAlternative,
+    recommendSessionVersion,
     type AdaptiveTarget,
+    type DailyStateCheck,
 } from '@/lib/exercise/adaptiveMovement';
 import { fetchWorkoutVideos } from '@/services/exercisesService';
 import type { WorkoutEntry } from '@/services/plannerService';
@@ -74,6 +76,13 @@ export const AdaptWorkoutModal: React.FC<Props> = ({ isEs, workout, onApply, onM
     const [targetDate, setTargetDate] = useState(() => addDays(workout.date, 1));
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [dailyState, setDailyState] = useState<DailyStateCheck>({
+        energy: 'medium',
+        pain: 'none',
+        rested: true,
+        availableMinutes: workout.durationMinutes,
+    });
+    const recommendation = useMemo(() => recommendSessionVersion(dailyState), [dailyState]);
 
     useEffect(() => {
         fetchWorkoutVideos().then(setVideos).catch(() => setVideos([]));
@@ -157,6 +166,82 @@ export const AdaptWorkoutModal: React.FC<Props> = ({ isEs, workout, onApply, onM
 
                 <div className="flex-1 overflow-y-auto p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col gap-2.5">
                     <p className="text-sm text-muted-foreground pb-1 text-pretty">{tx.subtitle}</p>
+
+                    <details className="rounded-2xl border border-border bg-secondary/50 px-3.5 py-2.5 text-xs">
+                        <summary className="cursor-pointer font-semibold text-foreground min-h-8 flex items-center justify-between gap-2">
+                            <span>{isEs ? 'Ajustar según energía, dolor, descanso y tiempo' : 'Adjust for energy, pain, rest & time'}</span>
+                            <span className="rounded-full bg-rosa-soft text-vino px-2.5 py-0.5 font-semibold">
+                                {recommendation.label[lang]}
+                            </span>
+                        </summary>
+                        <div className="mt-2.5 flex flex-col gap-2.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="w-16 font-semibold text-muted-foreground">{isEs ? 'Energía' : 'Energy'}</span>
+                                {(['low', 'medium', 'high'] as const).map((level) => (
+                                    <button
+                                        key={level}
+                                        type="button"
+                                        aria-pressed={dailyState.energy === level}
+                                        onClick={() => setDailyState((s) => ({ ...s, energy: level }))}
+                                        className={`min-h-8 px-2.5 rounded-full font-semibold border ${dailyState.energy === level ? 'bg-rosa-soft text-vino border-rosa' : 'bg-card text-foreground border-border'}`}
+                                    >
+                                        {level === 'low' ? (isEs ? 'Baja' : 'Low') : level === 'medium' ? (isEs ? 'Media' : 'Medium') : (isEs ? 'Alta' : 'High')}
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="w-16 font-semibold text-muted-foreground">{isEs ? 'Dolor' : 'Pain'}</span>
+                                {(['none', 'mild', 'high'] as const).map((level) => (
+                                    <button
+                                        key={level}
+                                        type="button"
+                                        aria-pressed={dailyState.pain === level}
+                                        onClick={() => setDailyState((s) => ({ ...s, pain: level }))}
+                                        className={`min-h-8 px-2.5 rounded-full font-semibold border ${dailyState.pain === level ? 'bg-rosa-soft text-vino border-rosa' : 'bg-card text-foreground border-border'}`}
+                                    >
+                                        {level === 'none' ? (isEs ? 'No' : 'None') : level === 'mild' ? (isEs ? 'Leve' : 'Mild') : (isEs ? 'Intenso' : 'High')}
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="w-16 font-semibold text-muted-foreground">{isEs ? 'Descanso' : 'Rest'}</span>
+                                <button
+                                    type="button"
+                                    aria-pressed={dailyState.rested}
+                                    onClick={() => setDailyState((s) => ({ ...s, rested: true }))}
+                                    className={`min-h-8 px-2.5 rounded-full font-semibold border ${dailyState.rested ? 'bg-rosa-soft text-vino border-rosa' : 'bg-card text-foreground border-border'}`}
+                                >
+                                    {isEs ? 'Dormí bien' : 'Rested'}
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-pressed={!dailyState.rested}
+                                    onClick={() => setDailyState((s) => ({ ...s, rested: false }))}
+                                    className={`min-h-8 px-2.5 rounded-full font-semibold border ${!dailyState.rested ? 'bg-rosa-soft text-vino border-rosa' : 'bg-card text-foreground border-border'}`}
+                                >
+                                    {isEs ? 'Cansada' : 'Poor rest'}
+                                </button>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="w-16 font-semibold text-muted-foreground">{isEs ? 'Tiempo' : 'Time'}</span>
+                                {[15, 20, 40].map((mins) => (
+                                    <button
+                                        key={mins}
+                                        type="button"
+                                        aria-pressed={dailyState.availableMinutes === mins}
+                                        onClick={() => setDailyState((s) => ({ ...s, availableMinutes: mins }))}
+                                        className={`min-h-8 px-2.5 rounded-full font-semibold border ${dailyState.availableMinutes === mins ? 'bg-rosa-soft text-vino border-rosa' : 'bg-card text-foreground border-border'}`}
+                                    >
+                                        {mins === 40 ? (isEs ? '30+ min' : '30+ min') : `≤${mins} min`}
+                                    </button>
+                                ))}
+                            </div>
+                            <p className="text-muted-foreground text-pretty">
+                                <strong className="text-foreground">{recommendation.label[lang]}:</strong> {recommendation.reason[lang]}{' '}
+                                {isEs ? 'Tu estado de hoy prevalece sobre la fase estimada.' : 'How you feel today takes priority over any estimated phase.'}
+                            </p>
+                        </div>
+                    </details>
 
                     <button type="button" disabled={busy} onClick={onClose} className={optionCls}>
                         <span className="size-10 rounded-full bg-card text-verde-ink grid place-items-center shrink-0">

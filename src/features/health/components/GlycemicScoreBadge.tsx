@@ -82,16 +82,21 @@ export const GlycemicScoreBadge: React.FC<GlycemicScoreBadgeProps> = ({ scoreVal
           <span className={`text-sm font-bold ${info.colorCls}`}>
             {isEs ? info.titleEs : info.titleEn}
           </span>
-          <InfoTooltip label={isEs ? 'Qué significa el grado' : 'What this grade means'}>
+          <InfoTooltip label={isEs ? 'Qué significa el grado y sus límites' : 'What this grade means and its limits'}>
             <p>
               {isEs
-                ? 'Calificación educativa de A a D basada en carbohidratos, fibra y el balance de macronutrientes.'
-                : 'An educational A to D grade based on carbohydrates, fiber, and macronutrient balance.'}
+                ? 'Calificación educativa de A a D basada en carbohidratos, fibra y el balance de macronutrientes. Límites: no sustituye una medición real, varía según cocción, porción y tolerancia individual, y no es un diagnóstico.'
+                : 'An educational A to D grade based on carbohydrates, fiber, and macronutrient balance. Limits: it does not replace a real reading, varies with cooking, portion size and individual response, and is not a diagnosis.'}
             </p>
           </InfoTooltip>
         </div>
         <p className="text-xs text-muted-foreground text-pretty">
           {isEs ? info.descEs : info.descEn}
+        </p>
+        <p className="text-[11px] text-muted-foreground/90 mt-0.5 text-pretty">
+          {isEs
+            ? 'Orientación estimada · no sustituye tu respuesta real.'
+            : 'Estimated guide · does not replace your real response.'}
         </p>
       </div>
     </div>

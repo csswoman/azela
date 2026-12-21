@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { Icon } from '@/components/ui/Icon';
 import PartnerCalendar from './PartnerCalendar';
 import { toISODate } from '@/lib/planner/week';
+import { recordConsentEvent } from '@/lib/privacy/consentHistory';
 import { SettingsPanel, SwitchRow, btnMuted, btnPrimary, btnSoft, inputCls } from './components/SettingsComponents';
 
 const linkBtn = 'min-h-11 text-sm font-semibold text-foreground underline underline-offset-4 decoration-border-empty hover:decoration-foreground disabled:opacity-50';
@@ -94,7 +95,23 @@ function PartnerSharingInner({ userId, es }: { userId: string | null; es: boolea
             {connected ? (es ? 'Pareja vinculada' : 'Partner linked') : (es ? 'Sin pareja vinculada' : 'No partner linked')}
           </span>
           {connected && (
-            <button type="button" disabled={busy} className={btnSoft} onClick={() => void run(() => supabase.from('partner_connections').delete().eq('user_id', userId))}>
+            <button
+              type="button"
+              disabled={busy}
+              className={btnSoft}
+              onClick={() => void run(async () => {
+                const res = await supabase.from('partner_connections').delete().eq('user_id', userId);
+                if (!res.error) {
+                  recordConsentEvent(userId, {
+                    scope: 'partner:unlink',
+                    labelEs: 'Pareja · Vínculo',
+                    labelEn: 'Partner · Link',
+                    action: 'revoked',
+                  });
+                }
+                return res;
+              })}
+            >
               {es ? 'Desvincular' : 'Unlink'}
             </button>
           )}
@@ -192,7 +209,18 @@ function PartnerSharingInner({ userId, es }: { userId: string | null; es: boolea
               description={es ? 'Tu pareja verá solo los días de periodo desde la fecha elegida.' : 'Your partner will only see period days from the selected date.'}
               checked={sharePeriods}
               disabled={busy || !periodStart}
-              onChange={(checked) => void run(() => supabase.from('partner_connections').update({ share_periods: checked, share_periods_from: periodStart }).eq('user_id', userId))}
+              onChange={(checked) => void run(async () => {
+                const res = await supabase.from('partner_connections').update({ share_periods: checked, share_periods_from: periodStart }).eq('user_id', userId);
+                if (!res.error) {
+                  recordConsentEvent(userId, {
+                    scope: 'partner:periods',
+                    labelEs: 'Pareja · Periodos registrados',
+                    labelEn: 'Partner · Recorded periods',
+                    action: checked ? 'granted' : 'revoked',
+                  });
+                }
+                return res;
+              })}
             />
             <div className="flex flex-wrap items-end gap-3 px-1">
               <label className="flex flex-col gap-2 text-sm font-bold text-foreground">
@@ -209,7 +237,18 @@ function PartnerSharingInner({ userId, es }: { userId: string | null; es: boolea
               title={es ? 'Compartir fechas íntimas seleccionadas' : 'Share selected intimate dates'}
               checked={shareIntimacy}
               disabled={busy}
-              onChange={(checked) => void run(() => supabase.from('partner_connections').update({ share_intimacy: checked }).eq('user_id', userId))}
+              onChange={(checked) => void run(async () => {
+                const res = await supabase.from('partner_connections').update({ share_intimacy: checked }).eq('user_id', userId);
+                if (!res.error) {
+                  recordConsentEvent(userId, {
+                    scope: 'partner:intimacy',
+                    labelEs: 'Pareja · Fechas íntimas',
+                    labelEn: 'Partner · Intimate dates',
+                    action: checked ? 'granted' : 'revoked',
+                  });
+                }
+                return res;
+              })}
             />
             {shareIntimacy && (
               <fieldset className="flex flex-col gap-1 px-1">
@@ -224,6 +263,43 @@ function PartnerSharingInner({ userId, es }: { userId: string | null; es: boolea
               </fieldset>
             )}
           </div>
+        )}
+
+        {connected && (
+          <section
+            aria-label={es ? 'Vista previa exacta de lo que ve tu pareja' : 'Exact preview of what your partner sees'}
+            className="rounded-3xl border border-border bg-secondary/50 p-5 flex flex-col gap-2.5 text-sm"
+          >
+            <h3 className="font-bold text-foreground flex items-center gap-2">
+              <Icon name="visibility" size={18} className="text-primary" />
+              {es ? 'Vista previa exacta de lo que ve tu pareja' : 'Exact preview of what your partner sees'}
+            </h3>
+            <ul className="flex flex-col gap-1.5 text-xs text-foreground">
+              <li>
+                <strong>{es ? 'Tarjeta (24 h):' : 'Card (24 h):'}</strong>{' '}
+                {message.trim()
+                  ? `"${message.trim()}"`
+                  : (es ? 'Ninguna tarjeta activa.' : 'No active card.')}
+              </li>
+              <li>
+                <strong>{es ? 'Periodos registrados:' : 'Recorded periods:'}</strong>{' '}
+                {sharePeriods
+                  ? (es ? `Visible solo desde ${formatDate(periodStart)}.` : `Visible only from ${formatDate(periodStart)}.`)
+                  : (es ? 'Oculto.' : 'Hidden.')}
+              </li>
+              <li>
+                <strong>{es ? 'Fechas íntimas seleccionadas:' : 'Selected intimate dates:'}</strong>{' '}
+                {shareIntimacy
+                  ? (es ? `${selectedDates.length} fecha(s) elegida(s).` : `${selectedDates.length} selected date(s).`)
+                  : (es ? 'Oculto.' : 'Hidden.')}
+              </li>
+            </ul>
+            <p className="text-xs text-muted-foreground pt-1 border-t border-border/60">
+              {es
+                ? 'Nunca ve síntomas, ánimo, notas, análisis, medicación, fotos ni sensaciones de comida.'
+                : 'They never see symptoms, mood, notes, labs, medications, photos, or meal feelings.'}
+            </p>
+          </section>
         )}
 
         {received.length > 0 && (

@@ -178,9 +178,12 @@ export const PostMealGlucoseTrendsCard: React.FC<{ isEs: boolean }> = ({ isEs })
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 id="post-meal-trends-title" className="text-foreground text-lg sm:text-xl font-semibold text-balance flex items-center gap-2">
+          <h3 id="post-meal-trends-title" className="text-foreground text-lg sm:text-xl font-semibold text-balance flex flex-wrap items-center gap-2">
             <Icon name="show_chart" size={20} className="text-primary" />
             {isEs ? 'Tendencias de glucosa post-comida' : 'Post-meal glucose trends'}
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-verde-soft text-verde-ink">
+              {isEs ? 'Lecturas reales' : 'Real readings'}
+            </span>
           </h3>
           <p className="text-sm text-muted-foreground text-pretty mt-0.5">
             {isEs
@@ -279,8 +282,11 @@ export const TrendsPostMealGlucoseCard: React.FC<{
             <Icon name="glucose" size={20} />
           </span>
           <div className="min-w-0">
-            <h2 id="trends-post-meal-title" className="text-foreground text-xl font-semibold tracking-tight text-balance">
+            <h2 id="trends-post-meal-title" className="text-foreground text-xl font-semibold tracking-tight text-balance flex flex-wrap items-center gap-2">
               {es ? 'Glucosa post-comidas' : 'Post-meal glucose'}
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-verde-soft text-verde-ink">
+                {es ? 'Lecturas reales' : 'Real readings'}
+              </span>
             </h2>
             <p className="text-sm text-muted-foreground text-pretty">
               {es
