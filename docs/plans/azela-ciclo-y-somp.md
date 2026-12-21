@@ -50,11 +50,11 @@ P0 protege la confianza y el primer registro. P1 devuelve valor a los datos guar
 
 ## Fase 4 · P1 · Cierre del ciclo y alivio del dolor
 
-- [ ] **Mi último ciclo.** Al registrar el siguiente inicio, resumir duración, días de sangrado, dolor, interferencia, ánimo, energía, sueño y síntomas frecuentes. Mostrar qué cambió respecto a ciclos comparables. Permitir guardar o descartar patrones y recalcular tras editar fechas.
-- [ ] **Qué me ayuda.** Asociar a cada episodio la intensidad inicial, medidas elegidas, momento y alivio percibido posterior. Incluir calor, descanso, movimiento, estiramientos, medicación habitual y otra medida. El seguimiento posterior es opcional.
-- [ ] **Biblioteca personal de alivio.** Mostrar ocasiones registradas, respuestas posteriores y alivio percibido. Señalar medidas combinadas. Incorporar el impacto en actividades a la preparación de consulta.
+- [x] **Mi último ciclo.** Al registrar el siguiente inicio, resumir duración, días de sangrado, dolor, interferencia, ánimo, energía, sueño y síntomas frecuentes. Mostrar qué cambió respecto a ciclos comparables. Permitir guardar o descartar patrones y recalcular tras editar fechas. (`lastCycleSummary.ts`, `LastCycleSummaryCard.tsx`, `PeriodHistory.tsx`)
+- [x] **Qué me ayuda.** Asociar a cada episodio la intensidad inicial, medidas elegidas, momento y alivio percibido posterior. Incluir calor, descanso, movimiento, estiramientos, medicación habitual y otra medida. El seguimiento posterior es opcional. (`painRelief.ts`, `PainReliefCard.tsx`, `DailyLog.tsx`)
+- [x] **Biblioteca personal de alivio.** Mostrar ocasiones registradas, respuestas posteriores y alivio percibido. Señalar medidas combinadas. Incorporar el impacto en actividades a la preparación de consulta. (`PainReliefCard.tsx`, `PeriodHistory.tsx`, `DoctorQuestions.tsx`)
 
-**Cierre.** Un episodio sin respuesta posterior queda pendiente de evaluación. Un ciclo abierto no se presenta como completo. Verificar ambos recorridos con y sin SOMP.
+**Cierre.** Validado con `phase4.test.ts`, `cycleAnalysis.test.ts`, `bleeding.test.ts` y `cycleEngine.test.ts` (4 suites / 47 tests en verde) y `tsc --noEmit`: un episodio sin respuesta posterior queda pendiente de evaluación y fuera del denominador evaluado; un ciclo abierto nunca se presenta como completo; el recálculo tras editar fechas y ambos recorridos (con y sin SOMP) están cubiertos.
 
 ## Fase 5 · P2 · Anticipación y días difíciles
 

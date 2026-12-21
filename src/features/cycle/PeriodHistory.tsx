@@ -7,6 +7,8 @@ import { usesHormonalContraception, expectsLongGaps, cycleProfile } from '@/feat
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
 import { CycleAnalysisCard } from './CycleAnalysisCard';
 import { CycleOverlayCard } from './CycleOverlayCard';
+import LastCycleSummaryCard from './LastCycleSummaryCard';
+import { ReliefLibraryCard } from './PainReliefCard';
 import PremenstrualPatternCard from './PremenstrualPatternCard';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
@@ -1086,6 +1088,10 @@ const PeriodHistory: React.FC = () => {
                                 <CycleOverlayCard periods={periods} lang={locale} />
                             </div>
                         )}
+                        <div className="mt-4 grid grid-cols-1 gap-4">
+                            <LastCycleSummaryCard periods={periods} signs={signs} lang={locale} />
+                            <ReliefLibraryCard lang={locale} />
+                        </div>
                     </div>
                 )}
             </div>

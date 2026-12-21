@@ -11,6 +11,7 @@ import { MoodSelector, MOOD_LABELS } from './components/MoodSelector';
 import { VitalsInputs, SLEEP_QUALITY_LABELS, STRESS_LABELS, type SleepQuality } from './components/VitalsInputs';
 import { SymptomGrid } from './components/SymptomGrid';
 import BodySignsPanel, { type BodySignsHandle } from './components/BodySignsPanel';
+import { PainReliefLoggerCard } from './PainReliefCard';
 import { supabase } from '@/lib/supabase';
 import { useCycleInfo, computeCycleInfo } from '@/hooks/useCycleInfo';
 import { useCycleHistory } from '@/hooks/useCycleHistory';
@@ -1248,6 +1249,12 @@ const DailyLog: React.FC = () => {
                 <span className="material-symbols-outlined text-[18px] text-text-tertiary" aria-hidden="true">expand_more</span>
               </button>
             )}
+
+            <PainReliefLoggerCard
+              date={selectedDate}
+              lang={lang}
+              defaultOpen={isMenstrualDay && isDetailedLog}
+            />
 
             {/* Save: daily fields and symptoms autosave; body signs save here or on date change. */}
             <div className="flex flex-wrap items-center justify-end gap-3">

@@ -12,6 +12,8 @@ import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { insightsFromOverview } from '@/lib/pmos/overviewInsights';
 import { suggestQuestions } from '@/lib/pmos/suggestedQuestions';
 import { observationFields, type VisitObservation } from '@/lib/pmos/visitObservations';
+import { readPainReliefEpisodes, RELIEF_MEASURE_LABELS, summarizeActivityImpact } from '@/lib/cycle/painRelief';
+import { useSymptomDetails } from './useConfiguredSymptoms';
 import {
   emptyContinuityState,
   extractFollowUpDate,
@@ -421,6 +423,11 @@ export const DoctorQuestions: React.FC<{ lang: Lang; data?: PMOSOverviewData | n
     () => sortQuestionsByPriority(q.items, state.questionMeta),
     [q.items, state.questionMeta],
   );
+  const { details: symptomDetails } = useSymptomDetails();
+  const activityImpact = useMemo(
+    () => summarizeActivityImpact(readPainReliefEpisodes(userId), symptomDetails, lang),
+    [userId, symptomDetails, lang],
+  );
 
   const modes: VisitMode[] = ['prepare', 'during', 'after', 'history'];
 
@@ -570,6 +577,63 @@ export const DoctorQuestions: React.FC<{ lang: Lang; data?: PMOSOverviewData | n
             )}
 
             <ConcernsSelector lang={lang} selected={selectedConcerns} onToggle={toggleConcern} />
+            {(activityImpact.highInterferenceDays > 0 || activityImpact.episodeCount > 0) && (
+              <Panel
+                icon="healing"
+                title={lang === 'es' ? 'Impacto en actividades y alivio' : 'Activity impact & relief'}
+                subtitle={
+                  lang === 'es'
+                    ? 'Resumen de tus registros de dolor, interferencia y medidas probadas.'
+                    : 'Summary of your logged pain, interference, and tried relief measures.'
+                }
+              >
+                <div className="flex flex-col gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-sm">
+                    <div className="rounded-2xl bg-secondary p-3">
+                      <p className="text-[11px] font-medium text-muted-foreground">
+                        {lang === 'es' ? 'Días con impacto alto' : 'High-impact days'}
+                      </p>
+                      <p className="text-base font-semibold text-foreground tabular-nums">
+                        {activityImpact.highInterferenceDays} / {activityImpact.evaluatedDays || activityImpact.highInterferenceDays}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-secondary p-3">
+                      <p className="text-[11px] font-medium text-muted-foreground">
+                        {lang === 'es' ? 'Episodios de alivio' : 'Relief episodes'}
+                      </p>
+                      <p className="text-base font-semibold text-foreground tabular-nums">
+                        {activityImpact.episodeCount}
+                        {activityImpact.pendingCount > 0 && (
+                          <span className="ml-1 text-xs font-normal text-durazno-ink">
+                            ({activityImpact.pendingCount} {lang === 'es' ? 'pend.' : 'pending'})
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    {activityImpact.topMeasure && (
+                      <div className="rounded-2xl bg-secondary p-3 col-span-2 sm:col-span-1">
+                        <p className="text-[11px] font-medium text-muted-foreground">
+                          {lang === 'es' ? 'Más usada' : 'Most tried'}
+                        </p>
+                        <p className="text-sm font-semibold text-foreground truncate">
+                          {RELIEF_MEASURE_LABELS[activityImpact.topMeasure][lang]}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  {activityImpact.visitQuestion && (
+                    <button
+                      type="button"
+                      onClick={() => void q.add(activityImpact.visitQuestion!)}
+                      className="self-start min-h-10 rounded-full bg-rosa-soft px-4 text-xs font-semibold text-vino hover:opacity-90 inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Icon name="add" size={16} />
+                      {lang === 'es' ? 'Añadir pregunta sobre impacto y alivio' : 'Add question on impact & relief'}
+                    </button>
+                  )}
+                </div>
+              </Panel>
+            )}
             <ChangesSinceLastVisitCard lang={lang} data={data} lastVisit={lastVisit} hideNumbers={hideNumbers} />
             <QuestionsCard
               lang={lang}
