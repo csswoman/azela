@@ -12,6 +12,8 @@ import { ReliefLibraryCard } from './PainReliefCard';
 import { MenstrualPrepCard } from './MenstrualPrepCard';
 import { LifeEventsCard } from './LifeEventsCard';
 import { EmotionalWellbeingCard } from './EmotionalWellbeingCard';
+import { MenstrualProductsCard } from './MenstrualProductsCard';
+import { PerimenopauseCard } from './PerimenopauseCard';
 import PremenstrualPatternCard from './PremenstrualPatternCard';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
@@ -1104,6 +1106,8 @@ const PeriodHistory: React.FC = () => {
                             />
                             <LifeEventsCard lang={locale} />
                             <EmotionalWellbeingCard lang={locale} />
+                            <MenstrualProductsCard lang={locale} />
+                            <PerimenopauseCard cycleLengthsDays={estimate.lengths} lang={locale} />
                         </div>
                     </div>
                 )}

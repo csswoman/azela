@@ -8,6 +8,11 @@ import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { speciesNames, type Layout } from '@/lib/garden/state';
 import { toISODate, parseISODate } from '@/lib/planner/week';
 import { indices, palette, plants, shiftMonth } from '@/lib/garden/growth';
+import { evaluateGardenRecognitions } from '@/lib/garden/recognitions';
+import { readPhase7Extensions, savePhase7Extensions } from '@/lib/phase7/extensions';
+import { readContinuityState } from '@/lib/pmos/visitContinuity';
+import { readDiscoveryStates } from '@/lib/pmos/discoveryActions';
+import { readDifficultDayState } from '@/lib/today/difficultDayMode';
 import { Plant, Landscape } from './GardenArt';
 import { useGarden } from './useGarden';
 import s from './Garden.module.css';
@@ -28,6 +33,19 @@ export default function GardenView({ user }: { user: string }) {
   const focus = layout.order.includes(selected) ? selected : layout.order[0];
   const [editing, edit] = useState(false);
   const [paused, pause] = useState(false);
+  const [showRecognitions, setShowRecognitions] = useState(() => readPhase7Extensions(user).gardenRecognitions);
+  const continuity = readContinuityState(user);
+  const recognitions = evaluateGardenRecognitions({
+    learnings:
+      Object.values(readDiscoveryStates(user)).filter((st) => st.saved).length +
+      (reflected ? 1 : 0),
+    visitPreps:
+      Object.keys(continuity.questionMeta).length +
+      Object.values(continuity.concernsByVisit).reduce((n, list) => n + list.length, 0),
+    selfCareDays: result?.stages[5] ?? 0,
+    restDays: result?.stages[2] ?? 0,
+    difficultDayLogs: readDifficultDayState(user).active ? 1 : 0,
+  });
   const plant = plants[focus];
   const hour = clock.getHours();
   const night = hour < 6 || hour >= 19;
@@ -371,6 +389,63 @@ export default function GardenView({ user }: { user: string }) {
               : 'Your garden is saved to your account. Each month shows accumulated growth with your current layout.',
           )}
         </p>
+        <section className="mt-6 rounded-card bg-card p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-foreground">
+                {t('Reconocimientos opcionales', 'Optional recognitions')}
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  'Sin penalizaciones, rachas ni comparaciones. Desactivarlo conserva tu jardín.',
+                  'No penalties, streaks or comparisons. Turning this off keeps your garden.',
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showRecognitions}
+              onClick={() => {
+                const next = savePhase7Extensions(user, { gardenRecognitions: !showRecognitions });
+                setShowRecognitions(next.gardenRecognitions);
+              }}
+              className={`shrink-0 min-h-10 px-4 rounded-full text-sm font-semibold cursor-pointer transition-colors ${
+                showRecognitions
+                  ? 'bg-rosa-soft border-[1.5px] border-rosa text-vino'
+                  : 'bg-muted text-foreground'
+              }`}
+            >
+              {showRecognitions ? t('Visible', 'Shown') : t('Oculto', 'Hidden')}
+            </button>
+          </div>
+          {showRecognitions && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {recognitions.map((item) => (
+                <div
+                  key={item.id}
+                  className={`rounded-2xl p-3.5 flex items-start gap-2.5 ${
+                    item.earned ? 'bg-verde-soft' : 'bg-muted'
+                  }`}
+                >
+                  <Icon
+                    name={item.icon}
+                    size={20}
+                    className={item.earned ? 'text-verde-ink dark:text-verde shrink-0 mt-0.5' : 'text-muted-foreground shrink-0 mt-0.5'}
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">
+                      {item.label[es ? 'es' : 'en']}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {item.description[es ? 'es' : 'en']}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </main>
     </div>
   );

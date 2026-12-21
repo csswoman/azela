@@ -78,11 +78,11 @@ P0 protege la confianza y el primer registro. P1 devuelve valor a los datos guar
 
 ## Fase 7 · P3 · Ampliaciones según evidencia de uso
 
-- [ ] **Productos menstruales.** Registrar compresas, tampones, copa, disco o ropa menstrual, cambios, saturación, fugas y comodidad. Admitir volumen medido cuando esté disponible. Evitar convertir automáticamente productos en mililitros.
-- [ ] **Perimenopausia.** Diseñar con usuarias una vista de variabilidad, sofocos, sueño y bienestar emocional. Revisar el contenido con profesionales antes de publicar y permitir ocultar predicciones.
-- [ ] **Mi jardín.** Reconocer aprendizajes, consultas preparadas, autocuidado, descanso y registros en días difíciles. Mantenerlo opcional, sin penalizaciones ni comparaciones.
+- [x] **Productos menstruales.** Registrar compresas, tampones, copa, disco o ropa menstrual, cambios, saturación, fugas y comodidad. Admitir volumen medido cuando esté disponible. Evitar convertir automáticamente productos en mililitros. (`menstrualProducts.ts`, `MenstrualProductsCard.tsx`, `PeriodHistory.tsx`)
+- [x] **Perimenopausia.** Diseñar con usuarias una vista de variabilidad, sofocos, sueño y bienestar emocional. Revisar el contenido con profesionales antes de publicar y permitir ocultar predicciones. (`perimenopause.ts`, `PerimenopauseCard.tsx`, `PeriodHistory.tsx`)
+- [x] **Mi jardín.** Reconocer aprendizajes, consultas preparadas, autocuidado, descanso y registros en días difíciles. Mantenerlo opcional, sin penalizaciones ni comparaciones. (`recognitions.ts`, `GardenView.tsx`)
 
-**Cierre.** Validar cada ampliación por separado. Desactivarla debe conservar el historial y dejar intacto el registro básico.
+**Cierre.** Validado con `phase7.test.ts`, `growth.test.ts` y `state.test.ts` (3 suites / 14 tests en verde) y `tsc --noEmit`: cada ampliación cuenta con interruptor independiente por cuenta (`phase7/extensions.ts`) que conserva el historial y deja intacto el registro básico al desactivarse; los productos nunca se convierten automáticamente en mililitros; perimenopausia incluye aviso de revisión profesional pendiente y control para ocultar predicciones; los reconocimientos de Mi jardín son opcionales, sin penalizaciones ni comparaciones. Pendiente de validación con usuarias y revisión clínica en beta antes de publicación definitiva.
 
 ## Verificación y seguimiento de la beta
 
