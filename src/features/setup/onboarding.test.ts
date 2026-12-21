@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
-  activeQuestions, cycleProfile, deriveArchetype, expectsLongGaps, hidesPreviouslyVisiblePmosTools,
-  isQuestionAnswered, profileNeedsReview, profileNudge, pruneAnswers, showsPmosTools,
-  usesHormonalContraception, ONBOARDING_QUESTIONS,
+  activeQuestions, ALL_FOCUS_AREAS, cycleProfile, deriveArchetype, expectsLongGaps,
+  getEffectiveFocusAreas, getLoggingMode, hasCustomFocus, hidesPreviouslyVisiblePmosTools,
+  isModuleVisible, isQuestionAnswered, profileNeedsReview, profileNudge, pruneAnswers,
+  showsPmosTools, usesHormonalContraception, ONBOARDING_QUESTIONS,
 } from './onboarding';
 
 describe('onboarding', () => {
@@ -71,11 +72,48 @@ describe('onboarding', () => {
     expect(profileNeedsReview({ answeredAt: '2026-10-01T00:00:00Z' }, today)).toBe(false);
     expect(profileNudge({ answeredAt: '2026-04-01T00:00:00Z', diagnosis: 'yes' }, { irregular: false, flags: [] }, today)).toBe('review');
   });
-  it('requires every question except symptoms', () => {
+  it('requires every question except symptoms, focus areas and logging mode', () => {
     const goal = ONBOARDING_QUESTIONS.find((q) => q.id === 'goal')!;
     const symptoms = ONBOARDING_QUESTIONS.find((q) => q.id === 'symptoms')!;
+    const focusAreas = ONBOARDING_QUESTIONS.find((q) => q.id === 'focusAreas')!;
+    const loggingMode = ONBOARDING_QUESTIONS.find((q) => q.id === 'loggingMode')!;
     expect(isQuestionAnswered(goal, {})).toBe(false);
     expect(isQuestionAnswered(goal, { goal: 'pmos' })).toBe(true);
     expect(isQuestionAnswered(symptoms, {})).toBe(true);
+    expect(isQuestionAnswered(focusAreas, {})).toBe(true);
+    expect(isQuestionAnswered(loggingMode, {})).toBe(true);
+  });
+  it('personalizes focus areas, visible modules and logging mode with backwards compatibility', () => {
+    // Legacy user without focusAreas keeps all applicable modules visible and detailed logging
+    expect(hasCustomFocus({})).toBe(false);
+    expect(getEffectiveFocusAreas({ diagnosis: 'yes' })).toEqual([...ALL_FOCUS_AREAS]);
+    expect(getEffectiveFocusAreas({ diagnosis: 'no', regularity: 'regular' })).not.toContain('pmos');
+    expect(isModuleVisible({ diagnosis: 'no', regularity: 'regular' }, 'nutrition')).toBe(true);
+    expect(isModuleVisible({ diagnosis: 'no', regularity: 'regular' }, 'pmos')).toBe(false);
+    expect(getLoggingMode({})).toBe('detailed');
+
+    // Cycle-only user sees cycle tools, not PMOS/nutrition/skincare prioritized
+    const cycleOnly = { diagnosis: 'no' as const, regularity: 'regular' as const, focusAreas: ['cycle' as const], loggingMode: 'essential' as const };
+    expect(hasCustomFocus(cycleOnly)).toBe(true);
+    expect(showsPmosTools(cycleOnly)).toBe(false);
+    expect(isModuleVisible(cycleOnly, 'period-history')).toBe(true);
+    expect(isModuleVisible(cycleOnly, 'nutrition')).toBe(false);
+    expect(isModuleVisible(cycleOnly, 'routines')).toBe(false);
+    expect(isModuleVisible(cycleOnly, 'skincare')).toBe(false);
+    expect(isModuleVisible(cycleOnly, 'pmos')).toBe(false);
+    expect(getLoggingMode(cycleOnly)).toBe('essential');
+
+    // PMOS-focused user sees PMOS, medications and visit tools
+    const pmosUser = { focusAreas: ['pmos' as const, 'skin' as const] };
+    expect(showsPmosTools(pmosUser)).toBe(true);
+    expect(isModuleVisible(pmosUser, 'pmos')).toBe(true);
+    expect(isModuleVisible(pmosUser, 'medications')).toBe(true);
+    expect(isModuleVisible(pmosUser, 'visit')).toBe(true);
+    expect(isModuleVisible(pmosUser, 'skincare')).toBe(true);
+    expect(isModuleVisible(pmosUser, 'routines')).toBe(false);
+
+    // Manual PMOS override still wins over focusAreas
+    expect(showsPmosTools({ focusAreas: ['cycle'], pmosTools: 'show' })).toBe(true);
+    expect(showsPmosTools({ focusAreas: ['pmos'], pmosTools: 'hide' })).toBe(false);
   });
 });

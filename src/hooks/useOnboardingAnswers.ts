@@ -1,6 +1,17 @@
 'use client';
 import { useEffect } from 'react';
-import { cycleProfile, showsPmosTools, type CycleProfile, type OnboardingAnswers } from '@/features/setup/onboarding';
+import {
+  cycleProfile,
+  getEffectiveFocusAreas,
+  getLoggingMode,
+  isModuleVisible,
+  showsPmosTools,
+  type AppModuleId,
+  type CycleProfile,
+  type FocusArea,
+  type LoggingMode,
+  type OnboardingAnswers,
+} from '@/features/setup/onboarding';
 import { ensureProfileLoaded, useProfileStore } from '@/stores/profileStore';
 import { useAppStore } from '@/stores/appStore';
 
@@ -42,4 +53,19 @@ export function useCycleProfile(): CycleProfile {
 /** Whether PMOS-specific sections should be shown to this user (see `showsPmosTools`). */
 export function usePmosToolsVisible(): boolean {
   return showsPmosTools(useOnboardingAnswers());
+}
+
+/** Active focus areas chosen by the user (or all applicable modules for legacy profiles). */
+export function useFocusAreas(): FocusArea[] {
+  return getEffectiveFocusAreas(useOnboardingAnswers());
+}
+
+/** Preferred daily logging depth ('essential' or 'detailed'). */
+export function useLoggingMode(): LoggingMode {
+  return getLoggingMode(useOnboardingAnswers());
+}
+
+/** Whether a module is prioritized in the user's current personalization. */
+export function useModuleVisible(moduleId: AppModuleId): boolean {
+  return isModuleVisible(useOnboardingAnswers(), moduleId);
 }

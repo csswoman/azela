@@ -2,18 +2,16 @@
 
 import { useEffect, useCallback, useRef } from 'react';
 import { useRecordEventBridge } from '@/hooks/useRecordsRevision';
+import { gardenMeta } from '@/lib/garden/state';
+import { syncGarden } from '@/lib/garden/sync';
 import { db } from '@/lib/offlineDb';
 import { getPendingSyncCount } from '@/lib/offlineHelpers';
+import { isMissingRpc } from '@/lib/health/records';
 import { supabase } from '@/lib/supabase';
 import { dailyLogPatch } from '@/lib/sync/readRecords';
 import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 
 const stressRpcRetryAt = new Map<string, number>();
-
-function isMissingRpc(error: { code?: string; message?: string }) {
-  return error.code === 'PGRST202' || error.code === '42883' ||
-    /could not find the function|function .* does not exist/i.test(error.message ?? '');
-}
 
 async function syncDailyLogs(uid: string) {
   const pending = await db.dailyLogs
@@ -158,7 +156,12 @@ async function syncWorkoutLogs(uid: string) {
       if (planResult.error) continue;
     }
     if (!error && log.id != null) {
-      await db.workoutLogs.update(log.id, { synced: true });
+      await db.transaction('rw', db.workoutLogs, async () => {
+        const current = await db.workoutLogs.get(log.id!);
+        if (current && current.updatedAt === log.updatedAt) {
+          await db.workoutLogs.update(log.id!, { synced: true });
+        }
+      });
     }
   }
 }
@@ -237,6 +240,7 @@ export async function syncAll() {
     await withRecordSync(uid, async () => {
       const { data: { session: active } } = await supabase.auth.getSession();
       if (active?.user.id !== uid) return;
+      if (gardenMeta(uid).dirty) await syncGarden(uid);
       await Promise.allSettled([syncDailyLogQueue(), syncHabitLogs(uid), syncPMOSEntries(uid), syncWorkoutLogs(uid), syncCycleSigns(uid)]);
     });
   } catch {
@@ -255,7 +259,7 @@ export function useOfflineSync() {
       if (!refresh) {
         const { data: { session } } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
         const uid = session?.user?.id;
-        if (!uid || !(await getPendingSyncCount(uid).catch(() => 0))) return;
+        if (!uid || (!gardenMeta(uid).dirty && !(await getPendingSyncCount(uid).catch(() => 0)))) return;
       }
       await syncAll();
       window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));

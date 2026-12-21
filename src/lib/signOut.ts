@@ -17,12 +17,16 @@ function clearPersonalStorage() {
 }
 
 /** Removes offline rows (for `userId` when given, or all rows) and personal browser keys from this device. */
-export async function clearAllLocalData(userId?: string) {
+export async function clearAllLocalData(userId?: string): Promise<boolean> {
+  let cleared = true;
   await Promise.all(
     db.tables.map((t) => (userId ? t.filter((row: { userId?: string }) => row.userId === userId).delete() : t.clear())),
-  ).catch(() => undefined);
+  ).catch(() => {
+    cleared = false;
+  });
   clearPersonalStorage();
   await purgeOrMarkPending();
+  return cleared;
 }
 
 /** Removes rows already saved on the server; unsynced rows are kept so nothing is lost. */
@@ -54,9 +58,7 @@ export async function signOutAndClearDevice(es: boolean): Promise<boolean> {
     if (!ok) return false;
   }
   await supabase.auth.signOut().catch(() => undefined);
-  try {
-    await clearAllLocalData(uid);
-  } catch {
+  if (!(await clearAllLocalData(uid))) {
     window.alert(
       es
         ? 'Cerraste sesión, pero no se pudo borrar la copia en caché de este dispositivo. Vuelve a cerrar sesión o borra los datos del sitio en el navegador.'

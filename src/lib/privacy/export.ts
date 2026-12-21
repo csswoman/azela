@@ -1,7 +1,7 @@
 /** Tables with a `user_id` column that belong to the user. Webhook and OAuth tokens are secrets and are left out. */
 export const EXPORT_TABLES = [
   'appointments', 'cycle_config', 'cycle_signs', 'daily_logs', 'doctor_questions',
-  'grocery_checks', 'habit_logs', 'habits', 'health_data', 'health_events', 'health_records',
+  'garden_state', 'grocery_checks', 'habit_logs', 'habits', 'health_data', 'health_events', 'health_records',
   'hirsutism_scores', 'lab_results', 'meal_analyses', 'meal_plan_entries', 'meal_plan_templates', 'medication_dose_changes',
   'medication_logs', 'medication_side_effects', 'medications', 'pantry_items', 'partner_connections', 'partner_email_invitations', 'partner_shared_dates', 'pcos_symptoms',
   'periods', 'pmos_diagnosis', 'pmos_metrics', 'pregnancies', 'progress_photos', 'recipes', 'routines',

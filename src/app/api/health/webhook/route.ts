@@ -75,6 +75,9 @@ export async function POST(request: NextRequest) {
   if (records.length === 0) {
     return NextResponse.json({ success: true, message: 'No data to process' });
   }
+  if (records.length > 5000) {
+    return NextResponse.json({ error: 'Too many records in a single request' }, { status: 413 });
+  }
 
   const saved = await upsertRecords(admin, userId, records);
   if (saved.error) {

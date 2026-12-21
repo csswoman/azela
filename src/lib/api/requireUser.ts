@@ -27,9 +27,12 @@ export async function requireUser(): Promise<Guard> {
  * For routes that send user data to Google Gemini: the user must be logged in,
  * must have accepted the AI data notice for the requested scope(s), and must be under the daily quota.
  */
-export async function requireAiUser(required: AiConsentScope | AiConsentScope[] = 'chat'): Promise<Guard> {
+export async function requireAiUser(
+  required: AiConsentScope | AiConsentScope[] = 'chat',
+  existingUser?: User,
+): Promise<Guard> {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = existingUser ?? (await supabase.auth.getUser()).data.user;
 
   if (!user) {
     return { response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };

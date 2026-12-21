@@ -88,6 +88,21 @@ describe('records before and after reconnect', () => {
     expect((await db.workoutLogs.toArray())[0].synced).toBe(true);
   });
 
+  it('retains a newer workout edit made while the earlier version is uploading', async () => {
+    const remoteId = await saveWorkoutLogOffline(workout);
+    backend.write.mockImplementationOnce(async (table, row) => {
+      backend.rows.set(table, [row]);
+      const existing = (await db.workoutLogs.toArray())[0];
+      await db.workoutLogs.update(existing.id!, { notes: 'edited during upload', updatedAt: new Date(Date.now() + 1000).toISOString(), synced: false });
+      return { error: null };
+    });
+    await syncAll();
+    expect((await db.workoutLogs.toArray())[0]).toMatchObject({ remoteId, notes: 'edited during upload', synced: false });
+    await syncAll();
+    expect(backend.rows.get('workout_logs')?.[0].notes).toBe('edited during upload');
+    expect((await db.workoutLogs.toArray())[0].synced).toBe(true);
+  });
+
   it('uses local records offline and returns the same values after a successful reconnect', async () => {
     backend.online = false;
     await Promise.all([saveDailyLogOffline(daily), saveHabitLogOffline(habit), savePMOSEntryOffline(symptom), saveWorkoutLogOffline(workout)]);

@@ -40,7 +40,7 @@ const ArchetypeSelection: React.FC<ArchetypeSelectionProps> = ({ onComplete, ini
   const isLast = index >= questions.length - 1;
   const copy = text.questions[question.id];
   const current = answers[question.id];
-  const isSelected = (id: string) => (Array.isArray(current) ? current.includes(id) : current === id);
+  const isSelected = (id: string) => (Array.isArray(current) ? (current as string[]).includes(id) : current === id);
   const choose = (id: string) => {
     if (question.multi) {
       const list = (Array.isArray(current) ? current : []) as string[];

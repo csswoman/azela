@@ -16,6 +16,8 @@ import GoalSettings, { GOAL_META } from './GoalSettings';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
 import { SyncNotice } from '@/components/ui/SyncNotice';
+import { SyncStateBadge } from '@/components/ui/SyncStateBadge';
+import { useSyncSummary } from '@/hooks/useSyncSummary';
 
 type TabId = 'profile' | 'goal' | 'display' | 'watch' | 'partner' | 'security' | 'privacy';
 
@@ -58,8 +60,9 @@ const passwordStrength = (pw: string) => {
 const Settings: React.FC = () => {
     const { t, language, setLanguage } = useLanguage();
     const { theme, setTheme } = useTheme();
-    const { hideNumbers, update: updateDisplayPrefs } = useDisplayPrefs();
+    const { hideNumbers, hidePredictions, update: updateDisplayPrefs } = useDisplayPrefs();
     const answers = useOnboardingAnswers();
+    const syncSummary = useSyncSummary();
     const es = language === 'es';
     const [fullName, setFullName] = useState('');
     const [savedName, setSavedName] = useState('');
@@ -253,9 +256,12 @@ const Settings: React.FC = () => {
     return (
         <div className="flex-1 overflow-y-auto h-full scrollbar-hide">
             <div className="max-w-[80rem] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-10 pb-32">
-                <header className="mb-6 sm:mb-8">
-                    <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground">{t.settingsTitle}</h1>
-                    <p className="mt-1 text-muted-foreground">{es ? 'Tu cuenta, tus preferencias y tu privacidad' : 'Your account, your preferences and your privacy'}</p>
+                <header className="mb-6 sm:mb-8 flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground">{t.settingsTitle}</h1>
+                        <p className="mt-1 text-muted-foreground">{es ? 'Tu cuenta, tus preferencias y tu privacidad' : 'Your account, your preferences and your privacy'}</p>
+                    </div>
+                    <SyncStateBadge state={syncSummary.state} language={language} pendingCount={syncSummary.totalPending} />
                 </header>
 
                 <input type="file" ref={fileInputRef} className="hidden" accept="image/png,image/jpeg,image/webp" onChange={handleFileChange} />
@@ -418,6 +424,14 @@ const Settings: React.FC = () => {
                                         checked={hideNumbers}
                                         onChange={(checked) => void updateDisplayPrefs({ hideNumbers: checked })}
                                     />
+                                    <SwitchRow
+                                        title={es ? 'Desactivar predicciones del ciclo' : 'Turn off cycle predictions'}
+                                        description={es
+                                            ? 'Oculta las fechas estimadas de próxima regla, ovulación y fase. Conservas todo tu historial de periodos, síntomas, energía y notas.'
+                                            : 'Hides estimated next period, ovulation and phase dates. Keeps all your period history, symptoms, energy and notes.'}
+                                        checked={hidePredictions}
+                                        onChange={(checked) => void updateDisplayPrefs({ hidePredictions: checked })}
+                                    />
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4" aria-label={es ? 'Vista previa' : 'Preview'} role="group">
                                         {[
                                             { label: es ? 'Así se ve tu peso' : 'How your weight looks', value: '100 kg' },
@@ -559,7 +573,11 @@ const Settings: React.FC = () => {
                         </div>
 
                         <div {...panelProps('privacy')}>
-                            <PrivacySettings aiConsents={aiConsents} onAiConsentsChange={setAiConsents} />
+                            <PrivacySettings
+                                aiConsents={aiConsents}
+                                onAiConsentsChange={setAiConsents}
+                                onOpenTab={(target) => selectTab(target)}
+                            />
                         </div>
                     </div>
                 </div>

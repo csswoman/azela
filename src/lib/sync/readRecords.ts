@@ -67,7 +67,12 @@ export async function readHabitLogs(userId: string, from: string, to: string) {
 }
 
 export async function readWorkoutDates(userId: string, from: string, to: string) {
+  return (await readWorkoutDatesWithStatus(userId, from, to)).data;
+}
+
+export async function readWorkoutDatesWithStatus(userId: string, from: string, to: string) {
   const remote = await supabase.from('workout_logs').select('date').eq('user_id', userId).gte('date', from).lte('date', to);
   const local = await db.workoutLogs.filter((row) => row.userId === userId && row.date >= from && row.date <= to && (!row.synced || !!remote.error)).toArray();
-  return [...new Set([...(remote.data ?? []).map((row) => String(row.date).slice(0, 10)), ...local.map((row) => row.date)])].sort();
+  const data = [...new Set([...(remote.data ?? []).map((row) => String(row.date).slice(0, 10)), ...local.map((row) => row.date)])].sort();
+  return { data, error: remote.error };
 }

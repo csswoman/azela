@@ -1,7 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
 import { persistOnboardingAnswers } from '@/stores/profileStore';
-import { cycleProfile, type Diagnosis, type Goal, type OnboardingAnswers, type PmosToolsPref } from './onboarding';
+import {
+    ALL_FOCUS_AREAS,
+    FOCUS_AREA_ICONS,
+    cycleProfile,
+    getEffectiveFocusAreas,
+    getLoggingMode,
+    hasCustomFocus,
+    type Diagnosis,
+    type FocusArea,
+    type Goal,
+    type LoggingMode,
+    type OnboardingAnswers,
+    type PmosToolsPref,
+} from './onboarding';
 import { onboardingText } from '@/i18n/onboardingText';
 import type { Language } from '@/i18n/translations';
 import { Icon } from '@/components/ui/Icon';
@@ -19,6 +32,12 @@ const COPY = {
     es: {
         goal: 'Tu objetivo', diagnosis: '¿Te diagnosticaron SOMP?', tools: 'Herramientas de SOMP',
         toolsHint: 'El Kit de SOMP en el menú y los consejos sobre resistencia a la insulina',
+        focusTitle: '¿Qué te gustaría conseguir con Azela?',
+        focusHint: 'Elige tus prioridades para personalizar el inicio, los accesos rápidos y los módulos visibles.',
+        focusDefault: 'Mostrando todas las herramientas. Toca una o más para simplificar tu menú.',
+        logModeTitle: 'Nivel de detalle del registro diario',
+        logModeHint: 'El registro esencial oculta paneles secundarios hasta que los necesites.',
+        logModes: { essential: 'Esencial', detailed: 'Detallado' } as Record<LoggingMode, string>,
         prefs: { auto: 'Automático', show: 'Mostrar', hide: 'Ocultar' } as Record<PmosToolsPref, string>,
         auto: (on: boolean) => `Según tu perfil: ${on ? 'se muestran' : 'se ocultan'}`,
         saved: 'Guardado', error: 'No se pudo guardar. Inténtalo de nuevo.',
@@ -30,8 +49,14 @@ const COPY = {
         } as Record<Goal, [string, string]>,
     },
     en: {
-        goal: 'Your goal', diagnosis: 'Have you been diagnosed with PCOS?', tools: 'PCOS tools',
-        toolsHint: 'The PCOS kit in the menu and the insulin resistance tips',
+        goal: 'Your goal', diagnosis: 'Have you been diagnosed with PMOS?', tools: 'PMOS tools',
+        toolsHint: 'The PMOS kit in the menu and the insulin resistance tips',
+        focusTitle: 'What would you like to achieve with Azela?',
+        focusHint: 'Choose your priorities to personalize your dashboard, quick actions and visible modules.',
+        focusDefault: 'Showing all tools. Tap one or more to simplify your menu.',
+        logModeTitle: 'Daily log detail level',
+        logModeHint: 'Essential log hides secondary panels until you need them.',
+        logModes: { essential: 'Essential', detailed: 'Detailed' } as Record<LoggingMode, string>,
         prefs: { auto: 'Automatic', show: 'Show', hide: 'Hide' } as Record<PmosToolsPref, string>,
         auto: (on: boolean) => `Based on your profile: ${on ? 'shown' : 'hidden'}`,
         saved: 'Saved', error: 'Could not save. Try again.',
@@ -73,6 +98,17 @@ const GoalSettings: React.FC<{ language: Language }> = ({ language }) => {
     const prefs: PmosToolsPref[] = ['auto', 'show', 'hide'];
     const pref = answers.pmosTools ?? 'auto';
     const autoOn = cycleProfile(answers) === 'pmos';
+    const customFocus = hasCustomFocus(answers);
+    const activeFocus = customFocus ? getEffectiveFocusAreas(answers) : [];
+    const loggingMode = getLoggingMode(answers);
+
+    const toggleFocusArea = (area: FocusArea) => {
+        const current = customFocus ? activeFocus : [];
+        const next = current.includes(area)
+            ? current.filter((a) => a !== area)
+            : [...current, area];
+        void update({ focusAreas: next });
+    };
 
     return (
         <div className="flex flex-col gap-7">
@@ -132,6 +168,53 @@ const GoalSettings: React.FC<{ language: Language }> = ({ language }) => {
                     value={pref}
                     options={prefs.map((id) => ({ id, label: c.prefs[id] }))}
                     onChange={(id) => update({ pmosTools: id })}
+                />
+            </div>
+
+            <div className="rounded-3xl bg-secondary p-5 sm:p-6 flex flex-col gap-4">
+                <div>
+                    <h3 className="text-lg font-bold text-foreground">{c.focusTitle}</h3>
+                    <p className="text-sm text-muted-foreground">{c.focusHint}</p>
+                    {!customFocus && (
+                        <p className="mt-1.5 text-xs font-medium text-text-tertiary">{c.focusDefault}</p>
+                    )}
+                </div>
+                <div className="flex flex-wrap gap-2" role="group" aria-label={c.focusTitle}>
+                    {ALL_FOCUS_AREAS.map((area) => {
+                        const selected = activeFocus.includes(area);
+                        return (
+                            <button
+                                key={area}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => toggleFocusArea(area)}
+                                className={`inline-flex items-center gap-2 min-h-10 px-4 rounded-full text-sm font-medium border-[1.5px] transition-colors cursor-pointer ${
+                                    selected
+                                        ? 'bg-rosa-soft border-rosa text-text-emphasis font-semibold'
+                                        : 'bg-card border-border text-foreground hover:border-rosa/60'
+                                }`}
+                            >
+                                <Icon name={FOCUS_AREA_ICONS[area]} size={18} />
+                                <span>{options[`focus_${area}`]?.label ?? area}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            <div className="rounded-3xl bg-secondary p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-6">
+                <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-bold text-foreground">{c.logModeTitle}</h3>
+                    <p className="text-sm text-muted-foreground">{c.logModeHint}</p>
+                </div>
+                <Segmented
+                    hideLabel
+                    onMuted
+                    label={c.logModeTitle}
+                    name="loggingMode"
+                    value={loggingMode}
+                    options={(['essential', 'detailed'] as LoggingMode[]).map((id) => ({ id, label: c.logModes[id] }))}
+                    onChange={(id) => update({ loggingMode: id })}
                 />
             </div>
 

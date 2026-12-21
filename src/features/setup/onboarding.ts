@@ -7,9 +7,50 @@ export type NoPeriodReason = 'breastfeeding' | 'contraception' | 'stoppedPill' |
 export type PmosToolsPref = 'auto' | 'show' | 'hide';
 /** What the app adapts to: PMOS (diagnosed or suspected), irregular cycles without PMOS, or regular cycles. */
 export type CycleProfile = 'pmos' | 'irregular' | 'regular';
+/** Needs chosen during onboarding or in Settings to personalize dashboard, quick actions and modules. */
+export type FocusArea =
+  | 'cycle'
+  | 'pmos'
+  | 'symptoms'
+  | 'medications'
+  | 'appointments'
+  | 'nutrition'
+  | 'activity'
+  | 'skin'
+  | 'wellbeing';
+/** Daily logging depth: 'essential' keeps the log light; 'detailed' shows every panel. */
+export type LoggingMode = 'essential' | 'detailed';
+
+export const ALL_FOCUS_AREAS: readonly FocusArea[] = [
+  'cycle',
+  'pmos',
+  'symptoms',
+  'medications',
+  'appointments',
+  'nutrition',
+  'activity',
+  'skin',
+  'wellbeing',
+] as const;
+
+export const FOCUS_AREA_ICONS: Record<FocusArea, string> = {
+  cycle: 'calendar_month',
+  pmos: 'spa',
+  symptoms: 'vital_signs',
+  medications: 'medication',
+  appointments: 'event',
+  nutrition: 'restaurant',
+  activity: 'fitness_center',
+  skin: 'skincare',
+  wellbeing: 'favorite',
+};
 
 export interface OnboardingAnswers {
   goal?: Goal;
+  /** Selected needs ("What would you like to achieve with Azela?"). */
+  focusAreas?: FocusArea[];
+  /** Preferred logging depth: essential (quick) or detailed (full). */
+  loggingMode?: LoggingMode;
   diagnosis?: Diagnosis;
   regularity?: 'regular' | 'irregular' | 'unsure' | 'none';
   /** Only asked when regularity is 'none'. */
@@ -40,6 +81,17 @@ export const ONBOARDING_QUESTIONS: OnboardingQuestion[] = [
       { id: 'pmos', icon: 'spa' },
       { id: 'fertility', icon: 'child_friendly' },
       { id: 'wellness', icon: 'favorite' },
+    ],
+  },
+  {
+    id: 'focusAreas', multi: true, prefix: 'focus',
+    options: ALL_FOCUS_AREAS.map((id) => ({ id, icon: FOCUS_AREA_ICONS[id] })),
+  },
+  {
+    id: 'loggingMode', multi: false, prefix: 'logmode',
+    options: [
+      { id: 'essential', icon: 'bolt' },
+      { id: 'detailed', icon: 'tune' },
     ],
   },
   {
@@ -117,9 +169,9 @@ export function pruneAnswers(answers: OnboardingAnswers): OnboardingAnswers {
   return out;
 }
 
-/** Symptoms are optional; every other question must be answered. */
+/** Symptoms, focus areas and logging mode are optional so nobody gets stuck. */
 export function isQuestionAnswered(q: OnboardingQuestion, answers: OnboardingAnswers): boolean {
-  if (q.id === 'symptoms') return true;
+  if (q.id === 'symptoms' || q.id === 'focusAreas' || q.id === 'loggingMode') return true;
   return answers[q.id] !== undefined;
 }
 
@@ -146,11 +198,90 @@ export function cycleProfile(answers: OnboardingAnswers): CycleProfile {
   return 'irregular';
 }
 
-/** PMOS toolkit and PMOS wording: the manual setting wins, otherwise the profile decides. */
+/** True when the user has explicitly selected one or more focus areas. */
+export function hasCustomFocus(answers: OnboardingAnswers): boolean {
+  return Array.isArray(answers.focusAreas) && answers.focusAreas.length > 0;
+}
+
+/** PMOS toolkit and PMOS wording: the manual setting wins, otherwise focus areas or profile decide. */
 export function showsPmosTools(answers: OnboardingAnswers): boolean {
   if (answers.pmosTools === 'show') return true;
   if (answers.pmosTools === 'hide') return false;
+  if (hasCustomFocus(answers)) {
+    return answers.focusAreas!.includes('pmos') || answers.diagnosis === 'yes' || answers.diagnosis === 'suspect';
+  }
   return cycleProfile(answers) === 'pmos';
+}
+
+/**
+ * Focus areas active for this user. Existing profiles that never chose focus areas keep all
+ * modules available (respecting `showsPmosTools` for PMOS) so nothing disappears unexpectedly.
+ */
+export function getEffectiveFocusAreas(answers: OnboardingAnswers): FocusArea[] {
+  if (hasCustomFocus(answers)) {
+    return answers.focusAreas!.filter((id): id is FocusArea => ALL_FOCUS_AREAS.includes(id));
+  }
+  const pmos = showsPmosTools(answers);
+  return pmos ? [...ALL_FOCUS_AREAS] : ALL_FOCUS_AREAS.filter((id) => id !== 'pmos');
+}
+
+export function hasFocusArea(answers: OnboardingAnswers, area: FocusArea): boolean {
+  return getEffectiveFocusAreas(answers).includes(area);
+}
+
+/** Logging depth; defaults to 'detailed' for existing accounts without a saved preference. */
+export function getLoggingMode(answers: OnboardingAnswers): LoggingMode {
+  return answers.loggingMode === 'essential' ? 'essential' : 'detailed';
+}
+
+export type AppModuleId =
+  | 'pmos'
+  | 'medications'
+  | 'visit'
+  | 'nutrition'
+  | 'routines'
+  | 'planner'
+  | 'skincare'
+  | 'period-history'
+  | 'progress'
+  | 'tracking'
+  | 'export'
+  | 'trends'
+  | 'articles';
+
+/**
+ * Whether a module is part of the user's prioritized experience. Modules not prioritized are kept
+ * tucked inside "Más herramientas" so the app feels calmer without permanently blocking any tool.
+ */
+export function isModuleVisible(answers: OnboardingAnswers, moduleId: AppModuleId): boolean {
+  if (moduleId === 'pmos') return showsPmosTools(answers);
+  if (!hasCustomFocus(answers)) return true;
+  const set = new Set(getEffectiveFocusAreas(answers));
+  switch (moduleId) {
+    case 'medications':
+      return set.has('medications') || set.has('pmos');
+    case 'visit':
+      return set.has('appointments') || set.has('pmos');
+    case 'nutrition':
+      return set.has('nutrition');
+    case 'routines':
+      return set.has('activity');
+    case 'planner':
+      return set.has('nutrition') || set.has('activity');
+    case 'skincare':
+      return set.has('skin');
+    case 'period-history':
+      return set.has('cycle');
+    case 'progress':
+      return set.has('wellbeing') || set.has('activity') || set.has('nutrition');
+    case 'tracking':
+      return set.has('symptoms') || set.has('wellbeing') || set.has('pmos');
+    case 'export':
+      return set.has('appointments') || set.has('pmos') || set.has('cycle');
+    case 'trends':
+    case 'articles':
+      return true;
+  }
 }
 
 /**
