@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { analyzeCycles, cycleHealthFlags } from './cycleAnalysis';
+import { analyzeCycles, cycleHealthFlags, cycleVariabilityTrend } from './cycleAnalysis';
 
 describe('cycleHealthFlags', () => {
   const p = (starts: string[]) => starts.map((s) => ({ start_date: s }));
@@ -100,5 +100,17 @@ describe('pregnancy', () => {
     const pr = [{ start_date: '2025-01-29', end_date: '2025-11-20' }];
     expect(cycleHealthFlags(only, new Date(2025, 11, 10), [], pr)).toEqual([]);
     expect(cycleHealthFlags(only, new Date(2025, 11, 10), [])).toContain('noPeriod90');
+  });
+});
+
+describe('cycleVariabilityTrend', () => {
+  it('detects decreasing, increasing and stable variability', () => {
+    expect(cycleVariabilityTrend([30, 50, 31, 33, 32]).trend).toBe('decreasing');
+    expect(cycleVariabilityTrend([30, 31, 30, 48, 29]).trend).toBe('increasing');
+    expect(cycleVariabilityTrend([30, 35, 31, 36, 32]).trend).toBe('stable');
+  });
+  it('returns notEnough with fewer than 3 cycles', () => {
+    expect(cycleVariabilityTrend([32]).trend).toBe('notEnough');
+    expect(cycleVariabilityTrend([32, 40]).trend).toBe('notEnough');
   });
 });

@@ -6,20 +6,22 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { usesHormonalContraception, expectsLongGaps, cycleProfile } from '@/features/setup/onboarding';
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
 import { CycleAnalysisCard } from './CycleAnalysisCard';
+import { CycleOverlayCard } from './CycleOverlayCard';
 import PremenstrualPatternCard from './PremenstrualPatternCard';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { PeriodDayCalendar, type CalendarMode } from '@/components/PeriodDayCalendar';
 import {
-    addDays, daysBetween, estimateCycle, groupDaysIntoPeriods, parseLocalDate, projectCycles, toISODate,
+    addDays, daysBetween, estimateCycle, explainConfidence, formatCycleSequence, groupDaysIntoPeriods, parseLocalDate, projectCycles, toISODate,
 } from '@/lib/cycle/cycleEngine';
 import { NORMAL_CYCLE_MAX, NORMAL_CYCLE_MIN } from '@/lib/cycle/cycleAnalysis';
 import { detectTemperatureShift, readingsInCycle } from '@/lib/cycle/fertilitySigns';
 import { useCycleSigns } from '@/hooks/useCycleSigns';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { usePregnancies } from '@/hooks/usePregnancies';
 import { predictionsPaused } from '@/lib/cycle/pregnancy';
 import { FlowQuickEditor } from './components/FlowQuickEditor';
-import { periodBleedingDays } from '@/lib/cycle/bleeding';
+import { isUncertainBleeding, periodBleedingDays, withUncertainBleeding } from '@/lib/cycle/bleeding';
 
 /** Rows shown in "Tus ciclos" before "see all". */
 const ROWS_COLLAPSED = 7;
@@ -55,6 +57,7 @@ const PeriodHistory: React.FC = () => {
     const [editingPeriod, setEditingPeriod] = useState<{ id: string; start: string; end: string } | null>(null);
     const [savingEdit, setSavingEdit] = useState(false);
     const [signFeedback, setSignFeedback] = useState<string | null>(null);
+    const { hidePredictions, update: updateDisplayPrefs } = useDisplayPrefs();
     const answers = useOnboardingAnswers();
     const [doctorQuestionsToast, setDoctorQuestionsToast] = useState(false);
     useEffect(() => {
@@ -76,6 +79,7 @@ const PeriodHistory: React.FC = () => {
         return out;
     }, [signs]);
     const spottingDays = useMemo(() => signs.filter((s) => s.spotting).map((s) => s.date), [signs]);
+    const uncertainDays = useMemo(() => signs.filter((s) => isUncertainBleeding(s)).map((s) => s.date), [signs]);
     const sexDays = useMemo(() => signs.filter((s) => s.sexCount > 0).map((s) => s.date), [signs]);
 
     const toggleMarker = async (iso: string) => {
@@ -84,6 +88,10 @@ const PeriodHistory: React.FC = () => {
         if (calendarMode === 'spotting') {
             ok = await saveSign({ ...s, spotting: !s.spotting });
             if (ok) setSignFeedback(es ? (!s.spotting ? 'Manchado guardado.' : 'Manchado quitado.') : (!s.spotting ? 'Spotting saved.' : 'Spotting removed.'));
+        } else if (calendarMode === 'uncertain') {
+            const nextUncertain = !isUncertainBleeding(s);
+            ok = await saveSign({ ...s, notes: withUncertainBleeding(s.notes, nextUncertain) });
+            if (ok) setSignFeedback(es ? (nextUncertain ? 'Sangrado incierto guardado (no cuenta como regla).' : 'Sangrado incierto quitado.') : (nextUncertain ? 'Uncertain bleeding saved (does not count as a period).' : 'Uncertain bleeding removed.'));
         } else if (calendarMode === 'sex') {
             ok = await saveSign({ ...s, sexCount: s.sexCount > 0 ? 0 : 1, sexProtection: s.sexCount > 0 ? null : s.sexProtection });
             if (ok) setSignFeedback(es ? (s.sexCount > 0 ? 'Registro quitado.' : 'Actividad guardada.') : (s.sexCount > 0 ? 'Entry removed.' : 'Activity saved.'));
@@ -127,6 +135,14 @@ const PeriodHistory: React.FC = () => {
 
     const { pregnancies } = usePregnancies();
     const estimate = useMemo(() => estimateCycle(periods.slice(0, 12), configLength, pregnancies), [periods, configLength, pregnancies]);
+    const confidenceInfo = useMemo(
+        () => explainConfidence(estimate, {
+            hasPeriods: periods.length > 0,
+            hormonal: usesHormonalContraception(answers),
+            predictionsDisabled: hidePredictions,
+        }),
+        [estimate, periods.length, answers, hidePredictions],
+    );
     const regularity = estimate.lengths.length < 2 ? 'notEnoughData' : estimate.irregular ? 'irregular' : 'regular';
 
     const latestStart = useMemo(
@@ -135,8 +151,8 @@ const PeriodHistory: React.FC = () => {
     );
     const periodStarts = useMemo(() => periods.map((p) => p.start_date), [periods]);
     const projections = useMemo(
-        () => (latestStart && !predictionsPaused(latestStart, pregnancies, toISODate(new Date())) ? projectCycles(latestStart, estimate, 3) : []),
-        [latestStart, estimate, pregnancies],
+        () => (!hidePredictions && latestStart && !predictionsPaused(latestStart, pregnancies, toISODate(new Date())) ? projectCycles(latestStart, estimate, 3) : []),
+        [hidePredictions, latestStart, estimate, pregnancies],
     );
 
     // Exact days from each period start to the next one (all of them, newest first).
@@ -248,6 +264,11 @@ const PeriodHistory: React.FC = () => {
             setErrorMsg(es ? 'La fecha de fin no puede ser anterior al inicio.' : 'End date cannot be before start date.');
             return;
         }
+        const duplicate = periods.some((p) => p.id !== id && p.start_date.slice(0, 10) === start);
+        if (duplicate) {
+            setErrorMsg(es ? 'Ya existe otro periodo que empieza en esa fecha.' : 'Another period already starts on that date.');
+            return;
+        }
         setSavingEdit(true);
         try {
             const { data: { session } } = await supabase.auth.getSession();
@@ -263,6 +284,28 @@ const PeriodHistory: React.FC = () => {
             await fetchPeriods();
         } catch {
             setErrorMsg(es ? 'No se pudieron actualizar las fechas. Inténtalo de nuevo.' : 'Could not update dates. Please try again.');
+        } finally {
+            setSavingEdit(false);
+        }
+    };
+
+    const convertPeriodToUncertain = async (period: Period) => {
+        setSavingEdit(true);
+        try {
+            const start = parseLocalDate(period.start_date);
+            const end = period.end_date ? parseLocalDate(period.end_date) : start;
+            for (let d = start; d <= end; d = addDays(d, 1)) {
+                const iso = toISODate(d);
+                const s = signFor(iso);
+                await saveSign({ ...s, notes: withUncertainBleeding(s.notes, true) });
+            }
+            setOpenId(null);
+            setEditingPeriod(null);
+            await commitDelete(period);
+            setSignFeedback(es ? 'Marcado como sangrado incierto. Ya no cuenta como regla.' : 'Marked as uncertain bleeding. It no longer counts as a period.');
+            window.setTimeout(() => setSignFeedback(null), 3500);
+        } catch {
+            setErrorMsg(es ? 'No se pudo reclasificar este sangrado. Inténtalo de nuevo.' : 'Could not reclassify this bleeding. Please try again.');
         } finally {
             setSavingEdit(false);
         }
@@ -442,8 +485,33 @@ const PeriodHistory: React.FC = () => {
                     </div>
                 </header>
 
-                {/* Estimates */}
-                {next && (
+                {/* Estimates or predictions-off notice */}
+                {hidePredictions ? (
+                    <section className="bg-card rounded-card p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+                        <div className="flex items-start gap-3 min-w-0 max-w-2xl">
+                            <span className="size-10 rounded-full bg-secondary flex items-center justify-center shrink-0 text-foreground">
+                                <Icon name="visibility_off" size={20} />
+                            </span>
+                            <div className="flex flex-col gap-0.5 min-w-0">
+                                <h2 className="text-foreground font-semibold text-base">
+                                    {es ? 'Predicciones desactivadas' : 'Predictions turned off'}
+                                </h2>
+                                <p className="text-sm text-muted-foreground leading-relaxed">
+                                    {es
+                                        ? 'Ocultamos las fechas estimadas de próxima regla, ovulación y ventana fértil. Tu historial de periodos, síntomas y energía sigue intacto.'
+                                        : 'Estimated next period, ovulation and fertile window dates are hidden. Your period history, symptoms and energy logs stay intact.'}
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => void updateDisplayPrefs({ hidePredictions: false })}
+                            className="min-h-10 shrink-0 rounded-full bg-secondary hover:bg-border-separator px-4 text-sm font-semibold text-foreground transition-colors cursor-pointer"
+                        >
+                            {es ? 'Activar predicciones' : 'Turn on predictions'}
+                        </button>
+                    </section>
+                ) : next && (
                     <section className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-5">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-1">
@@ -459,12 +527,57 @@ const PeriodHistory: React.FC = () => {
                                     <p className="text-xs text-muted-foreground">{t.forecastDisclaimer}</p>
                                 </InfoTooltip>
                             </div>
-                            <span className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold ${estimate.confidence === 'high' && !estimate.irregular ? 'bg-verde-soft text-verde-ink' : 'bg-durazno-soft text-durazno-ink'}`}>
-                                <Icon name="show_chart" size={16} />
-                                {es ? 'Confianza' : 'Confidence'} {confidenceText}
-                                {estimate.irregular && <> · {es ? 'ciclos variables' : 'variable cycles'}</>}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold ${estimate.confidence === 'high' && !estimate.irregular ? 'bg-verde-soft text-verde-ink' : 'bg-durazno-soft text-durazno-ink'}`}>
+                                    <Icon name="show_chart" size={16} />
+                                    {es ? 'Confianza' : 'Confidence'} {confidenceText}
+                                    {estimate.irregular && <> · {es ? 'ciclos variables' : 'variable cycles'}</>}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => void updateDisplayPrefs({ hidePredictions: true })}
+                                    className="min-h-10 rounded-full bg-secondary hover:bg-border-separator px-3.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                >
+                                    {es ? 'Desactivar predicciones' : 'Turn off predictions'}
+                                </button>
+                            </div>
                         </div>
+
+                        {(confidenceInfo.lowInfo || estimate.lengths.length >= 2) && (
+                            <div className={`rounded-2xl px-4 py-3.5 flex flex-col gap-1.5 ${confidenceInfo.lowInfo ? 'bg-durazno-soft/70' : 'bg-secondary'}`}>
+                                {estimate.lengths.length >= 2 && (
+                                    <>
+                                        <p className="text-xs font-semibold text-text-tertiary">
+                                            {es
+                                                ? `Tus últimos ${estimate.lengths.length} ciclos`
+                                                : `Your last ${estimate.lengths.length} cycles`}
+                                        </p>
+                                        <p className="text-[15px] font-semibold tabular-nums text-foreground">
+                                            {formatCycleSequence(estimate.lengths, t.daysUnit)}
+                                        </p>
+                                    </>
+                                )}
+                                {confidenceInfo.lowInfo && (
+                                    <p className="text-sm text-foreground/90 leading-relaxed">
+                                        {confidenceInfo.reasons.includes('high_variability')
+                                            ? (es
+                                                ? `Tus ciclos han tenido duraciones variables${confidenceInfo.min != null && confidenceInfo.max != null ? ` (entre ${confidenceInfo.min} y ${confidenceInfo.max} días)` : ''}. Puedes seguir registrando tus síntomas aunque todavía no podamos estimar con suficiente confianza tu próxima menstruación.`
+                                                : `Your cycles have varied in length${confidenceInfo.min != null && confidenceInfo.max != null ? ` (between ${confidenceInfo.min} and ${confidenceInfo.max} days)` : ''}. You can keep logging your symptoms even when we cannot estimate your next period with enough confidence yet.`)
+                                            : confidenceInfo.reasons.includes('few_cycles')
+                                                ? (es
+                                                    ? `Hay poca información todavía (${confidenceInfo.cycleCount} ${confidenceInfo.cycleCount === 1 ? 'ciclo completo' : 'ciclos completos'}). Necesitamos al menos 3 ciclos registrados para ofrecer un rango más estable; mientras tanto, puedes seguir registrando tus síntomas.`
+                                                    : `There is limited data so far (${confidenceInfo.cycleCount} completed ${confidenceInfo.cycleCount === 1 ? 'cycle' : 'cycles'}). We need at least 3 logged cycles for a steadier range; meanwhile you can keep tracking your symptoms.`)
+                                                : confidenceInfo.reasons.includes('hormonal')
+                                                    ? (es
+                                                        ? 'Con anticoncepción hormonal las predicciones de ovulación y fase son solo orientativas.'
+                                                        : 'With hormonal contraception, ovulation and phase predictions are only a rough reference.')
+                                                    : (es
+                                                        ? 'Esta predicción tiene poca información disponible. Úsala solo como referencia general.'
+                                                        : 'This prediction has limited data available. Use it only as a general reference.')}
+                                    </p>
+                                )}
+                            </div>
+                        )}
 
                         <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
                             <div className="rounded-3xl bg-rosa-soft p-5 sm:p-6 flex flex-col gap-2">
@@ -579,10 +692,11 @@ const PeriodHistory: React.FC = () => {
                                 </InfoTooltip>
                             </div>
 
-                            <div role="radiogroup" aria-label={es ? 'Qué marcar' : 'What to mark'} className="grid grid-cols-3 gap-1 p-1 rounded-full bg-segmented">
+                            <div role="radiogroup" aria-label={es ? 'Qué marcar' : 'What to mark'} className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-2xl sm:rounded-full bg-segmented">
                                 {([
                                     { id: 'period', icon: 'water_drop', es: 'Regla', en: 'Period' },
                                     { id: 'spotting', icon: 'grain', es: 'Manchado', en: 'Spotting' },
+                                    { id: 'uncertain', icon: 'help', es: 'Incierto', en: 'Uncertain' },
                                     { id: 'sex', icon: 'favorite', es: 'Intimidad', en: 'Sex' },
                                 ] as const).map((m) => (
                                     <button
@@ -591,9 +705,9 @@ const PeriodHistory: React.FC = () => {
                                         role="radio"
                                         aria-checked={calendarMode === m.id}
                                         onClick={() => setCalendarMode(m.id)}
-                                        className={`flex items-center justify-center gap-1.5 sm:gap-2 min-h-11 rounded-full text-sm sm:text-[15px] transition-colors ${calendarMode === m.id ? 'bg-card text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'}`}
+                                        className={`flex items-center justify-center gap-1.5 min-h-11 rounded-full text-sm transition-colors ${calendarMode === m.id ? 'bg-card text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'}`}
                                     >
-                                        <Icon name={m.icon} size={18} />
+                                        <Icon name={m.icon} size={17} />
                                         {es ? m.es : m.en}
                                     </button>
                                 ))}
@@ -604,7 +718,9 @@ const PeriodHistory: React.FC = () => {
                                     ? (es ? 'Toca el primer día de la regla y luego el último para marcar el rango.' : t.calendarHint)
                                     : calendarMode === 'spotting'
                                         ? (es ? 'Toca un día para marcar o quitar manchado (sangrado leve fuera de la regla). Se guarda al momento y no cuenta como regla.' : 'Tap a day to add or remove spotting (light bleeding outside your period). It saves right away and does not count as a period.')
-                                        : (es ? 'Toca un día para marcar o quitar una relación sexual. Se guarda al momento y solo tú puedes verlo. Para añadir detalles (protección, número de veces) usa el registro diario.' : 'Tap a day to add or remove sexual activity. It saves right away and only you can see it. Add details (protection, times) in the daily log.')}
+                                        : calendarMode === 'uncertain'
+                                            ? (es ? '¿No sabes si fue regla o sangrado intermenstrual? Márcalo aquí: se guarda sin alterar la duración ni las predicciones hasta que lo confirmes.' : 'Not sure whether it was a period or mid-cycle bleeding? Mark it here: it saves without affecting cycle lengths or predictions until you confirm.')
+                                            : (es ? 'Toca un día para marcar o quitar una relación sexual. Se guarda al momento y solo tú puedes verlo. Para añadir detalles (protección, número de veces) usa el registro diario.' : 'Tap a day to add or remove sexual activity. It saves right away and only you can see it. Add details (protection, times) in the daily log.')}
                             </p>
                             {signsError && calendarMode !== 'period' && (
                                 <p className="text-sm font-semibold text-destructive" role="alert">
@@ -629,6 +745,7 @@ const PeriodHistory: React.FC = () => {
                                 onSavedDayClick={setFlowDay}
                                 flowByDay={flowByDay}
                                 spottingDays={spottingDays}
+                                uncertainDays={uncertainDays}
                                 sexDays={sexDays}
                                 confirmedOvulationDays={Array.from(confirmedOvulations.values())}
                             />
@@ -897,6 +1014,15 @@ const PeriodHistory: React.FC = () => {
                                                                 </button>
                                                                 <button
                                                                     type="button"
+                                                                    disabled={savingEdit}
+                                                                    onClick={() => void convertPeriodToUncertain(period)}
+                                                                    className="min-h-10 shrink-0 inline-flex items-center gap-1.5 rounded-full bg-card px-4 text-sm font-semibold text-durazno-ink hover:bg-durazno-soft transition-colors cursor-pointer disabled:opacity-50"
+                                                                >
+                                                                    <Icon name="help" size={16} />
+                                                                    {es ? 'Es sangrado incierto' : 'Uncertain bleeding'}
+                                                                </button>
+                                                                <button
+                                                                    type="button"
                                                                     onClick={() => setConfirmId(period.id)}
                                                                     className="min-h-10 shrink-0 inline-flex items-center gap-1.5 rounded-full bg-card px-4 text-sm font-semibold text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
                                                                 >
@@ -955,6 +1081,11 @@ const PeriodHistory: React.FC = () => {
                             aside={periods.length >= 2 ? <PremenstrualPatternCard periodStarts={periodStarts} lang={locale} /> : undefined}
                             onQuestionsAdded={() => setDoctorQuestionsToast(true)}
                         />
+                        {periods.length >= 3 && (
+                            <div className="mt-4">
+                                <CycleOverlayCard periods={periods} lang={locale} />
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

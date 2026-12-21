@@ -140,3 +140,77 @@ export function cycleHealthFlags(periods: PeriodInput[], now: Date = new Date(),
 
   return flags;
 }
+
+export type VariabilityTrend = 'decreasing' | 'increasing' | 'stable' | 'notEnough';
+
+export interface VariabilityStep {
+  /** Index of the newer cycle in the input array (1..cycles.length-1). */
+  index: number;
+  /** Length of the previous cycle and current cycle. */
+  prev: number;
+  current: number;
+  /** Absolute day jump between consecutive cycles: |current - prev|. */
+  jump: number;
+  /** Signed difference: current - prev. */
+  delta: number;
+}
+
+export interface VariabilityEvolution {
+  /** Consecutive cycle-to-cycle changes, oldest first. */
+  steps: VariabilityStep[];
+  /** Average absolute jump across all steps. */
+  avgJump: number | null;
+  /** Largest single jump observed. */
+  maxJump: number | null;
+  /** Overall range (max - min) of the cycles included. */
+  range: number | null;
+  /** Trend comparing the earlier half of jumps to the recent half. */
+  trend: VariabilityTrend;
+}
+
+/**
+ * Tracks how cycle-to-cycle variability has changed over time so irregular-cycle users
+ * can see whether their cycles are stabilizing, widening, or staying similarly variable.
+ */
+export function cycleVariabilityTrend(cycles: readonly number[]): VariabilityEvolution {
+  if (cycles.length < 2) {
+    return {
+      steps: [],
+      avgJump: null,
+      maxJump: null,
+      range: cycles.length === 1 ? 0 : null,
+      trend: 'notEnough',
+    };
+  }
+
+  const steps: VariabilityStep[] = [];
+  for (let i = 1; i < cycles.length; i++) {
+    const delta = cycles[i] - cycles[i - 1];
+    steps.push({
+      index: i,
+      prev: cycles[i - 1],
+      current: cycles[i],
+      jump: Math.abs(delta),
+      delta,
+    });
+  }
+
+  const jumps = steps.map((s) => s.jump);
+  const avgJump = Math.round((jumps.reduce((sum, v) => sum + v, 0) / jumps.length) * 10) / 10;
+  const maxJump = Math.max(...jumps);
+  const range = Math.max(...cycles) - Math.min(...cycles);
+
+  let trend: VariabilityTrend = 'notEnough';
+  if (jumps.length >= 2) {
+    const split = Math.floor(jumps.length / 2);
+    const earlier = jumps.slice(0, split);
+    const recent = jumps.slice(split);
+    const earlierAvg = earlier.reduce((s, v) => s + v, 0) / earlier.length;
+    const recentAvg = recent.reduce((s, v) => s + v, 0) / recent.length;
+    const diff = recentAvg - earlierAvg;
+    if (Math.abs(diff) < 3) trend = 'stable';
+    else trend = diff < 0 ? 'decreasing' : 'increasing';
+  }
+
+  return { steps, avgJump, maxJump, range, trend };
+}

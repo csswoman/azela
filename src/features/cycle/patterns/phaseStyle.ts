@@ -4,15 +4,12 @@ import type { Metric, PhaseKey } from '@/lib/cycle/patterns';
 export const PHASE_STYLE: Record<PhaseKey, { icon: string; color: string }> = {
   menstrual: { icon: 'water_drop', color: 'var(--rosa)' },
   follicular: { icon: 'eco', color: 'var(--verde)' },
-  ovulation: { icon: 'wb_sunny', color: 'var(--rosa-light)' },
+  ovulation: { icon: 'wb_sunny', color: 'var(--vino)' },
   luteal: { icon: 'nightlight', color: 'var(--durazno)' },
 };
 
-/** Soft top-to-bottom fill used for icon discs and bars. */
-export const phaseGradient = (phase: PhaseKey, direction = 'to bottom') => {
-  const c = PHASE_STYLE[phase].color;
-  return `linear-gradient(${direction}, color-mix(in srgb, ${c} 62%, white), ${c})`;
-};
+/** Flat phase fill color from DESIGN.md tokens. */
+export const phaseFill = (phase: PhaseKey) => PHASE_STYLE[phase].color;
 
 export const METRIC_ICON: Record<Metric, string> = {
   energy: 'bolt',

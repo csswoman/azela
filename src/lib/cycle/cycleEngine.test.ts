@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { groupDaysIntoPeriods, cycleLengthsFromStarts, estimateCycle, projectCycles, toISODate } from './cycleEngine';
+import { groupDaysIntoPeriods, cycleLengthsFromStarts, estimateCycle, explainConfidence, formatCycleSequence, projectCycles, toISODate } from './cycleEngine';
 
 describe('groupDaysIntoPeriods', () => {
   it('groups consecutive days and tolerates a one-day gap', () => {
@@ -96,5 +96,26 @@ describe('pregnancy intervals', () => {
   });
   it('does not change anything without pregnancies', () => {
     expect(cycleLengthsFromStarts(starts.slice(0, 3))).toEqual([28, 28]);
+  });
+});
+
+describe('explainConfidence and formatCycleSequence', () => {
+  it('explains high variability and formats recent lengths', () => {
+    const e = { lengths: [32, 41, 36, 58, 39, 47], irregular: true, confidence: 'medium' as const };
+    const ex = explainConfidence(e, { hasPeriods: true });
+    expect(ex.lowInfo).toBe(true);
+    expect(ex.min).toBe(32);
+    expect(ex.max).toBe(58);
+    expect(ex.spread).toBe(26);
+    expect(ex.reasons).toContain('high_variability');
+    expect(ex.reasons).toContain('long_cycles');
+    expect(formatCycleSequence(e.lengths, 'días')).toBe('32 · 41 · 36 · 58 · 39 · 47 días');
+  });
+  it('explains few cycles and predictions disabled', () => {
+    const e = { lengths: [30], irregular: false, confidence: 'low' as const };
+    const ex = explainConfidence(e, { hasPeriods: true, predictionsDisabled: true });
+    expect(ex.lowInfo).toBe(true);
+    expect(ex.reasons).toContain('predictions_off');
+    expect(ex.reasons).toContain('few_cycles');
   });
 });

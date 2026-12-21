@@ -65,7 +65,7 @@ export function parseLocalDate(value: string): Date {
   return new Date(y, m - 1, d);
 }
 
-export function toISODate(date: Date): string {
+export function toISODate(date: Date = new Date()): string {
   const mm = String(date.getMonth() + 1).padStart(2, '0');
   const dd = String(date.getDate()).padStart(2, '0');
   return `${date.getFullYear()}-${mm}-${dd}`;
@@ -206,4 +206,74 @@ export function projectCycles(lastPeriodStart: string, estimate: CycleEstimate, 
 /** History is authoritative. The configured date supports legacy profiles without rows. */
 export function resolveLastPeriodStart(starts: readonly string[], configured?: string | null): string | null {
   return starts.map((start) => start.slice(0, 10)).sort().at(-1) ?? configured?.slice(0, 10) ?? null;
+}
+
+export type ConfidenceReasonCode =
+  | 'predictions_off'
+  | 'paused'
+  | 'no_periods'
+  | 'few_cycles'
+  | 'moderate_cycles'
+  | 'high_variability'
+  | 'long_cycles'
+  | 'hormonal';
+
+export interface ConfidenceExplanation {
+  /** Primary short reason codes, in display order. */
+  reasons: ConfidenceReasonCode[];
+  /** Min and max observed cycle lengths (null if no completed cycles). */
+  min: number | null;
+  max: number | null;
+  /** Difference between longest and shortest observed cycle (null if < 2 cycles). */
+  spread: number | null;
+  /** Number of completed cycles used. */
+  cycleCount: number;
+  /** True when the estimate should not be treated as reliable for phase or exact dates. */
+  lowInfo: boolean;
+}
+
+/**
+ * Plain-language reasons why a cycle prediction has limited information or a wide range.
+ * Keeps explanations consistent across Period history, Cycle analysis and the Dashboard.
+ */
+export function explainConfidence(
+  estimate: Pick<CycleEstimate, 'lengths' | 'irregular' | 'confidence'>,
+  options: {
+    hasPeriods?: boolean;
+    hormonal?: boolean;
+    predictionsDisabled?: boolean;
+    paused?: boolean;
+  } = {},
+): ConfidenceExplanation {
+  const lengths = estimate.lengths;
+  const cycleCount = lengths.length;
+  const min = cycleCount ? Math.min(...lengths) : null;
+  const max = cycleCount ? Math.max(...lengths) : null;
+  const spread = min != null && max != null && cycleCount >= 2 ? max - min : null;
+  const reasons: ConfidenceReasonCode[] = [];
+
+  if (options.predictionsDisabled) reasons.push('predictions_off');
+  if (options.paused) reasons.push('paused');
+  if (options.hasPeriods === false && cycleCount === 0) reasons.push('no_periods');
+  if (options.hormonal) reasons.push('hormonal');
+  if (cycleCount < MIN_CYCLES_FOR_RANGE) reasons.push('few_cycles');
+  else if (cycleCount < MAX_CYCLES_USED) reasons.push('moderate_cycles');
+  if (estimate.irregular) reasons.push('high_variability');
+  if (lengths.some((len) => len > 35)) reasons.push('long_cycles');
+
+  const lowInfo =
+    !!options.predictionsDisabled ||
+    !!options.paused ||
+    !!options.hormonal ||
+    estimate.confidence === 'low' ||
+    estimate.irregular ||
+    cycleCount < MIN_CYCLES_FOR_RANGE;
+
+  return { reasons, min, max, spread, cycleCount, lowInfo };
+}
+
+/** Formats the most recent cycle lengths as "32 · 41 · 36 · 58 · 39 · 47 días". */
+export function formatCycleSequence(lengths: readonly number[], unit: string): string {
+  if (!lengths.length) return '';
+  return `${lengths.join(' · ')} ${unit}`;
 }

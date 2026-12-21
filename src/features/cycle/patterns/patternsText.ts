@@ -81,7 +81,7 @@ const es = {
   daysUnit: 'días',
   cycleStatus: { short: (min: number) => `Menos de ${min} días`, typical: (min: number, max: number) => `De ${min} a ${max} días`, long: (_min: number, max: number) => `Más de ${max} días` },
   usualRange: 'Rango habitual',
-  cyclesNote: 'Con SOMP es común que los ciclos duren más de 35 días o cambien mucho de uno a otro. Llevar este registro te ayuda a explicárselo a tu médica.',
+  cyclesNote: 'Con SOMP es común que los ciclos duren más de 35 días o cambien mucho de uno a otro. Llevar este registro te ayuda a explicárselo a tu profesional de salud.',
   cyclesNoteRegular: 'Tus últimos ciclos están dentro del rango habitual de 21 a 35 días.',
   cyclesNone: 'Registra al menos dos periodos para ver la duración de tus ciclos.',
   cycleStart: 'Inicio',
@@ -94,9 +94,11 @@ const es = {
   retry: 'Reintentar',
 
   severityFilter: 'Filtrar por intensidad',
-  severityOptions: ['Todos', '≥ Leve (1)', '≥ Moderado (2)', '≥ Intenso (3)'],
+  severityOptions: ['Todos', 'Leve o más', 'Moderado o más', 'Solo intenso'],
   weekMoreDays: (n: number) => `↑ ${n} ${n === 1 ? 'día' : 'días'} más que la semana anterior`,
   weekLessDays: (n: number) => `↓ ${n} ${n === 1 ? 'día' : 'días'} menos que la semana anterior`,
+  weekMoreQualitative: 'Más frecuente que la semana anterior',
+  weekLessQualitative: 'Menos frecuente que la semana anterior',
   saveForVisit: 'Guardar para consulta',
 };
 
@@ -194,9 +196,11 @@ const en: PatternsText = {
   retry: 'Retry',
 
   severityFilter: 'Filter by intensity',
-  severityOptions: ['All', '≥ Mild (1)', '≥ Moderate (2)', '≥ Strong (3)'],
+  severityOptions: ['All', 'Mild or higher', 'Moderate or higher', 'Strong only'],
   weekMoreDays: (n: number) => `↑ ${n} ${n === 1 ? 'day' : 'days'} more than last week`,
   weekLessDays: (n: number) => `↓ ${n} ${n === 1 ? 'day' : 'days'} fewer than last week`,
+  weekMoreQualitative: 'More frequent than last week',
+  weekLessQualitative: 'Less frequent than last week',
   saveForVisit: 'Save for my visit',
 };
 

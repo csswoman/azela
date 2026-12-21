@@ -7,12 +7,13 @@ import { observationText, type ObservationSnapshot } from '@/lib/pmos/visitObser
 import { symptomName } from './format';
 import type { SymptomStat } from '@/lib/cycle/patterns';
 
-export function SaveVisitObservation({ userId, lang, symptom, from, to, onCancel }: {
+export function SaveVisitObservation({ userId, lang, symptom, from, to, hideNumbers = false, onCancel }: {
   userId: string;
   lang: 'es' | 'en';
   symptom: SymptomStat;
   from: string;
   to: string;
+  hideNumbers?: boolean;
   onCancel: () => void;
 }) {
   const es = lang === 'es';
@@ -40,7 +41,7 @@ export function SaveVisitObservation({ userId, lang, symptom, from, to, onCancel
         setStatus('error');
       }
     }}>
-      {(snapshot.days_present > 0 || snapshot.days_evaluated > 0) && (
+      {!hideNumbers && (snapshot.days_present > 0 || snapshot.days_evaluated > 0) && (
         <p className="text-sm font-semibold">{observationText(snapshot, lang)}</p>
       )}
       {status === 'saved' || status === 'exists' ? (
@@ -48,7 +49,7 @@ export function SaveVisitObservation({ userId, lang, symptom, from, to, onCancel
           <p role="status" className="text-sm">{status === 'exists'
             ? (es ? 'Ya guardaste este síntoma para estas fechas. Puedes editar la pregunta en Mi consulta.' : 'You already saved this symptom for these dates. You can edit the question in My visit.')
             : (es ? 'Guardada en Mi consulta.' : 'Saved in My visit.')}</p>
-          <Link href="/visit#visit-observations" className="inline-flex min-h-10 items-center text-sm font-semibold text-vino underline underline-offset-4">
+          <Link href="/visit#visit-observations" className="inline-flex min-h-10 items-center text-sm font-semibold text-primary underline underline-offset-4">
             {es ? 'Ir a Mi consulta' : 'Go to My visit'}
           </Link>
           <button type="button" onClick={onCancel} className="min-h-10 text-sm font-semibold">{es ? 'Cerrar' : 'Close'}</button>

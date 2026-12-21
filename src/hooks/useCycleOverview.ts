@@ -9,6 +9,7 @@ import {
 import { cycleHealthFlags, type CycleFlag } from '@/lib/cycle/cycleAnalysis';
 import { predictionsPaused, type Pregnancy } from '@/lib/cycle/pregnancy';
 import { usePregnancies } from '@/hooks/usePregnancies';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { expectsLongGaps, type OnboardingAnswers } from '@/features/setup/onboarding';
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
 import type { CycleConfig, CycleInfo } from '@/types';
@@ -31,6 +32,8 @@ export interface CycleOverview {
   pregnancy: Pregnancy | null;
   /** True during a pregnancy and until a period is logged after it: no predictions or phase advice. */
   paused: boolean;
+  /** True when the user manually disabled cycle predictions while keeping all tracking. */
+  predictionsDisabled: boolean;
   /** Date of the last period start (YYYY-MM-DD), used as the default start of a pregnancy. */
   lastPeriodStart: string | null;
   /** Height in cm from cycle_config when set, used for BMI-based screening intervals. */
@@ -46,13 +49,14 @@ export function useCycleOverview(): CycleOverview {
   const { config, periods, loading } = useCycleHistory();
   const answers = useOnboardingAnswers();
   const { pregnancies, active: pregnancy, loading: pregLoading, end: endPregnancy } = usePregnancies();
+  const { hidePredictions } = useDisplayPrefs();
 
   return useMemo(() => {
     const heightCm = config?.height_cm != null && Number(config.height_cm) > 0 ? Number(config.height_cm) : null;
     const lastStart = resolveLastPeriodStart(periods.map((period) => period.start_date), config?.last_period_start);
     const hasHistory = lastStart !== null;
     if (!lastStart) {
-      return { info: null, estimate: null, next: null, daysToPeriod: null, daysLate: 0, flags: [], daysToOvulation: null, hasHistory, pregnancy, paused: !!pregnancy, lastPeriodStart: null, heightCm, endPregnancy, answers, loading: loading || pregLoading };
+      return { info: null, estimate: null, next: null, daysToPeriod: null, daysLate: 0, flags: [], daysToOvulation: null, hasHistory, pregnancy, paused: !!pregnancy, predictionsDisabled: hidePredictions, lastPeriodStart: null, heightCm, endPregnancy, answers, loading: loading || pregLoading };
     }
     const cfg: CycleConfig = config ?? {
       id: '', user_id: '', cycle_length: 28, last_period_start: null,
@@ -70,9 +74,10 @@ export function useCycleOverview(): CycleOverview {
     const flags = cycleHealthFlags(periods.length ? periods : [{ start_date: lastStart }], now, [], pregnancies)
       .filter((f) => !expectsLongGaps(answers) || !['noPeriod90', 'fewPeriodsYear', 'longCycles'].includes(f));
     const paused = predictionsPaused(lastStart, pregnancies, toISODate(today));
+    const noPred = paused || hidePredictions;
     return {
-      info, estimate, next: paused ? null : next, daysToPeriod: paused ? null : daysToPeriod, daysLate: info.daysLate ?? 0, flags,
-      daysToOvulation: paused ? null : daysToOvulation, hasHistory, pregnancy, paused, lastPeriodStart: lastStart, heightCm, endPregnancy, answers, loading: loading || pregLoading,
+      info, estimate, next: noPred ? null : next, daysToPeriod: noPred ? null : daysToPeriod, daysLate: noPred ? 0 : (info.daysLate ?? 0), flags,
+      daysToOvulation: noPred ? null : daysToOvulation, hasHistory, pregnancy, paused, predictionsDisabled: hidePredictions, lastPeriodStart: lastStart, heightCm, endPregnancy, answers, loading: loading || pregLoading,
     };
-  }, [config, periods, answers, loading, pregnancies, pregnancy, pregLoading, endPregnancy]);
+  }, [config, periods, answers, loading, pregnancies, pregnancy, pregLoading, endPregnancy, hidePredictions]);
 }

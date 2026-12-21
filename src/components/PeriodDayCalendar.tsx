@@ -26,6 +26,8 @@ interface PeriodDayCalendarProps {
   /** Days with bleeding intensity logged, mapped to their level, shown as a dot. */
   flowByDay?: Record<string, 'light' | 'medium' | 'heavy' | 'very_heavy'>;
   spottingDays?: string[];
+  /** Days marked as bleeding whose classification is uncertain (does not count as a period). */
+  uncertainDays?: string[];
   sexDays?: string[];
   /** Ovulation confirmed by a basal temperature shift (stronger than the calendar estimate). */
   confirmedOvulationDays?: string[];
@@ -33,7 +35,7 @@ interface PeriodDayCalendarProps {
   className?: string;
 }
 
-export type CalendarMode = 'period' | 'spotting' | 'sex';
+export type CalendarMode = 'period' | 'spotting' | 'uncertain' | 'sex';
 
 const MAX_RANGE_DAYS = 10;
 
@@ -43,7 +45,7 @@ const MAX_RANGE_DAYS = 10;
  */
 export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
   selected, onChange, saved = [], fertileDays = [], ovulationDays = [], initialMonth,
-  mode = 'period', onMarkerToggle, onSavedDayClick, flowByDay = {}, spottingDays = [], sexDays = [], confirmedOvulationDays = [],
+  mode = 'period', onMarkerToggle, onSavedDayClick, flowByDay = {}, spottingDays = [], uncertainDays = [], sexDays = [], confirmedOvulationDays = [],
   className = 'max-w-[360px]',
 }) => {
   const { language, t } = useLanguage();
@@ -64,6 +66,7 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
   const fertileSet = useMemo(() => new Set(fertileDays), [fertileDays]);
   const ovulationSet = useMemo(() => new Set(ovulationDays), [ovulationDays]);
   const spottingSet = useMemo(() => new Set(spottingDays), [spottingDays]);
+  const uncertainSet = useMemo(() => new Set(uncertainDays), [uncertainDays]);
   const sexSet = useMemo(() => new Set(sexDays), [sexDays]);
   const confirmedSet = useMemo(() => new Set(confirmedOvulationDays), [confirmedOvulationDays]);
   const es = locale === 'es';
@@ -93,8 +96,8 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
 
   const handleDay = (iso: string) => {
     if (mode !== 'period') {
-      // Spotting is bleeding outside a period, so it cannot go on a period day.
-      if (mode === 'spotting' && (savedSet.has(iso) || selectedSet.has(iso))) return;
+      // Spotting and uncertain bleeding sit outside a confirmed period day.
+      if ((mode === 'spotting' || mode === 'uncertain') && (savedSet.has(iso) || selectedSet.has(iso))) return;
       onMarkerToggle?.(iso);
       return;
     }
@@ -172,6 +175,7 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
           const isConfirmed = confirmedSet.has(iso);
           const isFertile = fertileSet.has(iso);
           const hasSpotting = spottingSet.has(iso);
+          const hasUncertain = uncertainSet.has(iso);
           const hasSex = sexSet.has(iso);
           const flow = flowByDay[iso];
 
@@ -188,12 +192,14 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
           let band = '';
           if (isSelected) band = 'bg-rosa';
           else if (isSaved) band = 'bg-rosa-soft';
+          else if (hasUncertain) band = 'bg-durazno-soft border border-dashed border-durazno/70';
           else if (fertileish) band = 'bg-verde-soft';
           const bandShape = band ? `${joinPrev ? '' : 'rounded-l-full'} ${joinNext ? '' : 'rounded-r-full'}` : '';
 
           let cls = 'text-foreground hover:bg-secondary';
           if (isSelected) cls = 'text-white font-semibold';
           else if (isSaved) cls = `text-vino font-semibold ${mode === 'period' ? 'hover:bg-rosa/15' : ''}`;
+          else if (hasUncertain) cls = 'text-durazno-ink font-semibold';
           else if (isConfirmed) cls = 'text-verde-ink font-bold ring-2 ring-verde';
           else if (isOvulation) cls = 'text-verde-ink font-bold';
           else if (isFertile) cls = 'text-verde-ink font-medium';
@@ -212,6 +218,7 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
                   isToday ? (es ? 'hoy' : 'today') : '',
                   isSaved ? (es ? 'regla guardada' : 'saved period') : isSelected ? (es ? 'marcado' : 'marked') : '',
                   hasSpotting ? (es ? 'manchado' : 'spotting') : '',
+                  hasUncertain ? (es ? 'sangrado incierto' : 'uncertain bleeding') : '',
                   hasSex ? (es ? 'relación sexual' : 'sexual activity') : '',
                   isConfirmed ? (es ? 'ovulación confirmada' : 'confirmed ovulation') : isOvulation ? (es ? 'ovulación estimada' : 'estimated ovulation') : isFertile ? (es ? 'ventana fértil' : 'fertile window') : '',
                 ].filter(Boolean).join(', ')}
@@ -234,6 +241,7 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
         {confirmedOvulationDays.length > 0 && <span className="flex items-center gap-1.5"><span className="size-3 rounded-full ring-2 ring-verde" />{es ? 'Ovulación confirmada' : 'Confirmed ovulation'}</span>}
         {Object.keys(flowByDay).length > 0 && <span className="flex items-center gap-1.5"><span className="h-1 w-3 rounded-full bg-vino" />{es ? 'Intensidad' : 'Intensity'}</span>}
         {spottingDays.length > 0 && <span className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-rosa" />{es ? 'Manchado' : 'Spotting'}</span>}
+        {uncertainDays.length > 0 && <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-durazno-soft border border-dashed border-durazno" />{es ? 'Sangrado incierto' : 'Uncertain bleeding'}</span>}
         {sexDays.length > 0 && <span className="flex items-center gap-1.5"><Icon name="favorite" weight="fill" size={11} className="text-vino" />{es ? 'Intimidad' : 'Sex'}</span>}
         <span className="flex items-center gap-1.5"><span className="size-3 rounded-full ring-2 ring-vino" />{es ? 'Hoy' : 'Today'}</span>
       </div>

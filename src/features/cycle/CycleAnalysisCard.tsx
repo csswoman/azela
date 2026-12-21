@@ -5,14 +5,14 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { supabase } from '@/lib/supabase';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
-import type { PeriodInput } from '@/lib/cycle/cycleEngine';
+import { formatCycleSequence, type PeriodInput } from '@/lib/cycle/cycleEngine';
 import { lastPeriodBleedingSummary, type BleedingSign, type FlowLevel } from '@/lib/cycle/bleeding';
 import { useLabResults } from '@/hooks/useLabResults';
 import { effectiveRange, formatRange, markerInfo, markerStatus } from '@/lib/pmos/metrics';
 import {
-    analyzeCycles, cycleHealthFlags, MAX_REGULAR_DIFFERENCE, MIN_CYCLES_PER_YEAR, NO_PERIOD_DAYS, NORMAL_CYCLE_MAX,
+    analyzeCycles, cycleHealthFlags, cycleVariabilityTrend, MAX_REGULAR_DIFFERENCE, MIN_CYCLES_PER_YEAR, NO_PERIOD_DAYS, NORMAL_CYCLE_MAX,
     NORMAL_CYCLE_MIN, NORMAL_PERIOD_MAX, NORMAL_PERIOD_MIN, PROLONGED_BLEEDING_DAYS,
-    type CycleFlag, type Rating,
+    type CycleFlag, type Rating, type VariabilityTrend,
 } from '@/lib/cycle/cycleAnalysis';
 
 const copy = {
@@ -24,6 +24,17 @@ const copy = {
         normal: 'Dentro del rango típico', abnormal: 'Fuera del rango típico', avg: 'PROM.',
         summary: (mean: number, n: number) => `Tus ciclos promediaron ${mean} días en los últimos ${n}.`,
         summaryAbnormal: ' Es un patrón poco común; si continúa, coméntalo con tu profesional de salud.',
+        lastNCycles: (n: number) => `Tus últimos ${n} ciclos`,
+        variableReassurance: 'Tus ciclos han tenido duraciones variables. Puedes seguir registrando tus síntomas aunque todavía no podamos estimar con suficiente confianza tu próxima menstruación.',
+        variabilityTitle: 'Cómo ha cambiado tu variabilidad',
+        variabilitySub: 'Diferencia en días entre un ciclo y el siguiente',
+        variabilityAvg: (n: number) => `Salto medio: ${n} días`,
+        variabilityTrend: {
+            decreasing: 'Tu variabilidad ha bajado recientemente',
+            increasing: 'Tus ciclos han variado más en los últimos registros',
+            stable: 'Tu variabilidad se ha mantenido similar',
+            notEnough: 'Necesitas al menos 3 ciclos completos para ver la tendencia',
+        } as Record<VariabilityTrend, string>,
         variation: 'Variación entre los 2 últimos ciclos',
         periodSummary: (mean: number, n: number) => `Tus reglas promediaron ${mean} días en las últimas ${n}.`,
         noPeriodEnd: 'Marca el último día de cada regla para ver cuánto dura.',
@@ -78,6 +89,17 @@ const copy = {
         normal: 'Within the typical range', abnormal: 'Outside the typical range', avg: 'AVG',
         summary: (mean: number, n: number) => `Your cycles averaged ${mean} days over the last ${n}.`,
         summaryAbnormal: ' This is an uncommon pattern; if it continues, mention it to your healthcare professional.',
+        lastNCycles: (n: number) => `Your last ${n} cycles`,
+        variableReassurance: 'Your cycles have varied in length. You can keep logging your symptoms even when we cannot estimate your next period with enough confidence yet.',
+        variabilityTitle: 'How your variability has changed',
+        variabilitySub: 'Day difference between one cycle and the next',
+        variabilityAvg: (n: number) => `Average jump: ${n} days`,
+        variabilityTrend: {
+            decreasing: 'Your variability has narrowed recently',
+            increasing: 'Your recent cycles have varied more',
+            stable: 'Your variability has stayed about the same',
+            notEnough: 'You need at least 3 completed cycles to see the trend',
+        } as Record<VariabilityTrend, string>,
         variation: 'Change between the last 2 cycles',
         periodSummary: (mean: number, n: number) => `Your periods averaged ${mean} days over the last ${n}.`,
         noPeriodEnd: 'Mark the last day of each period to see how long it lasts.',
@@ -211,6 +233,7 @@ export const CycleAnalysisCard: React.FC<Props> = ({ periods, signs = [], pregna
         return () => clearInterval(id);
     }, []);
     const a = useMemo(() => analyzeCycles(periods, now, pregnancies), [periods, now, pregnancies]);
+    const variability = useMemo(() => cycleVariabilityTrend(a.cycles), [a.cycles]);
     const flags = useMemo(
         () => cycleHealthFlags(periods, now, signs, pregnancies).filter((f) => !expectsLongGaps || !GAP_FLAGS.includes(f)),
         [periods, now, signs, pregnancies, expectsLongGaps],
@@ -313,6 +336,17 @@ export const CycleAnalysisCard: React.FC<Props> = ({ periods, signs = [], pregna
                                 {a.min === a.max ? a.min : `${a.min}–${a.max}`}
                                 <span className="ml-0.5 text-base font-medium tracking-normal text-muted-foreground">{c.days}</span>
                             </p>
+                            {a.cycles.length >= 2 && (
+                                <div className="rounded-2xl bg-secondary px-4 py-3 flex flex-col gap-1">
+                                    <span className="text-xs font-semibold text-text-tertiary">{c.lastNCycles(a.cycles.length)}</span>
+                                    <span className="text-[15px] font-semibold tabular-nums text-foreground">
+                                        {formatCycleSequence(a.cycles, c.days)}
+                                    </span>
+                                    {a.cycleRating === 'abnormal' && (
+                                        <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">{c.variableReassurance}</p>
+                                    )}
+                                </div>
+                            )}
                             <Bars values={a.cycles} mean={a.mean} avgLabel={c.avg} color="bg-rosa/50" unit={c.days} />
                             <p className="text-[15px] text-muted-foreground leading-relaxed">
                                 {c.summary(a.mean, a.cycles.length)}{a.cycleRating === 'abnormal' && c.summaryAbnormal}
@@ -355,6 +389,52 @@ export const CycleAnalysisCard: React.FC<Props> = ({ periods, signs = [], pregna
                     )}
                 </div>
             </div>
+
+            {variability.steps.length >= 2 && (
+                <div className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex flex-col gap-0.5">
+                            <h3 className="font-semibold tracking-tight text-foreground text-lg">{c.variabilityTitle}</h3>
+                            <p className="text-sm text-muted-foreground">{c.variabilitySub}</p>
+                        </div>
+                        <span className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold ${variability.trend === 'decreasing' ? 'bg-verde-soft text-verde-ink' : variability.trend === 'increasing' ? 'bg-durazno-soft text-durazno-ink' : 'bg-secondary text-foreground'}`}>
+                            <Icon
+                                name={variability.trend === 'decreasing' ? 'trending_down' : variability.trend === 'increasing' ? 'trending_up' : 'trending_flat'}
+                                size={18}
+                            />
+                            {c.variabilityTrend[variability.trend]}
+                        </span>
+                    </div>
+                    <div className="flex items-end gap-2 sm:gap-3 h-28 pt-5 border-b border-border-separator pb-2" role="list" aria-label={c.variabilityTitle}>
+                        {variability.steps.map((step) => {
+                            const maxJ = Math.max(variability.maxJump ?? 1, MAX_REGULAR_DIFFERENCE + 1);
+                            const pct = Math.max((step.jump / maxJ) * 100, step.jump === 0 ? 4 : 10);
+                            const wide = step.jump > MAX_REGULAR_DIFFERENCE;
+                            return (
+                                <div key={step.index} role="listitem" aria-label={`${step.prev} → ${step.current} ${c.days} (${step.jump} ${c.days})`} className="flex-1 min-w-0 h-full flex flex-col justify-end items-center gap-1">
+                                    <span className="text-xs font-semibold tabular-nums text-foreground">
+                                        {step.delta > 0 ? `+${step.delta}` : step.delta < 0 ? `−${Math.abs(step.delta)}` : '0'}
+                                    </span>
+                                    <span
+                                        className={`w-full rounded-t-xl transition-all ${wide ? 'bg-durazno' : 'bg-verde'}`}
+                                        style={{ height: `${pct}%` }}
+                                    />
+                                </div>
+                            );
+                        })}
+                    </div>
+                    <div className="flex justify-between gap-2 text-xs text-muted-foreground tabular-nums">
+                        {variability.steps.map((step) => (
+                            <span key={step.index} className="flex-1 text-center truncate">{step.prev}→{step.current}</span>
+                        ))}
+                    </div>
+                    {variability.avgJump !== null && (
+                        <p className="text-sm text-muted-foreground">
+                            {c.variabilityAvg(variability.avgJump)} · {lang === 'es' ? `Referencia regular: ≤ ${MAX_REGULAR_DIFFERENCE} días` : `Regular reference: ≤ ${MAX_REGULAR_DIFFERENCE} days`}
+                        </p>
+                    )}
+                </div>
+            )}
 
             {(flags.length > 0 || aside) && (
                 <div className={`grid grid-cols-1 gap-4 ${flags.length > 0 && aside ? 'lg:grid-cols-[1.4fr_1fr]' : 'lg:grid-cols-2'}`}>

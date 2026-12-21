@@ -16,10 +16,11 @@ interface SymptomFrequencyCardProps {
   to: string;
   /** Stats for the previous week (range-14 to range-8); empty when unavailable. */
   weekPrev?: SymptomStat[];
+  hideNumbers?: boolean;
 }
 
 /** Index = level: 0 no intensity (older entries), 1 mild, 2 moderate, 3 strong. */
-const SEVERITY_CLASS = ['bg-border-empty', 'bg-rosa-light', 'bg-rosa', 'bg-vino'] as const;
+const SEVERITY_CLASS = ['bg-border-empty', 'bg-rosa-soft border border-rosa/30', 'bg-rosa', 'bg-durazno'] as const;
 const LEVELS = [1, 2, 3, 0] as const;
 const MAX_ROWS = 5;
 
@@ -32,7 +33,7 @@ function countAbove(s: SymptomStat, minSev: number): number {
 }
 
 /** Most frequent symptoms: days split by severity, plus the phase where each shows up most. */
-export const SymptomFrequencyCard: React.FC<SymptomFrequencyCardProps> = ({ tx, lang, symptoms, userId, from, to, weekPrev = [] }) => {
+export const SymptomFrequencyCard: React.FC<SymptomFrequencyCardProps> = ({ tx, lang, symptoms, userId, from, to, weekPrev = [], hideNumbers = false }) => {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [minSev, setMinSev] = useState(0);
 
@@ -49,18 +50,18 @@ export const SymptomFrequencyCard: React.FC<SymptomFrequencyCardProps> = ({ tx, 
   const prevMap = new Map(weekPrev.map((s) => [s.key, s]));
 
   return (
-    <section className="bg-card rounded-[28px] p-5 sm:p-7 flex flex-col gap-5 h-full" aria-labelledby="patterns-symptoms-title">
+    <section className={`bg-card rounded-[28px] p-5 sm:p-7 flex flex-col gap-5 ${rows.length > 0 ? 'h-full' : ''}`} aria-labelledby="patterns-symptoms-title">
       <div>
         <h2 id="patterns-symptoms-title" className="text-foreground text-xl font-semibold tracking-tight">{tx.symptomTitle}</h2>
         <p className="text-muted-foreground text-sm">{tx.symptomSub}</p>
       </div>
       <div className="flex items-center gap-2 flex-wrap">
-        <label className="text-sm text-muted-foreground shrink-0">{tx.severityFilter}</label>
+        <label htmlFor="symptom-severity-filter" className="text-sm text-muted-foreground shrink-0">{tx.severityFilter}</label>
         <select
+          id="symptom-severity-filter"
           value={minSev}
           onChange={(e) => { setMinSev(Number(e.target.value)); setSelectedKey(null); }}
-          className="text-sm rounded-lg border border-border bg-secondary px-2 h-8"
-          aria-label={tx.severityFilter}
+          className="text-sm rounded-full border border-border bg-secondary px-4 min-h-10 cursor-pointer"
         >
           {tx.severityOptions.map((label, i) => (
             <option key={i} value={i}>{label}</option>
@@ -89,10 +90,12 @@ export const SymptomFrequencyCard: React.FC<SymptomFrequencyCardProps> = ({ tx, 
                         <span key={p.sev} className={`${SEVERITY_CLASS[p.sev]} h-full`} style={{ width: `${(p.n / top) * 100}%` }} />
                       ))}
                     </div>
-                    <span className="text-sm text-muted-foreground tabular-nums">{tx.days(filteredCount)}</span>
+                    {!hideNumbers && <span className="text-sm text-muted-foreground tabular-nums">{tx.days(filteredCount)}</span>}
                     {showDiff && (
                       <span className="text-xs text-muted-foreground">
-                        {diff > 0 ? tx.weekMoreDays(diff) : tx.weekLessDays(-diff)}
+                        {hideNumbers
+                          ? (diff > 0 ? tx.weekMoreQualitative : tx.weekLessQualitative)
+                          : (diff > 0 ? tx.weekMoreDays(diff) : tx.weekLessDays(-diff))}
                       </span>
                     )}
                   </div>
@@ -109,13 +112,13 @@ export const SymptomFrequencyCard: React.FC<SymptomFrequencyCardProps> = ({ tx, 
                   <div className="col-span-full">
                     <button type="button" aria-expanded={selectedKey === s.key}
                       onClick={() => setSelectedKey((current) => current === s.key ? null : s.key)}
-                      className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-vino hover:underline"
+                      className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-primary hover:underline"
                       aria-label={lang === 'es' ? `Guardar para consulta: ${name}` : `Save for my visit: ${name}`}>
                       <Icon name="bookmark_add" size={18} />
                       {tx.saveForVisit}
                     </button>
                     {selectedKey === s.key && (
-                      <SaveVisitObservation userId={userId} lang={lang} symptom={s} from={from} to={to} onCancel={() => setSelectedKey(null)} />
+                      <SaveVisitObservation userId={userId} lang={lang} symptom={s} from={from} to={to} hideNumbers={hideNumbers} onCancel={() => setSelectedKey(null)} />
                     )}
                   </div>
                 </li>
@@ -133,7 +136,7 @@ export const SymptomFrequencyCard: React.FC<SymptomFrequencyCardProps> = ({ tx, 
       ) : (
         <div className="flex flex-col items-start gap-2">
           <p className="text-muted-foreground text-sm">{tx.noSymptoms}</p>
-          <Link href="/log" className="inline-flex min-h-10 items-center text-sm font-semibold text-vino underline underline-offset-4">
+          <Link href="/log" className="inline-flex min-h-10 items-center text-sm font-semibold text-primary underline underline-offset-4">
             {tx.logToday}
           </Link>
         </div>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { heavyAfterGap, heavyBleedingDays, heavyPeriods, isHeavyDay, lastPeriodBleedingSummary, periodBleedingDays, type BleedingSign } from './bleeding';
+import { heavyAfterGap, heavyBleedingDays, heavyPeriods, isHeavyDay, isUncertainBleeding, lastPeriodBleedingSummary, periodBleedingDays, stripUncertainBleedingTag, withUncertainBleeding, type BleedingSign } from './bleeding';
 const sign = (date: string, flow: BleedingSign['flow'], clots = false, pain: number | null = null): BleedingSign => ({ date, flow, clots, pain });
 describe('isHeavyDay', () => {
   it('counts very heavy, and heavy only with clots', () => {
@@ -84,5 +84,21 @@ describe('lastPeriodBleedingSummary', () => {
       peakFlow: null,
       hasClots: false,
     });
+  });
+});
+
+describe('uncertain bleeding marker', () => {
+  it('adds and removes the tag while preserving user notes', () => {
+    const marked = withUncertainBleeding('Leve por la mañana', true);
+    expect(isUncertainBleeding({ notes: marked })).toBe(true);
+    expect(stripUncertainBleedingTag(marked)).toBe('Leve por la mañana');
+    const unmarked = withUncertainBleeding(marked, false);
+    expect(isUncertainBleeding({ notes: unmarked })).toBe(false);
+    expect(unmarked).toBe('Leve por la mañana');
+  });
+  it('returns null when removing the only content', () => {
+    const marked = withUncertainBleeding(null, true);
+    expect(isUncertainBleeding({ notes: marked })).toBe(true);
+    expect(withUncertainBleeding(marked, false)).toBeNull();
   });
 });

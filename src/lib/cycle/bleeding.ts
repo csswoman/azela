@@ -91,3 +91,29 @@ export function lastPeriodBleedingSummary(periods: BleedingPeriod[], signs: Blee
     hasClots: entries.some((e) => !!e.clots),
   };
 }
+
+/**
+ * Marker stored inside `cycle_signs.notes` for bleeding whose classification is uncertain
+ * (e.g. unclear whether it is a period or spotting/intermenstrual bleeding).
+ * Avoids requiring a new DB column while keeping full offline-first sync and free-text notes intact.
+ */
+export const UNCERTAIN_BLEEDING_TAG = '[sangrado:incierto]';
+
+/** Returns true when a cycle sign day is marked as uncertain bleeding. */
+export function isUncertainBleeding(sign: { notes?: string | null } | null | undefined): boolean {
+  return !!sign?.notes && sign.notes.includes(UNCERTAIN_BLEEDING_TAG);
+}
+
+/** Removes the internal uncertain-bleeding marker from user-visible notes text. */
+export function stripUncertainBleedingTag(notes: string | null | undefined): string | null {
+  if (!notes) return null;
+  const cleaned = notes.replaceAll(UNCERTAIN_BLEEDING_TAG, '').replace(/\n{3,}/g, '\n\n').trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+/** Adds or removes the uncertain-bleeding marker while preserving any user notes. */
+export function withUncertainBleeding(notes: string | null | undefined, uncertain: boolean): string | null {
+  const base = stripUncertainBleedingTag(notes);
+  if (!uncertain) return base;
+  return base ? `${UNCERTAIN_BLEEDING_TAG}\n${base}` : UNCERTAIN_BLEEDING_TAG;
+}

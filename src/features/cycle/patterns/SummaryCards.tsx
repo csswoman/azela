@@ -14,19 +14,24 @@ interface SummaryCardsProps {
   avgEnergy: number | null;
   /** Recent energy values (null = not logged) for the mini bars. */
   recentEnergy: (number | null)[];
-  best: { phase: PhaseKey; avg: number } | null;
-  loggedDays: number;
+  topSymptom: { name: string; days: number; topPhase: PhaseKey | null } | null;
   /** Cycles vary a lot, so today's phase is approximate. */
   irregular: boolean;
+  hideNumbers?: boolean;
 }
 
 const tile = 'bg-card rounded-[28px] px-5 py-5 sm:px-6 flex items-center gap-4 min-w-0';
 
-/** Four headline tiles: today's phase, average energy, best phase and how many days were logged. */
-export const SummaryCards: React.FC<SummaryCardsProps> = ({ tx, lang, range, today, avgEnergy, recentEnergy, best, loggedDays, irregular }) => {
-  const pct = Math.round((loggedDays / range) * 100);
+function qualitativeEnergy(avg: number, lang: Lang): string {
+  if (avg >= 7) return lang === 'es' ? 'Alta' : 'High';
+  if (avg >= 4) return lang === 'es' ? 'Media' : 'Moderate';
+  return lang === 'es' ? 'Baja' : 'Low';
+}
+
+/** Three headline tiles: today's phase, average energy trend, and most frequent symptom. */
+export const SummaryCards: React.FC<SummaryCardsProps> = ({ tx, lang, range, today, avgEnergy, recentEnergy, topSymptom, irregular, hideNumbers = false }) => {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div className={tile}>
         {today ? <PhaseIcon phase={today.phase} size={56} /> : (
           <span className="size-14 shrink-0 rounded-full bg-secondary text-muted-foreground inline-flex items-center justify-center" aria-hidden="true">
@@ -37,9 +42,13 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ tx, lang, range, tod
           <p className="text-sm text-muted-foreground">{tx.phaseToday}</p>
           {today ? (
             <>
-              <div className="text-2xl font-semibold tracking-tight text-foreground leading-tight">
-                {tx.phases[today.phase]} <span className="text-base font-medium text-muted-foreground whitespace-nowrap">{tx.day(today.cycleDay)}</span>
-              </div>
+          <div className="text-2xl sm:text-[32px] font-semibold tracking-tight text-foreground leading-tight">
+            {today ? (
+              <>
+                {tx.phases[today.phase]}{!hideNumbers && <> <span className="text-base font-medium text-muted-foreground whitespace-nowrap">{tx.day(today.cycleDay)}</span></>}
+              </>
+            ) : null}
+          </div>
               <div className="text-sm text-muted-foreground">{irregular ? tx.phaseNoteIrregular : tx.phaseNote}</div>
             </>
           ) : (
@@ -56,7 +65,9 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ tx, lang, range, tod
           <p className="text-sm text-muted-foreground">{tx.avgEnergy}</p>
           <div className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] tabular-nums text-foreground leading-tight">
             {avgEnergy !== null ? (
-              <>{fmtNumber(avgEnergy, lang)}{' '}<span className="text-base font-medium text-muted-foreground tracking-normal">{tx.of(10)}</span></>
+              hideNumbers ? qualitativeEnergy(avgEnergy, lang) : (
+                <>{fmtNumber(avgEnergy, lang)}{' '}<span className="text-base font-medium text-muted-foreground tracking-normal">{tx.of(10)}</span></>
+              )
             ) : <span className="text-xl">{tx.noValue}</span>}
           </div>
           <div className="text-sm text-muted-foreground">{tx.lastDays(range)}</div>
@@ -74,40 +85,25 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ tx, lang, range, tod
 
       <div className={tile}>
         <div className="flex flex-col min-w-0">
-          <p className="text-sm text-muted-foreground">{tx.bestPhase}</p>
-          {best ? (
+          <p className="text-sm text-muted-foreground">{lang === 'es' ? 'Síntoma más frecuente' : 'Most frequent symptom'}</p>
+          {topSymptom ? (
             <>
-              <div className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground leading-tight my-0.5">
-                <PhaseIcon phase={best.phase} size={32} />
-                {tx.phases[best.phase]}
+              <div className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground leading-tight my-0.5 truncate">
+                {topSymptom.topPhase && <PhaseIcon phase={topSymptom.topPhase} size={28} />}
+                <span className="truncate">{topSymptom.name}</span>
               </div>
-              <div className="text-sm text-muted-foreground">{tx.bestPhaseAvg(fmtNumber(best.avg, lang))}</div>
+              <div className="text-sm text-muted-foreground">
+                {hideNumbers
+                  ? (topSymptom.topPhase ? tx.mostIn(tx.phasesLower[topSymptom.topPhase]) : tx.lastDays(range))
+                  : `${tx.days(topSymptom.days)}${topSymptom.topPhase ? ` · ${tx.mostIn(tx.phasesLower[topSymptom.topPhase])}` : ''}`}
+              </div>
             </>
           ) : (
             <>
-              <div className="text-xl font-semibold text-foreground">{tx.bestPhaseNone}</div>
-              <div className="text-sm text-muted-foreground text-pretty">{tx.bestPhaseNeed}</div>
+              <div className="text-xl font-semibold text-foreground">{lang === 'es' ? 'Sin síntomas' : 'No symptoms'}</div>
+              <div className="text-sm text-muted-foreground text-pretty">{tx.lastDays(range)}</div>
             </>
           )}
-        </div>
-      </div>
-
-      <div className={tile}>
-        <div className="relative size-16 shrink-0" aria-hidden="true">
-          <svg viewBox="0 0 36 36" className="size-full -rotate-90">
-            <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--segmented-bg)" strokeWidth="3.5" />
-            <circle
-              cx="18" cy="18" r="15.5" fill="none" stroke="var(--rosa)" strokeWidth="3.5" strokeLinecap="round"
-              strokeDasharray={`${(pct / 100) * 97.4} 97.4`}
-            />
-          </svg>
-          <span className="absolute inset-0 flex items-center justify-center text-xs font-semibold text-foreground tabular-nums">{pct}%</span>
-        </div>
-        <div className="flex flex-col min-w-0">
-          <p className="text-sm text-muted-foreground">{tx.loggedDays}</p>
-          <div className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em] tabular-nums text-foreground leading-tight">
-            {loggedDays}{' '}<span className="text-base font-medium text-muted-foreground tracking-normal">{tx.of(range)}</span>
-          </div>
         </div>
       </div>
     </div>

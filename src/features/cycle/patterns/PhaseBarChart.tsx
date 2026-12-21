@@ -4,7 +4,7 @@ import { parseLocalDate } from '@/lib/cycle/cycleEngine';
 import { average, METRICS, PHASE_KEYS, type Metric, type PatternDay, type PhaseKey } from '@/lib/cycle/patterns';
 import { PhaseIcon } from './PhaseIcon';
 import { Segmented } from './Segmented';
-import { METRIC_ICON, PHASE_STYLE, phaseGradient } from './phaseStyle';
+import { METRIC_ICON, PHASE_STYLE, phaseFill } from './phaseStyle';
 import { fmtDayValue, fmtNumber, METRIC_MAX } from './format';
 import type { Lang, PatternsText } from './patternsText';
 
@@ -13,12 +13,25 @@ interface PhaseBarChartProps {
   lang: Lang;
   days: PatternDay[];
   range: number;
+  hideNumbers?: boolean;
 }
 
 const TICKS: Record<Metric, number[]> = { energy: [0, 5, 10], sleep: [0, 6, 12], mood: [1, 3, 5] };
 
+function qualitativeMetricValue(metric: Metric, value: number, lang: Lang, tx: PatternsText): string {
+  if (metric === 'mood') return tx.moodNames[Math.round(value) - 1] ?? '';
+  if (metric === 'energy') {
+    if (value >= 7) return lang === 'es' ? 'Alta' : 'High';
+    if (value >= 4) return lang === 'es' ? 'Media' : 'Moderate';
+    return lang === 'es' ? 'Baja' : 'Low';
+  }
+  if (value >= 7.5) return lang === 'es' ? 'Descanso alto' : 'High rest';
+  if (value >= 6) return lang === 'es' ? 'Descanso medio' : 'Moderate rest';
+  return lang === 'es' ? 'Descanso bajo' : 'Low rest';
+}
+
 /** One bar per day colored by phase, with a phase band on top, the mean line and a detail row. */
-export const PhaseBarChart: React.FC<PhaseBarChartProps> = ({ tx, lang, days, range }) => {
+export const PhaseBarChart: React.FC<PhaseBarChartProps> = ({ tx, lang, days, range, hideNumbers = false }) => {
   const [metric, setMetric] = useState<Metric>('energy');
   const [picked, setPicked] = useState<string | null>(null);
   const dateFmt = useMemo(() => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }), [lang]);
@@ -61,9 +74,9 @@ export const PhaseBarChart: React.FC<PhaseBarChartProps> = ({ tx, lang, days, ra
         />
       </div>
 
-      <div className={range >= 90 ? 'overflow-x-auto pb-2 sm:overflow-x-visible sm:pb-0' : ''}>
-        <div className={range >= 90 ? 'min-w-[40rem] sm:min-w-0 flex flex-col gap-3' : 'flex flex-col gap-3'}>
-          <div className="flex gap-1 min-w-0 pl-8" aria-hidden="true">
+      <div className={range >= 90 ? 'overflow-x-auto pb-2' : ''}>
+        <div className={range >= 90 ? 'min-w-[68rem] flex flex-col gap-3' : 'flex flex-col gap-3'}>
+          <div className={`flex gap-1 min-w-0 ${hideNumbers ? '' : 'pl-8'}`} aria-hidden="true">
             {runs.map((run, i) => (
               <div
                 key={i}
@@ -75,19 +88,23 @@ export const PhaseBarChart: React.FC<PhaseBarChartProps> = ({ tx, lang, days, ra
             ))}
           </div>
 
-          <div className="relative h-60 sm:h-72 pl-8">
-            <div className="absolute left-0 top-0 bottom-0 w-6" aria-hidden="true">
-              {TICKS[metric].map((t) => (
-                <span key={t} className="absolute right-0 translate-y-1/2 text-xs text-text-tertiary tabular-nums" style={{ bottom: pct(t) }}>{t}</span>
-              ))}
-            </div>
+          <div className={`relative h-60 sm:h-72 ${hideNumbers ? '' : 'pl-8'}`}>
+            {!hideNumbers && (
+              <div className="absolute left-0 top-0 bottom-0 w-6" aria-hidden="true">
+                {TICKS[metric].map((t) => (
+                  <span key={t} className="absolute right-0 translate-y-1/2 text-xs text-text-tertiary tabular-nums" style={{ bottom: pct(t) }}>{t}</span>
+                ))}
+              </div>
+            )}
             <div className="relative h-full">
               {TICKS[metric].map((t) => (
                 <div key={t} className="absolute inset-x-0 border-t border-border-separator" style={{ bottom: pct(t) }} aria-hidden="true" />
               ))}
               {mean !== null && (
                 <div className="absolute inset-x-0 border-t border-dashed border-rosa z-10 pointer-events-none" style={{ bottom: pct(mean) }} aria-hidden="true">
-                  <span className="absolute right-0 -top-5 text-xs font-semibold text-vino bg-card/80 rounded px-1">{tx.mean} {fmtNumber(mean, lang)}</span>
+                  <span className="absolute right-0 -top-5 text-xs font-semibold text-primary bg-card/80 rounded px-1">
+                    {hideNumbers ? tx.mean : `${tx.mean} ${fmtNumber(mean, lang)}`}
+                  </span>
                 </div>
               )}
               <div className={`absolute inset-0 flex items-end ${barsGapClass}`}>
@@ -96,7 +113,9 @@ export const PhaseBarChart: React.FC<PhaseBarChartProps> = ({ tx, lang, days, ra
                   const active = d.iso === picked;
                   const dayLabel = dateFmt.format(parseLocalDate(d.iso));
                   const phaseLabel = d.phase ? tx.phases[d.phase] : tx.noPhase;
-                  const valueLabel = v !== null ? fmtDayValue(metric, v, lang, tx) : `${tx.metrics[metric]}: ${tx.notLogged}`;
+                  const valueLabel = v !== null
+                    ? (hideNumbers ? qualitativeMetricValue(metric, v, lang, tx) : fmtDayValue(metric, v, lang, tx))
+                    : `${tx.metrics[metric]}: ${tx.notLogged}`;
                   return (
                     <button
                       key={d.iso}
@@ -111,7 +130,7 @@ export const PhaseBarChart: React.FC<PhaseBarChartProps> = ({ tx, lang, days, ra
                           className={`block w-full max-w-14 rounded-t-[10px] rounded-b-[4px] transition-[opacity,box-shadow] ${active ? 'ring-2 ring-foreground ring-offset-2 ring-offset-card' : ''} ${picked && !active ? 'opacity-80' : ''}`}
                           style={{
                             height: pct(Math.max(v, max * 0.04)),
-                            backgroundImage: d.phase ? phaseGradient(d.phase) : 'linear-gradient(var(--border-empty), var(--border-empty))',
+                            backgroundColor: d.phase ? phaseFill(d.phase) : 'var(--border-empty)',
                           }}
                         />
                       ) : (
@@ -123,13 +142,24 @@ export const PhaseBarChart: React.FC<PhaseBarChartProps> = ({ tx, lang, days, ra
               </div>
             </div>
           </div>
-          <div className="flex justify-between pl-8 -mt-1 text-xs text-muted-foreground" aria-hidden="true">
-            <span>{dateFmt.format(parseLocalDate(days[0].iso))}</span>
-            <span>{dateFmt.format(parseLocalDate(days[days.length - 1].iso))}</span>
+          <div className={`flex justify-between ${hideNumbers ? '' : 'pl-8'} -mt-1 text-xs text-muted-foreground tabular-nums`} aria-hidden="true">
+            {range >= 30 && days.length >= 12 ? (
+              <>
+                <span>{dateFmt.format(parseLocalDate(days[0].iso))}</span>
+                <span>{dateFmt.format(parseLocalDate(days[Math.floor(days.length / 3)].iso))}</span>
+                <span>{dateFmt.format(parseLocalDate(days[Math.floor((days.length * 2) / 3)].iso))}</span>
+                <span>{dateFmt.format(parseLocalDate(days[days.length - 1].iso))}</span>
+              </>
+            ) : (
+              <>
+                <span>{dateFmt.format(parseLocalDate(days[0].iso))}</span>
+                <span>{dateFmt.format(parseLocalDate(days[days.length - 1].iso))}</span>
+              </>
+            )}
           </div>
         </div>
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 pl-8 text-xs text-muted-foreground" aria-hidden="true">
+      <ul className={`flex flex-wrap gap-x-4 gap-y-1.5 ${hideNumbers ? '' : 'pl-8'} text-xs text-muted-foreground`} aria-hidden="true">
         {PHASE_KEYS.map((p) => (
           <li key={p} data-phase={p} className="inline-flex items-center gap-1.5">
             <Icon name={PHASE_STYLE[p].icon} size={14} style={{ color: 'var(--phase)' }} />
@@ -146,7 +176,7 @@ export const PhaseBarChart: React.FC<PhaseBarChartProps> = ({ tx, lang, days, ra
               <span className="min-w-0 text-pretty">
                 <strong className="font-semibold">{dateFmt.format(parseLocalDate(pickedDay.iso))}</strong>
                 {' · '}{pickedDay.phase ? tx.phases[pickedDay.phase] : tx.noPhase}
-                {pickedDay.cycleDay !== null && <>{' · '}{tx.cycleDay(pickedDay.cycleDay)}</>}
+                {pickedDay.cycleDay !== null && !hideNumbers && <>{' · '}{tx.cycleDay(pickedDay.cycleDay)}</>}
               </span>
             </p>
           ) : (
@@ -156,7 +186,9 @@ export const PhaseBarChart: React.FC<PhaseBarChartProps> = ({ tx, lang, days, ra
         <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
           {pickedDay ? (
             <p className="text-sm sm:text-base font-semibold text-foreground tabular-nums mr-1">
-              {pickedDay[metric] !== null ? fmtDayValue(metric, pickedDay[metric] as number, lang, tx) : `${tx.metrics[metric]}: ${tx.notLogged}`}
+              {pickedDay[metric] !== null
+                ? (hideNumbers ? qualitativeMetricValue(metric, pickedDay[metric] as number, lang, tx) : fmtDayValue(metric, pickedDay[metric] as number, lang, tx))
+                : `${tx.metrics[metric]}: ${tx.notLogged}`}
             </p>
           ) : <span />}
           <div className="flex items-center gap-2 shrink-0">
@@ -190,7 +222,7 @@ export const PhaseBarChart: React.FC<PhaseBarChartProps> = ({ tx, lang, days, ra
             <tr key={d.iso}>
               <td>{dateFmt.format(parseLocalDate(d.iso))}</td>
               <td>{d.phase ? tx.phases[d.phase] : tx.noPhase}</td>
-              <td>{fmtDayValue(metric, d[metric] as number, lang, tx)}</td>
+              <td>{hideNumbers ? qualitativeMetricValue(metric, d[metric] as number, lang, tx) : fmtDayValue(metric, d[metric] as number, lang, tx)}</td>
             </tr>
           ))}
         </tbody>

@@ -11,14 +11,17 @@ interface RecordInsightsProps {
   tx: PatternsText;
   lang: Lang;
   insights: Insight[];
+  symptoms?: SymptomStat[];
   /** Cycles vary a lot, so phases are approximate. */
   irregular: boolean;
+  hideNumbers?: boolean;
   userId?: string;
   from?: string;
   to?: string;
 }
 
-const softDisc = (color: string) => `linear-gradient(160deg, color-mix(in srgb, ${color} 62%, white), ${color})`;
+const iconStyle = (kind: 'sleep' | 'cycles') =>
+  kind === 'sleep' ? 'bg-lila-soft text-lila' : 'bg-durazno-soft text-durazno-ink';
 
 function minimalSymptom(key: string): SymptomStat {
   return {
@@ -33,29 +36,55 @@ function minimalSymptom(key: string): SymptomStat {
 }
 
 /** "Lo que muestran tus registros": short observations, each with its phase symbol. */
-export const RecordInsights: React.FC<RecordInsightsProps> = ({ tx, lang, insights, irregular, userId, from, to }) => {
+export const RecordInsights: React.FC<RecordInsightsProps> = ({ tx, lang, insights, symptoms = [], irregular, hideNumbers = false, userId, from, to }) => {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const canSave = !!(userId && from && to);
+  const symptomByKey = new Map(symptoms.map((s) => [s.key, s]));
 
-  const describe = (i: Insight): { phase?: PhaseKey; icon?: { name: string; color: string }; title: string; body: string; symptomKey?: string } => {
+  const describe = (i: Insight): { phase?: PhaseKey; icon?: { name: string; tone: 'sleep' | 'cycles' }; title: string; body: string; symptomKey?: string } => {
     switch (i.kind) {
       case 'energy':
         return {
           phase: i.high,
           title: tx.energyTitle(tx.phasesLower[i.high]),
-          body: tx.energyBody(fmtNumber(i.highAvg, lang), fmtNumber(i.lowAvg, lang), tx.phasesLower[i.low]),
+          body: hideNumbers
+            ? (lang === 'es' ? `Tendencia más baja en la fase ${tx.phasesLower[i.low]}.` : `Lower trend in the ${tx.phasesLower[i.low]} phase.`)
+            : tx.energyBody(fmtNumber(i.highAvg, lang), fmtNumber(i.lowAvg, lang), tx.phasesLower[i.low]),
         };
       case 'sleep':
-        return { icon: { name: 'bedtime', color: 'var(--lila)' }, title: tx.sleepTitle(tx.phasesLower[i.less]), body: tx.sleepBody(i.minutes, tx.phasesLower[i.more]) };
+        return {
+          icon: { name: 'bedtime', tone: 'sleep' },
+          title: tx.sleepTitle(tx.phasesLower[i.less]),
+          body: hideNumbers
+            ? (lang === 'es' ? `En comparación con la fase ${tx.phasesLower[i.more]}.` : `Compared with the ${tx.phasesLower[i.more]} phase.`)
+            : tx.sleepBody(i.minutes, tx.phasesLower[i.more]),
+        };
       case 'cycles':
-        return { icon: { name: 'calendar_month', color: 'var(--durazno)' }, title: tx.cyclesInsightTitle(i.outside, i.total), body: tx.cyclesInsightBody(i.longest) };
+        return {
+          icon: { name: 'calendar_month', tone: 'cycles' },
+          title: hideNumbers
+            ? (lang === 'es' ? 'Algunos ciclos salieron del rango habitual' : 'Some cycles fell outside the usual range')
+            : tx.cyclesInsightTitle(i.outside, i.total),
+          body: hideNumbers
+            ? (lang === 'es' ? 'Con SOMP es frecuente; llévalo a tu próxima consulta.' : 'Common with PMOS; bring it to your next appointment.')
+            : tx.cyclesInsightBody(i.longest),
+        };
       case 'symptomEarly':
-        return { phase: 'menstrual', title: tx.symptomEarlyTitle(symptomName(i.key, lang), i.firstDays), body: tx.symptomEarlyBody, symptomKey: i.key };
+        return {
+          phase: 'menstrual',
+          title: hideNumbers
+            ? (lang === 'es' ? `${symptomName(i.key, lang)}: suele aparecer al inicio del ciclo` : `${symptomName(i.key, lang)}: usually early in your cycle`)
+            : tx.symptomEarlyTitle(symptomName(i.key, lang), i.firstDays),
+          body: tx.symptomEarlyBody,
+          symptomKey: i.key,
+        };
       case 'symptomPhase':
         return {
           phase: i.phase,
           title: tx.symptomPhaseTitle(symptomName(i.key, lang), tx.phasesLower[i.phase]),
-          body: tx.symptomPhaseBody(Math.round(i.share * 100)),
+          body: hideNumbers
+            ? (lang === 'es' ? 'Saberlo te ayuda a anticiparte.' : 'Knowing this helps you plan ahead.')
+            : tx.symptomPhaseBody(Math.round(i.share * 100)),
           symptomKey: i.key,
         };
     }
@@ -74,8 +103,7 @@ export const RecordInsights: React.FC<RecordInsightsProps> = ({ tx, lang, insigh
                 {d.phase ? <PhaseIcon phase={d.phase} size={40} /> : d.icon && (
                   <span
                     aria-hidden="true"
-                    className="size-10 shrink-0 rounded-full inline-flex items-center justify-center text-white"
-                    style={{ backgroundImage: softDisc(d.icon.color) }}
+                    className={`size-10 shrink-0 rounded-full inline-flex items-center justify-center ${iconStyle(d.icon.tone)}`}
                   >
                     <Icon name={d.icon.name} size={20} weight="bold" />
                   </span>
@@ -89,7 +117,7 @@ export const RecordInsights: React.FC<RecordInsightsProps> = ({ tx, lang, insigh
                         type="button"
                         aria-expanded={openKey === itemKey}
                         onClick={() => setOpenKey((cur) => cur === itemKey ? null : itemKey)}
-                        className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-vino hover:underline self-start"
+                        className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-primary hover:underline self-start"
                       >
                         <Icon name="bookmark_add" size={18} />
                         {tx.saveForVisit}
@@ -98,9 +126,10 @@ export const RecordInsights: React.FC<RecordInsightsProps> = ({ tx, lang, insigh
                         <SaveVisitObservation
                           userId={userId!}
                           lang={lang}
-                          symptom={minimalSymptom(d.symptomKey)}
+                          symptom={symptomByKey.get(d.symptomKey!) ?? minimalSymptom(d.symptomKey!)}
                           from={from!}
                           to={to!}
+                          hideNumbers={hideNumbers}
                           onCancel={() => setOpenKey(null)}
                         />
                       )}

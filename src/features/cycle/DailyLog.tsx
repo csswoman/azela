@@ -20,10 +20,22 @@ import { saveDailyLogOffline, getLocalDailyLog } from '@/lib/offlineHelpers';
 import { syncDailyLogQueue } from '@/hooks/useOfflineSync';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { usePMOSSymptoms } from '@/hooks/usePMOSSymptoms';
-import { useConfiguredSymptoms } from '@/features/health/pmos/useConfiguredSymptoms';
+import { useConfiguredSymptoms, useSymptomDetails, useSymptomFocus } from '@/features/health/pmos/useConfiguredSymptoms';
+import {
+  getPreviousDayActiveSymptoms,
+  resolveSeverityFromStatus,
+  type PreviousDaySymptom,
+  type SymptomChangeStatus,
+} from '@/lib/pmos/symptomTracking';
 import { AccountScope } from '@/components/AccountScope';
-import { usesHormonalContraception } from '@/features/setup/onboarding';
+import {
+  getLoggingMode,
+  hasFocusArea,
+  usesHormonalContraception,
+  type LoggingMode,
+} from '@/features/setup/onboarding';
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
+import { persistOnboardingAnswers } from '@/stores/profileStore';
 import { addDays, parseLocalDate, toISODate } from '@/lib/cycle/cycleEngine';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { db } from '@/lib/offlineDb';
@@ -123,6 +135,8 @@ const DailyLog: React.FC = () => {
   dailyDraft.current = dirtyDaily;
 
   const [configuredSymptoms, setConfiguredSymptoms] = useConfiguredSymptoms();
+  const [symptomFocus, setSymptomFocus] = useSymptomFocus();
+  const { detailsFor: symptomDetailsFor, updateDetail: updateSymptomDetail } = useSymptomDetails();
   const {
     entries: pmosEntries,
     entryFor: pmosEntryFor,
@@ -178,6 +192,21 @@ const DailyLog: React.FC = () => {
   const { pregnancies } = usePregnancies();
   const onboarding = useOnboardingAnswers();
   const hormonal = usesHormonalContraception(onboarding);
+  const loggingMode = getLoggingMode(onboarding);
+  const isDetailedLog = loggingMode === 'detailed';
+  const [showBodyInEssential, setShowBodyInEssential] = useState(false);
+  const [showSymptomsInEssential, setShowSymptomsInEssential] = useState(false);
+  const showSymptomCard =
+    isDetailedLog ||
+    showSymptomsInEssential ||
+    hasFocusArea(onboarding, 'symptoms') ||
+    hasFocusArea(onboarding, 'pmos') ||
+    Object.keys(symptomScores).length > 0;
+  const showBodyCard = isDetailedLog || showBodyInEssential || bodyDirty;
+  const setLoggingMode = (next: LoggingMode) => {
+    if (next === loggingMode) return;
+    void persistOnboardingAnswers({ ...onboarding, loggingMode: next });
+  };
 
   const {
     medications,
@@ -560,6 +589,20 @@ const DailyLog: React.FC = () => {
     return s;
   }, [pmosEntries]);
 
+  // Previous day's active symptoms for conversational follow-up
+  const previousDateIso = useMemo(
+    () => toISODate(addDays(parseLocalDate(selectedDate), -1)),
+    [selectedDate],
+  );
+  const previousDaySymptoms = useMemo(
+    () => getPreviousDayActiveSymptoms(pmosEntryFor(previousDateIso), lang),
+    [lang, pmosEntryFor, previousDateIso],
+  );
+  const daySymptomDetails = useMemo(
+    () => symptomDetailsFor(selectedDate),
+    [selectedDate, symptomDetailsFor],
+  );
+
   // Summary metrics (6 categories)
   const ratedSymptomsCount = Object.values(symptomScores).filter((v) => v != null && v > 0).length;
   const medDoses = useMemo(() => dosesOn(medications, selectedDate), [medications, selectedDate]);
@@ -940,6 +983,41 @@ const DailyLog: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column (Main Cards) */}
           <div className="order-2 lg:order-none lg:col-span-8 flex flex-col gap-6 min-w-0">
+            {/* Essential vs Detailed toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <p className="text-xs font-medium text-text-tertiary">
+                {es
+                  ? (isDetailedLog ? 'Mostrando todos los paneles' : 'Vista rápida: solo lo esencial')
+                  : (isDetailedLog ? 'Showing all panels' : 'Quick view: essentials only')}
+              </p>
+              <div
+                role="group"
+                aria-label={es ? 'Nivel de detalle del registro' : 'Log detail level'}
+                className="inline-flex items-center p-1 rounded-full bg-segmented"
+              >
+                {(['essential', 'detailed'] as const).map((mode) => {
+                  const active = loggingMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setLoggingMode(mode)}
+                      className={`min-h-8 px-3.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#2A1A22] text-white dark:bg-[#F5EEF4] dark:text-[#2A1A22]'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {mode === 'essential'
+                        ? (es ? 'Esencial' : 'Essential')
+                        : (es ? 'Detallado' : 'Detailed')}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Card 1: ¿Cómo te sientes hoy? */}
             <div id="log-card-feeling" className="bg-card border border-border rounded-[28px] p-5 sm:p-6 flex flex-col gap-6">
               <MoodSelector
@@ -1043,12 +1121,30 @@ const DailyLog: React.FC = () => {
             </div>
 
             {/* Card 2: Síntomas */}
+            {showSymptomCard ? (
             <div id="log-card-symptoms" className="bg-card border border-border rounded-[28px] p-5 sm:p-6 flex flex-col gap-3">
               <SymptomGrid
                 lang={lang}
                 scores={symptomScores}
                 configured={configuredSymptoms}
                 onConfiguredChange={setConfiguredSymptoms}
+                focus={symptomFocus}
+                onFocusChange={setSymptomFocus}
+                todayIso={todayIso}
+                details={daySymptomDetails}
+                onDetailChange={(key, patch) => updateSymptomDetail(selectedDate, key, patch)}
+                previousDaySymptoms={previousDaySymptoms}
+                onFollowUpStatus={(item: PreviousDaySymptom, status: SymptomChangeStatus) => {
+                  const nextScore = resolveSeverityFromStatus(item.previousSeverity, status);
+                  setSymptomScores((prev) => ({ ...prev, [item.key]: nextScore }));
+                  updateSymptomDetail(selectedDate, item.key, {
+                    status,
+                    interference: status === 'resolved' ? undefined : daySymptomDetails[item.key]?.interference,
+                  });
+                  setDirtySymptoms(true);
+                  setSaved(false);
+                  setSymptomCardStatus('saving');
+                }}
                 statusSlot={<SaveStatusPill status={symptomCardStatus} es={es} />}
                 onScoreChange={(key: SymptomKey, next: Severity | null) => {
                   setSymptomScores((prev) => {
@@ -1057,6 +1153,16 @@ const DailyLog: React.FC = () => {
                     else updated[key] = next;
                     return updated;
                   });
+                  if (next == null) {
+                    updateSymptomDetail(selectedDate, key, null);
+                  } else if (next === 0) {
+                    updateSymptomDetail(selectedDate, key, {
+                      interference: undefined,
+                      status: daySymptomDetails[key]?.status === 'resolved' ? 'resolved' : undefined,
+                    });
+                  } else if (daySymptomDetails[key]?.status === 'resolved') {
+                    updateSymptomDetail(selectedDate, key, { status: undefined });
+                  }
                   setDirtySymptoms(true);
                   setSaved(false);
                   setSymptomCardStatus('saving');
@@ -1068,8 +1174,22 @@ const DailyLog: React.FC = () => {
                 </div>
               )}
             </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowSymptomsInEssential(true)}
+                className="w-full min-h-11 px-5 rounded-[28px] bg-card border border-border text-sm font-medium text-foreground hover:bg-segmented inline-flex items-center justify-between transition-colors cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">vital_signs</span>
+                  {es ? 'Registrar síntomas hoy' : 'Log symptoms today'}
+                </span>
+                <span className="material-symbols-outlined text-[18px] text-text-tertiary" aria-hidden="true">expand_more</span>
+              </button>
+            )}
 
             {/* Card 3: Cuerpo y fertilidad */}
+            {showBodyCard ? (
             <div id="log-card-body" className="bg-card border border-border rounded-[28px] p-5 sm:p-6">
               <AccountScope>
                 {(userId) => (
@@ -1090,6 +1210,19 @@ const DailyLog: React.FC = () => {
                 )}
               </AccountScope>
             </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowBodyInEssential(true)}
+                className="w-full min-h-11 px-5 rounded-[28px] bg-card border border-border text-sm font-medium text-foreground hover:bg-segmented inline-flex items-center justify-between transition-colors cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">thermostat</span>
+                  {es ? 'Señales corporales y fertilidad' : 'Body signs & fertility'}
+                </span>
+                <span className="material-symbols-outlined text-[18px] text-text-tertiary" aria-hidden="true">expand_more</span>
+              </button>
+            )}
 
             {/* Save: daily fields and symptoms autosave; body signs save here or on date change. */}
             <div className="flex flex-wrap items-center justify-end gap-3">

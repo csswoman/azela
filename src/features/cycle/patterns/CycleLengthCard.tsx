@@ -11,6 +11,7 @@ interface CycleLengthCardProps {
   cycles: CycleBar[];
   /** Cycles vary a lot (cycle estimate flagged them as irregular). */
   irregular: boolean;
+  hideNumbers?: boolean;
 }
 
 const STATUS_COLOR: Record<CycleStatus, string> = {
@@ -20,16 +21,11 @@ const STATUS_COLOR: Record<CycleStatus, string> = {
 };
 const STATUS_ORDER: CycleStatus[] = ['typical', 'long', 'short'];
 
-const fill = (status: CycleStatus) => {
-  const c = STATUS_COLOR[status];
-  return `linear-gradient(to bottom, color-mix(in srgb, ${c} 62%, white), ${c})`;
-};
-
 /**
  * Length of the last cycles as columns labeled by start month. The shaded band is the usual
  * 21-35 day range from the PCOS guideline; the dashed line is the median.
  */
-export const CycleLengthCard: React.FC<CycleLengthCardProps> = ({ tx, lang, cycles, irregular }) => {
+export const CycleLengthCard: React.FC<CycleLengthCardProps> = ({ tx, lang, cycles, irregular, hideNumbers = false }) => {
   const [pickedStart, setPickedStart] = useState<string | null>(null);
   const monthFmt = useMemo(() => new Intl.DateTimeFormat(lang, { month: 'short' }), [lang]);
   const fullDateFmt = useMemo(() => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }), [lang]);
@@ -53,7 +49,7 @@ export const CycleLengthCard: React.FC<CycleLengthCardProps> = ({ tx, lang, cycl
           <h2 id="patterns-cycles-title" className="text-foreground text-xl font-semibold tracking-tight">{tx.cyclesTitle}</h2>
           <p className="text-muted-foreground text-sm">{tx.cyclesSub}</p>
         </div>
-        {med !== null && (
+        {med !== null && !hideNumbers && (
           <p className="text-right shrink-0">
             <span className="block text-sm text-muted-foreground">{tx.median}</span>
             <span className="text-4xl font-semibold tracking-tight text-foreground tabular-nums">{fmtNumber(med, lang, 0)}</span>{' '}
@@ -71,10 +67,10 @@ export const CycleLengthCard: React.FC<CycleLengthCardProps> = ({ tx, lang, cycl
                 style={{ bottom: pct(NORMAL_CYCLE_MIN), height: `calc(${pct(NORMAL_CYCLE_MAX)} - ${pct(NORMAL_CYCLE_MIN)})` }}
                 aria-hidden="true"
               >
-                <span className="absolute left-1 top-1 text-xs font-medium text-verde-ink">{NORMAL_CYCLE_MIN}–{NORMAL_CYCLE_MAX}</span>
+                {!hideNumbers && <span className="absolute left-1.5 top-1 text-xs font-medium text-verde-ink">{NORMAL_CYCLE_MIN}–{NORMAL_CYCLE_MAX}</span>}
               </div>
-              {med !== null && <div className="absolute inset-x-0 border-t border-dashed border-text-tertiary/60" style={{ bottom: pct(med) }} aria-hidden="true" />}
-              <div className="absolute inset-0 flex items-end justify-around gap-3 sm:gap-5 px-2 pl-12">
+              {med !== null && <div className="absolute inset-x-0 border-t border-dashed border-text-tertiary/60 z-0" style={{ bottom: pct(med) }} aria-hidden="true" />}
+              <div className="absolute inset-0 flex items-end justify-around gap-3 sm:gap-5 pl-14 pr-2 z-10">
                 {cycles.map((c) => {
                   const active = c.start === pickedStart;
                   return (
@@ -82,34 +78,36 @@ export const CycleLengthCard: React.FC<CycleLengthCardProps> = ({ tx, lang, cycl
                       key={c.start}
                       type="button"
                       aria-pressed={active}
-                      aria-label={`${fullDateFmt.format(parseLocalDate(c.start))} · ${c.length} ${tx.daysUnit}`}
+                      aria-label={hideNumbers ? `${fullDateFmt.format(parseLocalDate(c.start))} · ${statusLabel(c.status)}` : `${fullDateFmt.format(parseLocalDate(c.start))} · ${c.length} ${tx.daysUnit}`}
                       onClick={() => setPickedStart((cur) => (cur === c.start ? null : c.start))}
                       className="relative flex-1 max-w-16 h-full flex flex-col justify-end items-center cursor-pointer rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       <span
                         className={`relative block w-full rounded-t-2xl rounded-b-md transition-[box-shadow] ${active ? 'ring-2 ring-foreground ring-offset-2 ring-offset-card' : ''}`}
-                        style={{ height: pct(c.length), backgroundImage: fill(c.status) }}
+                        style={{ height: pct(c.length), backgroundColor: STATUS_COLOR[c.status] }}
                       >
-                        <span className="absolute -top-6 inset-x-0 text-center text-sm font-semibold text-foreground tabular-nums">{c.length}</span>
+                        {!hideNumbers && <span className="absolute -top-6 left-1/2 -translate-x-1/2 px-1 rounded bg-card text-center text-sm font-semibold text-foreground tabular-nums">{c.length}</span>}
                       </span>
                     </button>
                   );
                 })}
               </div>
             </div>
-            <div className="absolute inset-x-0 bottom-0 h-6 flex justify-around gap-1.5 sm:gap-3 px-1 sm:px-2 pl-12 text-xs text-muted-foreground" aria-hidden="true">
+            <div className="absolute inset-x-0 bottom-0 h-6 flex justify-around gap-1.5 sm:gap-3 pl-14 pr-2 text-xs text-muted-foreground" aria-hidden="true">
               {cycles.map((c) => <span key={c.start} className="flex-1 text-center whitespace-nowrap tabular-nums">{month(c.start)}</span>)}
             </div>
           </div>
           {pickedCycle && (
             <p className="rounded-2xl bg-secondary px-4 py-2.5 text-sm text-foreground flex flex-wrap items-center justify-between gap-2" aria-live="polite">
               <span><strong>{tx.cycleStart}:</strong> {fullDateFmt.format(parseLocalDate(pickedCycle.start))}</span>
-              <span className="font-semibold tabular-nums">{pickedCycle.length} {tx.daysUnit}</span>
+              <span className="font-semibold tabular-nums">
+                {hideNumbers ? statusLabel(pickedCycle.status) : `${pickedCycle.length} ${tx.daysUnit}`}
+              </span>
             </p>
           )}
           <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground" aria-hidden="true">
             {present.map((s) => (
-              <li key={s} className="inline-flex items-center gap-2"><span className="size-3 rounded-sm" style={{ backgroundImage: fill(s) }} />{statusLabel(s)}</li>
+              <li key={s} className="inline-flex items-center gap-2"><span className="size-3 rounded-sm" style={{ backgroundColor: STATUS_COLOR[s] }} />{statusLabel(s)}</li>
             ))}
             <li className="inline-flex items-center gap-2"><span className="w-4 h-3 rounded-sm bg-verde-soft border border-verde/25" />{tx.usualRange}</li>
             <li className="inline-flex items-center gap-2"><span className="w-4 border-t border-dashed border-text-tertiary" />{tx.median}</li>
@@ -117,7 +115,7 @@ export const CycleLengthCard: React.FC<CycleLengthCardProps> = ({ tx, lang, cycl
           <table className="sr-only">
             <caption>{tx.cyclesTitle}</caption>
             <thead><tr><th>{tx.cycleStart}</th><th>{tx.cycleLength}</th></tr></thead>
-            <tbody>{cycles.map((c) => <tr key={c.start}><td>{month(c.start)}</td><td>{c.length} ({statusLabel(c.status)})</td></tr>)}</tbody>
+            <tbody>{cycles.map((c) => <tr key={c.start}><td>{month(c.start)}</td><td>{hideNumbers ? statusLabel(c.status) : `${c.length} (${statusLabel(c.status)})`}</td></tr>)}</tbody>
           </table>
           <p className="rounded-2xl bg-secondary px-4 py-3 flex items-start gap-3 text-sm text-foreground/90 text-pretty">
             <Icon name={outside || irregular ? 'info' : 'check_circle'} size={20} className="shrink-0 text-verde-ink mt-px" />
