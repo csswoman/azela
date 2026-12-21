@@ -45,7 +45,7 @@ export const VideoTab: React.FC<VideoTabProps> = ({
                 <Icon name="upload_file" size={24} weight="regular" />
               </div>
               <p className="text-xs font-semibold text-foreground">Seleccionar video</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Clips cortos de ejercicio o postura (&lt;10MB)</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">Clips cortos de ejercicio o postura (&lt;3MB)</p>
             </div>
             <input type="file" accept="video/*" className="hidden" onChange={onVideoSelect} />
           </label>

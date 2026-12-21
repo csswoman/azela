@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   gen: vi.fn(),
 }));
 vi.mock('@/lib/api/requireUser', () => ({
+  requireUser: async () => h.auth,
   requireAiUser: async () => {
     h.authCalls += 1;
     return h.auth;

@@ -25,9 +25,9 @@ describe('GET /api/articles', () => {
     expect(res.status).toBe(401);
   });
 
-  it('requires query parameter q', async () => {
-    const res = await GET(new Request('http://test/api/articles'));
-    expect(res.status).toBe(400);
+  it('requires query parameter q within 120 chars', async () => {
+    expect((await GET(new Request('http://test/api/articles'))).status).toBe(400);
+    expect((await GET(new Request(`http://test/api/articles?q=${'a'.repeat(121)}`))).status).toBe(400);
   });
 
   it('returns 502 without leaking provider errors when NewsAPI fails', async () => {

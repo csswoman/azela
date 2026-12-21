@@ -12,9 +12,9 @@ export async function GET(request: Request) {
   if (!apiKey) return missingKey('NEWSAPI_KEY');
 
   const search = new URL(request.url).searchParams;
-  const q = search.get('q');
-  if (!q) {
-    return NextResponse.json({ status: 'error', message: 'q is required' }, { status: 400 });
+  const q = search.get('q')?.trim() ?? '';
+  if (!q || q.length > 120) {
+    return NextResponse.json({ status: 'error', message: 'q is required (max 120 chars)' }, { status: 400 });
   }
 
   const params = new URLSearchParams({
@@ -28,6 +28,7 @@ export async function GET(request: Request) {
   try {
     const response = await fetch(`https://newsapi.org/v2/everything?${params}`, {
       signal: AbortSignal.timeout(8000),
+      next: { revalidate: 300 },
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {

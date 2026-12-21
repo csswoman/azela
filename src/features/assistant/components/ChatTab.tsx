@@ -26,6 +26,7 @@ const CATEGORY_LABELS: Record<ContextCategory, { es: string; en: string }> = {
   pregnancy: { es: 'Embarazo', en: 'Pregnancy' },
   nutrition: { es: 'Alimentación, despensa y plan', en: 'Food, pantry and plan' },
   profile: { es: 'Diagnóstico, objetivo y anticoncepción', en: 'Diagnosis, goal and contraception' },
+  visits: { es: 'Consultas y seguimientos', en: 'Visits and trackings' },
 };
 
 const markdownStyles = [

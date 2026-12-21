@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { isRetryableGeminiError, withFallback } from './gemini.server';
+import { analyzeMedia, generateJson, isRetryableGeminiError, withFallback } from './gemini.server';
+
+const generateContent = vi.fn(async () => ({ response: { text: () => 'ok' } }));
+vi.mock('@google/generative-ai', () => ({
+  GoogleGenerativeAI: class {
+    getGenerativeModel() {
+      return { generateContent };
+    }
+  },
+}));
 
 describe('gemini fallback', () => {
   it('retries transient quota/5xx errors on the fallback model', async () => {
@@ -29,5 +38,14 @@ describe('gemini fallback', () => {
     expect(fn).toHaveBeenCalledTimes(1);
     expect(isRetryableGeminiError({ status: 400, message: '429 in message' })).toBe(false);
     expect(isRetryableGeminiError({ message: '503 Service Unavailable' })).toBe(true);
+  });
+
+  it('accepts uppercase data URL prefixes in analyzeMedia and generateJson', async () => {
+    process.env.GEMINI_API_KEY = 'test-key';
+    generateContent.mockClear();
+
+    await expect(analyzeMedia('DATA:image/jpeg;BASE64,YWJj', 'describe')).resolves.toBe('ok');
+    await expect(generateJson('extract', 'DATA:image/png;BASE64,YWJj')).resolves.toBe('ok');
+    expect(generateContent).toHaveBeenCalledTimes(2);
   });
 });

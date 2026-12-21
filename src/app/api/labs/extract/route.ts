@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
-import { requireAiUser, missingKey } from '@/lib/api/requireUser';
+import { requireAiUser, requireUser, missingKey } from '@/lib/api/requireUser';
 import { generateJson } from '@/lib/ai/gemini.server';
 import { normalizeExtractedLabs } from '@/lib/pmos/labExtract';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-/** Largest data URL accepted, about 4 MB of file once base64-decoded. */
-const MAX_DATA_URL_LENGTH = 5_600_000;
+/** Largest data URL accepted (~3 MB decoded), safely under Vercel's 4.5 MB request body limit. */
+const MAX_DATA_URL_LENGTH = 4_200_000;
 const ALLOWED_MIME = /^data:(image\/(jpeg|png|webp|heic|heif)|application\/pdf);base64,[A-Za-z0-9+/=]+$/;
 
 const PROMPT = `You read a laboratory report (photo or PDF) and extract every numeric result.
@@ -21,6 +21,9 @@ Do not include reference ranges, patient data or interpretation. Return [] if th
 export async function POST(request: Request) {
   if (!process.env.GEMINI_API_KEY) return missingKey('GEMINI_API_KEY');
 
+  const userAuth = await requireUser();
+  if (userAuth.response) return userAuth.response;
+
   const body = await request.json().catch(() => null);
   const media = typeof body?.media === 'string' ? body.media : '';
   if (media.length > MAX_DATA_URL_LENGTH) {
@@ -30,7 +33,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Only images or PDF files are accepted' }, { status: 400 });
   }
 
-  const auth = await requireAiUser('labs');
+  const auth = await requireAiUser('labs', userAuth.user);
   if (auth.response) return auth.response;
   // The client sends its local date; the server clock may be in another time zone.
   const today = typeof body?.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today)

@@ -1,5 +1,5 @@
 // Categories of health records the user may attach to one chat. Default: none.
-export const CONTEXT_CATEGORIES = ['cycle', 'symptoms', 'wellbeing', 'medications', 'labs', 'metrics', 'pregnancy', 'nutrition', 'profile'] as const;
+export const CONTEXT_CATEGORIES = ['cycle', 'symptoms', 'wellbeing', 'medications', 'labs', 'metrics', 'pregnancy', 'nutrition', 'profile', 'visits'] as const;
 export type ContextCategory = (typeof CONTEXT_CATEGORIES)[number];
 
 export type ContextSelectionResult = { ok: true; value: ContextCategory[] } | { ok: false };

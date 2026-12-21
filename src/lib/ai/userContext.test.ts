@@ -212,6 +212,7 @@ describe('clinical context', () => {
       cycle: ['cycle_config', 'periods', 'cycle_signs'], symptoms: ['daily_logs', 'pcos_symptoms', 'health_data'], wellbeing: ['daily_logs', 'wellbeing_checks', 'hirsutism_scores'],
       medications: ['medications', 'medication_logs'], labs: ['lab_results'], metrics: ['pmos_metrics', 'health_data'], pregnancy: ['pregnancies'],
       nutrition: ['cycle_config', 'user_food_preferences', 'pantry_items', 'meal_plan_entries', 'workout_plan_entries'], profile: ['cycle_config'],
+      visits: [],
     };
     expect(tables.filter((t) => !allowed[cat as string].includes(t))).toEqual(cat === 'nutrition' || cat === 'profile' || cat === 'cycle' ? [] : ['cycle_config']); // display_prefs only
     if (cat === 'symptoms') expect(selects.daily_logs[0]).not.toContain('mood');

@@ -7,14 +7,23 @@ import { sendChatMessage, analyzeImage, analyzeVideo } from '@/services/geminiSe
 import { useCycleInfo } from '@/hooks/useCycleInfo';
 import { toISODate } from '@/lib/planner/week';
 import {
+  clearAllConversations,
+  clearAllFavorites,
   exportFilename,
   formatConversationMarkdown,
   loadConversations,
+  loadFavorites,
+  loadVerifiedHistoryEnabled,
   makeConversationTitle,
   removeConversation,
+  removeFavorite,
   saveConversations,
+  saveFavorites,
+  saveVerifiedHistoryEnabled,
   upsertConversation,
+  upsertFavorite,
   type ConversationKind,
+  type FavoriteAnswer,
   type SavedConversation,
 } from '@/lib/ai/chatHistory';
 
@@ -22,7 +31,10 @@ export const useGeminiAssistant = (initialMessages: ChatMessage[], language: 'en
   const { cycleInfo } = useCycleInfo();
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [conversations, setConversations] = useState<SavedConversation[]>([]);
+  const [favorites, setFavorites] = useState<FavoriteAnswer[]>([]);
+  const [verifiedHistoryEnabled, setVerifiedHistoryEnabled] = useState(false);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isChatLoading, setIsChatLoading] = useState(false);
   const [isImageLoading, setIsImageLoading] = useState(false);
   const [isVideoLoading, setIsVideoLoading] = useState(false);
@@ -39,6 +51,8 @@ export const useGeminiAssistant = (initialMessages: ChatMessage[], language: 'en
   messagesRef.current = messages;
   const conversationsRef = useRef<SavedConversation[]>(conversations);
   conversationsRef.current = conversations;
+  const favoritesRef = useRef<FavoriteAnswer[]>(favorites);
+  favoritesRef.current = favorites;
 
   const resetConversation = (categories: ContextCategory[]) => {
     epoch.current += 1;
@@ -94,11 +108,19 @@ export const useGeminiAssistant = (initialMessages: ChatMessage[], language: 'en
 
   useEffect(() => {
     let mounted = true;
+    const UNSET = Symbol();
+    let prevUserId: string | null | typeof UNSET = UNSET;
     const syncAccountHistory = (uid: string | null) => {
+      prevUserId = uid;
       userIdRef.current = uid;
+      setCurrentUserId(uid);
       const list = loadConversations(uid);
       conversationsRef.current = list;
       setConversations(list);
+      const favs = loadFavorites(uid);
+      favoritesRef.current = favs;
+      setFavorites(favs);
+      setVerifiedHistoryEnabled(loadVerifiedHistoryEnabled(uid));
       const latestChat = list.find((c) => c.kind === 'chat');
       if (latestChat) {
         setActiveConversationId(latestChat.id);
@@ -117,17 +139,16 @@ export const useGeminiAssistant = (initialMessages: ChatMessage[], language: 'en
 
     const reset = () => resetConversation([]);
     window.addEventListener(AI_CONSENT_REVOKED_EVENT, reset);
-    let prevUserId: string | undefined;
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_e, session) => {
       const id = session?.user?.id ?? null;
-      if (prevUserId !== undefined && id !== prevUserId) {
+      if (prevUserId !== UNSET && id !== prevUserId) {
         epoch.current += 1;
         setIsChatLoading(false);
         syncAccountHistory(id);
       }
-      prevUserId = id ?? undefined;
+      prevUserId = id;
     });
     return () => {
       mounted = false;
@@ -162,6 +183,54 @@ export const useGeminiAssistant = (initialMessages: ChatMessage[], language: 'en
     if (activeIdRef.current === id) {
       resetConversation([]);
     }
+  };
+
+  const clearHistory = () => {
+    conversationsRef.current = [];
+    setConversations([]);
+    clearAllConversations(userIdRef.current);
+    resetConversation([]);
+  };
+
+  const toggleVerifiedHistory = (enabled: boolean) => {
+    setVerifiedHistoryEnabled(enabled);
+    saveVerifiedHistoryEnabled(userIdRef.current, enabled);
+  };
+
+  const saveVerifiedToHistory = (question: string, reply: string) => {
+    if (!verifiedHistoryEnabled) return;
+    const now = new Date().toISOString();
+    const convId = `verified-${Date.now()}`;
+    persistConversation(convId, 'verified', makeConversationTitle(question, 'verified', language), [
+      { id: `${Date.now()}-u`, role: 'user', text: question, createdAt: now },
+      { id: `${Date.now()}-m`, role: 'model', text: reply, createdAt: now },
+    ]);
+  };
+
+  const addFavorite = (fav: Omit<FavoriteAnswer, 'id' | 'createdAt'>): FavoriteAnswer => {
+    const created: FavoriteAnswer = {
+      ...fav,
+      id: `fav-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: new Date().toISOString(),
+    };
+    const next = upsertFavorite(favoritesRef.current, created);
+    favoritesRef.current = next;
+    setFavorites(next);
+    saveFavorites(userIdRef.current, next);
+    return created;
+  };
+
+  const deleteFavorite = (id: string) => {
+    const next = removeFavorite(favoritesRef.current, id);
+    favoritesRef.current = next;
+    setFavorites(next);
+    saveFavorites(userIdRef.current, next);
+  };
+
+  const clearFavorites = () => {
+    favoritesRef.current = [];
+    setFavorites([]);
+    clearAllFavorites(userIdRef.current);
   };
 
   const exportConversation = (id?: string) => {
@@ -248,8 +317,8 @@ export const useGeminiAssistant = (initialMessages: ChatMessage[], language: 'en
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       const errorText =
         language === 'es'
-          ? `Error: ${errorMessage}. Por favor verifica tu clave API y conexión.`
-          : `Error: ${errorMessage}. Please check your API key and connection.`;
+          ? `Error: ${errorMessage}. Inténtalo de nuevo en unos momentos o revisa tu conexión.`
+          : `Error: ${errorMessage}. Please try again in a moment or check your connection.`;
       const withErr = [
         ...messagesRef.current,
         {
@@ -303,8 +372,11 @@ export const useGeminiAssistant = (initialMessages: ChatMessage[], language: 'en
   };
 
   return {
+    currentUserId,
     messages,
     conversations,
+    favorites,
+    verifiedHistoryEnabled,
     activeConversationId,
     isChatLoading,
     isImageLoading,
@@ -317,6 +389,12 @@ export const useGeminiAssistant = (initialMessages: ChatMessage[], language: 'en
     startNewConversation,
     selectConversation,
     deleteConversation,
+    clearHistory,
+    toggleVerifiedHistory,
+    saveVerifiedToHistory,
+    addFavorite,
+    deleteFavorite,
+    clearFavorites,
     exportConversation,
   };
 };

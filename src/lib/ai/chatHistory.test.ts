@@ -1,12 +1,20 @@
 import { describe, it, expect } from 'vitest';
 import {
+  clearAllConversations,
+  clearAllFavorites,
   exportFilename,
   formatConversationMarkdown,
   loadConversations,
+  loadFavorites,
+  loadVerifiedHistoryEnabled,
   makeConversationTitle,
   removeConversation,
+  removeFavorite,
   saveConversations,
+  saveFavorites,
+  saveVerifiedHistoryEnabled,
   upsertConversation,
+  upsertFavorite,
   type SavedConversation,
 } from './chatHistory';
 import type { KeyStore } from '@/lib/privacy/userStorage';
@@ -82,5 +90,32 @@ describe('chatHistory', () => {
     expect(md).toContain('### Luna');
     expect(md).not.toContain('Saludo inicial');
     expect(exportFilename(conv)).toBe('azela-luna-2026-12-06.md');
+  });
+
+  it('stores optional verified history pref and independent favorites per account', () => {
+    const store = memStore();
+    expect(loadVerifiedHistoryEnabled('user-a', store)).toBe(false);
+    saveVerifiedHistoryEnabled('user-a', true, store);
+    expect(loadVerifiedHistoryEnabled('user-a', store)).toBe(true);
+    expect(loadVerifiedHistoryEnabled('user-b', store)).toBe(false);
+
+    const fav = {
+      id: 'fav-1',
+      question: '¿Cómo ha evolucionado mi fatiga?',
+      text: 'Registraste fatiga en 2 de 7 días evaluados.',
+      hideNumbers: false,
+      createdAt: '2026-12-20T10:00:00.000Z',
+    };
+    const next = upsertFavorite([], fav);
+    saveFavorites('user-a', next, store);
+    expect(loadFavorites('user-a', store)).toHaveLength(1);
+    expect(loadFavorites('user-b', store)).toEqual([]);
+
+    expect(removeFavorite(next, 'fav-1')).toEqual([]);
+    clearAllFavorites('user-a', store);
+    expect(loadFavorites('user-a', store)).toEqual([]);
+
+    clearAllConversations('user-a', store);
+    expect(loadConversations('user-a', store)).toEqual([]);
   });
 });

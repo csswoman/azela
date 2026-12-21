@@ -1,17 +1,20 @@
 import { NextResponse } from 'next/server';
-import { requireAiUser, missingKey } from '@/lib/api/requireUser';
+import { requireAiUser, requireUser, missingKey } from '@/lib/api/requireUser';
 import { analyzeMedia, generateJson } from '@/lib/ai/gemini.server';
 
 export const dynamic = 'force-dynamic';
 // Video analysis can take a while.
 export const maxDuration = 60;
 
-/** Largest data URL accepted, about 15 MB of file once base64-decoded. */
-const MAX_DATA_URL_LENGTH = 20_000_000;
+/** Largest data URL accepted (~3 MB decoded), safely under Vercel's 4.5 MB request body limit. */
+const MAX_DATA_URL_LENGTH = 4_200_000;
 const ALLOWED_MEDIA = /^data:(image|video)\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i;
 
 export async function POST(request: Request) {
   if (!process.env.GEMINI_API_KEY) return missingKey('GEMINI_API_KEY');
+
+  const userAuth = await requireUser();
+  if (userAuth.response) return userAuth.response;
 
   const body = await request.json().catch(() => null);
   const media = typeof body?.media === 'string' ? body.media : '';
@@ -30,7 +33,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'media must be a base64 image or video data URL' }, { status: 400 });
   }
 
-  const auth = await requireAiUser(body?.format === 'json' ? 'food' : 'media');
+  const auth = await requireAiUser(body?.format === 'json' ? 'food' : 'media', userAuth.user);
   if (auth.response) return auth.response;
 
   try {

@@ -1,7 +1,7 @@
 import type { ChatMessage } from '@/types';
 import { readUserJson, writeUserJson, type KeyStore } from '@/lib/privacy/userStorage';
 
-export type ConversationKind = 'chat' | 'image' | 'video';
+export type ConversationKind = 'chat' | 'image' | 'video' | 'verified';
 
 export interface SavedConversation {
   id: string;
@@ -13,8 +13,84 @@ export interface SavedConversation {
 }
 
 export const AI_CONVERSATIONS_KEY = 'ai_conversations';
+export const AI_FAVORITES_KEY = 'ai_favorites';
+export const AI_VERIFIED_HISTORY_PREF_KEY = 'ai_verified_history_enabled';
 export const MAX_CONVERSATIONS = 30;
 export const MAX_MESSAGES_PER_CONVERSATION = 80;
+export const MAX_FAVORITES = 50;
+
+export interface FavoriteAnswer {
+  id: string;
+  question: string;
+  text: string;
+  intent?: string;
+  windowLabel?: string;
+  /** Whether the text was produced with no-numbers mode active. */
+  hideNumbers: boolean;
+  createdAt: string;
+}
+
+function validFavorite(f: unknown): f is FavoriteAnswer {
+  if (!f || typeof f !== 'object') return false;
+  const r = f as Record<string, unknown>;
+  return (
+    typeof r.id === 'string' &&
+    typeof r.question === 'string' &&
+    typeof r.text === 'string' &&
+    typeof r.createdAt === 'string'
+  );
+}
+
+/** Verified history is opt-in per account & device (defaults to false). */
+export function loadVerifiedHistoryEnabled(userId: string | null, store?: KeyStore): boolean {
+  const raw = readUserJson(userId, AI_VERIFIED_HISTORY_PREF_KEY, store);
+  return raw === true;
+}
+
+export function saveVerifiedHistoryEnabled(userId: string | null, enabled: boolean, store?: KeyStore): void {
+  writeUserJson(userId, AI_VERIFIED_HISTORY_PREF_KEY, enabled, store);
+}
+
+/** Independent saved favorites (never stores raw rows, candidates or preview tokens). */
+export function loadFavorites(userId: string | null, store?: KeyStore): FavoriteAnswer[] {
+  const raw = readUserJson(userId, AI_FAVORITES_KEY, store);
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(validFavorite)
+    .map((f) => ({ ...f, hideNumbers: f.hideNumbers === true }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, MAX_FAVORITES);
+}
+
+export function saveFavorites(
+  userId: string | null,
+  list: FavoriteAnswer[],
+  store?: KeyStore,
+): FavoriteAnswer[] {
+  const trimmed = [...list]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, MAX_FAVORITES);
+  writeUserJson(userId, AI_FAVORITES_KEY, trimmed, store);
+  return trimmed;
+}
+
+export function upsertFavorite(list: FavoriteAnswer[], fav: FavoriteAnswer): FavoriteAnswer[] {
+  const next = list.filter((f) => f.id !== fav.id);
+  next.unshift(fav);
+  return next.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, MAX_FAVORITES);
+}
+
+export function removeFavorite(list: FavoriteAnswer[], id: string): FavoriteAnswer[] {
+  return list.filter((f) => f.id !== id);
+}
+
+export function clearAllConversations(userId: string | null, store?: KeyStore): void {
+  writeUserJson(userId, AI_CONVERSATIONS_KEY, [], store);
+}
+
+export function clearAllFavorites(userId: string | null, store?: KeyStore): void {
+  writeUserJson(userId, AI_FAVORITES_KEY, [], store);
+}
 
 function validMessage(m: unknown): m is ChatMessage {
   if (!m || typeof m !== 'object') return false;
@@ -31,7 +107,7 @@ function validConversation(c: unknown): c is SavedConversation {
   const r = c as Record<string, unknown>;
   return (
     typeof r.id === 'string' &&
-    (r.kind === 'chat' || r.kind === 'image' || r.kind === 'video') &&
+    (r.kind === 'chat' || r.kind === 'image' || r.kind === 'video' || r.kind === 'verified') &&
     typeof r.title === 'string' &&
     typeof r.createdAt === 'string' &&
     typeof r.updatedAt === 'string' &&
@@ -45,8 +121,10 @@ export function loadConversations(userId: string | null, store?: KeyStore): Save
   if (!Array.isArray(raw)) return [];
   return raw
     .filter(validConversation)
-    .map((c) => ({
+    .map((c): SavedConversation => ({
       ...c,
+      // Older releases stored direct summaries as ordinary chat turns.
+      kind: c.id.startsWith('verified-') ? 'verified' : c.kind,
       messages: c.messages.filter(validMessage).slice(-MAX_MESSAGES_PER_CONVERSATION),
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -105,6 +183,7 @@ export function formatConversationMarkdown(
 ): string {
   const es = lang === 'es';
   const kindLabel =
+    conv.kind === 'verified' ? (es ? 'Resumen de datos' : 'Data summary') :
     conv.kind === 'image'
       ? (es ? 'Análisis de imagen' : 'Image analysis')
       : conv.kind === 'video'

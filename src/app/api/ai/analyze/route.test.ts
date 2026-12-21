@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   genJson: vi.fn(),
 }));
 vi.mock('@/lib/api/requireUser', () => ({
+  requireUser: async () => h.auth,
   requireAiUser: async (scope: any) => {
     h.authCalls += 1;
     h.scopes.push(scope);

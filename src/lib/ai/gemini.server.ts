@@ -76,7 +76,7 @@ export async function chat(message: string, history: ChatHistory, language: 'en'
 
 /** Analyzes an image or video passed as a data URL ("data:<mime>;base64,<data>"). */
 export async function analyzeMedia(dataUrl: string, prompt: string) {
-  const matches = dataUrl.match(/^data:(.+?);base64,(.+)$/);
+  const matches = dataUrl.match(/^data:(.+?);base64,(.+)$/i);
   if (!matches) throw new Error('Invalid base64 media data');
   const [, mimeType, data] = matches;
 
@@ -96,7 +96,7 @@ export async function generateJson(prompt: string, mediaDataUrl?: string) {
   const genAI = getClient();
   const parts: any[] = [prompt];
   if (mediaDataUrl) {
-    const matches = mediaDataUrl.match(/^data:(.+?);base64,(.+)$/);
+    const matches = mediaDataUrl.match(/^data:(.+?);base64,(.+)$/i);
     if (!matches) throw new Error('Invalid base64 media data');
     parts.push({ inlineData: { mimeType: matches[1], data: matches[2] } });
   }
