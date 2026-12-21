@@ -12,14 +12,16 @@ import { usePregnancies } from '@/hooks/usePregnancies';
 import { usesHormonalContraception } from '@/features/setup/onboarding';
 import { useLanguage } from '@/i18n/LanguageContext';
 import {
-  daySummary, daysOfStockLeft, dosesOn, doseStatus, formatTakenLabel, instructionLabel, packPosition, parseLocalDate, shiftDate, toLocalISO,
+  daySummary, daysOfStockLeft, dosesOn, doseStatus, findLog, formatTakenLabel, instructionLabel, packPosition, parseLocalDate, shiftDate, toLocalISO,
   type DoseStatus,
 } from '@/lib/medications/schedule';
+import { SKIP_REASONS, skipReasonLabel } from '@/lib/medications/treatment';
 import type { SideEffectCycleInput } from '@/lib/pmos/sideEffects';
 import MedicationForm from './components/MedicationForm';
 import MedicationCalendar from './components/MedicationCalendar';
 import MedicationCareTips from './components/MedicationCareTips';
 import SideEffectsLog from './components/SideEffectsLog';
+import TreatmentDetail from './components/TreatmentDetail';
 
 export interface MedicationSummary { taken: number; total: number }
 
@@ -56,6 +58,15 @@ const T = {
     packDay: (d: number, n: number) => `Paquete: día ${d} de ${n}`,
     packBreak: (n: number) => `Descanso · nuevo paquete en ${n} ${n === 1 ? 'día' : 'días'}`,
     stockLeft: (u: number, d: number | null) => `Quedan ${u}${d != null ? ` · para ${d} ${d === 1 ? 'día' : 'días'}` : ''}`,
+    viewHistory: 'Ver historial',
+    pausedSince: (d: string) => `En pausa desde ${d}`,
+    nextReview: (d: string) => `Revisión: ${d}`,
+    skipAction: 'Motivo de omisión',
+    skipNotePh: 'Nota opcional…',
+    skipSave: 'Guardar motivo',
+    skipClear: 'Quitar',
+    skipCancel: 'Cancelar',
+    skipError: 'No se pudo guardar el motivo. Verifica que la migración esté aplicada.',
   },
   en: {
     pageTitle: 'Medication', pageSub: "Today's doses, reminders and history.",
@@ -81,6 +92,15 @@ const T = {
     packDay: (d: number, n: number) => `Pack: day ${d} of ${n}`,
     packBreak: (n: number) => `Break · next pack in ${n} ${n === 1 ? 'day' : 'days'}`,
     stockLeft: (u: number, d: number | null) => `${u} left${d != null ? ` · ${d} ${d === 1 ? 'day' : 'days'}` : ''}`,
+    viewHistory: 'View history',
+    pausedSince: (d: string) => `Paused since ${d}`,
+    nextReview: (d: string) => `Review: ${d}`,
+    skipAction: 'Reason skipped',
+    skipNotePh: 'Optional note…',
+    skipSave: 'Save reason',
+    skipClear: 'Clear',
+    skipCancel: 'Cancel',
+    skipError: 'Could not save reason. Check that the latest migration is applied.',
   },
 };
 
@@ -109,9 +129,15 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
   const lang: Lang = language === 'es' ? 'es' : 'en';
   const t = T[lang];
   const {
-    medications, logs, todayDoses, loading, today, view, showMonth, saveMedication, removeMedication, refill, isTaken, takenAt, setTaken,
+    medications, logs, todayDoses, loading, today, view, showMonth, saveMedication, removeMedication, refill, isTaken, takenAt, setTaken, setSkipReason,
   } = useMedications();
   const [editing, setEditing] = useState<Medication | 'new' | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [skipTarget, setSkipTarget] = useState<{ medId: string; time: string } | null>(null);
+  const [skipReasonDraft, setSkipReasonDraft] = useState('');
+  const [skipNoteDraft, setSkipNoteDraft] = useState('');
+  const [skipError, setSkipError] = useState(false);
+  const [savingSkip, setSavingSkip] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [doseError, setDoseError] = useState(false);
   const [savingDose, setSavingDose] = useState(false);
@@ -194,6 +220,29 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
   };
 
   const pct = shownDoses.length ? Math.round((shownTakenCount / shownDoses.length) * 100) : 0;
+  const detailMed = detailId ? medications.find((m) => m.id === detailId) ?? null : null;
+
+  if (detailMed && editing === null) {
+    const detailContent = (
+      <TreatmentDetail
+        lang={lang}
+        med={detailMed}
+        today={today}
+        takenTodayCount={todayDoses.filter((d) => d.med.id === detailMed.id && isTaken(detailMed.id, d.time)).length}
+        onBack={() => setDetailId(null)}
+        onEdit={() => setEditing(detailMed)}
+        onRefill={refill}
+      />
+    );
+    if (embedded) return <div className="flex flex-col gap-6">{detailContent}</div>;
+    return (
+      <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
+        <div className="w-full max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 pb-32">
+          {detailContent}
+        </div>
+      </div>
+    );
+  }
 
   const content = (
     <>
@@ -328,13 +377,17 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
               <ul className="flex flex-col gap-3">
                 {shownDoses.map(({ med, time }) => {
                   const taken = isTaken(med.id, time, doseDate);
+                  const logEntry = findLog(logs, med.id, doseDate, time) as { skip_reason?: string | null; skip_note?: string | null } | undefined;
+                  const recordedSkip = !taken ? skipReasonLabel(logEntry?.skip_reason, lang) : null;
+                  const isEditingSkip = skipTarget?.medId === med.id && skipTarget?.time === time;
                   const status = doseStatus(taken, doseDate, time, now);
                   const at = takenAt(med.id, time, doseDate);
                   const instruction = instructionLabel(med.time_instructions?.[time], lang);
                   const takenText = taken && at ? formatTakenLabel(at, doseDate, lang) : t.status[status];
                   return (
                     <li key={`${med.id}-${time}`}
-                      className={`rounded-2xl border p-3 sm:p-4 flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-3 sm:gap-4 transition-colors ${taken ? 'border-leaf/30 bg-leaf/5' : status === 'due' || status === 'late' ? 'border-primary/40 bg-primary/5' : 'border-border'}`}>
+                      className={`rounded-2xl border p-3 sm:p-4 flex flex-col gap-3 transition-colors ${taken ? 'border-leaf/30 bg-leaf/5' : status === 'due' || status === 'late' ? 'border-primary/40 bg-primary/5' : 'border-border'}`}>
+                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-3 sm:gap-4">
                       <div className="w-14 shrink-0 text-center">
                         <p className={`text-xl font-semibold tabular-nums ${taken ? 'text-muted-foreground line-through decoration-1' : 'text-foreground'}`}>{time}</p>
                       </div>
@@ -351,16 +404,100 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
                           <span className={`text-xs font-semibold rounded-full px-2.5 py-1 ${STATUS_STYLE[status]}`}>
                             {takenText}
                           </span>
+                          {recordedSkip && (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold rounded-full px-2.5 py-1 bg-durazno-soft text-durazno-ink">
+                              <Icon name="info" size={12} /> {recordedSkip}
+                            </span>
+                          )}
                         </div>
+                        {!taken && logEntry?.skip_note && (
+                          <p className="text-xs text-muted-foreground">{logEntry.skip_note}</p>
+                        )}
                         {med.notes && <p className="text-sm text-muted-foreground line-clamp-2">{med.notes}</p>}
+                        {!taken && !isEditingSkip && (status === 'missed' || status === 'late' || !!recordedSkip) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSkipTarget({ medId: med.id, time });
+                              setSkipReasonDraft(logEntry?.skip_reason ?? '');
+                              setSkipNoteDraft(logEntry?.skip_note ?? '');
+                              setSkipError(false);
+                            }}
+                            className="self-start text-xs font-semibold text-primary hover:underline min-h-8"
+                          >
+                            {recordedSkip ? t.skipAction : `+ ${t.skipAction}`}
+                          </button>
+                        )}
                       </div>
-                      <button type="button" disabled={savingDose} onClick={async () => { setSavingDose(true); setDoseError(false); try { await setTaken(med.id, time, !taken, doseDate); } catch { setDoseError(true); } finally { setSavingDose(false); } }} aria-pressed={taken}
+                      <button type="button" disabled={savingDose} onClick={async () => { setSavingDose(true); setDoseError(false); try { await setTaken(med.id, time, !taken, doseDate); if (!taken && isEditingSkip) setSkipTarget(null); } catch { setDoseError(true); } finally { setSavingDose(false); } }} aria-pressed={taken}
                         title={taken ? t.undo : undefined}
                         aria-label={`${taken ? t.undo : (isToday ? t.take : t.markTaken)} ${med.name} ${time}`}
                         className={`shrink-0 w-full sm:w-auto sm:min-w-[6.5rem] min-h-11 flex items-center justify-center gap-1.5 px-4 rounded-full text-sm font-semibold border transition-colors ${taken ? 'bg-leaf text-card border-leaf' : 'bg-primary text-primary-foreground border-primary hover:bg-primary/90'}`}>
                         <Icon name={taken ? 'check' : 'medication'} size={16} weight="bold" />
                         {taken ? t.taken : (isToday ? t.take : t.markTaken)}
                       </button>
+                      </div>
+                      {isEditingSkip && (
+                        <form
+                          className="border-t border-border pt-3 flex flex-col gap-2.5"
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            setSavingSkip(true);
+                            setSkipError(false);
+                            const res = await setSkipReason(med.id, time, doseDate, skipReasonDraft || null, skipNoteDraft || null);
+                            setSavingSkip(false);
+                            if (!res.ok) { setSkipError(true); return; }
+                            setSkipTarget(null);
+                          }}
+                        >
+                          <div className="flex flex-wrap gap-1.5">
+                            {SKIP_REASONS.map((r) => (
+                              <button
+                                key={r.key}
+                                type="button"
+                                aria-pressed={skipReasonDraft === r.key}
+                                onClick={() => setSkipReasonDraft(skipReasonDraft === r.key ? '' : r.key)}
+                                className={`min-h-9 px-3 rounded-full text-xs font-semibold border transition-colors ${
+                                  skipReasonDraft === r.key ? 'bg-rosa-soft border-[1.5px] border-rosa text-vino' : 'bg-secondary border-transparent text-foreground'
+                                }`}
+                              >
+                                {r[lang]}
+                              </button>
+                            ))}
+                          </div>
+                          <input
+                            value={skipNoteDraft}
+                            maxLength={500}
+                            onChange={(e) => setSkipNoteDraft(e.target.value)}
+                            placeholder={t.skipNotePh}
+                            className="bg-secondary text-foreground rounded-xl px-3.5 min-h-10 text-xs sm:text-sm border border-border"
+                          />
+                          {skipError && <p role="alert" className="text-xs text-destructive">{t.skipError}</p>}
+                          <div className="flex flex-wrap gap-2">
+                            <button type="submit" disabled={savingSkip} className="min-h-9 px-4 rounded-full text-xs font-semibold bg-primary text-primary-foreground disabled:opacity-50">
+                              {t.skipSave}
+                            </button>
+                            {logEntry?.skip_reason && (
+                              <button
+                                type="button"
+                                disabled={savingSkip}
+                                onClick={async () => {
+                                  setSavingSkip(true);
+                                  await setSkipReason(med.id, time, doseDate, null, null);
+                                  setSavingSkip(false);
+                                  setSkipTarget(null);
+                                }}
+                                className="min-h-9 px-3 rounded-full text-xs font-semibold text-destructive hover:bg-destructive/10"
+                              >
+                                {t.skipClear}
+                              </button>
+                            )}
+                            <button type="button" onClick={() => setSkipTarget(null)} className="min-h-9 px-3 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground">
+                              {t.skipCancel}
+                            </button>
+                          </div>
+                        </form>
+                      )}
                     </li>
                   );
                 })}
@@ -427,7 +564,7 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
                       <li className="text-sm text-muted-foreground self-center">{t.notifOff}</li>
                     )}
                   </ul>
-                  {med.notes && (
+                      {med.notes && (
                     <div className="flex gap-2 bg-blossom-soft/50 rounded-2xl px-4 py-3">
                       <Icon name="stethoscope" size={16} className="text-primary mt-0.5" />
                       <div className="min-w-0">
@@ -436,6 +573,31 @@ const Medications: React.FC<MedicationsProps> = ({ embedded = false, onSummary }
                       </div>
                     </div>
                   )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      {med.paused_since && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-durazno-soft text-durazno-ink font-semibold px-2.5 py-1">
+                          <Icon name="pause_circle" size={14} />
+                          {t.pausedSince(parseLocalDate(med.paused_since.slice(0, 10)).toLocaleDateString(locale(lang), { day: 'numeric', month: 'short' }))}
+                        </span>
+                      )}
+                      {med.next_review_date && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-secondary text-foreground font-medium px-2.5 py-1">
+                          <Icon name="event" size={14} />
+                          {t.nextReview(parseLocalDate(med.next_review_date.slice(0, 10)).toLocaleDateString(locale(lang), { day: 'numeric', month: 'short' }))}
+                        </span>
+                      )}
+                      {med.reason && <span>{med.reason}</span>}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setDetailId(med.id)}
+                      className="inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full text-xs sm:text-sm font-semibold bg-rosa-soft/70 text-vino hover:bg-rosa-soft transition-colors"
+                    >
+                      <Icon name="timeline" size={16} />
+                      {t.viewHistory}
+                    </button>
+                  </div>
                   {confirmId === med.id && (
                     <div role="alertdialog" className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
                       <p className="text-sm text-foreground flex-1 min-w-[12rem]">{t.confirmRemove}</p>

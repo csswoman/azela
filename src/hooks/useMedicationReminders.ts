@@ -4,6 +4,7 @@ import { useAppStore } from '@/stores/appStore';
 import { supabase } from '@/lib/supabase';
 import { localDateString, type Medication, type MedicationLog } from '@/hooks/useMedications';
 import { isScheduledOn } from '@/lib/medications/schedule';
+import { buildMedicationNotificationCopy, loadNotificationPrefs } from '@/lib/privacy/notificationPrefs';
 
 const GRACE_MIN = 60; // still remind up to 1h after the scheduled time
 
@@ -22,9 +23,11 @@ async function show(title: string, body: string, tag: string) {
 
 // Keys are med-notified:<id>:<YYYY-MM-DD>:<time>; drop those from before today.
 function purgeOldKeys(today: string) {
-  for (const k of Object.keys(localStorage)) {
-    if (k.startsWith('med-notified:') && (k.split(':')[2] ?? '') < today) localStorage.removeItem(k);
-  }
+  try {
+    for (const k of Object.keys(localStorage)) {
+      if (k.startsWith('med-notified:') && (k.split(':')[2] ?? '') < today) localStorage.removeItem(k);
+    }
+  } catch { /* storage blocked */ }
 }
 /**
  * Shows a PWA notification when a medication is due and not yet marked as taken.
@@ -44,11 +47,17 @@ export function useMedicationReminders() {
     const notify = async (med: Medication, date: string, time: string, taken: boolean) => {
       if (taken) return;
       const key = `med-notified:${med.id}:${date}:${time}`;
-      if (localStorage.getItem(key)) return;
-      localStorage.setItem(key, '1');
+      try {
+        if (localStorage.getItem(key)) return;
+        localStorage.setItem(key, '1');
+      } catch { /* storage blocked */ }
       const es = (document.documentElement.lang || navigator.language).startsWith('es');
-      const title = es ? 'Recordatorio de cuidado' : 'Care reminder';
-      const body = es ? 'Tienes un recordatorio pendiente en Azela.' : 'You have a pending reminder in Azela.';
+      const { discreet } = loadNotificationPrefs();
+      const { title, body } = buildMedicationNotificationCopy({
+        discreet,
+        es,
+        medicationName: med.name,
+      });
       await show(title, body, key);
     };
 

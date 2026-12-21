@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import type { Medication, MedicationInput } from '@/hooks/useMedications';
 import { INSTRUCTIONS, toLocalISO } from '@/lib/medications/schedule';
+import { REASON_PRESETS } from '@/lib/medications/treatment';
 
 type Lang = 'es' | 'en';
 
@@ -42,6 +43,8 @@ const T = {
     induction: 'Es para inducir la ovulación (por ejemplo letrozol)', inductionFrom: 'Del día del ciclo', inductionTo: 'Al día del ciclo',
     inductionHelp: 'Así podrás ver en ese ciclo la medicación, la temperatura, la LH y la prueba de embarazo juntas. La pauta la marca tu médica.',
     errInduction: 'Escribe días del ciclo entre 1 y 15, con el primero antes del último.',
+    reason: 'Motivo (opcional)', reasonPh: 'Ej.: Indicado por mi especialista',
+    nextReview: 'Próxima revisión (opcional)',
   },
   en: {
     titleNew: 'New medication', titleEdit: 'Edit medication', name: 'Name', namePh: 'e.g. Metformin',
@@ -60,6 +63,8 @@ const T = {
     induction: 'It is for inducing ovulation (for example letrozole)', inductionFrom: 'From cycle day', inductionTo: 'To cycle day',
     inductionHelp: 'This lets you see medication, temperature, LH and pregnancy test together for that cycle. Your doctor sets the schedule.',
     errInduction: 'Enter cycle days between 1 and 15, the first before the last.',
+    reason: 'Reason (optional)', reasonPh: 'e.g. Prescribed by my specialist',
+    nextReview: 'Next review (optional)',
   },
 };
 
@@ -96,6 +101,8 @@ export const MedicationForm: React.FC<Props> = ({ lang, initial, onSave, onCance
   const [alertDays, setAlertDays] = useState(String(initial?.refill_alert_days ?? 7));
   const [days, setDays] = useState<number[]>(initialDays ?? [1, 2, 3, 4, 5, 6, 0]);
   const [startDate, setStartDate] = useState(initial?.start_date ?? (initial ? '' : toLocalISO(new Date())));
+  const [reason, setReason] = useState(initial?.reason ?? '');
+  const [nextReviewDate, setNextReviewDate] = useState(initial?.next_review_date ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [reminders, setReminders] = useState(initial?.reminders ?? true);
   const initialInduction = initial?.is_ovulation_induction && initial.induction_cycle_days?.length ? initial.induction_cycle_days : null;
@@ -144,6 +151,8 @@ export const MedicationForm: React.FC<Props> = ({ lang, initial, onSave, onCance
         units_per_dose: perDoseNum,
         refill_alert_days: Math.min(60, Math.max(0, Math.round(Number(alertDays) || 0))),
         induction: induction ? { from, to } : null,
+        reason: reason.trim() || null,
+        next_review_date: nextReviewDate || null,
       });
     } finally {
       setSaving(false);
@@ -277,6 +286,29 @@ export const MedicationForm: React.FC<Props> = ({ lang, initial, onSave, onCance
         </label>
         <textarea id="med-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t.notesPh} rows={3}
           className={`${inputCls} resize-y`} />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-2">
+          <label htmlFor="med-reason" className={labelCls}>{t.reason}</label>
+          <div className="flex flex-wrap gap-1.5">
+            {REASON_PRESETS.map((p) => {
+              const label = p[lang];
+              const active = reason === label;
+              return (
+                <button key={label} type="button" onClick={() => setReason(active ? '' : label)}
+                  className={`min-h-8 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${active ? 'bg-rosa-soft border-rosa text-vino' : 'bg-secondary text-muted-foreground border-border hover:text-foreground'}`}>
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <input id="med-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder={t.reasonPh} className={inputCls} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <label htmlFor="med-review" className={labelCls}>{t.nextReview}</label>
+          <input id="med-review" type="date" value={nextReviewDate} onChange={(e) => setNextReviewDate(e.target.value)} className={inputCls} />
+        </div>
       </div>
 
       <fieldset className="flex flex-col gap-2">

@@ -3,6 +3,7 @@ import { useRecordsRevision } from '@/hooks/useRecordsRevision';
 import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { isMissingColumn } from '@/lib/supabase/helpers';
 import { dosesOn, findLog, toLocalISO } from '@/lib/medications/schedule';
 
 export interface Medication {
@@ -31,6 +32,10 @@ export interface Medication {
   /** Ovulation induction (e.g. letrozole): taken on `induction_cycle_days` of each cycle. */
   is_ovulation_induction?: boolean | null;
   induction_cycle_days?: number[] | null;
+  /** Optional treatment tracking metadata (20261226000000). */
+  reason?: string | null;
+  next_review_date?: string | null;
+  paused_since?: string | null;
 }
 
 export interface MedicationLog {
@@ -40,6 +45,8 @@ export interface MedicationLog {
   scheduled_time: string;
   taken: boolean;
   taken_at: string | null;
+  skip_reason?: string | null;
+  skip_note?: string | null;
 }
 
 export interface MedicationInput {
@@ -57,11 +64,11 @@ export interface MedicationInput {
   refill_alert_days: number;
   /** Cycle days (first..last) on which an ovulation-induction drug is taken; null when it is not one. */
   induction?: { from: number; to: number } | null;
+  reason?: string | null;
+  next_review_date?: string | null;
 }
 
-export function localDateString(d = new Date()): string {
-  return toLocalISO(d);
-}
+export { toLocalISO as localDateString } from '@/lib/medications/schedule';
 
 function monthBounds(year: number, month: number) {
   return { from: toLocalISO(new Date(year, month, 1)), to: toLocalISO(new Date(year, month + 1, 0)) };
@@ -95,18 +102,20 @@ function toRow(input: MedicationInput) {
         ? Array.from({ length: input.induction.to - input.induction.from + 1 }, (_, i) => input.induction!.from + i)
         : null,
     },
+    // Columns from 20261226000000_treatment_tracking.
+    extra4: {
+      reason: input.reason?.trim() || null,
+      next_review_date: input.next_review_date || null,
+    },
   };
 }
-
-const isMissingColumn = (e: { code?: string; message?: string } | null) =>
-  !!e && (e.code === 'PGRST204' || e.code === '42703' || /column/i.test(e.message ?? ''));
 
 export function useMedications() {
   const recordsRevision = useRecordsRevision();
   const [medications, setMedications] = useState<Medication[]>([]);
   const [logs, setLogs] = useState<MedicationLog[]>([]);
   const [loading, setLoading] = useState(true);
-  const today = localDateString();
+  const today = toLocalISO();
   const now = new Date();
   const [view, setView] = useState({ year: now.getFullYear(), month: now.getMonth() });
   const viewRef = useRef(view);
@@ -118,10 +127,10 @@ export function useMedications() {
     if (!user) { setLoading(false); return; }
     const { year, month } = viewRef.current;
     const { from, to } = monthBounds(year, month);
-    const t = localDateString();
+    const t = toLocalISO();
     // Always include the last 62 days so today's status and the streak are available.
     const back = new Date(); back.setDate(back.getDate() - 62);
-    const rangeFrom = [from, localDateString(back)].sort()[0];
+    const rangeFrom = [from, toLocalISO(back)].sort()[0];
     const rangeTo = [to, t].sort()[1];
     try {
       const [medsRes, logsRes] = await Promise.all([
@@ -146,12 +155,13 @@ export function useMedications() {
     const { data: { session } } = await supabase.auth.getSession();
     const user = session?.user;
     if (!user) return;
-    const { base, extra, extra2, extra3 } = toRow(input);
+    const { base, extra, extra2, extra3, extra4 } = toRow(input);
     const write = (row: object) => id
       ? supabase.from('medications').update(row).eq('id', id)
       : supabase.from('medications').insert({ user_id: user.id, ...row });
     // Fall back step by step when the newer migrations have not been applied yet.
-    let { error } = await write({ ...base, ...extra, ...extra2, ...extra3 });
+    let { error } = await write({ ...base, ...extra, ...extra2, ...extra3, ...extra4 });
+    if (isMissingColumn(error)) ({ error } = await write({ ...base, ...extra, ...extra2, ...extra3 }));
     if (isMissingColumn(error)) ({ error } = await write({ ...base, ...extra, ...extra2 }));
     if (isMissingColumn(error)) ({ error } = await write({ ...base, ...extra }));
     if (isMissingColumn(error)) {
@@ -200,11 +210,44 @@ export function useMedications() {
     window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));
   };
 
+  /** Records why a scheduled dose was omitted (keeps taken = false). */
+  const setSkipReason = async (
+    medicationId: string,
+    time: string,
+    date: string,
+    skipReason: string | null,
+    skipNote: string | null,
+  ): Promise<{ ok: boolean; migrationMissing?: boolean }> => {
+    const { data: { session } } = await supabase.auth.getSession();
+    const user = session?.user;
+    if (!user) return { ok: false };
+    const { error } = await supabase.from('medication_logs').upsert(
+      {
+        user_id: user.id,
+        medication_id: medicationId,
+        date,
+        scheduled_time: time,
+        taken: false,
+        taken_at: null,
+        skip_reason: skipReason || null,
+        skip_note: skipNote?.trim().slice(0, 500) || null,
+      },
+      { onConflict: 'medication_id,date,scheduled_time' },
+    );
+    if (error) {
+      if (isMissingColumn(error)) return { ok: false, migrationMissing: true };
+      return { ok: false };
+    }
+    await load();
+    window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));
+    return { ok: true };
+  };
+
   const todayDoses = dosesOn(medications, today);
   const todayLogs = logs.filter((l) => l.date === today);
 
   return {
     medications, logs, todayLogs, todayDoses, loading, today, view, showMonth,
-    addMedication, saveMedication, removeMedication, refill, isTaken, takenAt, setTaken, reload: load,
+    addMedication, saveMedication, removeMedication, refill, isTaken, takenAt, setTaken, setSkipReason, reload: load,
   };
 }
