@@ -125,4 +125,59 @@ describe('buildTrackingSummary', () => {
     expect(clean[0].title).toBe('Acné');
     expect(clean[0].dataSources).toEqual(['symptoms']);
   });
+
+  it('phase 1 closure: 7-day window with 2 pain, 1 no pain, 4 unevaluated reports 2 of 3 evaluated days', () => {
+    const tracking = makeTracking({
+      symptomKeys: ['pelvic_pain'],
+      durationValue: 7,
+      durationUnit: 'days',
+      startDate: '2026-12-01',
+    });
+    const win = computeTrackingWindow(tracking, '2026-12-07');
+    const summary = buildTrackingSummary({
+      tracking,
+      window: win,
+      symptomEntries: [
+        { date: '2026-12-01', symptom_scores: { pelvic_pain: 2 } },
+        { date: '2026-12-02', symptom_scores: { pelvic_pain: 1 } },
+        { date: '2026-12-03', symptom_scores: { pelvic_pain: 0 } },
+        // Days 04..07 have no evaluation for pelvic_pain
+        { date: '2026-12-04', symptom_scores: {} },
+      ],
+      symptomDetails: {},
+      dailyLogs: [],
+      workoutDates: [],
+      mealDates: [],
+      photoDates: [],
+      medicationLogs: [],
+      sideEffects: [],
+      bleedingDates: [],
+      anchors: [],
+      lang: 'es',
+      hideNumbers: false,
+    });
+    expect(summary.frequencyAndIntensity[0]).toMatchObject({
+      presentDays: 2,
+      measuredDays: 3,
+      frequencyLabel: '2 de 3 días evaluados',
+    });
+
+    const empty = buildTrackingSummary({
+      tracking,
+      window: win,
+      symptomEntries: [],
+      symptomDetails: {},
+      dailyLogs: [],
+      workoutDates: [],
+      mealDates: [],
+      photoDates: [],
+      medicationLogs: [],
+      sideEffects: [],
+      bleedingDates: [],
+      anchors: [],
+      lang: 'es',
+      hideNumbers: false,
+    });
+    expect(empty.frequencyAndIntensity[0].frequencyLabel).toBe('Sin registros');
+  });
 });

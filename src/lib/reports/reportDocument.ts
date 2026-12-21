@@ -71,8 +71,8 @@ const S = {
     over90: (n: number) => `Han pasado ${n} días desde la última regla (más de 90).`,
     cycleLengths: 'Duración de los últimos ciclos', medianRange: (m: number, lo: number, hi: number) => `Mediana: ${m} días · rango ${lo}–${hi}`,
     lenNormal: '35 días o menos', lenLong: '36 a 45 días', lenVeryLong: 'Más de 45 días',
-    ovuNone: 'Ovulación confirmada: sin datos de temperatura ni progesterona',
-    ovu: (c: number, p: number, n: number, total: number) => `Ovulación: ${[c && `confirmada en ${c}`, p && `posible en ${p}`, n && `no detectada en ${n}`].filter(Boolean).join(', ')} de ${total} ciclos`,
+    ovuNone: 'Ovulación: sin datos de temperatura ni progesterona',
+    ovu: (c: number, p: number, n: number, total: number) => `Ovulación (señales): ${[c && `compatibles en ${c}`, p && `posible en ${p}`, n && `no detectada en ${n}`].filter(Boolean).join(', ')} de ${total} ciclos (la temperatura por sí sola no confirma ovulación)`,
     bleeding: 'Sangrado y dolor', periodOf: (d: string) => `Regla del ${d}`,
     flow: { light: 'Leve', medium: 'Moderado', heavy: 'Abundante', empty: 'Sin flujo registrado' },
     flowWord: { light: 'leve', medium: 'moderado', heavy: 'abundante', very_heavy: 'muy abundante' } as Record<string, string>,
@@ -124,8 +124,8 @@ const S = {
     over90: (n: number) => `${n} days since the last period (over 90).`,
     cycleLengths: 'Length of recent cycles', medianRange: (m: number, lo: number, hi: number) => `Median: ${m} days · range ${lo}–${hi}`,
     lenNormal: '35 days or less', lenLong: '36 to 45 days', lenVeryLong: 'Over 45 days',
-    ovuNone: 'Confirmed ovulation: no temperature or progesterone data',
-    ovu: (c: number, p: number, n: number, total: number) => `Ovulation: ${[c && `confirmed in ${c}`, p && `possible in ${p}`, n && `not detected in ${n}`].filter(Boolean).join(', ')} of ${total} cycles`,
+    ovuNone: 'Ovulation: no temperature or progesterone data',
+    ovu: (c: number, p: number, n: number, total: number) => `Ovulation (signals): ${[c && `compatible in ${c}`, p && `possible in ${p}`, n && `not detected in ${n}`].filter(Boolean).join(', ')} of ${total} cycles (temperature alone does not confirm ovulation)`,
     bleeding: 'Bleeding and pain', periodOf: (d: string) => `Period of ${d}`,
     flow: { light: 'Light', medium: 'Medium', heavy: 'Heavy', empty: 'No flow logged' },
     flowWord: { light: 'light', medium: 'medium', heavy: 'heavy', very_heavy: 'very heavy' } as Record<string, string>,
@@ -316,14 +316,22 @@ export function buildReportDocument(data: ReportData): ReportDoc {
       blocks.push({ kind: 'caption', text: s.topDaily });
       blocks.push({ kind: 'progress', rows: top.map(([name, n]) => ({ label: name, pct: n / symptomLogs.length, right: s.nOf(n, symptomLogs.length) })) });
     }
-    // Only explicitly recorded symptoms contribute to the average. Skin notes and areas stay private.
+    // Only explicitly recorded symptoms contribute to the average or denominator. Skin notes and areas stay private.
     const rows = SYMPTOM_KEYS.flatMap((key) => {
       const values = data.pmosEntries.flatMap((entry) => { const v = scoresFromEntry(entry)[key]; return v == null ? [] : [v]; });
-      return values.length ? [{ key, n: values.length, average: values.reduce<number>((a, b) => a + b, 0) / values.length }] : [];
+      const present = values.filter((v) => v > 0).length;
+      return values.length ? [{ key, present, n: values.length, average: values.reduce<number>((a, b) => a + b, 0) / values.length }] : [];
     });
     if (rows.length) {
       blocks.push({ kind: 'caption', text: s.hormonal(data.pmosEntries.length) });
-      blocks.push({ kind: 'progress', rows: rows.map((r) => ({ label: symptomLabel(r.key, data.lang), pct: r.average / 3, right: `${r.average.toFixed(1)} / 3 (n=${r.n})` })) });
+      blocks.push({
+        kind: 'progress',
+        rows: rows.map((r) => ({
+          label: symptomLabel(r.key, data.lang),
+          pct: r.average / 3,
+          right: `${s.nOf(r.present, r.n)} · ${r.average.toFixed(1)} / 3 (n=${r.n})`,
+        })),
+      });
     }
     if (blocks.length) sections.push({ title: s.symptoms, aside: s.lastRange(rangeDays), blocks });
   }

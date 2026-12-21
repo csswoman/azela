@@ -221,4 +221,22 @@ describe('buildWeeklySummary', () => {
     expect(s.prevEndDate).toBe('2026-03-27');
     expect(s.observations.some((o) => o.id === 'energy-change' && o.category === 'improved')).toBe(true);
   });
+
+  it('adds a coverage caveat when evaluated days differ substantially between periods', () => {
+    const logs: SummaryLog[] = [
+      // Previous week: 6 logged days, 2 with headache (33%)
+      { date: '2026-04-13', energy: 5, sleepHours: 7, symptoms: ['Dolor'] },
+      { date: '2026-04-14', energy: 5, sleepHours: 7, symptoms: ['Dolor'] },
+      { date: '2026-04-15', energy: 5, sleepHours: 7, symptoms: [] },
+      { date: '2026-04-16', energy: 5, sleepHours: 7, symptoms: [] },
+      { date: '2026-04-17', energy: 5, sleepHours: 7, symptoms: [] },
+      { date: '2026-04-18', energy: 5, sleepHours: 7, symptoms: [] },
+      // Current week: 2 logged days, 0 with headache (0%)
+      { date: '2026-04-20', energy: 5, sleepHours: 7, symptoms: [] },
+      { date: '2026-04-21', energy: 5, sleepHours: 7, symptoms: [] },
+    ];
+    const s = buildWeeklySummary({ logs, endDate: end, language: 'es', phaseOf: () => 'Follicular' });
+    const obs = s.observations.find((o) => o.id === 'symptom-improved-dolor');
+    expect(obs?.detail).toContain('La cobertura cambió entre ambos periodos (2 vs 6 días evaluados)');
+  });
 });

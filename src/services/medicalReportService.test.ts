@@ -262,4 +262,21 @@ describe('medical report sharing choices', () => {
     expect(output).toContain('MEDICAMENTO_PRIVADO');
     expect(output).toContain('PREGUNTA_ELEGIDA');
   });
+
+  it('phase 1 closure: reports 2 of 3 evaluated days and clarifies BBT does not confirm ovulation alone', () => {
+    const data = fixture();
+    data.pmosEntries = [
+      { date: '2026-12-14', acne: 0, symptom_scores: { pelvic_pain: 2 } },
+      { date: '2026-12-15', acne: 0, symptom_scores: { pelvic_pain: 1 } },
+      { date: '2026-12-16', acne: 0, symptom_scores: { pelvic_pain: 0 } },
+      { date: '2026-12-17', acne: 0, symptom_scores: {} },
+    ] as ReportData['pmosEntries'];
+    data.pmos!.cycleLengths = [28];
+    data.pmos!.ovulation = [{ start: '2026-11-20', length: 28, status: 'confirmed' }];
+
+    const output = render({ ...data, dailyLogs: [], sections: { ...none, pattern: true, symptoms: true } });
+    expect(output).toContain('2 de 3 días · 1.0 / 3 (n=3)');
+    expect(output).toContain('la temperatura por sí sola no confirma ovulación');
+    expect(output).not.toContain('confirmada en 1');
+  });
 });

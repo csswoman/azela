@@ -232,7 +232,7 @@ export function buildTrackingSummary(input: TrackingSummaryInput): TrackingSumma
       ? qualitativeFrequency(presentDays, values.length, lang)
       : values.length === 0
         ? (lang === 'es' ? 'Sin registros' : 'No logs')
-        : (lang === 'es' ? `${presentDays} de ${values.length} días registrados` : `${presentDays} of ${values.length} logged days`);
+        : (lang === 'es' ? `${presentDays} de ${values.length} días evaluados` : `${presentDays} of ${values.length} evaluated days`);
     const intensityLabel = hideNumbers
       ? qualitativeIntensity(avgSeverity, lang)
       : avgSeverity == null

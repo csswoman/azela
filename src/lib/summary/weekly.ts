@@ -422,13 +422,19 @@ export function buildWeeklySummary(params: {
     .sort((a, b) => (b.cur + b.prev) - (a.cur + a.prev) || b.cur - a.cur);
 
   // Add top 3 symptoms to comparison table when there are logged days.
+  const coverageChanged = Math.abs(curEval - prevEval) >= 2;
+  const coverageNote = coverageChanged
+    ? (es
+      ? ` La cobertura cambió entre ambos periodos (${curEval} vs ${prevEval} días evaluados), así que interpreta la diferencia con cautela.`
+      : ` Coverage changed between the two periods (${curEval} vs ${prevEval} evaluated days), so interpret the difference cautiously.`)
+    : '';
   for (const s of rankedSymptoms.slice(0, 3)) {
     const curRatio = curEval > 0 ? s.cur / curEval : null;
     const prevRatio = prevEval > 0 ? s.prev / prevEval : null;
     let trend: SummaryTrend = 'insufficient';
     if (curEval >= 2 && prevEval >= 2 && curRatio != null && prevRatio != null) {
-      if (prevRatio - curRatio >= 0.15 || s.prev - s.cur >= 2) trend = 'improved';
-      else if (curRatio - prevRatio >= 0.15 || s.cur - s.prev >= 2) trend = 'attention';
+      if (prevRatio - curRatio >= 0.15 || (!coverageChanged && s.prev - s.cur >= 2)) trend = 'improved';
+      else if (curRatio - prevRatio >= 0.15 || (!coverageChanged && s.cur - s.prev >= 2)) trend = 'attention';
       else trend = 'neutral';
     }
     const labelText = es ? `Días con ${s.label.toLowerCase()}` : `Days with ${s.label.toLowerCase()}`;
@@ -456,9 +462,9 @@ export function buildWeeklySummary(params: {
         category: 'improved',
         kind: 'symptom',
         title: es ? `Menos días con ${s.label.toLowerCase()}` : `Fewer days with ${s.label.toLowerCase()}`,
-        detail: es
+        detail: (es
           ? `${capFirst(s.label)} apareció en ${s.cur} de ${curEval} días con registro, frente a ${s.prev} de ${prevEval} en ${prevPeriodLabel}.`
-          : `${capFirst(s.label)} appeared on ${s.cur} of ${curEval} logged days, versus ${s.prev} of ${prevEval} ${prevPeriodLabel}.`,
+          : `${capFirst(s.label)} appeared on ${s.cur} of ${curEval} logged days, versus ${s.prev} of ${prevEval} ${prevPeriodLabel}.`) + coverageNote,
         detailNoNumbers: es
           ? `${capFirst(s.label)} apareció menos días que en ${prevPeriodLabel}.`
           : `${capFirst(s.label)} appeared on fewer days than ${prevPeriodLabel}.`,
@@ -475,9 +481,9 @@ export function buildWeeklySummary(params: {
         category: 'attention',
         kind: 'symptom',
         title: es ? `Más días con ${s.label.toLowerCase()}` : `More days with ${s.label.toLowerCase()}`,
-        detail: es
+        detail: (es
           ? `${capFirst(s.label)} apareció en ${s.cur} de ${curEval} días con registro, frente a ${s.prev} de ${prevEval} en ${prevPeriodLabel}.`
-          : `${capFirst(s.label)} appeared on ${s.cur} of ${curEval} logged days, versus ${s.prev} of ${prevEval} ${prevPeriodLabel}.`,
+          : `${capFirst(s.label)} appeared on ${s.cur} of ${curEval} logged days, versus ${s.prev} of ${prevEval} ${prevPeriodLabel}.`) + coverageNote,
         detailNoNumbers: es
           ? `${capFirst(s.label)} apareció más días que en ${prevPeriodLabel}.`
           : `${capFirst(s.label)} appeared on more days than ${prevPeriodLabel}.`,

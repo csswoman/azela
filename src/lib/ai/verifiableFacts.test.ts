@@ -218,4 +218,31 @@ describe('verifiableFacts', () => {
     expect(verifyPreviewToken(token, 'user-a', fp2, 2000)).toEqual({ ok: false, reason: 'mismatch' });
     expect(verifyPreviewToken(token, 'user-a', fp1, 1000 + 20 * 60 * 1000)).toEqual({ ok: false, reason: 'expired' });
   });
+
+  it('phase 1 closure: 7-day window with 2 pain, 1 no pain, 4 unevaluated reports 2 of 3 evaluated days', () => {
+    const req = baseReq({
+      intent: 'symptom_frequency',
+      symptomKey: 'pelvic_pain',
+      startDate: '2026-12-14',
+      endDate: '2026-12-20',
+      contextCategories: ['symptoms'],
+    });
+    const res = computeVerifiedFacts(
+      baseRaw({
+        pcosRows: [
+          { id: '1', date: '2026-12-14', symptom_scores: { pelvic_pain: 2 } },
+          { id: '2', date: '2026-12-15', symptom_scores: { pelvic_pain: 1 } },
+          { id: '3', date: '2026-12-16', symptom_scores: { pelvic_pain: 0 } },
+          { id: '4', date: '2026-12-17', symptom_scores: {} },
+        ],
+      }),
+      req,
+    );
+    expect(res.facts[0]?.valueText).toContain('2 de 3 días evaluados');
+    expect(res.facts[0]?.coverage).toMatchObject({ evaluated: 3, expected: 7, missing: 4 });
+
+    const empty = computeVerifiedFacts(baseRaw({ pcosRows: [] }), req);
+    expect(empty.facts[0]?.status).toBe('insufficient');
+    expect(empty.facts[0]?.valueText).toContain('sin días evaluados');
+  });
 });
