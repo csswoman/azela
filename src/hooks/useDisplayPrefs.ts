@@ -77,5 +77,5 @@ export function useDisplayPrefs() {
     saveDisplayPrefs(owner, { ...loadDisplayPrefs(owner), ...patch });
     if (owner && shared?.userId === owner) shared.s.edited();
   }, [authReady, owner]);
-  return { prefs, hideNumbers: prefs.hideNumbers, update };
+  return { prefs, hideNumbers: prefs.hideNumbers, hidePredictions: prefs.hidePredictions, update };
 }

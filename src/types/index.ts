@@ -30,6 +30,7 @@ export interface ChatMessage {
 }
 
 export enum AssistantTab {
+  VERIFIED = 'VERIFIED',
   CHAT = 'CHAT',
   IMAGE = 'IMAGE',
   VIDEO = 'VIDEO'

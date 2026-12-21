@@ -1,5 +1,7 @@
 'use client';
 import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { cacheHabitTypes } from '@/lib/garden/state';
+import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
 import { readHabitLogs } from '@/lib/sync/readRecords';
 import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 
@@ -56,18 +58,23 @@ export function useHabits() {
   const loadData = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
     const user = session?.user;
-    if (!user) { setLoading(false); return; }
+    if (!user) { setHabits([]); setTodayLogs([]); setWeekLogs([]); setLoading(false); return; }
     const weekStart = toISODate(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 7));
     try {
       const [habitsRes, weekRes] = await Promise.all([
         supabase.from('habits').select('*').eq('user_id', user.id).eq('active', true).order('created_at'),
         readHabitLogs(user.id, weekStart, today),
       ]);
-      if (!habitsRes.error) {
+      if (habitsRes.error) {
+        const cached = readUserJson(user.id, 'builtin-habits');
+        setHabits(Array.isArray(cached) ? cached.filter(h => h?.user_id === user.id && h.active && typeof h.id === 'string') : []);
+      } else {
         let userHabits = (habitsRes.data as Habit[]) ?? [];
         if (userHabits.length === 0) {
           userHabits = await seedDefaults(user.id);
         }
+        cacheHabitTypes(user.id, userHabits);
+        writeUserJson(user.id, 'builtin-habits', userHabits.filter(h => h.type !== 'custom'));
         setHabits(dedupeBuiltIns(userHabits));
       }
       const merged = weekRes.data;
@@ -83,7 +90,7 @@ export function useHabits() {
   const logHabit = async (habitId: string, value: number, completed: boolean) => {
     const { data: { session } } = await supabase.auth.getSession();
     const user = session?.user;
-    if (!user) return;
+    if (!user || !habits.some(h => h.user_id === user.id && h.id === habitId)) return;
     await saveHabitLogOffline({ userId: user.id, habitId, date: today, value, completed });
     if (navigator.onLine) await syncAll();
     window.dispatchEvent(new Event(RECORDS_REFRESH_EVENT));

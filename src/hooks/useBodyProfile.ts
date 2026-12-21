@@ -2,6 +2,7 @@
 import { validCalorieGoal } from '@/lib/body/goals';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { isMissingColumn } from '@/lib/supabase/helpers';
 import { createConfigSync, listenForRetry } from '@/lib/sync/configSync';
 import { clearSyncStatus, publishSyncStatus } from '@/lib/sync/syncStatus';
 import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
@@ -28,8 +29,6 @@ const EMPTY: BodyProfile = {
   heightCm: null, startWeightKg: null, startDate: null, mealsPerDay: null, firstMealTime: null,
   goalWeightKg: null, calorieGoal: null, focusHabits: [],
 };
-
-const isMissingColumn = (err: { code?: string } | null) => err?.code === '42703' || err?.code === 'PGRST204';
 
 const num = (v: unknown): number | null => {
   const n = Number(v);

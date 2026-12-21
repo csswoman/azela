@@ -10,8 +10,13 @@ import { useTheme } from '@/lib/theme';
 import { useAppStore } from '@/stores/appStore';
 import { isGuestRoute } from '@/lib/guestAccess';
 import { useOnboardingAnswers, usePmosToolsVisible, useProfileLoaded } from '@/hooks/useOnboardingAnswers';
+import { isModuleVisible, type AppModuleId } from '@/features/setup/onboarding';
 import { Icon } from '@/components/ui/Icon';
 import { Logo } from '@/components/ui/Logo';
+import { SyncStateBadge } from '@/components/ui/SyncStateBadge';
+import { useSyncSummary } from '@/hooks/useSyncSummary';
+import { PIN_CHANGED_EVENT, PIN_LOCK_NOW_EVENT } from '@/components/layout/PinLock';
+import { loadPinRecord } from '@/lib/privacy/pin';
 
 const GOAL_SHORT_LABEL = {
   es: { performance: 'Rendimiento', pmos: 'SOMP', fertility: 'Fertilidad', wellness: 'Bienestar' },
@@ -49,8 +54,8 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, badge, locked, onC
   const setSignupPromptOpen = useAppStore((s) => s.setSignupPromptOpen);
   const isActive = pathname === href || pathname.startsWith(href + '/');
   const className = `nav-item relative flex items-center gap-3 rounded-full cursor-pointer group transition-colors ${
-    collapsed ? 'justify-center size-11 mx-auto' : 'w-full text-left px-4 py-2.5'
-  } ${isActive ? '' : 'text-muted-foreground hover:text-foreground'} ${locked ? 'opacity-60' : ''}`;
+    collapsed ? 'justify-center size-10 mx-auto' : 'w-full text-left px-4 py-2'
+  } ${isActive ? '' : 'text-muted-foreground hover:text-foreground'}`;
   const content = (
     <>
       <Icon
@@ -94,18 +99,30 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
   const { t, language, setLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
   const isDarkMode = theme === 'dark';
+  const pathname = usePathname();
   const router = useRouter();
-  const { user, authReady, setSignupPromptOpen, sidebarCollapsed, toggleSidebarCollapsed } = useAppStore();
-  const goal = useOnboardingAnswers().goal;
+  const { user, authReady, setSignupPromptOpen, sidebarCollapsed, toggleSidebarCollapsed, isAssistantOpen, toggleAssistant } = useAppStore();
+  const answers = useOnboardingAnswers();
+  const goal = answers.goal;
   const isGuest = authReady && !user;
   // Wait for the stored profile so the PMOS link does not flash in and out.
+  const profileLoaded = useProfileLoaded();
   const pmosVisible = usePmosToolsVisible();
-  const showPmos = useProfileLoaded() && pmosVisible;
+  const showPmos = profileLoaded && pmosVisible;
   const isCollapsed = !onClose && sidebarCollapsed;
 
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const [visitBadge, setVisitBadge] = useState(0);
+  const [hasPin, setHasPin] = useState(false);
+  const syncSummary = useSyncSummary();
+
+  useEffect(() => {
+    const syncPin = () => setHasPin(loadPinRecord() !== null);
+    syncPin();
+    window.addEventListener(PIN_CHANGED_EVENT, syncPin);
+    return () => window.removeEventListener(PIN_CHANGED_EVENT, syncPin);
+  }, []);
 
   useEffect(() => {
     if (!user?.id) {
@@ -164,47 +181,48 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
     language === 'es' ? 'U' : 'U'
   );
   const focusText = isGuest
-    ? t.guestBrowsing
+    ? (language === 'es' ? 'Modo invitada' : 'Guest mode')
     : `${language === 'es' ? 'Enfoque' : 'Focus'}: ${goal ? GOAL_SHORT_LABEL[langKey][goal] : GOAL_SHORT_LABEL[langKey].wellness} · ${language.toUpperCase()}`;
 
-  const navGroups = [
-    {
-      label: t.navToday,
-      items: [
-        { href: '/dashboard', label: t.overview, icon: 'dashboard' },
-        { href: '/log', label: t.dailyLog, icon: 'edit_calendar' },
-      ],
-    },
-    {
-      label: t.navCycle,
-      items: [
-        { href: '/period-history', label: t.periodHistory, icon: 'history' },
-        { href: '/trends', label: t.trends, icon: 'trending_up' },
-      ],
-    },
-    {
-      label: t.navPlan,
-      items: [
-        { href: '/routines', label: t.routines, icon: 'fitness_center' },
-        { href: '/nutrition', label: t.mealIdeas, icon: 'restaurant' },
-        { href: '/planner', label: t.weeklyPlanner, icon: 'calendar_month' },
-      ],
-    },
-    {
-      label: t.navHealth,
-      items: [
-        ...(showPmos ? [
-          { href: '/pmos', label: t.pmosToolkit, icon: 'spa' },
-          { href: '/log#log-card-meds', label: language === 'es' ? 'Medicación' : 'Medication', icon: 'medication' },
-        ] : []),
-        { href: '/visit', label: language === 'es' ? 'Mi consulta' : 'My visit', icon: 'event', badge: visitBadge },
-        { href: '/progress', label: t.myProgress, icon: 'show_chart' },
-        { href: '/skincare', label: t.skincare, icon: 'skincare' },
-        { href: '/articles', label: t.articles, icon: 'menu_book' },
-        { href: '/export', label: t.exportReport, icon: 'download' },
-      ],
-    },
+  const visible = (id: AppModuleId) => !profileLoaded || isModuleVisible(answers, id);
+
+  const candidatePrimary: Array<NavItemProps & { moduleId?: AppModuleId }> = [
+    { href: '/dashboard', label: t.overview, icon: 'dashboard' },
+    { href: '/log', label: t.dailyLog, icon: 'edit_calendar' },
+    { href: '/trends', label: t.trends, icon: 'trending_up', moduleId: 'trends' },
+    { href: '/routines', label: t.routines, icon: 'fitness_center', moduleId: 'routines' },
+    { href: '/nutrition', label: t.mealIdeas, icon: 'restaurant', moduleId: 'nutrition' },
+    showPmos
+      ? { href: '/pmos', label: t.pmosToolkit, icon: 'spa', moduleId: 'pmos' as AppModuleId }
+      : { href: '/visit', label: language === 'es' ? 'Mi consulta' : 'My visit', icon: 'event', badge: visitBadge, moduleId: 'visit' },
   ];
+
+  const primaryItems = candidatePrimary.filter((item) => !item.moduleId || visible(item.moduleId));
+  const demotedFromPrimary = candidatePrimary.filter((item) => item.moduleId && !visible(item.moduleId));
+
+  const candidateSecondary: Array<NavItemProps & { moduleId?: AppModuleId }> = [
+    ...(showPmos ? [{ href: '/visit', label: language === 'es' ? 'Mi consulta' : 'My visit', icon: 'event', badge: visitBadge, moduleId: 'visit' as AppModuleId }] : []),
+    { href: '/tracking', label: language === 'es' ? 'Mis seguimientos' : 'My tracking', icon: 'track_changes', moduleId: 'tracking' },
+    { href: '/garden', label: language === 'es' ? 'Mi jardín' : 'My garden', icon: 'local_florist' },
+    { href: '/planner', label: t.weeklyPlanner, icon: 'calendar_month', moduleId: 'planner' },
+    { href: '/period-history', label: t.periodHistory, icon: 'history', moduleId: 'period-history' },
+    { href: '/export', label: t.exportReport, icon: 'download', moduleId: 'export' },
+    { href: '/progress', label: t.myProgress, icon: 'show_chart', moduleId: 'progress' },
+    { href: '/skincare', label: t.skincare, icon: 'skincare', moduleId: 'skincare' },
+    { href: '/articles', label: t.articles, icon: 'menu_book', moduleId: 'articles' },
+  ];
+
+  const secondaryItems = [
+    ...candidateSecondary.filter((item) => !item.moduleId || visible(item.moduleId)),
+    ...demotedFromPrimary,
+    ...candidateSecondary.filter((item) => item.moduleId && !visible(item.moduleId)),
+  ];
+
+  const inSecondary = secondaryItems.some((item) => pathname === item.href || pathname.startsWith(item.href + '/'));
+  const [moreOpen, setMoreOpen] = useState(inSecondary);
+  useEffect(() => {
+    if (inSecondary) setMoreOpen(true);
+  }, [inSecondary]);
 
   return (
     <aside
@@ -241,8 +259,9 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
 
           {onClose && (
             <button
+              type="button"
               onClick={onClose}
-              className="md:hidden text-muted-foreground hover:text-foreground size-11 -mr-2 inline-flex items-center justify-center rounded-full [@media(hover:hover)]:hover:bg-card transition-colors"
+              className="md:hidden relative z-20 text-muted-foreground hover:text-foreground size-11 -mr-2 inline-flex items-center justify-center rounded-full [@media(hover:hover)]:hover:bg-card transition-colors cursor-pointer"
               aria-label={language === 'es' ? 'Cerrar menú' : 'Close menu'}
             >
               <Icon name="close" size={20} />
@@ -255,7 +274,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
           <button
             type="button"
             onClick={toggleSidebarCollapsed}
-            className="text-muted-foreground hover:text-foreground size-9 inline-flex items-center justify-center rounded-xl hover:bg-card border border-transparent hover:border-border/60 transition-colors"
+            className="text-muted-foreground hover:text-foreground size-10 inline-flex items-center justify-center rounded-xl hover:bg-card border border-transparent hover:border-border/60 transition-colors"
             title={language === 'es' ? 'Expandir menú' : 'Expand menu'}
             aria-label={language === 'es' ? 'Expandir menú' : 'Expand menu'}
           >
@@ -267,30 +286,58 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
       {/* Nav Menu with independent scroll */}
       <nav
         aria-label={language === 'es' ? 'Navegación principal' : 'Main navigation'}
-        className={`flex-1 overflow-y-auto min-h-0 flex flex-col gap-1 pt-3 pb-8 scrollbar-hide my-1 ${
+        className={`flex-1 overflow-y-auto min-h-0 flex flex-col gap-0.5 pt-2 pb-3 scrollbar-hide my-1 ${
           isCollapsed ? 'px-0 items-center' : 'pr-1'
-        } [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]`}
+        }`}
       >
-        {navGroups.map((group, groupIdx) => (
-          <div key={group.label} className={`flex flex-col gap-1 mb-2 ${isCollapsed ? 'w-full items-center' : ''}`}>
-            {!isCollapsed ? (
-              <p className="px-4 pt-2 pb-1 text-xs font-semibold text-text-tertiary">
-                {group.label}
-              </p>
-            ) : groupIdx > 0 ? (
-              <div className="w-8 h-px bg-border/40 mx-auto my-1.5" />
-            ) : null}
-            {group.items.map((item) => (
-              <NavItem
-                key={item.href}
-                {...item}
-                locked={isGuest && !isGuestRoute(item.href)}
-                onClose={onClose}
-                collapsed={isCollapsed}
-              />
-            ))}
-          </div>
-        ))}
+        <div className={`flex flex-col gap-0.5 mb-1 ${isCollapsed ? 'w-full items-center' : ''}`}>
+          {primaryItems.map((item) => (
+            <NavItem
+              key={item.href}
+              {...item}
+              locked={isGuest && !isGuestRoute(item.href)}
+              onClose={onClose}
+              collapsed={isCollapsed}
+            />
+          ))}
+        </div>
+
+        <div className={`flex flex-col gap-0.5 pt-1 ${isCollapsed ? 'w-full items-center' : ''}`}>
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((v) => !v)}
+            aria-label={language === 'es' ? 'Más herramientas' : 'More tools'}
+            title={isCollapsed ? (language === 'es' ? 'Más herramientas' : 'More tools') : undefined}
+            className={
+              isCollapsed
+                ? 'flex items-center justify-center size-11 rounded-2xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer'
+                : 'flex items-center justify-between gap-2 px-4 min-h-10 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer'
+            }
+          >
+            {isCollapsed ? (
+              <Icon name={moreOpen ? 'expand_less' : 'more_horiz'} size={20} />
+            ) : (
+              <>
+                <span>{language === 'es' ? 'Más herramientas' : 'More tools'}</span>
+                <Icon name="expand_more" size={18} className={`motion-safe:transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
+              </>
+            )}
+          </button>
+          {moreOpen && (
+            <div className={`flex flex-col gap-0.5 ${isCollapsed ? 'w-full items-center' : ''}`}>
+              {secondaryItems.map((item) => (
+                <NavItem
+                  key={item.href}
+                  {...item}
+                  locked={isGuest && !isGuestRoute(item.href)}
+                  onClose={onClose}
+                  collapsed={isCollapsed}
+                />
+              ))}
+            </div>
+          )}
+        </div>
       </nav>
 
       {/* Bottom Pinned Profile & Account Popover */}
@@ -436,6 +483,43 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
               <span className="truncate">{language === 'es' ? 'Ayuda y privacidad' : 'Help & privacy'}</span>
             </button>
 
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setProfileMenuOpen(false);
+                if (isGuest) {
+                  setSignupPromptOpen(true);
+                } else {
+                  router.push('/settings#privacy');
+                }
+                onClose?.();
+              }}
+              className="w-full flex items-center justify-between gap-2 px-2.5 min-h-10 rounded-xl text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer text-left"
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Icon name="shield_lock" size={18} className="text-muted-foreground" />
+                <span className="truncate">{language === 'es' ? 'Centro de privacidad' : 'Privacy center'}</span>
+              </span>
+              <SyncStateBadge state={syncSummary.state} language={language} compact />
+            </button>
+
+            {hasPin && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  window.dispatchEvent(new Event(PIN_LOCK_NOW_EVENT));
+                  onClose?.();
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 min-h-10 rounded-xl text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer text-left"
+              >
+                <Icon name="lock" size={18} className="text-muted-foreground" />
+                <span className="truncate">{language === 'es' ? 'Bloquear app ahora' : 'Lock app now'}</span>
+              </button>
+            )}
+
             <div className="my-1.5 h-px bg-border" />
 
             <button
@@ -465,9 +549,31 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
         )}
 
         {!isCollapsed ? (
-          <button
-            type="button"
-            onClick={() => setProfileMenuOpen((open) => !open)}
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                if (isGuest) {
+                  setSignupPromptOpen(true);
+                } else {
+                  toggleAssistant();
+                }
+                onClose?.();
+              }}
+              aria-label={language === 'es' ? 'Abrir asistente' : 'Toggle assistant'}
+              aria-expanded={isAssistantOpen}
+              className={`flex w-full items-center gap-3 px-3 min-h-10 mb-2 rounded-full text-sm font-semibold transition-colors cursor-pointer ${
+                isAssistantOpen
+                  ? 'bg-secondary text-foreground'
+                  : 'bg-primary text-primary-foreground hover:bg-primary/90'
+              }`}
+            >
+              <Icon name={isAssistantOpen ? 'close' : 'chat_circle_dots'} size={18} />
+              <span className="truncate">{language === 'es' ? 'Asistente' : 'Assistant'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setProfileMenuOpen((open) => !open)}
             aria-expanded={profileMenuOpen}
             aria-haspopup="menu"
             className="w-full flex items-center gap-3 px-2.5 py-2 min-h-12 rounded-2xl bg-muted hover:bg-segmented transition-colors text-left cursor-pointer"
@@ -489,10 +595,26 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
               className="text-muted-foreground shrink-0"
             />
           </button>
+          </>
         ) : (
-          <button
-            type="button"
-            onClick={() => setProfileMenuOpen((open) => !open)}
+          <div className="flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={() => (isGuest ? setSignupPromptOpen(true) : toggleAssistant())}
+              aria-label={language === 'es' ? 'Abrir asistente' : 'Toggle assistant'}
+              aria-expanded={isAssistantOpen}
+              title={language === 'es' ? 'Asistente' : 'Assistant'}
+              className={`hidden md:flex size-11 rounded-full items-center justify-center transition-colors cursor-pointer ${
+                isAssistantOpen
+                  ? 'bg-secondary text-foreground'
+                  : 'bg-primary text-primary-foreground hover:bg-primary/90'
+              }`}
+            >
+              <Icon name={isAssistantOpen ? 'close' : 'chat_circle_dots'} size={20} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setProfileMenuOpen((open) => !open)}
             aria-expanded={profileMenuOpen}
             aria-haspopup="menu"
             title={displayName}
@@ -505,6 +627,7 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
               initials
             )}
           </button>
+          </div>
         )}
       </div>
     </aside>

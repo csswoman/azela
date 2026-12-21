@@ -6,7 +6,10 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
 import { MEAL_SLOTS, toISODate } from '@/lib/planner/week';
 import { useGuest } from '@/hooks/useGuest';
-import { loadDay, setDone, type MealEntry, type WorkoutEntry } from '@/services/plannerService';
+import { loadDay, moveWorkoutToDate, saveWorkout, setDone, type MealEntry, type WorkoutEntry } from '@/services/plannerService';
+import { AdaptWorkoutModal } from '@/features/planner/AdaptWorkoutModal';
+import { PostWorkoutFeelModal } from '@/features/planner/PostWorkoutFeelModal';
+import type { AdaptiveTarget } from '@/lib/exercise/adaptiveMovement';
 import { listRecipePhotos } from '@/services/recipesService';
 import { samples as CATALOG_RECIPES, photos as CATALOG_ORIGINAL_TITLES } from '@/data/catalogPreview.generated.json';
 import { PROGRAMS } from '@/lib/planner/programs';
@@ -18,6 +21,9 @@ const COPY = {
         title: 'Tu plan de hoy',
         open: 'Ver plan semanal',
         rest: 'Día de descanso',
+        restHint: 'Descansar también es parte del cuidado.',
+        adapt: 'Adaptar',
+        rateFeel: '¿Cómo te sentiste?',
         workout: 'Ejercicio',
         empty: 'Aún no hay nada planeado para hoy.',
         emptyCta: 'Planear mi día',
@@ -32,6 +38,9 @@ const COPY = {
         title: "Today's plan",
         open: 'Open planner',
         rest: 'Rest day',
+        restHint: 'Rest is part of care too.',
+        adapt: 'Adapt',
+        rateFeel: 'How did you feel?',
         workout: 'Workout',
         empty: 'Nothing planned for today yet.',
         emptyCta: 'Plan my day',
@@ -151,6 +160,8 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
     const [loading, setLoading] = useState(true);
     const [photos, setPhotos] = useState<Photo[]>(() => collectPhotos([...CATALOG_RECIPES, ...CATALOG_ORIGINAL_TITLES]));
     const [broken, setBroken] = useState<Set<string>>(new Set());
+    const [adaptOpen, setAdaptOpen] = useState(false);
+    const [feelOpen, setFeelOpen] = useState(false);
     useEffect(() => {
         // Fetch photo references only; keep the lightweight local fallback for guests and offline.
         listRecipePhotos()
@@ -172,7 +183,30 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
         if (!workout) return;
         const done = !workout.done;
         setWorkout({ ...workout, done });
-        try { await setDone('workout', workout.id, done); } catch { setWorkout(workout); }
+        try {
+            await setDone('workout', workout.id, done);
+            if (done && workout.kind !== 'rest') setFeelOpen(true);
+        } catch {
+            setWorkout(workout);
+        }
+    };
+
+    const applyAdaptation = async (next: AdaptiveTarget) => {
+        if (!workout) return;
+        const saved = await saveWorkout({
+            date: workout.date,
+            kind: next.kind,
+            videoId: next.videoId,
+            title: next.title,
+            durationMinutes: next.durationMinutes,
+        });
+        setWorkout(saved);
+    };
+
+    const moveWorkout = async (targetDate: string) => {
+        if (!workout) return;
+        const { current } = await moveWorkoutToDate(workout, targetDate, { title: copy.rest });
+        setWorkout(current);
     };
 
     const toggleMeal = async (meal: MealEntry) => {
@@ -283,15 +317,63 @@ export const TodayPlanCard: React.FC<{ embedded?: boolean }> = ({ embedded = fal
             )}
             {workout && (
                 <div className="divide-y divide-border/60">
-                    <Item
-                        icon="fitness_center"
-                        label={workout.kind === 'rest' ? copy.rest : workout.kind === 'gym' ? 'Gym' : 'Video'}
-                        title={workout.title}
-                        detail={workout.durationMinutes ? `${workout.durationMinutes} ${copy.minutes}` : undefined}
-                        done={workout.done}
-                        onToggle={workout.kind === 'rest' ? undefined : toggleWorkout}
-                    />
+                    <div className="flex flex-col gap-1.5 pb-1">
+                        <Item
+                            icon={workout.kind === 'rest' ? 'bedtime' : 'fitness_center'}
+                            label={workout.kind === 'rest' ? copy.rest : workout.kind === 'gym' ? 'Gym' : 'Video'}
+                            title={workout.title}
+                            detail={
+                                workout.kind === 'rest'
+                                    ? copy.restHint
+                                    : workout.durationMinutes
+                                        ? `${workout.durationMinutes} ${copy.minutes}`
+                                        : undefined
+                            }
+                            done={workout.done}
+                            onToggle={workout.kind === 'rest' ? undefined : toggleWorkout}
+                        />
+                        {workout.kind !== 'rest' && !isGuest && (
+                            <div className="flex flex-wrap items-center gap-2 pl-12 pb-2">
+                                {!workout.done && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setAdaptOpen(true)}
+                                        className="inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full bg-muted text-foreground text-xs font-semibold hover:bg-rosa-soft hover:text-vino transition-colors cursor-pointer"
+                                    >
+                                        <Icon name="tune" size={16} />
+                                        {copy.adapt}
+                                    </button>
+                                )}
+                                {workout.done && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setFeelOpen(true)}
+                                        className="inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full bg-muted text-foreground text-xs font-semibold hover:bg-rosa-soft hover:text-vino transition-colors cursor-pointer"
+                                    >
+                                        <Icon name="sentiment_satisfied" size={16} />
+                                        {copy.rateFeel}
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </div>
+            )}
+            {adaptOpen && workout && (
+                <AdaptWorkoutModal
+                    isEs={language === 'es'}
+                    workout={workout}
+                    onApply={applyAdaptation}
+                    onMove={moveWorkout}
+                    onClose={() => setAdaptOpen(false)}
+                />
+            )}
+            {feelOpen && workout && (
+                <PostWorkoutFeelModal
+                    isEs={language === 'es'}
+                    workout={workout}
+                    onClose={() => setFeelOpen(false)}
+                />
             )}
             {ordered.length > 0 && (
                 <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:overflow-visible sm:grid sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4 sm:gap-x-3 sm:gap-y-4 mt-3">

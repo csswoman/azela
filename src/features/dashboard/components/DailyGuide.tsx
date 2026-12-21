@@ -55,7 +55,7 @@ const COPY = {
         didDone: 'Hecho hoy',
         streak: (n: number) => `Te moviste ${n} de los últimos 7 días`,
         streakGoal: 'La meta es constancia, no perfección: 3 a 5 días a la semana ya suman.',
-        zero: 'Llevas dos días sin moverte: hoy basta con la versión mínima para cortar la racha en cero.',
+        zero: 'Hoy puedes retomar a tu ritmo: incluso 10 minutos suaves suman, y descansar también está bien.',
         logLabel: { full: 'Entreno completo', light: 'Entreno ligero', minimum: 'Movimiento mínimo', rest: 'Movimiento suave' } as Record<MoveMode, string>,
     },
     en: {
@@ -82,7 +82,7 @@ const COPY = {
         didDone: 'Done today',
         streak: (n: number) => `You moved on ${n} of the last 7 days`,
         streakGoal: 'The goal is consistency, not perfection: 3 to 5 days a week already adds up.',
-        zero: 'Two days without moving: the minimum version today is enough to break the gap.',
+        zero: 'Pick up at your own pace today: even 10 gentle minutes count, and resting is okay too.',
         logLabel: { full: 'Full workout', light: 'Light workout', minimum: 'Minimum movement', rest: 'Gentle movement' } as Record<MoveMode, string>,
     },
 };

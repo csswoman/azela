@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Instrument_Sans } from 'next/font/google';
 import Providers from './providers';
 import { SerwistProvider } from './serwist-provider';
+import { ThemeScript } from '@/lib/theme';
 import { OPEN_GRAPH_BASE, SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE, SITE_URL, TWITTER_BASE } from '@/lib/site';
 import '@/styles/globals.css';
 
@@ -82,11 +83,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // first paint; the Astryx <Theme> keeps them in sync on the client.
     <html lang="es" data-astryx-theme="neutral" data-theme="dark" className={instrumentSans.variable} suppressHydrationWarning>
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('theme')==='light'?'light':'dark';var d=document.documentElement;d.dataset.theme=t;d.classList.toggle('dark',t==='dark');}catch(e){}})();`,
-          }}
-        />
+        <ThemeScript />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

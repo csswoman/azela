@@ -9,6 +9,7 @@ interface InfoTooltipProps {
     children: React.ReactNode;
     className?: string;
     icon?: string;
+    preferAbove?: boolean;
 }
 
 const WIDTH = 320;
@@ -20,7 +21,7 @@ const MARGIN = 12;
  * tap; closes on Escape, outside click or leaving. Rendered in a portal so card
  * `overflow-hidden` never clips it.
  */
-export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, className = '', icon = 'help' }) => {
+export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, className = '', icon = 'help', preferAbove = false }) => {
     const [open, setOpen] = useState(false);
     const [pos, setPos] = useState<{ top: number; left: number; above: boolean } | null>(null);
     const btnRef = useRef<HTMLButtonElement>(null);
@@ -37,11 +38,12 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, class
         const w = Math.min(WIDTH, window.innerWidth - MARGIN * 2);
         const left = Math.max(MARGIN, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - MARGIN));
         const h = tipRef.current?.offsetHeight ?? 0;
-        const above = r.bottom + GAP + h > window.innerHeight - MARGIN && r.top - GAP - h > MARGIN;
+        const canFitAbove = r.top - GAP - h > MARGIN;
+        const above = (preferAbove && canFitAbove) || (r.bottom + GAP + h > window.innerHeight - MARGIN && canFitAbove);
         const top = above ? r.top - GAP - h : r.bottom + GAP;
         // Tall content that fits neither side is pinned inside the viewport and scrolls.
         setPos({ top: Math.max(MARGIN, Math.min(top, window.innerHeight - h - MARGIN)), left, above });
-    }, []);
+    }, [preferAbove]);
 
     useLayoutEffect(() => {
         if (open) place(); else setPos(null);
@@ -96,7 +98,7 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, class
                 onMouseLeave={hide}
                 onFocus={(e) => e.currentTarget.matches(':focus-visible') && show()}
                 onBlur={hide}
-                className={`relative inline-flex shrink-0 items-center justify-center size-6 rounded-full align-middle text-muted-foreground transition-colors hover:text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring before:absolute before:-inset-2 before:content-[''] ${open ? 'bg-secondary text-foreground' : ''} ${className}`}
+                className={`relative inline-flex shrink-0 items-center justify-center size-10 -my-2 rounded-full align-middle text-muted-foreground transition-colors hover:text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${open ? 'bg-secondary text-foreground' : ''} ${className}`}
             >
                 <Icon name={icon} size={16} />
             </button>
@@ -114,7 +116,7 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, class
                         width: `min(${WIDTH}px, calc(100vw - ${MARGIN * 2}px))`,
                         transformOrigin: pos?.above ? 'bottom center' : 'top center',
                     }}
-                    className={`fixed z-50 max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-border bg-card p-4 text-sm leading-relaxed text-foreground shadow-xl text-pretty flex flex-col gap-2 ${pos ? 'motion-safe:animate-tooltip-in' : 'opacity-0'}`}
+                    className={`fixed z-50 max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-border bg-card p-4 text-sm leading-relaxed text-foreground text-pretty flex flex-col gap-2 ${pos ? 'motion-safe:animate-tooltip-in' : 'opacity-0'}`}
                 >
                     {children}
                 </div>,

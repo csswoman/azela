@@ -141,7 +141,7 @@ const EnergyChart: React.FC<{ points: (number | null)[]; c: typeof COPY.es; lang
                     : <p className="text-xs text-muted-foreground tabular-nums">{hideNumbers ? c.progressHidden : c.progress(known.length)}</p>}
             </div>
             <div className="flex-1 flex gap-2.5 min-h-36">
-                <div className="flex flex-col justify-between pb-5 text-[11px] text-muted-foreground select-none shrink-0" aria-hidden>
+                <div className="flex flex-col justify-between pb-5 text-xs text-muted-foreground select-none shrink-0" aria-hidden>
                     <span>{c.high}</span>
                     <span>{c.mid}</span>
                     <span>{c.low}</span>
@@ -168,7 +168,7 @@ const EnergyChart: React.FC<{ points: (number | null)[]; c: typeof COPY.es; lang
                                             />
                                         )}
                                     </div>
-                                    <span className={`text-[11px] leading-none tabular-nums truncate max-w-full ${isToday ? 'font-semibold text-foreground' : 'text-muted-foreground'}`} aria-hidden>{days[i]}</span>
+                                    <span className={`text-xs leading-none tabular-nums truncate max-w-full ${isToday ? 'font-semibold text-foreground' : 'text-muted-foreground'}`} aria-hidden>{days[i]}</span>
                                 </li>
                             );
                         })}
@@ -191,12 +191,15 @@ const EnergyChart: React.FC<{ points: (number | null)[]; c: typeof COPY.es; lang
                                     type="button"
                                     aria-pressed={activeTier === lvl.value}
                                     onClick={() => onPick(lvl.value)}
-                                    className={`min-h-10 px-3 rounded-full text-xs font-semibold cursor-pointer transition-colors ${activeTier === lvl.value ? 'bg-[#2A1A22] text-white dark:bg-[#F5EEF4] dark:text-[#2A1A22]' : 'bg-card text-foreground border border-border hover:bg-segmented'}`}
+                                    className={`min-h-11 sm:min-h-10 px-3 rounded-full text-xs font-semibold cursor-pointer transition-colors ${activeTier === lvl.value ? 'bg-[#2A1A22] text-white dark:bg-[#F5EEF4] dark:text-[#2A1A22]' : 'bg-card text-foreground border border-border hover:bg-segmented'}`}
                                 >
                                     {lvl.label}
                                 </button>
                             ))}
                         </div>
+                        <span className="sr-only" aria-live="polite">
+                            {activeTier != null ? `${c.energyAsk}: ${levels.find((l) => l.value === activeTier)?.label ?? ''}` : ''}
+                        </span>
                     </div>
                 </div>
             )}
@@ -204,7 +207,7 @@ const EnergyChart: React.FC<{ points: (number | null)[]; c: typeof COPY.es; lang
     );
 };
 /** "Hoy en números": steps, sleep, water and mindfulness plus the 7-day energy line; "Semana" swaps in the weekly bars. */
-export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; phase?: string | null }> = ({ guestTodayEnergy, phase = null }) => {
+export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; onGuestEnergyPick?: (value: number) => void; phase?: string | null }> = ({ guestTodayEnergy, onGuestEnergyPick, phase = null }) => {
     const { language } = useLanguage();
     const lang = language === 'es' ? 'es' : 'en';
     const c = COPY[lang];
@@ -226,12 +229,16 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; phase?: 
     const fmtSleepGoal = `${SLEEP_GOAL_S / 3600} h`;
     const fmtSleep = (s: number) => `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`;
     const [undo, setUndo] = useState<{ type: string; habitId: string; prev: number; goal: number } | null>(null);
+    const [guestHabits, setGuestHabits] = useState<{ water: number; mindfulness: number }>({ water: 5, mindfulness: 5 });
     const habitTile = (type: 'water' | 'mindfulness', icon: string, color: string, label: string, unit: string) => {
         const h = habits.find((x) => x.type === type);
         const goal = isGuest ? (type === 'water' ? 8 : 10) : h?.goal ?? (type === 'water' ? 8 : 10);
-        const done = isGuest ? (type === 'water' ? 5 : 5) : h ? getLogForHabit(h.id)?.value ?? 0 : 0;
+        const done = isGuest ? guestHabits[type] : h ? getLogForHabit(h.id)?.value ?? 0 : 0;
         const add = () => {
-            if (isGuest) return promptSignup();
+            if (isGuest) {
+                setGuestHabits((prev) => ({ ...prev, [type]: Math.min(goal * 2, prev[type] + STEP[type]) }));
+                return;
+            }
             if (!h) return;
             void logHabit(h.id, done + STEP[type], done + STEP[type] >= goal);
             setUndo({ type, habitId: h.id, prev: done, goal });
@@ -282,15 +289,15 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; phase?: 
                             <button type="button" onClick={() => { setEditing(null); setErr(false); }} aria-label={c.cancel} className={btn + 'bg-card text-muted-foreground border-border hover:text-foreground'}><Icon name="close" size={16} /></button>
                         </div>
                     )
-                    : <button type="button" onClick={() => openEdit(k)} aria-label={c.edit(label)} className={btn + 'bg-card text-foreground border-border hover:bg-segmented'}><Icon name="add" size={18} /></button>} />
+                    : <button type="button" onClick={() => openEdit(k)} aria-label={c.edit(label)} className={btn + 'bg-card text-foreground border-border hover:bg-segmented'}><Icon name="edit" size={17} /></button>} />
         );
     };
     const cardTitle = hideNumbers ? c.hiddenTitle : tab === 'week' ? c.weekTitle : c.title;
     return (
         <section aria-labelledby="today-numbers-title" className="bg-card rounded-[28px] p-5 sm:p-6 flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="today-numbers-title" className="text-foreground text-[17px] sm:text-[18px] font-semibold tracking-tight">{cardTitle}</h2>
-                <div role="tablist" aria-label={cardTitle} className="inline-flex rounded-full bg-segmented p-1">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+                <h2 id="today-numbers-title" className="text-foreground text-[16px] sm:text-[18px] font-semibold tracking-tight truncate min-w-0">{cardTitle}</h2>
+                <div role="tablist" aria-label={cardTitle} className="inline-flex shrink-0 rounded-full bg-segmented p-1">
                     {(['today', 'week'] as const).map((id) => (
                         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
                             className={`px-4 min-h-11 sm:min-h-10 rounded-full text-sm font-semibold cursor-pointer transition-colors ${tab === id ? 'bg-[#2A1A22] text-white dark:bg-[#F5EEF4] dark:text-[#2A1A22]' : 'text-muted-foreground hover:text-foreground'}`}>
@@ -322,7 +329,15 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; phase?: 
                     )}
                     {!isGuest && vis.showWatchConnect && !health && <Link href="/settings#watch" className="self-start inline-flex items-center min-h-11 sm:min-h-10 text-xs font-semibold text-vino-light hover:underline">{c.connect}</Link>}
                     <div className="rounded-xl bg-muted p-4 sm:p-5 flex flex-col flex-1">
-                        <EnergyChart points={energy} c={c} lang={lang} phase={phase} canLog={!isGuest && !!checkin.userId} hideNumbers={hideNumbers} onPick={(value) => void checkin.save({ energyLevel: value })} />
+                        <EnergyChart
+                            points={energy}
+                            c={c}
+                            lang={lang}
+                            phase={phase}
+                            canLog={isGuest ? !!onGuestEnergyPick : !!checkin.userId}
+                            hideNumbers={hideNumbers}
+                            onPick={(value) => (isGuest ? onGuestEnergyPick?.(value) : void checkin.save({ energyLevel: value }))}
+                        />
                     </div>
                 </>
             ) : <WeekActivity hideNumbers={hideNumbers} />}

@@ -5,6 +5,7 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { bloomTone } from '@/lib/cycle/bloom';
+import { explainConfidence, formatCycleSequence } from '@/lib/cycle/cycleEngine';
 import { showsPmosTools, usesHormonalContraception } from '@/features/setup/onboarding';
 import { useGuest } from '@/hooks/useGuest';
 import type { CycleOverview } from '@/hooks/useCycleOverview';
@@ -60,7 +61,7 @@ export type PhaseName = typeof PHASES[number];
 const PHASE_META: Record<PhaseName, { tone: string; color: string; textColor: string; icon: string }> = {
     Menstrual: { tone: 'menstrual', color: 'var(--rosa)', textColor: 'var(--vino)', icon: 'water_drop' },
     Follicular: { tone: 'follicular', color: 'var(--verde)', textColor: 'var(--verde-ink)', icon: 'plant' },
-    Ovulation: { tone: 'ovulation', color: 'var(--rosa)', textColor: 'var(--vino)', icon: 'light_mode' },
+    Ovulation: { tone: 'ovulation', color: 'var(--lila)', textColor: 'var(--lila-ink)', icon: 'light_mode' },
     Luteal: { tone: 'luteal', color: 'var(--durazno)', textColor: 'var(--durazno-ink)', icon: 'dark_mode' },
 };
 
@@ -234,11 +235,11 @@ const CycleArc: React.FC<{
                 <circle cx={dot.x} cy={dot.y} r={6.5} fill="var(--card)" />
             </svg>
             <div className="absolute inset-x-0 top-[62%] -translate-y-1/2 flex flex-col items-center justify-center text-center pointer-events-none">
-                <span className={`text-muted-foreground font-medium ${compact ? 'text-[11px]' : 'text-xs sm:text-sm'}`}>{dayLabel}</span>
+                <span className={`text-muted-foreground font-medium ${compact ? 'text-xs' : 'text-xs sm:text-sm'}`}>{dayLabel}</span>
                 <span className={`font-bold leading-none tracking-[-0.03em] text-foreground tabular-nums mt-0.5 ${compact ? 'text-[36px]' : 'text-[44px] sm:text-[54px]'}`}>
                     {day}
                 </span>
-                <span className={`text-muted-foreground tabular-nums mt-1 ${compact ? 'text-[11px]' : 'text-xs sm:text-sm'}`}>{ofLabel}</span>
+                <span className={`text-muted-foreground tabular-nums mt-1 ${compact ? 'text-xs' : 'text-xs sm:text-sm'}`}>{ofLabel}</span>
             </div>
         </div>
     );
@@ -255,12 +256,12 @@ const PhaseList: React.FC<{
     onSelect: (phase: PhaseName) => void;
     stacked?: boolean;
 }> = ({ segments, names, current, selected, todayBadge, daysRange, onSelect, stacked }) => (
-    <div className={stacked ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5'}>
+    <div className={stacked ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 @md:grid-cols-4 gap-2 sm:gap-2.5'}>
         {segments.map((sg, i) => {
             const active = sg.phase === selected;
             const isCurrent = sg.phase === current;
             const meta = PHASE_META[sg.phase];
-            const activeBorder = sg.tone === 'luteal' ? 'border-durazno' : 'border-phase';
+            const activeBorder = sg.tone === 'luteal' ? 'border-durazno' : sg.tone === 'ovulation' ? 'border-lila' : 'border-phase';
             return (
                 <button
                     type="button"
@@ -268,7 +269,7 @@ const PhaseList: React.FC<{
                     data-phase={sg.tone}
                     aria-pressed={active}
                     onClick={() => onSelect(sg.phase)}
-                    className={`flex flex-col justify-between gap-2 rounded-xl px-3 py-2.5 text-left min-w-0 transition-colors cursor-pointer border-[1.5px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
+                    className={`flex flex-col justify-between gap-2 rounded-lg px-3 py-2.5 text-left min-w-0 transition-all duration-200 ease-out cursor-pointer border-[1.5px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
                         active ? `${activeBorder} bg-phase-soft` : 'border-border/60 bg-muted/60 hover:bg-muted'
                     }`}
                 >
@@ -282,14 +283,14 @@ const PhaseList: React.FC<{
                             <span className="truncate text-[13px] sm:text-sm font-semibold leading-tight text-foreground">{names[i]}</span>
                             {isCurrent && (
                                 <span
-                                    className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-semibold leading-none ${sg.phase === 'Luteal' ? 'text-[#2A1A22]' : 'text-white dark:text-[#2A1A22]'}`}
+                                    className={`shrink-0 px-1.5 py-0.5 rounded-full text-xs font-semibold leading-none ${sg.phase === 'Luteal' ? 'text-[#2A1A22]' : 'text-white dark:text-[#2A1A22]'}`}
                                     style={{ backgroundColor: meta.color }}
                                 >
                                     {todayBadge}
                                 </span>
                             )}
                         </div>
-                        <span className="text-[11px] sm:text-xs text-muted-foreground leading-tight tabular-nums whitespace-nowrap">
+                        <span className="text-xs text-muted-foreground leading-tight tabular-nums whitespace-nowrap">
                             {daysRange(sg.from, sg.to)}
                         </span>
                     </div>
@@ -337,10 +338,10 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
                         {possible ? c.possible : c.phase}:{' '}
                         <span style={{ color: PHASE_META[phase].textColor }}>{todayCopy.name.toLowerCase()}</span>
                     </h2>
-                    <p className="inline-flex items-center gap-1.5 rounded-lg bg-muted px-3 py-1 text-xs text-muted-foreground w-fit text-pretty mt-1">{confidence}</p>
+                    <p className="inline-flex items-center gap-1.5 rounded-md bg-muted px-3 py-1 text-xs text-muted-foreground w-fit text-pretty mt-1">{confidence}</p>
                 </div>
-                <div className="shrink-0 rounded-xl bg-rosa-soft px-3 py-2 sm:px-3.5 sm:py-2.5 text-center">
-                    <p className="text-[11px] sm:text-xs font-medium text-muted-foreground whitespace-nowrap">{c.nextPeriod}</p>
+                <div className="shrink-0 rounded-lg bg-rosa-soft px-3 py-2 sm:px-3.5 sm:py-2.5 text-center">
+                    <p className="text-xs font-medium text-muted-foreground whitespace-nowrap">{c.nextPeriod}</p>
                     <p className="text-vino font-semibold text-base sm:text-xl leading-tight whitespace-nowrap mt-0.5 tabular-nums">
                         {periodText}
                     </p>
@@ -368,31 +369,34 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
                 />
             </div>
 
-            <div data-phase={activeMeta.tone} className="rounded-xl bg-muted px-3 py-2.5 sm:px-4 sm:py-3 flex flex-col gap-2">
+            <div data-phase={activeMeta.tone} className="rounded-lg bg-muted px-3 py-2.5 sm:px-4 sm:py-3 flex flex-col gap-2 transition-colors duration-200 ease-out">
                 {previewing && (
-                    <div className="flex items-center justify-between gap-2 text-xs">
+                    <div key={`preview-${activePhase}`} className="flex items-center justify-between gap-2 text-xs tab-panel-in">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-phase">
                             <span className="px-2 py-0.5 rounded-full bg-phase-soft">{c.preview}</span>
                             {copy.name}
                         </span>
-                        <button type="button" onClick={() => setSelectedPhase(null)} className="min-h-8 px-2 font-semibold text-vino-light hover:underline cursor-pointer">
+                        <button type="button" onClick={() => setSelectedPhase(null)} className="min-h-10 px-2 font-semibold text-vino-light hover:underline cursor-pointer">
                             {c.backToToday}
                         </button>
                     </div>
                 )}
                 <div className="flex items-start sm:items-center justify-between gap-2 sm:gap-3">
-                    <div className="flex items-start sm:items-center gap-2 sm:gap-3 min-w-0">
+                    <div key={activePhase} className="flex items-start sm:items-center gap-2 sm:gap-3 min-w-0 tab-panel-in">
                         <span
-                            className={`size-7 sm:size-8 rounded-full flex items-center justify-center shrink-0 ${activePhase === 'Luteal' ? 'text-[#2A1A22]' : 'text-white dark:text-[#2A1A22]'}`}
+                            className={`size-7 sm:size-8 rounded-full flex items-center justify-center shrink-0 transition-colors duration-200 ease-out ${activePhase === 'Luteal' ? 'text-[#2A1A22]' : 'text-white dark:text-[#2A1A22]'}`}
                             style={{ backgroundColor: activeMeta.color }}
                             aria-hidden="true"
                         >
                             <Icon name={activeMeta.icon} size={15} />
                         </span>
-                        <p className="text-[13px] sm:text-sm text-foreground leading-snug text-pretty">
-                            <span className="text-muted-foreground mr-1">{c.today}</span>
-                            <span className="font-semibold">{copy.focus}</span>
-                        </p>
+                        <div className="min-w-0">
+                            <p className="text-[13px] sm:text-sm text-foreground leading-snug text-pretty">
+                                {!previewing && <span className="text-muted-foreground mr-1">{c.today}</span>}
+                                <span className="font-semibold">{copy.focus}</span>
+                            </p>
+                            <p className="text-xs text-muted-foreground leading-snug text-pretty mt-0.5">{copy.why}</p>
+                        </div>
                     </div>
                     <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                         <span className="inline-flex items-center gap-0.5" role="img" aria-label={`${c.expected}: ${c.levels[energy - 1]}`} title={`${c.expected}: ${c.levels[energy - 1]}`}>
@@ -403,7 +407,7 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
                                     size={14}
                                     weight="fill"
                                     style={i <= energy ? { color: activeMeta.color } : undefined}
-                                    className={i <= energy ? '' : 'text-border-empty'}
+                                    className={`transition-colors duration-200 ease-out ${i <= energy ? '' : 'text-border-empty'}`}
                                     aria-hidden
                                 />
                             ))}
@@ -411,9 +415,11 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
                         <InfoTooltip
                             icon="info"
                             label={c.moreInfo}
-                            className="size-7 sm:size-8 border border-border-separator bg-card text-foreground"
+                            preferAbove
+                            className="size-10 border border-border-separator bg-card text-foreground"
                         >
                             <div className="flex flex-col gap-1.5">
+                                <p className="text-xs font-semibold text-phase">{copy.hormones}</p>
                                 <p className="flex items-center gap-1.5 text-foreground font-medium">
                                     <Icon name="fitness_center" size={14} className="text-phase shrink-0" />
                                     {copy.movement.title}
@@ -442,9 +448,59 @@ export const CycleHero: React.FC<{
     const lang = language === 'es' ? 'es' : 'en';
     const text = dashboardText[lang];
     const c = COPY[lang];
-    const { info, estimate, daysToPeriod, daysLate, flags, answers, hasHistory, loading } = overview;
+    const { info, estimate, daysToPeriod, daysLate, flags, answers, hasHistory, predictionsDisabled, loading } = overview;
     const { isGuest } = useGuest();
     if (loading) return <div className="rounded-[28px] bg-card h-48 animate-pulse" />;
+    if (predictionsDisabled && !isGuest) {
+        const seq = estimate && estimate.lengths.length >= 2 ? formatCycleSequence(estimate.lengths.slice(-6), lang === 'es' ? 'días' : 'days') : null;
+        return (
+            <section className="bg-card rounded-[28px] p-5 sm:p-7 flex flex-col gap-4">
+                <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-col gap-1">
+                        <span className="text-xs sm:text-sm font-medium text-muted-foreground">{c.yourCycle}</span>
+                        <h2 className="text-foreground text-[20px] sm:text-[26px] font-semibold tracking-tight leading-tight">
+                            {lang === 'es' ? 'Seguimiento sin predicciones' : 'Tracking without predictions'}
+                        </h2>
+                        <p className="text-sm text-muted-foreground leading-relaxed max-w-lg mt-0.5">
+                            {lang === 'es'
+                                ? 'Desactivaste las fechas estimadas de regla, ovulación y fase. Tus registros de síntomas, energía, medicación e historial siguen activos.'
+                                : 'Estimated period, ovulation and phase dates are off. Your symptom, energy, medication and history logs stay active.'}
+                        </p>
+                    </div>
+                    {hasHistory && info && (
+                        <div className="shrink-0 rounded-2xl bg-secondary px-4 py-2.5 text-center">
+                            <p className="text-xs font-medium text-muted-foreground whitespace-nowrap">{c.day}</p>
+                            <p className="text-foreground font-semibold text-2xl leading-tight tabular-nums">{info.cycleDay}</p>
+                        </div>
+                    )}
+                </div>
+                {seq && (
+                    <div className="rounded-2xl bg-secondary px-4 py-3 flex flex-col gap-0.5">
+                        <span className="text-xs font-semibold text-text-tertiary">
+                            {lang === 'es' ? `Tus últimos ${estimate!.lengths.slice(-6).length} ciclos` : `Your last ${estimate!.lengths.slice(-6).length} cycles`}
+                        </span>
+                        <span className="text-[15px] font-semibold tabular-nums text-foreground">{seq}</span>
+                    </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                        type="button"
+                        onClick={() => router.push('/log#log-card-symptoms')}
+                        className="min-h-11 px-5 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 cursor-pointer transition-colors"
+                    >
+                        {lang === 'es' ? 'Registrar síntomas hoy' : 'Log symptoms today'}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => router.push('/period-history')}
+                        className="min-h-11 px-5 rounded-full bg-muted text-foreground text-sm font-semibold hover:bg-segmented cursor-pointer transition-colors"
+                    >
+                        {lang === 'es' ? 'Ver historial' : 'See history'}
+                    </button>
+                </div>
+            </section>
+        );
+    }
     if (!hasHistory || !info || !estimate) {
         // Guests see the same card filled with a sample cycle (day 16, luteal), labelled in the page header.
         if (isGuest) {
@@ -505,6 +561,7 @@ export const CycleHero: React.FC<{
         : daysToPeriod > 0 ? `~${daysToPeriod} ${c.d}` : daysToPeriod === 0 ? text.today : text.anyDay;
     const lengths = estimate.lengths;
     const range = lengths.length > 1 ? ` · ${c.range(Math.min(...lengths), Math.max(...lengths))}` : '';
+    const conf = explainConfidence(estimate, { hasPeriods: hasHistory, hormonal, predictionsDisabled });
     return (
         <CycleSummary
             lang={lang} cycleDay={info.cycleDay} cycleLength={info.cycleLength}
@@ -522,8 +579,23 @@ export const CycleHero: React.FC<{
                 </InfoTooltip>
             </>}
         >
-            {(late || flags.includes('noPeriod90') || (inFertile && !hormonal && answers.goal === 'fertility')) && (
+            {(conf.lowInfo || late || flags.includes('noPeriod90') || (inFertile && !hormonal && answers.goal === 'fertility')) && (
                 <div className="flex flex-col gap-2 text-sm">
+                    {conf.lowInfo && !late && (
+                        <p className="rounded-xl bg-durazno-soft/60 px-3.5 py-2.5 text-xs text-foreground/90 leading-relaxed text-pretty">
+                            {conf.reasons.includes('high_variability')
+                                ? (lang === 'es'
+                                    ? 'Tus ciclos han tenido duraciones variables. Por eso organizamos tus sugerencias según tus síntomas y energía de hoy.'
+                                    : 'Your cycles have varied in length, so today’s suggestions follow your symptoms and energy.')
+                                : conf.reasons.includes('few_cycles')
+                                    ? (lang === 'es'
+                                        ? `Todavía hay poca información (${conf.cycleCount} ${conf.cycleCount === 1 ? 'ciclo' : 'ciclos'}). Puedes seguir registrando tus síntomas mientras reunimos más datos.`
+                                        : `There is limited data so far (${conf.cycleCount} ${conf.cycleCount === 1 ? 'cycle' : 'cycles'}). Keep logging your symptoms while we gather more data.`)
+                                    : (lang === 'es'
+                                        ? 'Esta predicción es solo orientativa. Priorizamos tus síntomas y energía de hoy.'
+                                        : 'This prediction is only a rough reference. We prioritize today’s symptoms and energy.')}
+                        </p>
+                    )}
                     {late && <p className="text-muted-foreground text-pretty">{text.lateBody}</p>}
                     {inFertile && !hormonal && answers.goal === 'fertility' && <p className="text-foreground font-semibold">{text.fertileNow} {text.fertileTip}</p>}
                     {flags.includes('noPeriod90') && (

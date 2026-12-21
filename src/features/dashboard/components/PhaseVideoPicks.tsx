@@ -146,7 +146,7 @@ export const PhaseVideoPicks: React.FC<{ phase?: PhaseKey | null; effort?: Effor
                             <span className="absolute top-2 left-2 z-10 text-xs font-semibold bg-card text-foreground px-2.5 py-0.5 rounded-full tabular-nums">{v.duration_minutes} min</span>
                             <span aria-hidden className="relative z-10 grid place-items-center size-10 rounded-full bg-card text-foreground group-hover:scale-110 transition-transform"><Icon name="play_arrow" size={20} weight="fill" /></span>
                         </div>
-                        <p className="text-sm font-semibold text-foreground leading-snug line-clamp-2 text-pretty">{displayVideoTitle(v.title)}</p>
+                        <p className="text-sm font-semibold text-foreground leading-snug line-clamp-2 text-pretty">{displayVideoTitle(v.title, lang)}</p>
                         <p className="text-xs text-muted-foreground truncate -mt-1">
                             {CATEGORY[v.category]?.[lang] ?? v.category}<span className="max-sm:hidden">{v.channel_name ? ` · ${v.channel_name}` : ''}</span>
                         </p>
@@ -163,18 +163,18 @@ export const PhaseVideoPicks: React.FC<{ phase?: PhaseKey | null; effort?: Effor
                         onClick={() => scrollTo(activeIdx - 1)}
                         disabled={activeIdx === 0}
                         aria-label={lang === 'es' ? 'Clase anterior' : 'Previous class'}
-                        className="grid place-items-center size-10 rounded-full bg-muted text-foreground hover:bg-segmented disabled:opacity-40 cursor-pointer disabled:cursor-default transition-colors"
+                        className="grid place-items-center size-11 rounded-full bg-muted text-foreground hover:bg-segmented disabled:opacity-40 cursor-pointer disabled:cursor-default transition-colors"
                     >
-                        <Icon name="chevron_left" size={18} />
+                        <Icon name="chevron_left" size={20} />
                     </button>
                     <button
                         type="button"
                         onClick={() => scrollTo(activeIdx + 1)}
                         disabled={activeIdx >= picks.length - 1}
                         aria-label={lang === 'es' ? 'Siguiente clase' : 'Next class'}
-                        className="grid place-items-center size-10 rounded-full bg-muted text-foreground hover:bg-segmented disabled:opacity-40 cursor-pointer disabled:cursor-default transition-colors"
+                        className="grid place-items-center size-11 rounded-full bg-muted text-foreground hover:bg-segmented disabled:opacity-40 cursor-pointer disabled:cursor-default transition-colors"
                     >
-                        <Icon name="chevron_right" size={18} />
+                        <Icon name="chevron_right" size={20} />
                     </button>
                 </div>
             </div>
@@ -186,7 +186,7 @@ export const PhaseVideoPicks: React.FC<{ phase?: PhaseKey | null; effort?: Effor
                 <p className="text-sm font-semibold text-foreground mt-2">{pc.title}</p>
                 <ul className="flex gap-2 overflow-x-auto snap-x scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:grid sm:grid-cols-2 sm:gap-3 mt-2">
                     {programs.map((p) => (
-                        <li key={p.id} className="max-sm:shrink-0 max-sm:max-w-[70%] snap-start">
+                        <li key={p.id} className="max-sm:shrink-0 max-sm:max-w-[70%] snap-start flex">
                             <Link
                                 href="/routines?tab=programs"
                                 className="group w-full flex items-center gap-2 sm:gap-3 rounded-full bg-muted hover:bg-segmented transition-colors px-3 py-2 sm:py-2.5 min-h-11 sm:min-h-12"

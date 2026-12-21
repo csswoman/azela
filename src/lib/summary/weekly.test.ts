@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildWeeklySummary, type SummaryLog } from './weekly';
+import { buildWeeklySummary, formatHoursMinutes, type SummaryLog } from './weekly';
 
 const log = (date: string, energy: number | null, sleepHours: number | null, symptoms: string[] = []): SummaryLog => ({
   date, energy, sleepHours, symptoms,
@@ -136,5 +136,89 @@ describe('buildWeeklySummary', () => {
     expect(s.insights.join(' ')).toContain('135 mg/dL');
     expect(s.insights.join(' ')).toContain('160 mg/dL');
     expect(s.insights.join(' ')).toContain('por encima de 140 mg/dL');
+  });
+
+  it('formats hours and minutes consistently', () => {
+    expect(formatHoursMinutes(6 + 10 / 60)).toBe('6 h 10 min');
+    expect(formatHoursMinutes(7 + 5 / 60)).toBe('7 h 05 min');
+    expect(formatHoursMinutes(7.5)).toBe('7 h 30 min');
+  });
+
+  it('builds structured comparison rows, improved/attention observations, and medication doses', () => {
+    const logs: SummaryLog[] = [
+      // Previous week (2026-04-13 .. 2026-04-19)
+      { date: '2026-04-13', energy: 5, sleepHours: 6, symptoms: ['Hinchazón', 'Fatiga'], symptomKeys: ['bloating', 'fatigue'] },
+      { date: '2026-04-14', energy: 5.5, sleepHours: 6.2, symptoms: ['Hinchazón', 'Fatiga'], symptomKeys: ['bloating', 'fatigue'] },
+      { date: '2026-04-15', energy: 5, sleepHours: 6.3, symptoms: ['Hinchazón', 'Fatiga'], symptomKeys: ['bloating', 'fatigue'] },
+      { date: '2026-04-16', energy: 5.2, sleepHours: 6.1, symptoms: ['Hinchazón', 'Fatiga'], symptomKeys: ['bloating', 'fatigue'] },
+      { date: '2026-04-17', energy: 5.3, sleepHours: 6.2, symptoms: ['Hinchazón'], symptomKeys: ['bloating'] },
+      { date: '2026-04-18', energy: 5.2, sleepHours: 6.2, symptoms: [] },
+      // Current week (2026-04-20 .. 2026-04-26)
+      { date: '2026-04-20', energy: 7, sleepHours: 7.1, symptoms: ['Hinchazón', 'Fatiga'], symptomKeys: ['bloating', 'fatigue'] },
+      { date: '2026-04-21', energy: 6.8, sleepHours: 7.1, symptoms: ['Hinchazón', 'Fatiga'], symptomKeys: ['bloating', 'fatigue'] },
+      { date: '2026-04-22', energy: 6.6, sleepHours: 7.0, symptoms: ['Fatiga'], symptomKeys: ['fatigue'] },
+      { date: '2026-04-23', energy: 6.8, sleepHours: 7.1, symptoms: [] },
+      { date: '2026-04-24', energy: 6.9, sleepHours: 7.1, symptoms: [] },
+      { date: '2026-04-25', energy: 6.7, sleepHours: 7.1, symptoms: [] },
+    ];
+    const s = buildWeeklySummary({
+      logs,
+      endDate: end,
+      language: 'es',
+      phaseOf: () => 'Follicular',
+      medicationSummary: { taken: 7, total: 7, previousTaken: 5, previousTotal: 7 },
+    });
+
+    const energyRow = s.comparisonRows.find((r) => r.id === 'energy');
+    expect(energyRow?.trend).toBe('improved');
+    expect(energyRow?.previousDisplay).toBe('5,2/10');
+    expect(energyRow?.currentDisplay).toBe('6,8/10');
+    expect(energyRow?.currentText).toBe('Media');
+
+    const sleepRow = s.comparisonRows.find((r) => r.id === 'sleep');
+    expect(sleepRow?.trend).toBe('improved');
+
+    const bloatingRow = s.comparisonRows.find((r) => r.symptomKey === 'bloating');
+    expect(bloatingRow?.previousDisplay).toBe('5 de 6');
+    expect(bloatingRow?.currentDisplay).toBe('2 de 6');
+    expect(bloatingRow?.trend).toBe('improved');
+
+    const medsRow = s.comparisonRows.find((r) => r.id === 'medications');
+    expect(medsRow?.previousDisplay).toBe('5 de 7');
+    expect(medsRow?.currentDisplay).toBe('7 de 7');
+    expect(medsRow?.previousText).toBe('Mayoría');
+    expect(medsRow?.currentText).toBe('Todas');
+    expect(medsRow?.trend).toBe('improved');
+
+    expect(s.observations.some((o) => o.category === 'improved' && o.id === 'energy-change')).toBe(true);
+    expect(s.observations.some((o) => o.category === 'improved' && o.symptomKey === 'bloating')).toBe(true);
+    expect(s.observations.some((o) => o.category === 'improved' && o.id === 'meds-improved')).toBe(true);
+    expect(s.suggestedGoals.length).toBeGreaterThan(0);
+
+    // No-numbers copy must not contain digits
+    for (const obs of s.observations) {
+      expect(obs.detailNoNumbers).not.toMatch(/\d/);
+    }
+  });
+
+  it('supports month mode (30-day windows)', () => {
+    const logs: SummaryLog[] = [
+      { date: '2026-03-10', energy: 4, sleepHours: 6, symptoms: [] },
+      { date: '2026-03-15', energy: 4, sleepHours: 6, symptoms: [] },
+      { date: '2026-04-10', energy: 7, sleepHours: 7.5, symptoms: [] },
+      { date: '2026-04-20', energy: 7, sleepHours: 7.5, symptoms: [] },
+    ];
+    const s = buildWeeklySummary({
+      logs,
+      endDate: end,
+      periodDays: 30,
+      language: 'es',
+      phaseOf: () => 'Follicular',
+    });
+    expect(s.periodDays).toBe(30);
+    expect(s.startDate).toBe('2026-03-28');
+    expect(s.prevStartDate).toBe('2026-02-26');
+    expect(s.prevEndDate).toBe('2026-03-27');
+    expect(s.observations.some((o) => o.id === 'energy-change' && o.category === 'improved')).toBe(true);
   });
 });

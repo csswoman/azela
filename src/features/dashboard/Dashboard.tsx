@@ -10,15 +10,22 @@ import { TodayNumbers } from './components/TodayNumbers';
 import { PhaseRecommendations } from './components/PhaseRecommendations';
 import { AppointmentBanner } from './components/AppointmentBanner';
 import { ProfileNudge } from './components/ProfileNudge';
-import { PmosDailySummaryCard } from './components/PmosDailySummaryCard';
+import { PmosDailySummaryCard, type GuestCheckinDraft } from './components/PmosDailySummaryCard';
 import { FertilityWindowCard, PregnancyHero } from '@/features/pregnancy/PregnancyCards';
-import { PhaseExplorer } from './components/PhaseExplorer';
 import { useGuest } from '@/hooks/useGuest';
 import { getPendingSyncCount } from '@/lib/offlineHelpers';
 import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
-import { TODAY_CHANGED_EVENT } from '@/hooks/useTodayCheckin';
+import { TODAY_CHANGED_EVENT, useTodayCheckin } from '@/hooks/useTodayCheckin';
 import { useAppStore } from '@/stores/appStore';
-import { usesHormonalContraception } from '@/features/setup/onboarding';
+import {
+    FOCUS_AREA_ICONS,
+    getEffectiveFocusAreas,
+    hasCustomFocus,
+    hasFocusArea,
+    showsPmosTools,
+    usesHormonalContraception,
+    type FocusArea,
+} from '@/features/setup/onboarding';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 import { dashboardText } from './dashboardText';
 
@@ -35,64 +42,38 @@ interface DashboardProps {
  * sections so the page still teaches something. Catalog content
  * (articles, recipes, videos) lives on its own pages.
  */
-const GUEST_CHECKIN_COPY = {
-    es: {
-        title: 'Registro rápido de prueba',
-        subtitle: 'Prueba cómo se siente registrar tu día; se guarda solo en esta sesión.',
-        moodLabel: 'Ánimo',
-        moods: ['Tranquila', 'Con energía', 'Cansada', 'Sensible'],
-        energyLabel: 'Energía hoy',
-        energies: [
-            { label: 'Baja', value: 3 },
-            { label: 'Media', value: 6 },
-            { label: 'Alta', value: 9 },
-        ],
-        save: 'Guardar prueba',
-        cancel: 'Cancelar',
-        saved: (mood: string, energyLabel: string) => `Prueba guardada en esta sesión (${mood} · energía ${energyLabel.toLowerCase()}).`,
-        createAccount: 'Crear cuenta para guardar tu historial',
-    },
-    en: {
-        title: 'Quick sample check-in',
-        subtitle: 'Try logging how you feel today; saved in memory for this session only.',
-        moodLabel: 'Mood',
-        moods: ['Calm', 'Energized', 'Tired', 'Sensitive'],
-        energyLabel: 'Energy today',
-        energies: [
-            { label: 'Low', value: 3 },
-            { label: 'Medium', value: 6 },
-            { label: 'High', value: 9 },
-        ],
-        save: 'Save sample',
-        cancel: 'Cancel',
-        saved: (mood: string, energyLabel: string) => `Sample saved for this session (${mood} · ${energyLabel.toLowerCase()} energy).`,
-        createAccount: 'Create account to keep your history',
-    },
-} as const;
+const QUICK_ACTION_META: Record<FocusArea, { href: string; es: string; en: string }> = {
+    cycle: { href: '/period-history', es: 'Historial de ciclo', en: 'Cycle history' },
+    pmos: { href: '/pmos', es: 'Kit SOMP', en: 'PMOS kit' },
+    symptoms: { href: '/log#log-card-symptoms', es: 'Síntomas', en: 'Symptoms' },
+    medications: { href: '/medications', es: 'Medicación', en: 'Medication' },
+    appointments: { href: '/visit', es: 'Mi consulta', en: 'My visit' },
+    nutrition: { href: '/nutrition', es: 'Alimentación', en: 'Nutrition' },
+    activity: { href: '/routines', es: 'Actividad física', en: 'Activity' },
+    skin: { href: '/skincare', es: 'Mi piel', en: 'My skin' },
+    wellbeing: { href: '/log', es: 'Bienestar hoy', en: 'Wellbeing' },
+};
 
 const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
     const { language } = useLanguage();
     const lang = language === 'es' ? 'es' : 'en';
     const text = dashboardText[lang];
-    const gc = GUEST_CHECKIN_COPY[lang];
     const overview = useCycleOverview();
     const { isGuest, promptSignup } = useGuest();
+    const checkin = useTodayCheckin();
     const userId = useAppStore((s) => s.user?.id);
+    const authReady = useAppStore((s) => s.authReady);
     const [previewPhase, setPreviewPhase] = useState<PhaseName | null>(null);
-    const [guestCheckinOpen, setGuestCheckinOpen] = useState(false);
-    const [draftMood, setDraftMood] = useState<string>(gc.moods[0]);
-    const [draftEnergy, setDraftEnergy] = useState<number>(6);
-    const [guestSaved, setGuestSaved] = useState<{ mood: string; energy: number; energyLabel: string } | null>(null);
+    const [guestCheckin, setGuestCheckin] = useState<GuestCheckinDraft>({ mood: null, energy: null });
     const [online, setOnline] = useState(true);
     const [pendingSync, setPendingSync] = useState(0);
     // Guests see the sample luteal phase; signed-in accounts without a reliable phase get symptom/energy guidance instead.
-    const phaseReliable = !!overview.info && !overview.paused && !phaseIsUnreliable({
+    const phaseReliable = !!overview.info && !overview.paused && !overview.predictionsDisabled && !phaseIsUnreliable({
         ...overview.info,
         hormonal: usesHormonalContraception(overview.answers),
     });
     const phase = overview.info?.phase ?? (isGuest ? CyclePhase.LUTEAL : null);
     const activePhase = previewPhase ?? (phaseReliable || isGuest ? phase : null);
-    const explore = !overview.loading && !overview.paused && !overview.info;
     // Formatted after mount: server and client timezones differ, which caused hydration error #418.
     const [now, setNow] = useState<Date | null>(null);
     useEffect(() => setNow(new Date()), []);
@@ -107,7 +88,16 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
         window.addEventListener('offline', refresh);
         window.addEventListener(RECORDS_REFRESH_EVENT, refresh);
         window.addEventListener(TODAY_CHANGED_EVENT, refresh);
-        return () => {
+        const customFocus = hasCustomFocus(overview.answers);
+    const activeFocusAreas = customFocus ? getEffectiveFocusAreas(overview.answers) : [];
+    const showPmosSnapshot =
+        !overview.paused &&
+        (!customFocus ||
+            showsPmosTools(overview.answers) ||
+            hasFocusArea(overview.answers, 'symptoms') ||
+            hasFocusArea(overview.answers, 'medications'));
+
+    return () => {
             window.removeEventListener('online', refresh);
             window.removeEventListener('offline', refresh);
             window.removeEventListener(RECORDS_REFRESH_EVENT, refresh);
@@ -122,6 +112,15 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
         : pendingSync > 0
             ? (lang === 'es' ? `${pendingSync} ${pendingSync === 1 ? 'registro tuyo pendiente' : 'registros tuyos pendientes'} de subir` : `${pendingSync} of your ${pendingSync === 1 ? 'log' : 'logs'} pending upload`)
             : null;
+
+    const customFocus = hasCustomFocus(overview.answers);
+    const activeFocusAreas = customFocus ? getEffectiveFocusAreas(overview.answers) : [];
+    const showPmosSnapshot =
+        !overview.paused &&
+        (!customFocus ||
+            showsPmosTools(overview.answers) ||
+            hasFocusArea(overview.answers, 'symptoms') ||
+            hasFocusArea(overview.answers, 'medications'));
 
     return (
         <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
@@ -146,80 +145,72 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                             )}
                         </div>
                     </div>
-                    {isGuest ? (
-                        <button type="button" onClick={() => setGuestCheckinOpen((value) => !value)}
-                          className="w-full sm:w-auto justify-center inline-flex items-center gap-2 min-h-11 px-4 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90">
-                            <Icon name="edit_calendar" size={18} /> {logLabel}
-                        </button>
+                    {!authReady ? (
+                        <div className="min-h-11" aria-hidden="true" />
+                    ) : isGuest ? (
+                        overview.paused ? (
+                            <Link
+                                href="/log"
+                                className="w-full sm:w-auto justify-center inline-flex items-center gap-2 min-h-11 px-4 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90"
+                            >
+                                <Icon name="edit_calendar" size={18} /> {logLabel}
+                            </Link>
+                        ) : null
                     ) : (
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                             <Link href="/trends#weekly-summary" className="min-h-11 inline-flex items-center gap-2 px-2 text-sm font-semibold text-foreground hover:underline">
                                 <Icon name="insights" size={18} /> {lang === 'es' ? 'Resumen semanal' : 'Weekly summary'}
                             </Link>
-                            <Link href="/log" className="order-first sm:order-last w-full sm:w-auto justify-center inline-flex items-center gap-2 min-h-11 px-4 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90">
-                                <Icon name="edit_calendar" size={18} /> {logLabel}
+                            <Link href="/garden" prefetch={false} className="min-h-11 inline-flex items-center gap-2 px-2 text-sm font-semibold text-foreground hover:underline">
+                                <Icon name="local_florist" size={18} /> {lang === 'es' ? 'Mi jardín' : 'My garden'}
                             </Link>
+                            {overview.paused && (
+                                <Link href="/log" className="order-first sm:order-last w-full sm:w-auto justify-center inline-flex items-center gap-2 min-h-11 px-4 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90">
+                                    <Icon name="edit_calendar" size={18} /> {logLabel}
+                                </Link>
+                            )}
                         </div>
                     )}
                 </header>
-                {isGuest && guestCheckinOpen && (
-                    <section aria-label={gc.title} className="bg-card rounded-[28px] p-5 sm:p-6 flex flex-col gap-4 border border-border">
-                        <div className="flex items-start justify-between gap-3">
-                            <div>
-                                <h2 className="text-foreground text-base font-semibold">{gc.title}</h2>
-                                <p className="text-xs text-muted-foreground mt-0.5">{gc.subtitle}</p>
-                            </div>
-                            <button type="button" onClick={() => setGuestCheckinOpen(false)} aria-label={gc.cancel} className="grid place-items-center size-10 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer">
-                                <Icon name="close" size={18} />
-                            </button>
-                        </div>
-                        <div className="flex flex-col sm:flex-row gap-4">
-                            <div className="flex-1 flex flex-col gap-2">
-                                <span className="text-xs font-medium text-muted-foreground">{gc.moodLabel}</span>
-                                <div className="flex flex-wrap gap-1.5">
-                                    {gc.moods.map((m) => (
-                                        <button key={m} type="button" aria-pressed={draftMood === m} onClick={() => setDraftMood(m)}
-                                            className={`min-h-10 px-3.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${draftMood === m ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground hover:bg-segmented'}`}>
-                                            {m}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                            <div className="flex flex-col gap-2">
-                                <span className="text-xs font-medium text-muted-foreground">{gc.energyLabel}</span>
-                                <div className="flex flex-wrap gap-1.5">
-                                    {gc.energies.map((e) => (
-                                        <button key={e.value} type="button" aria-pressed={draftEnergy === e.value} onClick={() => setDraftEnergy(e.value)}
-                                            className={`min-h-10 px-3.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${draftEnergy === e.value ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground hover:bg-segmented'}`}>
-                                            {e.label}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-                        <div className="flex items-center justify-end gap-2">
-                            <button type="button" onClick={() => setGuestCheckinOpen(false)} className="min-h-10 px-4 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer">{gc.cancel}</button>
-                            <button type="button" onClick={() => {
-                                const energyLabel = gc.energies.find((x) => x.value === draftEnergy)?.label ?? gc.energies[1].label;
-                                setGuestSaved({ mood: draftMood, energy: draftEnergy, energyLabel });
-                                setGuestCheckinOpen(false);
-                            }} className="min-h-10 px-5 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 cursor-pointer">
-                                {gc.save}
-                            </button>
-                        </div>
-                    </section>
-                )}
-                {isGuest && guestSaved && !guestCheckinOpen && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-card px-4 py-3 text-xs text-foreground border border-border">
-                        <span>{gc.saved(guestSaved.mood, guestSaved.energyLabel)}</span>
-                        <button type="button" onClick={promptSignup} className="min-h-10 px-2 font-semibold text-vino-light hover:underline cursor-pointer">
-                            {gc.createAccount}
-                        </button>
-                    </div>
-                )}
                 <AppointmentBanner />
                 <ProfileNudge overview={overview} lang={lang} />
-                {!overview.paused && <PmosDailySummaryCard heightCm={overview.heightCm} onOpenGuestCheckin={() => setGuestCheckinOpen(true)} />}
+                {customFocus && activeFocusAreas.length > 0 && (
+                    <nav
+                        aria-label={lang === 'es' ? 'Accesos rápidos' : 'Quick actions'}
+                        className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-0.5"
+                    >
+                        {activeFocusAreas.map((area) => {
+                            const item = QUICK_ACTION_META[area];
+                            return (
+                                <Link
+                                    key={area}
+                                    href={item.href}
+                                    className="shrink-0 inline-flex items-center gap-2 min-h-10 px-4 rounded-full bg-card border border-border text-sm font-medium text-foreground hover:bg-segmented transition-colors"
+                                >
+                                    <Icon name={FOCUS_AREA_ICONS[area]} size={18} className="text-primary" />
+                                    <span className="whitespace-nowrap">{item[lang]}</span>
+                                </Link>
+                            );
+                        })}
+                        <Link
+                            href="/settings#goal"
+                            className="shrink-0 inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                        >
+                            <Icon name="tune" size={16} />
+                            <span className="whitespace-nowrap">{lang === 'es' ? 'Personalizar' : 'Customize'}</span>
+                        </Link>
+                    </nav>
+                )}
+                {showPmosSnapshot && (
+                    <PmosDailySummaryCard
+                        heightCm={overview.heightCm}
+                        userName={firstName}
+                        checkin={checkin}
+                        guestCheckin={guestCheckin}
+                        onGuestCheckinChange={setGuestCheckin}
+                        onPromptSignup={promptSignup}
+                    />
+                )}
                 <div className="grid gap-6 lg:grid-cols-2">
                     <div className="flex flex-col gap-6 min-w-0 [&>*:first-child]:flex-1">
                         {overview.paused
@@ -227,14 +218,17 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                             : <CycleHero overview={overview} previewPhase={previewPhase} onPreviewPhase={setPreviewPhase} />}
                         <FertilityWindowCard overview={overview} lang={lang} />
                     </div>
-                    <TodayNumbers guestTodayEnergy={guestSaved?.energy ?? null} phase={activePhase} />
+                    <TodayNumbers
+                        guestTodayEnergy={guestCheckin.energy}
+                        onGuestEnergyPick={(value) => setGuestCheckin((prev) => ({ ...prev, energy: value }))}
+                        phase={activePhase}
+                    />
                 </div>
                 {!overview.paused && (
                     <div className="grid gap-6 lg:grid-cols-2">
-                        <PhaseRecommendations phase={activePhase} answers={overview.answers} todayEnergy={guestSaved?.energy ?? null} />
+                        <PhaseRecommendations phase={activePhase} answers={overview.answers} todayEnergy={isGuest ? guestCheckin.energy : checkin.log.energyLevel} />
                     </div>
                 )}
-                {explore && <PhaseExplorer answers={overview.answers} showRecommendations={false} />}
                 <footer className="pt-2 text-center">
                     <p className="text-xs text-muted-foreground mx-auto text-pretty">{text.disclaimer}</p>
                 </footer>

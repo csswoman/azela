@@ -141,7 +141,7 @@ export const PhaseExplorer: React.FC<{ answers: OnboardingAnswers; lead?: React.
                                         {text.phases[phaseKey(p.phase)].name}
                                     </span>
                                     {p.phase === todayPhase && (
-                                        <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-phase px-1.5 text-[11px] font-semibold text-card leading-4">
+                                        <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-phase px-1.5 text-xs font-semibold text-card leading-4">
                                             {copy.today}
                                         </span>
                                     )}

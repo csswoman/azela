@@ -474,12 +474,12 @@ export const WeekActivity: React.FC<{ hideNumbers?: boolean }> = ({ hideNumbers:
     <div className="flex flex-col gap-3 h-full">
       <h4 className="sr-only">{copy.week}</h4>
       {workoutLogs.loading ? (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="h-[5.5rem] rounded-xl bg-muted animate-pulse" />
           <div className="h-[5.5rem] rounded-xl bg-muted animate-pulse" />
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <WeekKpi icon="schedule" color="var(--verde)" label={copy.weekMinutes} value={week.minutes} goal={WEEKLY_MINUTES_GOAL} unit="min" done={week.minutesGoalMet} hideNumbers={hideNumbers} statusLabel={qualStatus(week.minutes, week.minutesGoalMet)} />
           <WeekKpi icon="fitness_center" color="var(--durazno)" label={copy.weekStrength} value={week.strengthDays} goal={STRENGTH_DAYS_GOAL} done={week.strengthGoalMet} hideNumbers={hideNumbers} statusLabel={qualStatus(week.strengthDays, week.strengthGoalMet)} />
         </div>
@@ -517,7 +517,7 @@ export const WeekActivity: React.FC<{ hideNumbers?: boolean }> = ({ hideNumbers:
                       : `${d.label}: ${d.minutes} min${d.strength ? ` · ${copy.strength}` : ''}`}
                   />
                 </div>
-                <span className={`text-[11px] leading-none pb-0.5 ${d.today ? 'font-semibold text-foreground border-b-2 border-rosa' : 'text-muted-foreground'}`}>{d.label}</span>
+                <span className={`text-xs leading-none pb-0.5 ${d.today ? 'font-semibold text-foreground border-b-2 border-rosa' : 'text-muted-foreground'}`}>{d.label}</span>
               </li>
             ))}
           </ol>

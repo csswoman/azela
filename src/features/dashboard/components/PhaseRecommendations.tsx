@@ -152,21 +152,27 @@ export const PhaseRecommendations: React.FC<Props> = ({ phase, answers, todayEne
     const foodEyebrow = copy ? `${extra.forPhase} · ${copy.name}` : symptomFocus.hasSymptoms ? extra.bySymptoms : extra.noPhaseFood;
     const foodTitle = copy ? copy.food.title : symptomFocus.cardTitle;
     const foodDesc = focus ? focus.why[lang] : symptomFocus.why;
+    const uncertaintyHint = !copy
+        ? (lang === 'es'
+            ? 'Sin una fase estimada confiable, estas ideas se organizan según tus síntomas y energía.'
+            : 'Without a reliable estimated phase, these ideas follow your symptoms and energy.')
+        : null;
 
     // Two cards (movement, food). Phase name and hormones already sit in the explorer/hero, so they are not repeated here.
     const card = 'relative isolate overflow-hidden bg-card rounded-[28px] p-5 sm:p-6 flex flex-col gap-4 min-w-0 lg:self-stretch';
-    const eyebrow = 'text-xs font-semibold uppercase tracking-wider text-verde-ink';
-    const cta = 'shrink-0 text-sm font-semibold text-vino-light flex items-center gap-1 min-h-11 sm:min-h-10 cursor-pointer hover:underline';
+    const eyebrow = 'text-xs font-semibold uppercase tracking-wider text-verde-ink min-w-0 truncate';
+    const cta = 'shrink-0 text-xs sm:text-sm font-semibold text-vino-light flex items-center gap-1 min-h-11 sm:min-h-10 cursor-pointer hover:underline whitespace-nowrap';
     return (
         <>
             <section data-phase={key ?? undefined} aria-label={copy ? `${text.recommendTitle} · ${copy.name}` : moveEyebrow} className={card}>
                 <div className="flex flex-col gap-1">
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <div className="flex items-center justify-between gap-2">
                         <p className={eyebrow}>{moveEyebrow}</p>
                         <button onClick={() => router.push('/routines?tab=phase')} className={cta}>{text.workoutCta}<Icon name="arrow_forward" size={14} /></button>
                     </div>
                     <h3 className="text-foreground text-[17px] sm:text-[18px] font-semibold tracking-tight text-balance">{moveTitle}</h3>
                     <p className="text-xs text-muted-foreground leading-snug text-pretty">{moveDesc}</p>
+                    {uncertaintyHint && <p className="text-xs text-durazno-ink leading-snug text-pretty">{uncertaintyHint}</p>}
                 </div>
                 <PhaseVideoPicks phase={key} effort={key ? null : fallbackEffort} lang={lang} lowActivity={answers.activity === 'low'} count={3} carousel />
                 {showGoals
@@ -175,14 +181,14 @@ export const PhaseRecommendations: React.FC<Props> = ({ phase, answers, todayEne
             </section>
             <section data-phase={key ?? undefined} aria-label={copy ? `${extra.meals} · ${copy.name}` : foodEyebrow} className={card}>
                 <div className="flex flex-col gap-1">
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <div className="flex items-center justify-between gap-2">
                         <p className={eyebrow}>{foodEyebrow}</p>
                         <button onClick={() => router.push('/nutrition?tab=recipes')} className={cta}>{text.foodCta}<Icon name="arrow_forward" size={14} /></button>
                     </div>
                     <h3 className="text-foreground text-[17px] sm:text-[18px] font-semibold tracking-tight text-balance">{foodTitle}</h3>
                     <p className="text-xs text-muted-foreground leading-snug text-pretty">{foodDesc}</p>
                     {!key && !symptomFocus.hasSymptoms && !isGuest && (
-                        <Link href="/log#log-card-symptoms" className="self-start inline-flex items-center gap-1 min-h-9 text-xs font-semibold text-vino-light hover:underline">
+                        <Link href="/log#log-card-symptoms" className="self-start inline-flex items-center gap-1 min-h-10 text-xs font-semibold text-vino-light hover:underline">
                             <Icon name="monitor_heart" size={14} />
                             {extra.logSymptoms}
                         </Link>
@@ -191,12 +197,6 @@ export const PhaseRecommendations: React.FC<Props> = ({ phase, answers, todayEne
                 {picks.length > 0
                     ? <PhaseRecipePicks compact carousel matches={picks.slice(0, 3)} onOpen={() => router.push('/nutrition?tab=recipes')} />
                     : <p className="text-muted-foreground text-sm">{copy?.food.desc ?? symptomFocus.why}</p>}
-                {picks.length > 3 && (
-                    <div className="hidden sm:flex flex-col gap-2">
-                        <p className="text-sm font-semibold text-foreground">{extra.more}</p>
-                        <PhaseRecipePicks twoCols matches={picks.slice(3)} onOpen={() => router.push('/nutrition?tab=recipes')} />
-                    </div>
-                )}
             </section>
         </>
     );

@@ -1,6 +1,25 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useServerInsertedHTML } from 'next/navigation';
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme')==='light'?'light':'dark';var d=document.documentElement;d.dataset.theme=t;d.classList.toggle('dark',t==='dark');}catch(e){}})();`;
+
+/**
+ * Injects the initial theme script during SSR only so it executes before first
+ * paint without rendering a `<script>` tag in the client React tree.
+ */
+export function ThemeScript() {
+  const insertedRef = useRef(false);
+
+  useServerInsertedHTML(() => {
+    if (insertedRef.current) return null;
+    insertedRef.current = true;
+    return <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />;
+  });
+
+  return null;
+}
 
 type Theme = 'dark' | 'light';
 

@@ -7,6 +7,11 @@ import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { useGuest } from '@/hooks/useGuest';
 import type { TodayCheckinState, StoredLog } from '@/hooks/useTodayCheckin';
 import type { CravingKind } from '@/lib/today/dailyPlan';
+import {
+    buildYesterdayPatch,
+    getAvailableCopyFields,
+    type CopyableYesterdayField,
+} from '@/lib/pmos/symptomTracking';
 
 type Lang = 'es' | 'en';
 
@@ -17,6 +22,17 @@ const COPY = {
         hintLabel: 'Cómo funciona el check-in',
         done: 'Guardado',
         same: 'Igual que ayer',
+        copyTitle: '¿Qué quieres repetir de ayer?',
+        copyConfirm: 'Copiar seleccionados',
+        cancel: 'Cancelar',
+        copyFields: {
+            symptoms: 'Síntomas',
+            cravings: 'Antojos',
+            energyLevel: 'Energía',
+            motivation: 'Ganas de moverme',
+            sleepHours: 'Horas de sueño',
+            mood: 'Estado de ánimo',
+        } as Record<CopyableYesterdayField, string>,
         energy: 'Energía',
         energyOpts: ['Baja', 'Media', 'Alta'],
         motivation: 'Ganas de moverme',
@@ -43,6 +59,17 @@ const COPY = {
         hintLabel: 'How the check-in works',
         done: 'Saved',
         same: 'Same as yesterday',
+        copyTitle: 'What do you want to repeat from yesterday?',
+        copyConfirm: 'Copy selected',
+        cancel: 'Cancel',
+        copyFields: {
+            symptoms: 'Symptoms',
+            cravings: 'Cravings',
+            energyLevel: 'Energy',
+            motivation: 'Up for moving',
+            sleepHours: 'Sleep hours',
+            mood: 'Mood',
+        } as Record<CopyableYesterdayField, string>,
         energy: 'Energy',
         energyOpts: ['Low', 'Medium', 'High'],
         motivation: 'Up for moving',
@@ -115,7 +142,11 @@ export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; stri
     const [moreOpen, setMoreOpen] = useState(false);
     const [page, setPage] = useState(0);
     const [editEnergy, setEditEnergy] = useState(false);
+    const [copyOpen, setCopyOpen] = useState(false);
+    const [selectedCopyFields, setSelectedCopyFields] = useState<CopyableYesterdayField[]>([]);
     const { log, logged, yesterday, save } = state;
+
+    const availableCopyFields = yesterday ? getAvailableCopyFields(yesterday) : [];
 
     const set = (patch: Partial<StoredLog>) => {
         if (isGuest || !state.userId) { promptSignup(); return; }
@@ -127,14 +158,68 @@ export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; stri
     };
     const toggleSymptom = (s: string) =>
         set({ symptoms: log.symptoms.includes(s) ? log.symptoms.filter((x) => x !== s) : [...log.symptoms, s] });
-    const sameAsYesterday = () => {
-        if (!yesterday) return;
-        set({
-            energyLevel: yesterday.energyLevel, motivation: yesterday.motivation, sleepHours: yesterday.sleepHours,
-            mood: yesterday.mood, cravings: yesterday.cravings, cravingIntensity: yesterday.cravingIntensity,
-            symptoms: yesterday.symptoms,
-        });
+    const openCopySelector = () => {
+        if (!yesterday || availableCopyFields.length === 0) return;
+        setSelectedCopyFields(
+            availableCopyFields.filter((f) => f.defaultSelected).map((f) => f.field),
+        );
+        setCopyOpen(true);
     };
+    const toggleCopyField = (field: CopyableYesterdayField) => {
+        setSelectedCopyFields((prev) =>
+            prev.includes(field) ? prev.filter((f) => f !== field) : [...prev, field],
+        );
+    };
+    const applySelectedCopy = () => {
+        if (!yesterday || selectedCopyFields.length === 0) return;
+        const patch = buildYesterdayPatch(yesterday, selectedCopyFields);
+        set(patch);
+        setCopyOpen(false);
+    };
+
+    const copyPanel = copyOpen && availableCopyFields.length > 0 ? (
+        <div className="rounded-2xl bg-card border border-border p-3.5 flex flex-col gap-3">
+            <p className="text-xs font-semibold text-foreground">{copy.copyTitle}</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={copy.copyTitle}>
+                {availableCopyFields.map(({ field }) => {
+                    const checked = selectedCopyFields.includes(field);
+                    return (
+                        <button
+                            key={field}
+                            type="button"
+                            role="checkbox"
+                            aria-checked={checked}
+                            onClick={() => toggleCopyField(field)}
+                            className={`min-h-10 px-3 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                                checked
+                                    ? 'bg-primary/15 border-primary/40 text-primary'
+                                    : 'bg-muted border-border/60 text-muted-foreground hover:text-foreground'
+                            }`}
+                        >
+                            {copy.copyFields[field]}
+                        </button>
+                    );
+                })}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+                <button
+                    type="button"
+                    disabled={selectedCopyFields.length === 0}
+                    onClick={applySelectedCopy}
+                    className="min-h-10 px-4 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                    {copy.copyConfirm}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setCopyOpen(false)}
+                    className="min-h-10 px-3.5 rounded-full bg-muted text-foreground text-xs font-semibold hover:bg-muted/80 cursor-pointer"
+                >
+                    {copy.cancel}
+                </button>
+            </div>
+        </div>
+    ) : null;
 
     if (state.loading) {
         return <div className={`${strip ? 'h-12' : 'h-40'} rounded-2xl bg-secondary/40 animate-pulse`} aria-hidden />;
@@ -230,8 +315,8 @@ export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; stri
                     {current.body}
                 </div>
                 <div className="ml-auto flex items-center gap-1">
-                    {at === 0 && !logged && yesterday && (
-                        <button type="button" onClick={sameAsYesterday} title={copy.same} aria-label={copy.same} className={navBtn}>
+                    {at === 0 && !logged && yesterday && availableCopyFields.length > 0 && (
+                        <button type="button" onClick={openCopySelector} title={copy.same} aria-label={copy.same} aria-expanded={copyOpen} className={navBtn}>
                             <Icon name="history" size={16} />
                         </button>
                     )}
@@ -242,6 +327,7 @@ export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; stri
                         </>
                     )}
                 </div>
+                {copyPanel && <div className="w-full basis-full">{copyPanel}</div>}
             </section>
         );
     }
@@ -257,16 +343,19 @@ export const QuickCheckin: React.FC<{ state: TodayCheckinState; lang: Lang; stri
                         </span>
                     )}
                 </div>
-                {!logged && yesterday && (
+                {!logged && yesterday && availableCopyFields.length > 0 && (
                     <button
                         type="button"
-                        onClick={sameAsYesterday}
+                        onClick={openCopySelector}
+                        aria-expanded={copyOpen}
                         className="shrink-0 inline-flex items-center gap-1 px-3.5 min-h-10 rounded-full text-sm font-semibold bg-secondary hover:bg-secondary/70 text-foreground transition-colors cursor-pointer"
                     >
                         <Icon name="history" size={16} />{copy.same}
                     </button>
                 )}
             </div>
+
+            {copyPanel}
 
             <div className="grid grid-cols-2 gap-2">
                 <Row label={copy.energy} icon="bolt">

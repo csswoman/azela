@@ -38,7 +38,7 @@ export interface DayAggregate {
   source: HealthSource;
 }
 
-const MAX_ITEMS_PER_METRIC = 10000;
+const MAX_ITEMS_PER_METRIC = 2000;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const EXPLICIT_OFFSET_RE = /[+-]\d{2}:?\d{2}$/;
 
@@ -256,7 +256,7 @@ export async function upsertRecords(
   return { error: null };
 }
 
-const isMissingRpc = (err: { code?: string; message?: string }) =>
+export const isMissingRpc = (err: { code?: string; message?: string }) =>
   err.code === 'PGRST202' || err.code === '42883' || /could not find the function|function .* does not exist/i.test(err.message ?? '');
 
 /** Recomputes health_data rows for the given dates from health_records. */

@@ -4,16 +4,21 @@ import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
 export interface DisplayPrefs {
   /** Hides calories, macros, weight and waist everywhere in the app and in the report. */
   hideNumbers: boolean;
+  /** Disables cycle predictions (next period, ovulation, fertile window) while keeping all tracking. */
+  hidePredictions: boolean;
 }
 
-export const DEFAULT_DISPLAY_PREFS: DisplayPrefs = { hideNumbers: false };
+export const DEFAULT_DISPLAY_PREFS: DisplayPrefs = { hideNumbers: false, hidePredictions: false };
 const NAME = 'display_prefs';
 const EVENT = 'cycle-sync-display-prefs';
 
 /** Reads whatever shape came from storage or the database and returns a safe object. */
 export function parseDisplayPrefs(raw: unknown): DisplayPrefs {
   const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  return { hideNumbers: o.hideNumbers === true };
+  return {
+    hideNumbers: o.hideNumbers === true,
+    hidePredictions: o.hidePredictions === true,
+  };
 }
 
 /** `userId` null is the guest. Each account reads and writes only its own key. */

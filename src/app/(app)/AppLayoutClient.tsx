@@ -66,20 +66,30 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
     return () => subscription.unsubscribe();
   }, []);
 
-  // Guests get the pages they can open, so the bar shows content instead of locks.
-  const bottomNavItems = isGuest
-    ? [
-        { href: '/dashboard', label: t.overview, icon: 'dashboard' },
-        { href: '/routines', label: language === 'es' ? 'Rutinas' : 'Routines', icon: 'fitness_center' },
-        { href: '/nutrition', label: language === 'es' ? 'Comidas' : 'Meals', icon: 'restaurant' },
-        { href: '/articles', label: t.articles, icon: 'menu_book' },
-      ]
-    : [
-        { href: '/dashboard', label: language === 'es' ? 'Hoy' : 'Today', icon: 'dashboard' },
-        { href: '/log', label: language === 'es' ? 'Registrar' : 'Log', icon: 'edit_calendar' },
-        { href: '/trends', label: language === 'es' ? 'Patrones' : 'Patterns', icon: 'trending_up' },
-        { href: '/planner', label: 'Plan', icon: 'calendar_month' },
-      ];
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen, setMobileMenuOpen]);
+
+  // Wait for authReady before choosing guest vs signed-in items so initial paint never flashes the wrong nav.
+  // Keep 3 primary destinations + 1 Menu button = 4 total items in the mobile bottom bar.
+  const bottomNavItems = !authReady
+    ? []
+    : isGuest
+      ? [
+          { href: '/dashboard', label: t.overview, icon: 'dashboard' },
+          { href: '/routines', label: language === 'es' ? 'Rutinas' : 'Routines', icon: 'fitness_center' },
+          { href: '/nutrition', label: language === 'es' ? 'Comidas' : 'Meals', icon: 'restaurant' },
+        ]
+      : [
+          { href: '/dashboard', label: language === 'es' ? 'Hoy' : 'Today', icon: 'dashboard' },
+          { href: '/log', label: language === 'es' ? 'Registrar' : 'Log', icon: 'edit_calendar' },
+          { href: '/trends', label: language === 'es' ? 'Patrones' : 'Patterns', icon: 'trending_up' },
+        ];
 
   return (
     <div className="garden-canvas flex h-dvh w-full text-foreground font-display overflow-clip relative transition-colors duration-300">
@@ -90,7 +100,7 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="w-72 max-w-[85vw] h-full bg-background border-r border-border shadow-2xl animate-in slide-in-from-left duration-300"
+            className="w-72 max-w-[85vw] h-full bg-background border-r border-border animate-in slide-in-from-left duration-300"
             onClick={(e) => e.stopPropagation()}
           >
             <Sidebar onClose={() => setMobileMenuOpen(false)} />
@@ -102,15 +112,15 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
       <Sidebar />
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col h-full relative z-10 overflow-clip min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+      <main className="flex-1 flex flex-col h-full relative overflow-clip min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         {/* Page Content */}
-        <div className="flex-1 overflow-hidden relative">{children}</div>
+        <div className="flex-1 min-w-0 overflow-hidden relative">{children}</div>
       </main>
       <PinLock />
       <AiConsentDialog />
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav aria-label={language === 'es' ? 'Navegación móvil' : 'Mobile navigation'} className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-card/90 backdrop-blur-xl border-t border-border/60 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.25rem,env(safe-area-inset-left))] pr-[max(0.25rem,env(safe-area-inset-right))] flex justify-around items-center shadow-lg transition-colors">
+      <nav aria-label={language === 'es' ? 'Navegación móvil' : 'Mobile navigation'} className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-card/95 backdrop-blur-xl border-t border-border pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] flex items-center gap-1 transition-colors">
         {bottomNavItems.map((item) => {
           const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
           return (
@@ -118,7 +128,7 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
               key={item.href}
               href={item.href}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl min-h-12 transition-colors ${
+              className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-2xl min-h-12 transition-colors ${
                 isActive ? 'text-blossom font-bold' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -131,39 +141,19 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
           type="button"
           onClick={() => setMobileMenuOpen(true)}
           aria-label={language === 'es' ? 'Abrir menú' : 'Open menu'}
-          className="flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl min-h-12 transition-all text-muted-foreground hover:text-foreground"
+          aria-expanded={mobileMenuOpen}
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-2xl min-h-12 transition-colors cursor-pointer ${
+            mobileMenuOpen ? 'text-blossom font-bold' : 'text-muted-foreground hover:text-foreground'
+          }`}
         >
-          <Icon name="menu" size={22} weight="regular" />
-          <span className="text-xs leading-tight tracking-tight">{language === 'es' ? 'Menú' : 'Menu'}</span>
+          <Icon name="menu" size={22} weight={mobileMenuOpen ? 'bold' : 'regular'} />
+          <span className="text-xs leading-tight tracking-tight whitespace-nowrap truncate max-w-full">{language === 'es' ? 'Menú' : 'Menu'}</span>
         </button>
       </nav>
 
-      {/* Floating AI Assistant Button */}
-      <button
-        onClick={() => (isGuest ? setSignupPromptOpen(true) : toggleAssistant())}
-        aria-label={language === 'es' ? 'Abrir asistente' : 'Toggle assistant'}
-        className={`fixed bottom-20 right-3 md:bottom-6 md:right-6 z-40 flex items-center justify-center w-11 h-11 md:w-16 md:h-16 rounded-full shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 group ${
-          isAssistantOpen
-            ? 'bg-secondary text-foreground rotate-90 shadow-secondary/30'
-            : 'bg-primary text-primary-foreground shadow-primary/35 hover:shadow-primary/50'
-        }`}
-      >
-        {isAssistantOpen ? (
-          <Icon name="close" size={26} weight="bold" />
-        ) : (
-          <div className="relative flex items-center justify-center">
-            <Icon name="chat_circle_dots" size={32} weight="regular" />
-            <span className="absolute -top-1 -right-1 flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sun opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-sun border-2 border-primary"></span>
-            </span>
-          </div>
-        )}
-      </button>
-
       {/* Floating AI Window */}
       {isAssistantOpen && (
-        <div className="fixed bottom-36 md:bottom-24 right-3 md:right-6 left-3 md:left-auto md:w-[460px] h-[600px] max-h-[76vh] md:max-h-[82vh] z-50 animate-in fade-in slide-in-from-bottom-8 zoom-in-95 duration-300 origin-bottom-right">
+        <div className="fixed bottom-20 md:bottom-24 right-3 md:right-6 left-3 md:left-auto md:w-[460px] h-[600px] max-h-[76vh] md:max-h-[82vh] z-50 animate-in fade-in slide-in-from-bottom-8 zoom-in-95 duration-300 origin-bottom-right">
           <SmartAssistant onClose={() => setAssistantOpen(false)} />
         </div>
       )}

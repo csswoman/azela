@@ -8,6 +8,7 @@ import {
 } from '@/lib/privacy/pin';
 
 export const PIN_CHANGED_EVENT = 'cycle-sync-pin-changed';
+export const PIN_LOCK_NOW_EVENT = 'cycle-sync-pin-lock-now';
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'scroll'] as const;
 
 /** Privacy screen: asks for the PIN when the app opens and after the idle time. Not encryption. */
@@ -34,8 +35,13 @@ export default function PinLock() {
   useEffect(() => {
     refresh(true);
     const onChange = () => refresh(false);
+    const onLockNow = () => refresh(true);
     window.addEventListener(PIN_CHANGED_EVENT, onChange);
-    return () => window.removeEventListener(PIN_CHANGED_EVENT, onChange);
+    window.addEventListener(PIN_LOCK_NOW_EVENT, onLockNow);
+    return () => {
+      window.removeEventListener(PIN_CHANGED_EVENT, onChange);
+      window.removeEventListener(PIN_LOCK_NOW_EVENT, onLockNow);
+    };
   }, [refresh]);
 
   useEffect(() => {
