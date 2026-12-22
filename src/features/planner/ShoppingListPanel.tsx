@@ -38,7 +38,7 @@ export interface ShoppingListPanelProps {
     entries: InventoryMovementEntry[],
     operationId: string,
     title: string,
-  ) => Promise<{ replayed: boolean }>;
+  ) => Promise<{ replayed: boolean; syncState: SyncState }>;
   onUndoMovement: (movement: InventoryMovementRecord) => Promise<void>;
   onRepeatMovement: (movement: InventoryMovementRecord) => Promise<void>;
   onRetrySync?: () => Promise<void>;
@@ -248,14 +248,14 @@ export const ShoppingListPanel: React.FC<ShoppingListPanelProps> = ({
     if (entries.length === 0) return;
     setRestockBusy(true);
     try {
-      const { replayed } = await onConfirmPurchaseToKitchen(
+      const { replayed, syncState: resultState } = await onConfirmPurchaseToKitchen(
         entries,
         restockOpId,
         t(`Compra (${entries.length})`, `Purchase (${entries.length})`),
       );
       restockDialog.current?.close();
       flash(
-        replayed
+        resultState === 'error' ? t('No se pudo sincronizar la compra. Revisa el estado de sincronización.', 'Could not sync the purchase. Check sync status.') : resultState === 'pending' ? t('Compra guardada en este dispositivo, pendiente de sincronización.', 'Purchase saved on this device, pending sync.') : replayed
           ? t('Esta compra ya había sido guardada (sin duplicados).', 'This purchase was already saved (no duplicates).')
           : t(`Guardado en tu cocina (${entries.length}).`, `Saved to your kitchen (${entries.length}).`),
       );

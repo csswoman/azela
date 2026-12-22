@@ -599,6 +599,16 @@ export function applyMovementEntriesLocally<
       continue;
     }
     const current = next[idx];
+    let delta = entry.deltaQty;
+    const currentUnit = normalizeUnit(current.unit);
+    const incomingUnit = normalizeUnit(entry.unit);
+    if (current.numericQty != null && currentUnit && incomingUnit && currentUnit !== incomingUnit) {
+      const [baseCurrent] = toBaseQty(currentUnit, 1);
+      const [baseIncoming, baseDelta] = toBaseQty(incomingUnit, delta);
+      if (baseCurrent !== baseIncoming) continue;
+      const [, factor] = toBaseQty(currentUnit, 1);
+      delta = baseDelta / factor;
+    }
     if (current.numericQty == null) {
       if (entry.deltaQty > 0) {
         current.numericQty = roundQty(entry.deltaQty);
@@ -607,12 +617,28 @@ export function applyMovementEntriesLocally<
         current.stockStatus = 'in_stock';
       }
     } else {
-      const updated = roundQty(Math.max(0, current.numericQty + entry.deltaQty));
+      const updated = roundQty(Math.max(0, current.numericQty + delta));
       current.numericQty = updated;
-      current.unit = entry.unit ?? current.unit;
+      current.unit = current.unit ?? entry.unit;
       current.location = entry.location ?? current.location;
       current.stockStatus = updated <= 0 ? 'out' : 'in_stock';
     }
   }
   return next;
+}
+
+/** Estimate the applied changes against the visible pantry for offline undo. */
+export function estimateAppliedEntries<T extends { id?: string; name: string; numericQty?: number | null; unit?: string | null; location?: PantryLocation | null; stockStatus?: PantryStockStatus }>(pantry: T[], entries: InventoryMovementEntry[]): InventoryMovementEntry[] {
+  let current = pantry;
+  return entries.map((entry) => {
+    const key = entry.itemKey || canonicalIngredientKey(entry.name);
+    const before = current.find((item) => canonicalIngredientKey(item.name) === key);
+    const next = applyMovementEntriesLocally(current, [entry]);
+    const after = next.find((item) => canonicalIngredientKey(item.name) === key);
+    current = next;
+    const previousQty = before?.numericQty ?? null;
+    const newQty = after?.numericQty ?? null;
+    const deltaQty = previousQty != null && newQty != null ? roundQty(newQty - previousQty) : previousQty == null && newQty != null ? newQty : 0;
+    return { ...entry, deltaQty, unit: after?.unit ?? before?.unit ?? entry.unit, previousQty, newQty };
+  });
 }

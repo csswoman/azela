@@ -24,6 +24,7 @@ import { CookRecipeModal } from './CookRecipeModal';
 import { WeekHabitsLayer } from './WeekHabitsLayer';
 import {
     applyMovementEntriesLocally,
+    estimateAppliedEntries,
     consolidateShoppingList,
     type InventoryMovementRecord,
     type ManualShoppingItem,
@@ -1902,11 +1903,12 @@ const WeeklyPlanner: React.FC = () => {
                                 weekStart,
                                 title: cookModal.title,
                                 entries,
+                                localAppliedEntries: estimateAppliedEntries(pantry, entries),
                             });
                             setMovements((prev) => [res.movement, ...prev]);
                             setSyncState(res.syncState);
                             setNotice(isEs ? 'Uso registrado en tu cocina.' : 'Usage saved to your kitchen.');
-                            listPantry().then(setPantry).catch(() => undefined);
+                            if (res.syncState === 'saved') listPantry().then(setPantry).catch(() => undefined);
                         }}
                         onClose={() => setCookModal(null)}
                     />
@@ -1952,14 +1954,15 @@ const WeeklyPlanner: React.FC = () => {
                                 weekStart,
                                 title,
                                 entries,
+                                localAppliedEntries: estimateAppliedEntries(pantry, entries),
                             });
                             if (!res.replayed) {
                                 setPantry((prev) => applyMovementEntriesLocally(prev, entries));
                                 setMovements((prev) => [res.movement, ...prev]);
                             }
                             setSyncState(res.syncState);
-                            listPantry().then(setPantry).catch(() => undefined);
-                            return { replayed: res.replayed };
+                            if (res.syncState === 'saved') listPantry().then(setPantry).catch(() => undefined);
+                            return { replayed: res.replayed, syncState: res.syncState };
                         }}
                         onUndoMovement={async (movement) => {
                             const res = await revertInventoryMovement(movement);
@@ -1968,7 +1971,7 @@ const WeeklyPlanner: React.FC = () => {
                                 setMovements((prev) => [res.movement, ...prev]);
                             }
                             setSyncState(res.syncState);
-                            listPantry().then(setPantry).catch(() => undefined);
+                            if (res.syncState === 'saved') listPantry().then(setPantry).catch(() => undefined);
                         }}
                         onRepeatMovement={async (movement) => {
                             for (const entry of movement.entries) {

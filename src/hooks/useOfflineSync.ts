@@ -318,16 +318,27 @@ async function syncShoppingItems(uid: string) {
   }
 }
 
-async function syncInventoryOps(uid: string) {
+export async function syncInventoryOps(uid: string) {
   const pending = await db.inventoryOps.filter((r) => r.userId === uid && r.status !== 'synced').toArray();
+  pending.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || Number(a.kind === 'undo') - Number(b.kind === 'undo'));
   for (const op of pending) {
+    let entries = op.entries;
+    let revertedId = op.revertedMovementId ?? null;
+    if (op.kind === 'undo' && op.operationId.startsWith('undo-')) {
+      const original = await db.inventoryOps.where('operationId').equals(op.operationId.slice(5)).first();
+      if (original && original.userId === uid) {
+        if (original.status !== 'synced' || !Array.isArray(original.receipt?.applied)) continue;
+        entries = (original.receipt.applied as typeof entries).map((entry) => ({ ...entry, deltaQty: -entry.deltaQty }));
+        revertedId = typeof original.receipt.movementId === 'string' ? original.receipt.movementId : null;
+      }
+    }
     const { data, error } = await supabase.rpc('apply_inventory_operation', {
       p_operation_id: op.operationId,
       p_kind: op.kind,
       p_week_start: op.weekStart,
       p_title: op.title,
-      p_entries: op.entries,
-      p_reverted_id: op.revertedMovementId ?? null,
+      p_entries: entries,
+      p_reverted_id: revertedId,
     });
     if (!error && op.id != null) {
       await db.inventoryOps.update(op.id, {

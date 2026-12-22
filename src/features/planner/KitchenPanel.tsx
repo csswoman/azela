@@ -35,6 +35,8 @@ import {
 } from '@/services/plannerService';
 import { BarcodeScannerModal } from '@/features/health/components/BarcodeScannerModal';
 import { KitchenImportModal } from '@/features/planner/KitchenImportModal';
+import { addManualShoppingItem } from '@/services/shoppingService';
+import { weekStartOf } from '@/lib/planner/week';
 import type { PantryLoadStatus } from '@/hooks/usePantryData';
 
 export interface KitchenPanelProps {
@@ -483,22 +485,19 @@ export const KitchenPanel: React.FC<KitchenPanelProps> = ({
     }
   };
 
-  const handleAddToShopping = (item: PantryItem) => {
+  const handleAddToShopping = async (item: PantryItem) => {
     setShoppingAddedKey(item.id);
     if (onAddToShopping) {
       onAddToShopping(item);
       setTimeout(() => setShoppingAddedKey((k) => (k === item.id ? null : k)), 2500);
       return;
     }
-    const label = formatPantryQuantity(item, isEs);
-    const text = label ? `${item.name} (${label})` : item.name;
-    navigator.clipboard?.writeText(text).catch(() => undefined);
-    setNotice(
-      t(
-        `${item.name} listo para Compras. (La lista unificada se conecta en el siguiente paso.)`,
-        `${item.name} ready for Shopping. (Unified list connects in the next step.)`,
-      ),
-    );
+    try {
+      const result = await addManualShoppingItem({ weekStart: weekStartOf(), label: item.name, source: 'restock', unit: item.unit, extraPurchase: true });
+      setNotice(result.syncState === 'error' ? t('No se pudo sincronizar. Revisa Compras.', 'Could not sync. Check Shopping.') : result.syncState === 'pending' ? t('Añadido a Compras, pendiente de sincronización.', 'Added to Shopping, pending sync.') : t('Añadido a Compras.', 'Added to Shopping.'));
+    } catch {
+      setNotice(t('No se pudo añadir a Compras.', 'Could not add to Shopping.'));
+    }
     setTimeout(() => setShoppingAddedKey((k) => (k === item.id ? null : k)), 2500);
   };
 

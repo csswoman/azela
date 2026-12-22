@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyMovementEntriesLocally,
+  estimateAppliedEntries,
   buildShareableShoppingText,
   buildUndoEntries,
   consolidateShoppingList,
@@ -11,6 +12,34 @@ import {
 } from './shopping';
 
 const TODAY = '2026-12-21';
+
+describe('inventory unit conversion', () => {
+  it('estimates a capped offline deduction for undo before synchronization', () => {
+    const pantry = [{ name: 'tomate', numericQty: 1, unit: 'u' }];
+    const requested = [{ name: 'tomate', itemKey: 'tomate', deltaQty: -2, unit: 'u', location: null }];
+    const applied = estimateAppliedEntries(pantry, requested);
+    expect(applied[0].deltaQty).toBe(-1);
+    const after = applyMovementEntriesLocally(pantry, requested);
+    expect(applyMovementEntriesLocally(after, buildUndoEntries(applied))[0].numericQty).toBe(1);
+  });
+  it('adds grams to kilograms without changing the stored unit', () => {
+    const result = applyMovementEntriesLocally([{ name: 'arroz', numericQty: 1, unit: 'kg' }], [
+      { name: 'arroz', itemKey: 'arroz', deltaQty: 500, unit: 'g', location: null },
+    ]);
+    expect(result[0]).toMatchObject({ numericQty: 1.5, unit: 'kg' });
+  });
+  it('does not combine incompatible units', () => {
+    const result = applyMovementEntriesLocally([{ name: 'arroz', numericQty: 1, unit: 'kg' }], [
+      { name: 'arroz', itemKey: 'arroz', deltaQty: 2, unit: 'l', location: null },
+    ]);
+    expect(result[0]).toMatchObject({ numericQty: 1, unit: 'kg' });
+  });
+  it('undoes the quantity recorded in the applied receipt', () => {
+    const applied: InventoryMovementEntry[] = [{ name: 'tomate', itemKey: 'tomate', deltaQty: -1, unit: 'u', location: null, previousQty: 1, newQty: 0 }];
+    const result = applyMovementEntriesLocally([{ name: 'tomate', numericQty: 0, unit: 'u' }], buildUndoEntries(applied));
+    expect(result[0].numericQty).toBe(1);
+  });
+});
 
 describe('consolidateShoppingList (Bloque 04)', () => {
   it('consolidates two recipes needing 3 tomatoes each, 4 in pantry, minimum 3 -> buy 2', () => {

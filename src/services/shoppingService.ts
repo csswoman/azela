@@ -76,7 +76,7 @@ const toMovement = (r: Record<string, unknown>): InventoryMovementRecord => ({
   kind: (r.kind as InventoryMovementRecord['kind']) ?? 'purchase_confirm',
   weekStart: r.week_start ? String(r.week_start).slice(0, 10) : null,
   title: r.title ? String(r.title) : null,
-  entries: Array.isArray(r.entries) ? (r.entries as InventoryMovementEntry[]) : [],
+  entries: Array.isArray((r.receipt as { applied?: unknown[] } | null)?.applied) ? (r.receipt as { applied: InventoryMovementEntry[] }).applied : Array.isArray(r.entries) ? (r.entries as InventoryMovementEntry[]) : [],
   revertedMovementId: r.reverted_movement_id ? String(r.reverted_movement_id) : null,
   createdAt: String(r.created_at ?? new Date().toISOString()),
   syncStatus: 'synced',
@@ -345,6 +345,7 @@ export async function applyInventoryOperation(opts: {
   weekStart: string | null;
   title: string | null;
   entries: InventoryMovementEntry[];
+  localAppliedEntries?: InventoryMovementEntry[];
   revertedMovementId?: string | null;
 }): Promise<{ movement: InventoryMovementRecord; syncState: SyncState; replayed: boolean }> {
   const uid = await currentUserId();
@@ -355,7 +356,7 @@ export async function applyInventoryOperation(opts: {
     kind: opts.kind,
     weekStart: opts.weekStart,
     title: opts.title,
-    entries: opts.entries,
+    entries: opts.localAppliedEntries ?? opts.entries,
     revertedMovementId: opts.revertedMovementId ?? null,
     createdAt: now,
     syncStatus: 'pending',
@@ -383,7 +384,7 @@ export async function applyInventoryOperation(opts: {
     });
 
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    await queueLocal('pending');
+    await queueLocal('pending', opts.localAppliedEntries ? { applied: opts.localAppliedEntries } : null);
     emitPantryChanged();
     return { movement: localMovement, syncState: 'pending', replayed: false };
   }
@@ -398,7 +399,7 @@ export async function applyInventoryOperation(opts: {
       p_reverted_id: opts.revertedMovementId ?? null,
     });
     if (error) {
-      await queueLocal(isSchemaMissingError(error) || isNetworkError(error) ? 'pending' : 'error');
+      await queueLocal(isSchemaMissingError(error) || isNetworkError(error) ? 'pending' : 'error', opts.localAppliedEntries ? { applied: opts.localAppliedEntries } : null);
       emitPantryChanged();
       return {
         movement: localMovement,
@@ -429,7 +430,7 @@ export async function applyInventoryOperation(opts: {
       replayed,
     };
   } catch {
-    await queueLocal('pending').catch(() => undefined);
+    await queueLocal('pending', opts.localAppliedEntries ? { applied: opts.localAppliedEntries } : null).catch(() => undefined);
     emitPantryChanged();
     return { movement: localMovement, syncState: 'pending', replayed: false };
   }
@@ -438,6 +439,14 @@ export async function applyInventoryOperation(opts: {
 /** Reverts a previous movement via a compensating undo movement without deleting later purchases. */
 export async function revertInventoryMovement(movement: InventoryMovementRecord) {
   const undoOpId = `undo-${movement.operationId}`;
+  if (movement.syncStatus === 'pending' || movement.syncStatus === 'error') {
+    const uid = await currentUserId();
+    if (!uid) throw new Error('Not authenticated');
+    const entries = buildUndoEntries(movement.entries);
+    await queueInventoryOpOffline({ operationId: undoOpId, userId: uid, kind: 'undo', weekStart: movement.weekStart, title: movement.title ? `Deshacer: ${movement.title}` : 'Deshacer movimiento', entries, status: 'pending' });
+    emitPantryChanged();
+    return { movement: { ...movement, id: undoOpId, operationId: undoOpId, kind: 'undo' as const, entries, syncStatus: 'pending' as const }, syncState: 'pending' as const, replayed: false };
+  }
   return applyInventoryOperation({
     operationId: undoOpId,
     kind: 'undo',
@@ -480,7 +489,7 @@ export async function listInventoryMovements(limit = 20): Promise<InventoryMovem
         kind: op.kind,
         weekStart: op.weekStart,
         title: op.title,
-        entries: op.entries,
+        entries: Array.isArray(op.receipt?.applied) ? op.receipt.applied as InventoryMovementEntry[] : op.entries,
         revertedMovementId: op.revertedMovementId ?? null,
         createdAt: op.createdAt,
         syncStatus: op.status,
