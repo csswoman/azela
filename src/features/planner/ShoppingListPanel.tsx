@@ -42,6 +42,7 @@ export interface ShoppingListPanelProps {
   onUndoMovement: (movement: InventoryMovementRecord) => Promise<void>;
   onRepeatMovement: (movement: InventoryMovementRecord) => Promise<void>;
   onRetrySync?: () => Promise<void>;
+  onOpenReceiptImport?: () => void;
 }
 
 const DEPT_STYLE: Record<string, { icon: string; tone: string }> = {
@@ -101,6 +102,7 @@ export const ShoppingListPanel: React.FC<ShoppingListPanelProps> = ({
   onUndoMovement,
   onRepeatMovement,
   onRetrySync,
+  onOpenReceiptImport,
 }) => {
   const t = (es: string, en: string) => (isEs ? es : en);
 
@@ -326,6 +328,12 @@ export const ShoppingListPanel: React.FC<ShoppingListPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {onOpenReceiptImport && (
+            <button type="button" onClick={onOpenReceiptImport} className={pillClass}>
+              <Icon name="receipt_long" size={17} />
+              {t('Recibo', 'Receipt')}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowAddForm((v) => !v)}

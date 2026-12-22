@@ -18,6 +18,7 @@ import { samples as CATALOG_RECIPES, photos as CATALOG_ORIGINAL_TITLES } from '@
 import { foodImageFor } from '@/lib/planner/foodImage';
 import { availablePantryNames } from '@/lib/planner/pantry';
 import { KitchenPanel } from './KitchenPanel';
+import { KitchenImportModal } from './KitchenImportModal';
 import { ShoppingListPanel } from './ShoppingListPanel';
 import { CookRecipeModal } from './CookRecipeModal';
 import { WeekHabitsLayer } from './WeekHabitsLayer';
@@ -444,6 +445,7 @@ const WeeklyPlanner: React.FC = () => {
     const [workouts, setWorkouts] = useState<WorkoutEntry[]>([]);
     const [checked, setChecked] = useState<Set<string>>(new Set());
     const [manualShopping, setManualShopping] = useState<ManualShoppingItem[]>([]);
+    const [receiptImportOpen, setReceiptImportOpen] = useState(false);
     const [movements, setMovements] = useState<InventoryMovementRecord[]>([]);
     const [syncState, setSyncState] = useState<SyncState>('saved');
     const [pendingSyncCount, setPendingSyncCount] = useState(0);
@@ -1986,6 +1988,7 @@ const WeeklyPlanner: React.FC = () => {
                             await syncAll();
                             await refresh();
                         }}
+                        onOpenReceiptImport={() => setReceiptImportOpen(true)}
                     />
 
                     <div className="flex flex-col gap-4">
@@ -2019,6 +2022,26 @@ const WeeklyPlanner: React.FC = () => {
                     </div>
                 </div>
             </div>
+            <KitchenImportModal
+                open={receiptImportOpen}
+                onClose={() => setReceiptImportOpen(false)}
+                initialMode="receipt"
+                pantryItems={pantry}
+                checkedShoppingKeys={checked}
+                weekStart={weekStart}
+                isEs={isEs}
+                onConfirmed={({ addedCount, privateRestockCount, replayed }) => {
+                    if (replayed) {
+                        setNotice(isEs ? 'Este recibo ya había sido guardado (sin duplicados).' : 'This receipt was already saved (no duplicates).');
+                    } else {
+                        const parts: string[] = [];
+                        if (addedCount > 0) parts.push(isEs ? `${addedCount} añadidos a cocina` : `${addedCount} added to kitchen`);
+                        if (privateRestockCount > 0) parts.push(isEs ? `${privateRestockCount} enviados a Compras` : `${privateRestockCount} sent to Shopping`);
+                        if (parts.length) setNotice(parts.join(' · '));
+                    }
+                    void refresh();
+                }}
+            />
         </div>
     );
 };

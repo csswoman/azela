@@ -34,6 +34,7 @@ import {
   type PantryItemPatch,
 } from '@/services/plannerService';
 import { BarcodeScannerModal } from '@/features/health/components/BarcodeScannerModal';
+import { KitchenImportModal } from '@/features/planner/KitchenImportModal';
 import type { PantryLoadStatus } from '@/hooks/usePantryData';
 
 export interface KitchenPanelProps {
@@ -165,6 +166,7 @@ export const KitchenPanel: React.FC<KitchenPanelProps> = ({
 
   // Barcode scanner (identifies product without logging a meal)
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [barcodeLoading, setBarcodeLoading] = useState(false);
   const [barcodeNotice, setBarcodeNotice] = useState<string | null>(null);
 
@@ -562,6 +564,15 @@ export const KitchenPanel: React.FC<KitchenPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setImportOpen(true)}
+            aria-label={t('Importar recibo o foto del refri', 'Import receipt or fridge photo')}
+            className="inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full bg-muted hover:bg-rosa-soft text-xs sm:text-sm font-semibold text-foreground transition-colors cursor-pointer"
+          >
+            <Icon name="receipt_long" size={18} />
+            <span className={compact ? 'sr-only sm:not-sr-only' : ''}>{t('Importar', 'Import')}</span>
+          </button>
           <button
             type="button"
             onClick={() => { setBarcodeNotice(null); setScannerOpen(true); }}
@@ -1374,6 +1385,29 @@ export const KitchenPanel: React.FC<KitchenPanelProps> = ({
         onClose={() => setScannerOpen(false)}
         onDetected={(code) => void handleBarcodeDetected(code)}
         isEs={isEs}
+      />
+
+      {/* Optional receipt / fridge photo import (Block 13) */}
+      <KitchenImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        initialMode="kitchen"
+        pantryItems={items}
+        isEs={isEs}
+        isGuest={isGuest}
+        onPromptSignup={onPromptSignup}
+        onOpenManual={() => setAddOpen(true)}
+        onConfirmed={({ addedCount, privateRestockCount, replayed }) => {
+          if (replayed) {
+            setNotice(t('Esta operación ya estaba registrada.', 'This operation was already recorded.'));
+          } else {
+            const parts: string[] = [];
+            if (addedCount > 0) parts.push(t(`${addedCount} revisados en cocina`, `${addedCount} reviewed in kitchen`));
+            if (privateRestockCount > 0) parts.push(t(`${privateRestockCount} enviados a Compras`, `${privateRestockCount} sent to Shopping`));
+            if (parts.length) setNotice(parts.join(' · '));
+          }
+          onRetry?.();
+        }}
       />
 
       {/* Undo snackbar */}

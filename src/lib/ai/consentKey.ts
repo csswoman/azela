@@ -15,12 +15,12 @@ export const AI_CONSENT_SCOPE_META: Record<
   food: {
     icon: 'restaurant',
     es: {
-      title: 'Comidas, recetas y planes',
-      desc: 'Analizar fotos o descripciones de platos, crear recetas y planificar menús.',
+      title: 'Comidas, recibos y cocina',
+      desc: 'Analizar fotos o descripciones de platos, recibos de compra o fotos del refri (no se guardan por defecto), crear recetas y planificar menús.',
     },
     en: {
-      title: 'Meals, recipes and plans',
-      desc: 'Analyze meal photos or descriptions, create recipes and plan menus.',
+      title: 'Meals, receipts and kitchen',
+      desc: 'Analyze meal photos or descriptions, grocery receipts or fridge photos (not stored by default), create recipes and plan menus.',
     },
   },
   labs: {

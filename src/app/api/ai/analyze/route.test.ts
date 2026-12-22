@@ -56,4 +56,19 @@ describe('POST /api/ai/analyze', () => {
     expect(h.analyze).toHaveBeenCalledWith(validImage, 'describe');
     expect(h.scopes.at(-1)).toBe('media');
   });
+
+  it('uses server-side prompt and food scope for receipt and kitchen purposes, rejecting video', async () => {
+    const bad = await post({ media: 'data:video/mp4;base64,AAAA', kind: 'video', purpose: 'receipt' });
+    expect(bad.status).toBe(400);
+    expect(h.authCalls).toBe(0);
+
+    const resReceipt = await post({ media: validImage, purpose: 'receipt', language: 'es' });
+    expect(resReceipt.status).toBe(200);
+    expect(h.scopes.at(-1)).toBe('food');
+    expect(h.genJson).toHaveBeenCalled();
+
+    const resKitchen = await post({ media: validImage, purpose: 'kitchen', language: 'en' });
+    expect(resKitchen.status).toBe(200);
+    expect(h.scopes.at(-1)).toBe('food');
+  });
 });

@@ -45,6 +45,17 @@ export const analyzeImage = (base64Image: string, prompt: string, format?: 'json
   postAI('/api/ai/analyze', { media: base64Image, prompt, kind: 'image', format }, format === 'json' ? 'food' : 'media');
 
 /**
+ * Extracts editable candidate items from a grocery receipt or fridge/kitchen photo.
+ * The server uses a strict prompt and never stores the image.
+ */
+export const analyzeKitchenImage = (
+  base64Image: string,
+  purpose: 'receipt' | 'kitchen',
+  language: 'en' | 'es' = 'es',
+): Promise<string> =>
+  postAI('/api/ai/analyze', { media: base64Image, kind: 'image', format: 'json', purpose, language }, 'food');
+
+/**
  * Analyzes a video (data URL) with a text prompt.
  * Note: requests are capped at ~4.5 MB on Vercel, so only short clips work.
  */
