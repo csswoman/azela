@@ -335,11 +335,18 @@ Rutas relativas a la raíz. Comprobar qué componentes monta cada página antes 
 
 **Dependencia** — 02 y 04. Mejora opcional posterior al recorrido manual.
 
-- [ ] Diferenciar recibo de compra, foto de cocina y análisis de plato. Reutilizar captura, compresión y flujo de consentimiento disponible en Nutrición. Revisar aiFetch, requireAiUser, cuotas y el alcance informado antes de enviar nuevas clases de imágenes.
-- [ ] Dar opción a recortar datos personales del recibo. Procesar solo lo necesario. No conservar la imagen por defecto. Devolver candidatos editables con nombre, unidad y cantidad cuando sean legibles. Nunca inventar existencias, fechas ni productos que no se ven.
-- [ ] Conciliar candidatos con la lista marcada y el inventario. Un recibo propone sumar una compra. Una foto propone revisar lo visible, sin borrar lo que quedó fuera de la foto. Confirmar por lote a través de 04 y mantener alternativa manual ante rechazo, falta de red o error.
+- [x] Diferenciar recibo de compra, foto de cocina y análisis de plato. Reutilizar captura, compresión y flujo de consentimiento disponible en Nutrición. Revisar aiFetch, requireAiUser, cuotas y el alcance informado antes de enviar nuevas clases de imágenes.
+- [x] Dar opción a recortar datos personales del recibo. Procesar solo lo necesario. No conservar la imagen por defecto. Devolver candidatos editables con nombre, unidad y cantidad cuando sean legibles. Nunca inventar existencias, fechas ni productos que no se ven.
+- [x] Conciliar candidatos con la lista marcada y el inventario. Un recibo propone sumar una compra. Una foto propone revisar lo visible, sin borrar lo que quedó fuera de la foto. Confirmar por lote a través de 04 y mantener alternativa manual ante rechazo, falta de red o error.
 
 **Cierre** — Probar recibo repetido, alimentos tapados, detección dudosa, producto de higiene, permiso denegado y respuesta incompleta. Antes de confirmar no hay escrituras de inventario ni ingestas.
+
+### Resultado del bloque 13 (implementación local)
+
+- **Alcance de IA y endpoint diferenciado:** `src/lib/ai/consentKey.ts` actualiza la descripción del permiso `food` (ES/EN) para informar que cubre recibos de compra y fotos del refri/cocina sin guardarlas por defecto. `src/app/api/ai/analyze/route.ts` añade `purpose: 'receipt' | 'kitchen'` (exige `kind === 'image'`, `requireAiUser('food')`, cuotas y prompts estrictos en servidor que impiden inventar cantidades, fechas o productos no visibles y marcan dudosos e higiene). `src/services/geminiService.ts` expone `analyzeKitchenImage`.
+- **Lógica pura de importación y conciliación:** `src/lib/planner/kitchenImport.ts` parsea respuestas JSON (incluso incompletas o con cercas markdown) sin inventar datos, normaliza tildes para detectar productos de higiene/no alimentarios (`isNonFood`), calcula huella determinista (`buildReceiptFingerprint` / `findDuplicateReceiptMovement`) para advertir de recibos repetidos, concilia con `pantryItems` y `checkedShoppingKeys` usando `canonicalIngredientKey`, nunca borra lo que no aparece en fotos de cocina y construye el lote para `applyInventoryOperation` (bloque 04) separando higiene en `privateRestockItems`.
+- **Modal con recorte y sin persistencia de imagen:** `src/features/planner/KitchenImportModal.tsx` diferencia *Recibo de compra* y *Foto del refri / cocina* (enlazando aparte *Analizar plato*), reutiliza `makeThumbnail` para comprimir en memoria sin guardar la imagen, añade recorte ajustable por bordes (`top/bottom/left/right`) para ocultar datos personales antes de enviar, tabla editable de candidatos, aviso de recibo repetido, manejo de permiso denegado/offline/respuesta incompleta con acceso a alta manual y confirmación por lote a través de `applyInventoryOperation` + `addManualShoppingItem` privado (`Cuidado personal`). Integrado en `src/features/planner/KitchenPanel.tsx`, `src/features/planner/ShoppingListPanel.tsx` y `src/features/planner/WeeklyPlanner.tsx`.
+- **Verificación local:** `src/lib/planner/kitchenImport.test.ts` (7 pruebas) + `src/app/api/ai/analyze/route.test.ts`, `consentKey.test.ts`, `consent.test.ts`, `shopping.test.ts` y `pantry.test.ts` (`36/36` aprobadas) y `tsc --noEmit` sin errores. Pendiente comprobación manual en navegador con recibo/foto reales.
 
 ## 14 · Validación y publicación gradual
 
