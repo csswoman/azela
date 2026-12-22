@@ -295,8 +295,9 @@ export function buildTodayAgenda(input: BuildTodayAgendaInput): TodayAgendaItem[
   }
 
   // Habits (only when habits module is active on this date).
-  if (habitsActive) {
+  if (habitsActive || isModuleScheduledOnDate(carePrefs, 'skin', date)) {
     for (const habit of habits) {
+      if (habit.linked_activity_type === 'skincare' ? !isModuleScheduledOnDate(carePrefs, 'skin', date) : !habitsActive) continue;
       if (isHabitArchived(habit)) continue;
       if (hideTodayNumbersDuplicates && (habit.type === 'water' || habit.type === 'mindfulness')) continue;
       // Avoid duplicating sleep if handled elsewhere only when linked to sleep? Keep visible unless archived.

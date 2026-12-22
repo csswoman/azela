@@ -11,6 +11,7 @@ import { ensureProfileLoaded, resetProfile } from '@/stores/profileStore';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useOfflineSync } from '@/hooks/useOfflineSync';
 import { useMedicationReminders } from '@/hooks/useMedicationReminders';
+import { useCareReminders } from '@/hooks/useCareReminders';
 import GuestSignupModal from '@/components/layout/GuestSignupModal';
 import { Icon } from '@/components/ui/Icon';
 import PinLock from '@/components/layout/PinLock';
@@ -38,6 +39,7 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
 
   useOfflineSync();
   useMedicationReminders();
+  useCareReminders();
 
   useEffect(() => {
     try {

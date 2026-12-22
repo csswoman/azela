@@ -34,6 +34,7 @@ import ProductsPanel from './ProductsPanel';
 import SkinPhotos from './SkinPhotos';
 import SkinNotesCard from './SkinNotesCard';
 import TodayHabitsStrip from '@/components/habits/TodayHabitsStrip';
+import { useHabitActivitySources } from '@/hooks/useHabitActivitySources';
 import HabitDialog from '@/components/habits/HabitDialog';
 
 type Lang = 'es' | 'en';
@@ -506,6 +507,7 @@ function ProductTimeline({ lang, products }: { lang: Lang; products: SkinProduct
 function SkincareContent({ lang, userId }: { lang: Lang; userId: string | null }) {
   const es = lang === 'es';
   const habits = useHabits();
+  const derivedSources = useHabitActivitySources(userId, habits.today);
   const skin = useSkincare(userId);
   const [addingHabit, setAddingHabit] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
@@ -561,7 +563,7 @@ function SkincareContent({ lang, userId }: { lang: Lang; userId: string | null }
         />
       )}
 
-      <TodayHabitsStrip lang={lang} habits={habits} onEditHabit={setEditingHabit} />
+      <TodayHabitsStrip lang={lang} habits={habits} derivedSources={derivedSources} onEditHabit={setEditingHabit} />
 
       <div className="flex flex-wrap items-center justify-between gap-3 -mb-2">
         <div className="flex items-center gap-2">

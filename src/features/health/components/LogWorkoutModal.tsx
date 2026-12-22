@@ -137,7 +137,7 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
     setError(null);
     const ok = await onSave({
       exercise: l(act), sets: null, weightKg: null, durationMinutes: minutes, feeling, notes,
-      phase: phaseKey || null, date, source: 'quick',
+      phase: phaseKey || null, date, source: 'quick', refId: act.id,
     });
     if (ok) onClose();
     else setError(isEn ? 'Could not save. Sign in and try again.' : 'No se pudo guardar. Inicia sesión e inténtalo de nuevo.');

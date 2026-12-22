@@ -9,6 +9,7 @@ import { useGuest } from '@/hooks/useGuest';
 import { useCarePrefs } from '@/hooks/useCarePrefs';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { useHabits } from '@/hooks/useHabits';
+import { useHabitActivitySources } from '@/hooks/useHabitActivitySources';
 import { useLocalToday } from '@/hooks/useLocalToday';
 import { useMedications } from '@/hooks/useMedications';
 import { useRecordsRevision } from '@/hooks/useRecordsRevision';
@@ -114,6 +115,7 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean }> = ({ difficul
   const { hideNumbers } = useDisplayPrefs();
   const checkin = useTodayCheckin();
   const habitsApi = useHabits();
+  const derivedSources = useHabitActivitySources(userId, today);
   const medsApi = useMedications();
   const recordsRevision = useRecordsRevision();
 
@@ -205,6 +207,7 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean }> = ({ difficul
         workout,
         habits: habitsApi.habits,
         habitLogs: habitsApi.todayLogs,
+        derivedSources,
         medications,
         checkinLogged: checkinLogged || Boolean(checkin.log.energyLevel || checkin.log.mood),
         carePrefs: care.prefs,
@@ -212,7 +215,7 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean }> = ({ difficul
         hideTodayNumbersDuplicates: true,
         hideNumbers,
       }),
-    [today, lang, meals, workout, habitsApi.habits, habitsApi.todayLogs, medications, checkinLogged, checkin.log.energyLevel, checkin.log.mood, care.prefs, difficultDay, hideNumbers],
+    [today, lang, meals, workout, habitsApi.habits, habitsApi.todayLogs, derivedSources, medications, checkinLogged, checkin.log.energyLevel, checkin.log.mood, care.prefs, difficultDay, hideNumbers],
   );
 
   const slotNow = currentDaySlot();

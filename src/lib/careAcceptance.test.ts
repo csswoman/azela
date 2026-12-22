@@ -218,7 +218,7 @@ describe('Block 14 · Recorrido final de aceptación', () => {
       nutritionEnabled: true,
       movementEnabled: false,
       skinEnabled: true,
-      habitsEnabled: true,
+      habitsEnabled: false,
     });
     const agenda = buildTodayAgenda({
       date: TODAY,
