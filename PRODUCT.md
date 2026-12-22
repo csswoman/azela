@@ -2,12 +2,20 @@
 
 <!-- impeccable:product-schema 1 -->
 
+## Identity
+
+**Azela te ayuda a conocer tu cuerpo, entender tus cambios y cuidar de ti, sea cual sea tu ciclo.**
+
+Azela es un diario de salud femenina en español especializado en el acompañamiento del SOMP. La experiencia debe ser igual de útil para quien quiere anticipar su próxima regla, quien lleva semanas sin menstruar y quien está preparando una consulta por síntomas persistentes.
+
 ## Platform
 
 web
 
 ## Users
-Mujeres hispanohablantes con PMOS como usuarias principales, con diagnóstico o mientras buscan respuestas con su profesional de salud. También mujeres sin PMOS que quieren registrar su ciclo, síntomas y rutinas.
+Mujeres hispanohablantes con SOMP (PMOS en inglés) como usuarias principales, con diagnóstico o mientras buscan respuestas con su profesional de salud. También mujeres sin SOMP que quieren registrar su ciclo, síntomas y rutinas.
+
+La regularidad del ciclo, el diagnóstico y las prioridades personales son dimensiones independientes. Una usuaria puede tener SOMP y ciclos regulares. Elegir síntomas o medicación no implica un diagnóstico. El diseño debe permitir combinar y cambiar preferencias, incluyendo dolor recurrente, anticoncepción hormonal y, en una ampliación posterior, perimenopausia.
 
 Escenas de uso prioritarias: registro breve desde el móvil, revisión de avances semanales y preparación de una consulta. El tiempo real de registro y la facilidad de uso deben medirse con usuarias; no se promete todavía un registro en un minuto.
 
@@ -35,13 +43,15 @@ PWA offline-first con sincronización a la nube cuando hay conexión. Registros 
 - Fotos personales de piel y cuerpo: fecha, zona, ángulo, comparación de dos registros y descarga voluntaria. Vista y descarga requieren sesión y propiedad; las previsualizaciones se crean en memoria al solicitarlas y se ocultan al perder el foco. No se generan enlaces públicos/firmados desde esta interfaz.
 - Compartir con la pareja es direccional y explícito: la titular decide qué ve la otra cuenta (tarjeta de bienestar de 500 caracteres que dura 24 horas, periodos desde una fecha elegida y fechas íntimas marcadas una a una). Todos los permisos empiezan desactivados. No se comparten número de encuentros, protección, fotos ni síntomas. La invitación vence a los 7 días (correo) o 24 horas (código) y el correo no se envía automáticamente. Cualquiera de las dos puede desvincular. Véase [parejas](docs/parejas.md).
 - Fotos de progreso y campos estructurados de actividad sexual quedan fuera del PDF. Revisar notas, preguntas y otros textos libres antes de compartir: pueden contener información sensible escrita por la usuaria.
-- Los promedios de energía y sueño del PDF excluyen campos vacíos y muestran el número de mediciones. El informe mantiene ventanas de 30 días para diario y medicación y de 7 días para hábitos; no dispone todavía de selector general de fechas.
+- Los promedios de energía y sueño del PDF excluyen campos vacíos y muestran el número de mediciones. El informe cuenta con selector de periodo (30, 90 y 180 días) para varias secciones y vista previa antes de generar el PDF.
 - Registro offline no implica que toda pantalla, informe o integración funcione sin red. Las migraciones y controles de privacidad requieren verificación en el entorno desplegado.
 - No anunciar revisión clínica editorial, certificaciones, enlaces médicos seguros ni interpretación profesional de análisis sin disponer del servicio y su evidencia.
 - Una versión móvil (app) vendrá más adelante. Por ahora el producto es la web/PWA. Las integraciones nativas con Apple Health y los datos de Android se incorporarán con la versión móvil; no forman parte del cierre de la PWA.
 
 ## Brand Commitments
 Nombre: Azela. Sin emojis ni glifos como sustituto de iconos en la UI (se usa Material Symbols). Copy en español.
+
+Voz cercana, clara y respetuosa. Explicar qué se observó, con cuántos registros y qué opciones tiene la usuaria. Evitar juicios sobre alimentos, peso, productividad o regularidad. En un día difícil, poder registrar poco y descansar también cuenta como cuidar de ti.
 
 ## Product Principles
 - Registro diario primero: cada pantalla ayuda a registrar rápido y a ver avances.
@@ -59,7 +69,25 @@ Accesibilidad estándar (buenas prácticas habituales), sin certificación forma
 
 ## Feature Priorities
 
-Estado al 23 de noviembre de 2026; el código local no acredita disponibilidad en producción.
+### Dirección de producto
+
+El [plan de ciclo y SOMP](docs/plans/azela-ciclo-y-somp.md) detalla las entregas, sus dependencias, criterios de cierre y pruebas de beta. Esta tabla describe la experiencia que queremos construir. El inventario posterior recoge lo que ya existe.
+
+| Fase | Prioridad | Compromiso de producto |
+| --- | --- | --- |
+| 1 | P0 | Distinguir ausencia, omisión y falta de registro en todas las vistas. Revisar lenguaje clínico, estimaciones, privacidad y calidad de los datos. |
+| 2 | P0 | Adaptar inicio y diario a preferencias combinables. Probar navegación móvil por Inicio, Calendario, Registrar, Mi salud y Descubrir. |
+| 3 | P1 | Reunir descubrimientos, evolución con SOMP, objetivos, ciclos largos, marcadores comprensibles y controles acordados en consulta. |
+| 4 | P1 | Cerrar cada ciclo con un resumen personal y recordar qué medidas coincidieron con alivio del dolor. |
+| 5 | P2 | Anticipar síntomas y menstruación con respaldo suficiente. Incorporar acontecimientos, anticoncepción, bienestar emocional, imagen corporal y modo de días difíciles. |
+| 6 | P2 | Adaptar comidas y movimiento a la vida cotidiana. Dar acceso a las fuentes de las respuestas de IA, controlar su historial y revisar permisos y vistas compartidas. |
+| 7 | P3 | Validar el seguimiento de productos menstruales, el acompañamiento en perimenopausia y nuevos reconocimientos de Mi jardín. |
+
+La beta medirá el primer registro sin ayuda, la comprensión de los patrones, el retorno voluntario y la utilidad en consulta. Incluir ciclos regulares e irregulares con y sin SOMP, usuarias sin diagnóstico y personas que prefieren ocultar cifras sensibles. Comparar cada recorrido con su punto de partida.
+
+### Inventario de funcionalidades
+
+Las prioridades de este inventario corresponden a entregas anteriores. El código local no acredita disponibilidad en producción.
 
 | Prioridad | Mejora | Estado y resultado esperado |
 | --- | --- | --- |
@@ -69,7 +97,7 @@ Estado al 23 de noviembre de 2026; el código local no acredita disponibilidad e
 | P0 | Piel y cuidado personal | Implementado en código: acné, acantosis observada, irritación y otros cambios; zonas y notas diarias; historial; rutinas y productos existentes con inicio/fin. |
 | P0 | Fotos privadas de piel y cuerpo | Implementado en código: zonas como abdomen, cintura, caderas, cuello y axilas; comparación por fecha/ángulo, descarga confirmada y recuperación de cargas interrumpidas. Requiere migración `20261212000000_private_body_photos.sql` y verificación alojada. |
 | P0 | Antes y después de cambios | Implementado en código: inicio de medicación, cambio de dosis y rutina/producto; ventanas de 14/28/56 días; n por síntoma y al menos tres días por lado para una diferencia. No expresa eficacia ni causalidad. |
-| P0 | Cierre completo del modo sin números | Implementado en código: el modo sin números se aplica de forma transversal al dashboard y al PDF. Activarlo oculta cualquier cifra numérica de registro en toda la app, sin fugas de pantalla. Diseñado para usuarias con ansiedad alimentaria o resultado positivo en SCOFF. |
+| P0 | Modo sin números | Implementado en código: el modo sin números se aplica de forma transversal al dashboard y al PDF. La configuración contempla calorías, macronutrientes, peso y cintura. Verificar la cobertura en cada nueva vista e informe. Diseñado para usuarias con ansiedad alimentaria o resultado positivo en SCOFF. |
 | P0 | Gráfica de evolución por marcador de laboratorio | Implementado en código: gráfica de evolución temporal para marcadores como glucosa, andrógenos e índice HOMA-IR. Permite seleccionar el marcador y el rango de fechas, y está diseñada para llevar a consulta con especialistas. |
 | P0 | Resumen SOMP diario en dashboard | Implementado en código: el dashboard muestra un resumen del estado del día (síntomas activos, medicación tomada, marcadores recientes) en un solo vistazo, sin necesidad de navegar a secciones separadas. |
 | P1 | Compartir con la pareja | Implementado en código: invitación por correo o código, tarjeta de bienestar, calendario compartido con periodos e fechas íntimas elegidas, desvinculación. Requiere migraciones `20261203000000` a `20261207000000` y verificación alojada. |
@@ -84,9 +112,9 @@ Estado al 23 de noviembre de 2026; el código local no acredita disponibilidad e
 | P2 | Feedback de guardado en registro diario | Implementado en código: indicador sutil de estado ("guardado" / "guardando…") al completar un registro diario, visible sin interrumpir el flujo. |
 | P2 | Calendario de una semana en mobile para DailyLog | Implementado en código: en móvil, el selector de fecha del registro diario muestra una semana deslizable en lugar del selector de múltiples toques anterior. |
 | P2 | Fase en calendario de tomas de medicación | Implementado en código: el calendario de medicación muestra la fase del ciclo estimada en cada día para contextualizar posibles efectos secundarios. |
-| P3 | Toggle consentimiento granular para IA | Pendiente. Permite a la usuaria elegir qué categorías de datos puede usar el asistente de IA, en lugar del consentimiento binario actual. |
+| P3 | Toggle consentimiento granular para IA | Implementado. Permite a la usuaria elegir qué categorías de datos puede usar el asistente de IA, en lugar de un consentimiento binario. |
 | P3 | Historial de respuestas del asistente IA | Pendiente. Permite recuperar respuestas anteriores del asistente sin volver a consultar. |
-| P3 | Filtros tiempo de preparación y presupuesto en recetas | Pendiente. Relevante para usuarias latinoamericanas; no urgente. |
-| P3 | Restricciones duras (alergias) en generación IA de recetas | Pendiente. Las alergias registradas se transmitirán como restricción obligatoria al generar recetas con IA. |
+| P3 | Filtros tiempo de preparación y presupuesto en recetas | Implementado. Filtros por tiempo de preparación y presupuesto disponibles en recetas. |
+| P3 | Restricciones duras (alergias) en generación IA de recetas | Implementado. Las alergias registradas se aplican como restricción obligatoria con filtrado y reintento al generar recetas con IA. |
 
 La usuaria seleccionó estas mejoras. No se amplía el alcance hacia embarazo, diagnóstico automático, cambios de tratamiento ni venta de datos de salud. Cuidado personal sigue siendo opcional. La revisión de síntomas y piel requiere aplicar `20261211000000_extended_symptoms_skin.sql` en el entorno correspondiente. Las fotos requieren conexión y acceso restringido por cuenta, sin cifrado de extremo a extremo; las copias descargadas quedan fuera de la protección de la app. Véase [fotos privadas](docs/fotos-privadas.md). El registro de síntomas y piel conserva la cola offline; editar rutinas/productos requiere conexión. Los criterios de aceptación y dependencias están en [la comparación](docs/comparativa-josie.md).

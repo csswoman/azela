@@ -24,7 +24,7 @@ Las traducciones se pulen al final. Cada fase escribe sus textos ES/EN en línea
 | 6 | Más correlaciones propias | M | No |
 | 7 | Citas, diagnóstico y efectos secundarios | L | Sí |
 | 8 | Privacidad: borrar cuenta, exportar datos, bloqueo | M | No |
-| 9 | Buscando embarazo y embarazo | L | Sí |
+| 9 | Buscando embarazo y embarazo | L | Excluida (fuera de alcance) |
 
 El orden va de menor a mayor esfuerzo dentro de lo que más se usa a diario. Dos excepciones:
 
@@ -268,7 +268,9 @@ Todas respetan `MIN_GROUP` y se redactan como observación.
 
 **Listo cuando.** Tras borrar la cuenta no quedan filas ni archivos de esa usuaria, y no puede volver a iniciar sesión.
 
-## Fase 9. Buscando embarazo y embarazo
+## Fase 9. Buscando embarazo y embarazo *(Excluida del alcance actual)*
+
+> **Nota:** Esta fase se excluye para mantener coherencia con el alcance actual definido en `PRODUCT.md` (el producto no cubre embarazo).
 
 **Por qué.** El objetivo "Quedar embarazada" existe en el onboarding y ya hay tiras de LH, temperatura y moco (con el aviso de falsos positivos). Falta el test de embarazo y un estado que detenga las predicciones.
 

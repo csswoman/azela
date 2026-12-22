@@ -1,22 +1,32 @@
 # Azela
 
-Azela es un diario de salud para registrar cómo te sientes, observar cambios y preparar tus consultas. Está pensado para acompañar a mujeres con síndrome ovárico metabólico poliendocrino (SOMP) y también a quienes quieren conocer mejor su ciclo y sus hábitos.
+**Azela te ayuda a conocer tu cuerpo, entender tus cambios y cuidar de ti, sea cual sea tu ciclo.**
+
+Azela es un diario de salud femenina especializado en el acompañamiento del síndrome ovárico metabólico poliendocrino (SOMP). Puedes usarlo con ciclos regulares o irregulares, tanto si tienes un diagnóstico como si estás buscando respuestas o simplemente quieres conocer mejor tu cuerpo.
 
 [Conoce Azela](https://csswoman-azela.vercel.app/)
 
+## ¿Qué quieres entender de tu cuerpo?
+
+**¿Qué suele pasar antes de mi regla?** Consulta tu calendario, compara la duración de tus ciclos y revisa qué síntomas se repiten antes de menstruar. Cuando hay información suficiente, puedes consultar un intervalo estimado para tu próxima regla.
+
+**¿Y si todavía no me ha llegado?** Puedes seguir registrando energía, descanso, dolor o cambios en la piel aunque desconozcas tu fase. También puedes anotar un sangrado dudoso sin cambiar tus predicciones hasta que lo confirmes.
+
+**¿Qué ha cambiado desde mi última consulta?** Revisa tus registros junto con las tomas, los efectos secundarios y los resultados de laboratorio. Guarda tus preguntas y elige qué incluir en el informe que llevarás a consulta.
+
 ## Tu salud, en contexto
 
-Azela reúne el ciclo, los síntomas y las rutinas en un mismo lugar. Las predicciones del ciclo son estimaciones: el registro sigue siendo útil si tus ciclos son irregulares o no conoces tu fase.
-
-- **Ciclo y bienestar:** registra periodos, síntomas, estado de ánimo, energía, sueño y otros cambios diarios. Consulta tu calendario y la evolución de tus registros.
-- **Seguimiento del SOMP:** registra síntomas, resultados de laboratorio, medicación y efectos secundarios. Revisa correlaciones entre síntomas, fase del ciclo y medicación, y compara observaciones antes y después de cambios, sin interpretarlas como prueba de causalidad.
-- **Gráficas de laboratorio:** visualiza la evolución de marcadores como glucosa, andrógenos e índice HOMA-IR en el tiempo para llegar mejor preparada a tus consultas con especialistas.
-- **Consultas médicas:** guarda preguntas y observaciones estructuradas por tipo (diagnóstico, ajuste de tratamiento, resultado de examen, entre otros), y genera un informe PDF con las secciones que elijas para compartirlo cuando quieras.
-- **Nutrición y movimiento:** explora recetas, consulta tendencias de glucosa después de las comidas, organiza comidas y entrenamientos, y lleva un registro de tus hábitos.
-- **Cuidado personal:** registra, de forma opcional, rutinas y productos, cambios en la piel y fotos privadas de progreso.
-- **Compartir con tu pareja:** elige si quieres compartir una tarjeta de bienestar, periodos desde una fecha determinada o fechas íntimas seleccionadas. Puedes retirar el acceso.
-- **Asistente con IA:** consulta sobre tus registros y utiliza herramientas de análisis con consentimiento previo.
-- **Modo sin números:** actívalo si prefieres no ver cifras de registro en ninguna pantalla ni en el PDF, pensado para quienes manejan ansiedad alimentaria.
+- **Ciclo y bienestar.** Registra periodos, intensidad del sangrado, ánimo, energía y sueño. Anota cuánto interfiere el dolor en tu día.
+- **Seguimientos personales.** Elige qué observar durante varios días, semanas o ciclos, desde el acné y el cansancio hasta la hinchazón, el dolor menstrual o un nuevo tratamiento.
+- **Seguimiento del SOMP.** Registra síntomas, resultados de laboratorio, medicación y efectos secundarios. Revisa correlaciones entre síntomas, fase del ciclo y medicación, y compara observaciones antes y después de cambios, sin interpretarlas como prueba de causalidad.
+- **Gráficas de laboratorio.** Visualiza la evolución de marcadores como glucosa, andrógenos e índice HOMA-IR en el tiempo para llegar mejor preparada a tus consultas con especialistas.
+- **Consultas médicas.** Guarda preguntas y observaciones estructuradas por tipo (diagnóstico, ajuste de tratamiento, resultado de examen, entre otros), y genera un informe PDF con las secciones que elijas para compartirlo cuando quieras.
+- **Nutrición y movimiento.** Explora recetas, consulta tendencias de glucosa después de las comidas, organiza comidas y entrenamientos, y lleva un registro de tus hábitos.
+- **Cuidado personal.** Registra, de forma opcional, rutinas y productos, cambios en la piel y fotos privadas de progreso.
+- **Compartir con tu pareja.** Elige si quieres compartir una tarjeta de bienestar, periodos desde una fecha determinada o fechas íntimas seleccionadas. Puedes retirar el acceso.
+- **Asistente con IA.** Elige qué categorías de datos autorizas para consultar sobre tus registros.
+- **Modo sin números.** Puedes ocultar calorías, macronutrientes, peso y cintura en la aplicación y el informe.
+- **Mi jardín.** Revisa tu semana y cuida un jardín opcional que conserva tu progreso aunque te tomes un descanso.
 
 Azela está disponible en español e inglés, se puede instalar como aplicación web y permite guardar algunos registros sin conexión para sincronizarlos después. Algunas funciones requieren conexión.
 
@@ -24,7 +34,7 @@ Azela no ofrece diagnósticos ni sustituye la atención de un profesional de sal
 
 ## Privacidad y control
 
-Tus datos de salud son personales. Azela utiliza cuentas individuales y políticas de acceso a los datos; compartir con una pareja es opcional y requiere elegir qué información mostrar. Las funciones de IA solicitan consentimiento antes de enviar datos. También puedes exportar tus registros o eliminar tu cuenta.
+Puedes activar un bloqueo con PIN en tu dispositivo, descargar tus registros en JSON o exportar categorías en CSV y eliminar tu cuenta. Tú eliges qué compartir con tu pareja y puedes retirar el acceso. Las funciones de IA solicitan consentimiento antes de enviar datos.
 
 Las fotos de progreso son privadas y no se incluyen en los informes médicos ni en la información compartida con la pareja. Más detalles en [fotos privadas](docs/fotos-privadas.md) y [compartir con tu pareja](docs/parejas.md).
 
