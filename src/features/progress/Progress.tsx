@@ -1,9 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { BodyProgress } from '@/features/health/components/BodyProgress';
 import ProgressPhotos from '@/features/health/pmos/ProgressPhotos';
+import { CareProgressPanel } from '@/features/progress/CareProgressPanel';
 import { SyncNotice } from '@/components/ui/SyncNotice';
 import { Icon } from '@/components/ui/Icon';
 import { useLanguage } from '@/i18n/LanguageContext';
@@ -11,19 +12,58 @@ import { useBodyData } from '@/hooks/useBodyData';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
 
-/** "Mi progreso" page: weight, measurements, goals and private body photos. */
+type ProgressTab = 'care' | 'body';
+
+/** "Mi progreso" page: care progress plus weight, measurements, goals and private body photos. */
 const Progress: React.FC = () => {
   const { language } = useLanguage();
   const isEn = language === 'en';
   const data = useBodyData();
   const { hideNumbers } = useDisplayPrefs();
   const showPmos = usePmosToolsVisible();
+  const [tab, setTab] = useState<ProgressTab>('care');
 
   return (
     <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
       <div className="w-full max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 flex flex-col gap-4 sm:gap-6 pb-32">
         <SyncNotice name="body_profile" language={language} />
-        {hideNumbers ? (
+
+        <div
+          role="tablist"
+          aria-label={isEn ? 'Progress sections' : 'Secciones de progreso'}
+          className="self-start inline-flex p-1 rounded-full bg-secondary gap-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'care'}
+            onClick={() => setTab('care')}
+            className={`min-h-10 px-4 rounded-full text-sm font-semibold transition-colors ${
+              tab === 'care'
+                ? 'bg-foreground text-background'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {isEn ? 'Self-care' : 'Cuidado personal'}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'body'}
+            onClick={() => setTab('body')}
+            className={`min-h-10 px-4 rounded-full text-sm font-semibold transition-colors ${
+              tab === 'body'
+                ? 'bg-foreground text-background'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {isEn ? 'Body & photos' : 'Cuerpo y fotos'}
+          </button>
+        </div>
+
+        {tab === 'care' ? (
+          <CareProgressPanel language={language} hideNumbers={hideNumbers} />
+        ) : hideNumbers ? (
           <NumbersHidden isEn={isEn} showPmos={showPmos} />
         ) : (
           <BodyProgress data={data} showPmos={showPmos} />
