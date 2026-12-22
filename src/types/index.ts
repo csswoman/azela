@@ -131,6 +131,24 @@ export interface PMOSSymptomEntry {
 
 // ── Habits ─────────────────────────────────
 
+export type HabitTrackingMode = 'boolean' | 'quantity' | 'weekly' | 'scale' | 'avoid' | 'routine';
+export type HabitTimeOfDay = 'morning' | 'afternoon' | 'evening' | 'anytime';
+export type HabitLogStatus = 'pending' | 'partial' | 'done' | 'skipped' | 'rest' | 'unlogged';
+export type HabitLinkedActivityType = 'workout' | 'sleep' | 'water' | 'mindfulness' | 'skincare' | 'meal';
+export type HabitLinkedActivityRule = 'sum_duration' | 'count' | 'resolved_sleep' | 'routine_done';
+
+export interface HabitGoalHistoryEntry {
+  goal: number;
+  weekly_target?: number | null;
+  effective_from: string;
+}
+
+export interface HabitStepDetail {
+  id: string;
+  label: string;
+  done: boolean;
+}
+
 export interface Habit {
   id: string;
   user_id: string;
@@ -139,6 +157,21 @@ export interface Habit {
   goal: number | null;
   unit: string | null;
   active: boolean;
+  tracking_mode?: HabitTrackingMode | null;
+  icon?: string | null;
+  color?: string | null;
+  days_of_week?: number[] | null;
+  time_of_day?: HabitTimeOfDay | null;
+  weekly_target?: number | null;
+  scale_labels?: string[] | null;
+  effective_from?: string | null;
+  goal_history?: HabitGoalHistoryEntry[] | null;
+  paused_until?: string | null;
+  archived_at?: string | null;
+  linked_activity_type?: HabitLinkedActivityType | null;
+  linked_activity_id?: string | null;
+  linked_activity_rule?: HabitLinkedActivityRule | null;
+  updated_at?: string | null;
 }
 
 export interface HabitLog {
@@ -148,4 +181,8 @@ export interface HabitLog {
   date: string;
   value: number | null;
   completed: boolean;
+  status?: HabitLogStatus | null;
+  step_details?: HabitStepDetail[] | null;
+  note?: string | null;
+  source?: 'manual' | 'derived' | null;
 }

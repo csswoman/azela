@@ -50,3 +50,27 @@ export function buildMedicationNotificationCopy(options: {
     ? { title: 'Recordatorio en Azela', body: `Hora de registrar: ${cleanName}.` }
     : { title: 'Azela reminder', body: `Time to log: ${cleanName}.` };
 }
+
+export type NotificationDeliveryStatus = 'granted' | 'denied' | 'default' | 'unsupported';
+
+export function getNotificationDeliveryStatus(): NotificationDeliveryStatus {
+  if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+  return Notification.permission;
+}
+
+export function buildCareModuleNotificationCopy(options: {
+  discreet: boolean;
+  es: boolean;
+  moduleLabel?: string;
+}): { title: string; body: string } {
+  const { discreet, es, moduleLabel } = options;
+  if (discreet || !moduleLabel?.trim()) {
+    return es
+      ? { title: 'Recordatorio de cuidado', body: 'Tienes un espacio reservado en Azela.' }
+      : { title: 'Care reminder', body: 'You have a reserved moment in Azela.' };
+  }
+  const cleanLabel = moduleLabel.trim();
+  return es
+    ? { title: 'Recordatorio en Azela', body: `Momento para tu rutina de ${cleanLabel}.` }
+    : { title: 'Azela reminder', body: `Time for your ${cleanLabel} routine.` };
+}

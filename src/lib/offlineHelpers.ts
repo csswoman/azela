@@ -61,6 +61,10 @@ export async function saveHabitLogOffline(data: {
   date: string;
   value: number | null;
   completed: boolean;
+  status?: 'pending' | 'partial' | 'done' | 'skipped' | 'rest' | 'unlogged' | null;
+  stepDetails?: { id: string; label: string; done: boolean }[] | null;
+  note?: string | null;
+  source?: 'manual' | 'derived' | null;
 }) {
   // transaction makes check+write atomic, avoiding duplicate rows
   await db.transaction('rw', db.habitLogs, async () => {
@@ -176,16 +180,127 @@ export async function saveCycleSignOffline(data: {
     else await db.cycleSigns.add(record);
   });
 }
+export async function saveShoppingCheckOffline(data: {
+  userId: string;
+  weekStart: string;
+  itemKey: string;
+  checked: boolean;
+}) {
+  await db.transaction('rw', db.shoppingChecks, async () => {
+    const existing = await db.shoppingChecks
+      .where('[userId+weekStart+itemKey]')
+      .equals([data.userId, data.weekStart, data.itemKey])
+      .first();
+    const record = {
+      ...data,
+      revision: crypto.randomUUID(),
+      synced: false,
+      updatedAt: new Date().toISOString(),
+    };
+    if (existing?.id != null) await db.shoppingChecks.update(existing.id, record);
+    else await db.shoppingChecks.add(record);
+  });
+}
+
+export async function getLocalShoppingChecks(userId: string, weekStart: string) {
+  return db.shoppingChecks
+    .filter((c) => c.userId === userId && c.weekStart === weekStart)
+    .toArray();
+}
+
+export async function saveShoppingItemOffline(data: {
+  remoteId: string;
+  userId: string;
+  weekStart: string;
+  itemKey: string;
+  label: string;
+  source: 'manual' | 'recipe' | 'restock';
+  quantity: number | null;
+  unit: string | null;
+  department: string | null;
+  checked: boolean;
+  isPrivate: boolean;
+  extraPurchase: boolean;
+  recipeRef?: string | null;
+  deleted: boolean;
+  synced?: boolean;
+}) {
+  await db.transaction('rw', db.shoppingItems, async () => {
+    const existing = await db.shoppingItems.where('remoteId').equals(data.remoteId).first();
+    const record = {
+      ...data,
+      revision: crypto.randomUUID(),
+      synced: data.synced ?? false,
+      updatedAt: new Date().toISOString(),
+    };
+    if (existing?.id != null) await db.shoppingItems.update(existing.id, record);
+    else await db.shoppingItems.add(record);
+  });
+}
+
+export async function getLocalShoppingItems(userId: string, weekStart: string) {
+  return db.shoppingItems
+    .where('[userId+weekStart]')
+    .equals([userId, weekStart])
+    .toArray();
+}
+
+export async function queueInventoryOpOffline(data: {
+  operationId: string;
+  userId: string;
+  kind: 'purchase_confirm' | 'cook_recipe' | 'undo' | 'manual_adjust';
+  weekStart: string | null;
+  title: string | null;
+  entries: {
+    name: string;
+    itemKey: string;
+    deltaQty: number;
+    unit: string | null;
+    location: 'fridge' | 'freezer' | 'pantry' | null;
+  }[];
+  revertedMovementId?: string | null;
+  status?: 'pending' | 'synced' | 'error';
+  receipt?: Record<string, unknown> | null;
+}) {
+  const now = new Date().toISOString();
+  await db.transaction('rw', db.inventoryOps, async () => {
+    const existing = await db.inventoryOps.where('operationId').equals(data.operationId).first();
+    if (existing?.id != null) {
+      await db.inventoryOps.update(existing.id, {
+        status: data.status ?? existing.status,
+        receipt: data.receipt ?? existing.receipt,
+        updatedAt: now,
+      });
+      return;
+    }
+    await db.inventoryOps.add({
+      ...data,
+      status: data.status ?? 'pending',
+      error: null,
+      receipt: data.receipt ?? null,
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+}
+
+export async function getLocalInventoryOps(userId: string) {
+  return db.inventoryOps.where('userId').equals(userId).reverse().sortBy('createdAt');
+}
+
 export async function getPendingSyncCount(userId?: string): Promise<number> {
   const match = (r: { userId?: string }) => !userId || r.userId === userId;
-  const [dailyCount, habitCount, pmosCount, workoutCount, signCount] = await Promise.all([
+  const [dailyCount, habitCount, pmosCount, workoutCount, signCount, shopCheckCount, shopItemCount, invOpCount] = await Promise.all([
     db.dailyLogs.filter((r) => match(r) && (!r.synced || !!r.dirtyFields?.length)).count(),
     db.habitLogs.filter((r) => match(r) && !r.synced).count(),
     db.pcosEntries.filter((r) => match(r) && !r.synced).count(),
     db.workoutLogs.filter((r) => match(r) && !r.synced).count(),
     db.cycleSigns.filter((r) => match(r) && !r.synced).count(),
+    db.shoppingChecks.filter((r) => match(r) && !r.synced).count(),
+    db.shoppingItems.filter((r) => match(r) && !r.synced).count(),
+    db.inventoryOps.filter((r) => match(r) && r.status !== 'synced').count(),
   ]);
-  return dailyCount + habitCount + pmosCount + workoutCount + signCount;
+  return dailyCount + habitCount + pmosCount + workoutCount + signCount + shopCheckCount + shopItemCount + invOpCount;
 }
 
 /** Unsynced (or any local) records, used to overlay remote data while offline. */

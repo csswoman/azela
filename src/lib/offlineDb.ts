@@ -32,6 +32,10 @@ export interface OfflineHabitLog {
   date: string;
   value: number | null;
   completed: boolean;
+  status?: 'pending' | 'partial' | 'done' | 'skipped' | 'rest' | 'unlogged' | null;
+  stepDetails?: { id: string; label: string; done: boolean }[] | null;
+  note?: string | null;
+  source?: 'manual' | 'derived' | null;
   synced: boolean;
   updatedAt: string;
 }
@@ -103,6 +107,60 @@ export interface OfflineCycleSign {
   synced: boolean;
   updatedAt: string;
 }
+export interface OfflineShoppingCheck {
+  id?: number;
+  userId: string;
+  weekStart: string;
+  itemKey: string;
+  checked: boolean;
+  revision: string;
+  synced: boolean;
+  updatedAt: string;
+}
+
+export interface OfflineShoppingItem {
+  id?: number;
+  remoteId: string;
+  userId: string;
+  weekStart: string;
+  itemKey: string;
+  label: string;
+  source: 'manual' | 'recipe' | 'restock';
+  quantity: number | null;
+  unit: string | null;
+  department: string | null;
+  checked: boolean;
+  isPrivate: boolean;
+  extraPurchase: boolean;
+  recipeRef?: string | null;
+  deleted: boolean;
+  revision: string;
+  synced: boolean;
+  updatedAt: string;
+}
+
+export interface OfflineInventoryOp {
+  id?: number;
+  operationId: string;
+  userId: string;
+  kind: 'purchase_confirm' | 'cook_recipe' | 'undo' | 'manual_adjust';
+  weekStart: string | null;
+  title: string | null;
+  entries: {
+    name: string;
+    itemKey: string;
+    deltaQty: number;
+    unit: string | null;
+    location: 'fridge' | 'freezer' | 'pantry' | null;
+  }[];
+  revertedMovementId?: string | null;
+  status: 'pending' | 'synced' | 'error';
+  error?: string | null;
+  receipt?: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 const db = new Dexie('CycleSyncOffline') as Dexie & {
   barcodeProducts: EntityTable<{ code: string; product: ScannedProduct; expiresAt: number }, 'code'>;
   dailyLogs: EntityTable<OfflineDailyLog, 'id'>;
@@ -110,6 +168,9 @@ const db = new Dexie('CycleSyncOffline') as Dexie & {
   pcosEntries: EntityTable<OfflinePMOSEntry, 'id'>;
   workoutLogs: EntityTable<OfflineWorkoutLog, 'id'>;
   cycleSigns: EntityTable<OfflineCycleSign, 'id'>;
+  shoppingChecks: EntityTable<OfflineShoppingCheck, 'id'>;
+  shoppingItems: EntityTable<OfflineShoppingItem, 'id'>;
+  inventoryOps: EntityTable<OfflineInventoryOp, 'id'>;
 };
 
 // The 'pcosEntries' store name is kept from before the PMOS rename; changing it would orphan unsynced local data.
@@ -126,4 +187,9 @@ db.version(3).stores({
   cycleSigns: '++id, &[userId+date], synced, updatedAt',
 });
 db.version(4).stores({ barcodeProducts: 'code, expiresAt' });
+db.version(5).stores({
+  shoppingChecks: '++id, &[userId+weekStart+itemKey], synced, updatedAt',
+  shoppingItems: '++id, &remoteId, [userId+weekStart], synced, updatedAt',
+  inventoryOps: '++id, &operationId, userId, status, createdAt',
+});
 export { db };

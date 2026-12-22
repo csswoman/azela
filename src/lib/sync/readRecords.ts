@@ -62,6 +62,10 @@ export async function readHabitLogs(userId: string, from: string, to: string) {
   const byDayAndHabit = new Map(((remote.data ?? []) as HabitLog[]).map((row) => [row.date + ':' + row.habit_id, row]));
   for (const row of local) byDayAndHabit.set(row.date + ':' + row.habitId, {
     id: 'local-' + row.id, user_id: userId, habit_id: row.habitId, date: row.date, value: row.value, completed: row.completed,
+    ...(row.status !== undefined ? { status: row.status } : {}),
+    ...(row.stepDetails !== undefined ? { step_details: row.stepDetails } : {}),
+    ...(row.note !== undefined ? { note: row.note } : {}),
+    ...(row.source !== undefined ? { source: row.source } : {}),
   });
   return { data: [...byDayAndHabit.values()].sort((a, b) => a.date.localeCompare(b.date)), error: remote.error };
 }

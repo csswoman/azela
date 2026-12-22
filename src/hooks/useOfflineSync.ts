@@ -10,6 +10,7 @@ import { isMissingRpc } from '@/lib/health/records';
 import { supabase } from '@/lib/supabase';
 import { dailyLogPatch } from '@/lib/sync/readRecords';
 import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
+import { matchPlannedWorkoutForLog } from '@/lib/exercise/trainingStats';
 
 const stressRpcRetryAt = new Map<string, number>();
 
@@ -62,16 +63,26 @@ async function syncDailyLogs(uid: string) {
 async function syncHabitLogs(uid: string) {
   const pending = await db.habitLogs.filter((r) => !r.synced && r.userId === uid).toArray();
   for (const log of pending) {
-    const { error } = await supabase.from('habit_logs').upsert(
-      {
-        user_id: log.userId,
-        habit_id: log.habitId,
-        date: log.date,
-        value: log.value,
-        completed: log.completed,
-      },
-      { onConflict: 'user_id,habit_id,date' },
-    );
+    const base = {
+      user_id: log.userId,
+      habit_id: log.habitId,
+      date: log.date,
+      value: log.value,
+      completed: log.completed,
+    };
+    const extended = {
+      ...base,
+      ...(log.status !== undefined ? { status: log.status } : {}),
+      ...(log.stepDetails !== undefined ? { step_details: log.stepDetails } : {}),
+      ...(log.note !== undefined ? { note: log.note } : {}),
+      ...(log.source !== undefined ? { source: log.source } : {}),
+    };
+    const hasExtended = Object.keys(extended).length > Object.keys(base).length;
+    let { error } = await supabase.from('habit_logs').upsert(extended, { onConflict: 'user_id,habit_id,date' });
+    if (error && hasExtended && /column|schema cache|does not exist/i.test(error.message ?? '')) {
+      const retry = await supabase.from('habit_logs').upsert(base, { onConflict: 'user_id,habit_id,date' });
+      error = retry.error;
+    }
     if (!error && log.id != null) {
       await db.transaction('rw', db.habitLogs, async () => {
         const current = await db.habitLogs.get(log.id!);
@@ -147,13 +158,33 @@ async function syncWorkoutLogs(uid: string) {
         continue;
       }
     }
-    if (!error && log.id != null && (log.source === 'video' || log.source === 'session' || log.source === 'program')) {
-      const match = supabase.from('workout_plan_entries').update({ done: true })
-        .eq('user_id', uid).eq('plan_date', log.date).eq('done', false);
-      const planResult = log.source === 'video' && log.refId
-        ? await match.eq('kind', 'video').eq('video_id', log.refId)
-        : log.refName ? await match.eq('kind', 'gym').eq('title', log.refName) : { error: null };
-      if (planResult.error) continue;
+    if (!error && log.id != null && (log.source === 'video' || log.source === 'session' || log.source === 'program' || log.source === 'routine')) {
+      const { data: plannedRows, error: fetchErr } = await supabase
+        .from('workout_plan_entries')
+        .select('id, plan_date, kind, video_id, title, done')
+        .eq('user_id', uid)
+        .eq('plan_date', log.date)
+        .eq('done', false);
+      if (fetchErr) continue;
+      const matched = matchPlannedWorkoutForLog(
+        { date: log.date, source: log.source, refId: log.refId ?? null, refName: log.refName ?? null, exercise: log.exercise },
+        (plannedRows ?? []).map((r: any) => ({
+          id: r.id,
+          date: r.plan_date,
+          kind: r.kind,
+          videoId: r.video_id ?? null,
+          title: r.title ?? '',
+        })),
+      );
+      if (matched) {
+        const planResult = await supabase
+          .from('workout_plan_entries')
+          .update({ done: true })
+          .eq('user_id', uid)
+          .eq('id', matched.id)
+          .eq('done', false);
+        if (planResult.error) continue;
+      }
     }
     if (!error && log.id != null) {
       await db.transaction('rw', db.workoutLogs, async () => {
@@ -231,6 +262,90 @@ export function withRecordSync<T>(uid: string, action: () => Promise<T>): Promis
   return run;
 }
 
+async function syncShoppingChecks(uid: string) {
+  const pending = await db.shoppingChecks.filter((r) => !r.synced && r.userId === uid).toArray();
+  for (const row of pending) {
+    const res = row.checked
+      ? await supabase.from('grocery_checks').upsert({
+          user_id: uid,
+          week_start: row.weekStart,
+          item_key: row.itemKey,
+        })
+      : await supabase.from('grocery_checks').delete()
+          .eq('user_id', uid)
+          .eq('week_start', row.weekStart)
+          .eq('item_key', row.itemKey);
+    if (!res.error && row.id != null) {
+      await db.transaction('rw', db.shoppingChecks, async () => {
+        const current = await db.shoppingChecks.get(row.id!);
+        if (current && current.revision === row.revision) {
+          await db.shoppingChecks.update(row.id!, { synced: true });
+        }
+      });
+    }
+  }
+}
+
+async function syncShoppingItems(uid: string) {
+  const pending = await db.shoppingItems.filter((r) => !r.synced && r.userId === uid).toArray();
+  for (const row of pending) {
+    const res = row.deleted
+      ? await supabase.from('shopping_list_items').delete().eq('user_id', uid).eq('id', row.remoteId)
+      : await supabase.from('shopping_list_items').upsert({
+          id: row.remoteId,
+          user_id: uid,
+          week_start: row.weekStart,
+          item_key: row.itemKey,
+          label: row.label,
+          source: row.source,
+          quantity: row.quantity,
+          unit: row.unit,
+          department: row.department,
+          checked: row.checked,
+          is_private: row.isPrivate,
+          extra_purchase: row.extraPurchase,
+          recipe_ref: row.recipeRef ?? null,
+          updated_at: row.updatedAt,
+        });
+    if (!res.error && row.id != null) {
+      await db.transaction('rw', db.shoppingItems, async () => {
+        const current = await db.shoppingItems.get(row.id!);
+        if (current && current.revision === row.revision) {
+          await db.shoppingItems.update(row.id!, { synced: true });
+        }
+      });
+    }
+  }
+}
+
+async function syncInventoryOps(uid: string) {
+  const pending = await db.inventoryOps.filter((r) => r.userId === uid && r.status !== 'synced').toArray();
+  for (const op of pending) {
+    const { data, error } = await supabase.rpc('apply_inventory_operation', {
+      p_operation_id: op.operationId,
+      p_kind: op.kind,
+      p_week_start: op.weekStart,
+      p_title: op.title,
+      p_entries: op.entries,
+      p_reverted_id: op.revertedMovementId ?? null,
+    });
+    if (!error && op.id != null) {
+      await db.inventoryOps.update(op.id, {
+        status: 'synced',
+        error: null,
+        receipt: (data as Record<string, unknown> | null) ?? op.receipt ?? null,
+        updatedAt: new Date().toISOString(),
+      });
+    } else if (error && op.id != null) {
+      await db.inventoryOps.update(op.id, {
+        status: 'error',
+        error: error.message ?? 'Sync failed',
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  }
+}
+
 export async function syncAll() {
   try {
     // Only the signed-in user's rows: RLS rejects other users' rows and they would retry forever.
@@ -241,7 +356,16 @@ export async function syncAll() {
       const { data: { session: active } } = await supabase.auth.getSession();
       if (active?.user.id !== uid) return;
       if (gardenMeta(uid).dirty) await syncGarden(uid);
-      await Promise.allSettled([syncDailyLogQueue(), syncHabitLogs(uid), syncPMOSEntries(uid), syncWorkoutLogs(uid), syncCycleSigns(uid)]);
+      await Promise.allSettled([
+        syncDailyLogQueue(),
+        syncHabitLogs(uid),
+        syncPMOSEntries(uid),
+        syncWorkoutLogs(uid),
+        syncCycleSigns(uid),
+        syncShoppingChecks(uid),
+        syncShoppingItems(uid),
+        syncInventoryOps(uid),
+      ]);
     });
   } catch {
     // Will retry on next online event
