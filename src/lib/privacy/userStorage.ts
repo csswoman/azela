@@ -48,7 +48,7 @@ export const LEGACY_RECIPE_KEYS = {
 /** Old recipe keys are removed with the rest on sign-out. */
 const DEVICE_PERSONAL_KEYS = [LEGACY_RECIPE_KEYS.custom, LEGACY_RECIPE_KEYS.state];
 /** Key families that already include the owner id. */
-const PERSONAL_PREFIXES = [ACCOUNT_PREFIX, 'cyclesync.bodyGoals.', 'med-notified:', 'articles:'];
+const PERSONAL_PREFIXES = [ACCOUNT_PREFIX, 'cyclesync.bodyGoals.', 'azela:movement-prefs:v1:', 'azela:visit-continuity:', 'med-notified:', 'articles:'];
 
 // Theme, language and the device PIN (cycle_sync_pin_lock) are device settings: never touched here.
 
@@ -77,7 +77,9 @@ export function clearPersonalKeys(store: KeyStore | undefined = defaultStore()):
 export function pruneOtherAccountKeys(userId: string | null, store: KeyStore | undefined = defaultStore()): void {
   if (!store) return;
   try {
-    const mine = userId ? [`${ACCOUNT_PREFIX}${userId}:`, `cyclesync.bodyGoals.${userId}`] : [];
+    const mine = userId
+      ? [`${ACCOUNT_PREFIX}${userId}:`, `cyclesync.bodyGoals.${userId}`, `azela:movement-prefs:v1:${userId}`, `azela:visit-continuity:${userId}`]
+      : [];
     keysOf(store)
       .filter((k) => PERSONAL_PREFIXES.some((p) => k.startsWith(p)) && !mine.some((m) => k.startsWith(m)))
       .forEach((k) => store.removeItem(k));

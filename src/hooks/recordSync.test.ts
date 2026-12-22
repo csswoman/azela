@@ -42,10 +42,11 @@ beforeEach(async () => {
 
 describe('records before and after reconnect', () => {
   it('marks a matching planned video complete when its journal entry syncs', async () => {
+    backend.rows.set('workout_plan_entries', [{ id: 'plan-1', plan_date: date, kind: 'video', video_id: 'video-1', title: 'Video', done: false }]);
     await saveWorkoutLogOffline({ ...workout, source: 'video', refId: 'video-1', refName: 'Video' });
     await syncAll();
     expect(backend.planUpdates).toEqual([{ values: { done: true }, filters: [
-      ['user_id', 'owner'], ['plan_date', date], ['done', false], ['kind', 'video'], ['video_id', 'video-1'],
+      ['user_id', 'owner'], ['id', 'plan-1'], ['done', false],
     ] }]);
   });
   it('retains a newer cycle sign edited while the earlier version is uploading', async () => {

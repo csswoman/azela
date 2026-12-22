@@ -25,3 +25,19 @@ it('includes saved menu templates in a full account export', () => {
   expect(out.tables.meal_plan_templates).toEqual([template]);
   expect(out.skipped).not.toContain('meal_plan_templates');
 });
+
+it('includes all self-care tables in account export', () => {
+  const required = [
+    'pantry_items', 'grocery_checks', 'shopping_list_items', 'inventory_movements',
+    'meal_analyses', 'habits', 'habit_logs', 'self_care_entries', 'cycle_config',
+    'workout_logs', 'workout_plan_entries', 'meal_plan_entries',
+  ] as const;
+  for (const table of required) {
+    expect(EXPORT_TABLES).toContain(table);
+  }
+  const results = Object.fromEntries(required.map((t) => [t, [{ id: t }]]));
+  const out = buildExport({ id: 'owner' }, results);
+  for (const table of required) {
+    expect(out.tables[table]).toEqual([{ id: table }]);
+  }
+});

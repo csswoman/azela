@@ -79,6 +79,7 @@ describe('useGeminiAssistant', () => {
   });
 
   it('loads the signed-in account history when signing in from guest mode', async () => {
+    const recent = new Date().toISOString();
     saveConversations(
       'user-1',
       [
@@ -86,11 +87,11 @@ describe('useGeminiAssistant', () => {
           id: 'c-user-1',
           kind: 'chat',
           title: 'Pregunta previa',
-          createdAt: '2026-01-02T00:00:00.000Z',
-          updatedAt: '2026-01-02T00:00:00.000Z',
+          createdAt: recent,
+          updatedAt: recent,
           messages: [
             ...initial,
-            { id: 'u-1', role: 'user', text: 'Mi pregunta', createdAt: '2026-01-02T00:00:00.000Z' },
+            { id: 'u-1', role: 'user', text: 'Mi pregunta', createdAt: recent },
           ],
         },
       ],

@@ -75,15 +75,15 @@ describe('display prefs per account', () => {
 });
 
 describe('pruneOtherAccountKeys', () => {
-  it('keeps the current account, guest and device keys; removes other accounts\' keys, goals and reminders', () => {
+  it('keeps the current account, guest and device keys; removes other accounts\' keys, goals, prefs and reminders', () => {
     const s = memoryStore({
       theme: 'dark', [PIN_STORAGE_KEY]: '{}',
       [userKey(null, 'x')]: '1',
-      [userKey('b', 'x')]: '1', 'cyclesync.bodyGoals.b': '{}',
-      [userKey('a', 'x')]: '1', 'cyclesync.bodyGoals.a': '{}', 'med-notified:m1:2026-01-01:10:00': '1',
+      [userKey('b', 'x')]: '1', 'cyclesync.bodyGoals.b': '{}', 'azela:movement-prefs:v1:b': '{}', 'azela:visit-continuity:b': '{}',
+      [userKey('a', 'x')]: '1', 'cyclesync.bodyGoals.a': '{}', 'azela:movement-prefs:v1:a': '{}', 'azela:visit-continuity:a': '{}', 'med-notified:m1:2026-01-01:10:00': '1',
     });
     pruneOtherAccountKeys('b', s);
-    expect(s.keys().sort()).toEqual(['theme', PIN_STORAGE_KEY, userKey(null, 'x'), userKey('b', 'x'), 'cyclesync.bodyGoals.b'].sort());
+    expect(s.keys().sort()).toEqual(['theme', PIN_STORAGE_KEY, userKey(null, 'x'), userKey('b', 'x'), 'cyclesync.bodyGoals.b', 'azela:movement-prefs:v1:b', 'azela:visit-continuity:b'].sort());
   });
 
   it('with no account (guest) every account key goes', () => {

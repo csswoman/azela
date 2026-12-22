@@ -32,7 +32,15 @@ export async function clearAllLocalData(userId?: string): Promise<boolean> {
 /** Removes rows already saved on the server; unsynced rows are kept so nothing is lost. */
 export async function clearSyncedLocalData() {
   await Promise.all(
-    db.tables.map((t) => t.filter((row: { synced?: boolean; dirtyFields?: string[] }) => row.synced !== false && !row.dirtyFields?.length).delete()),
+    db.tables.map((t) =>
+      t
+        .filter((row: { synced?: boolean; dirtyFields?: string[]; status?: string }) =>
+          t.name === 'inventoryOps'
+            ? row.status === 'synced'
+            : row.synced !== false && !row.dirtyFields?.length,
+        )
+        .delete(),
+    ),
   ).catch(() => undefined);
   clearPersonalStorage();
   // Called fire-and-forget: a failed purge sets the pending flag and startCleanupRetries retries it.
