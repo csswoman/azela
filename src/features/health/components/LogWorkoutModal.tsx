@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import type { WorkoutLog, WorkoutLogInput } from '@/hooks/useWorkoutLogs';
 import { addDays } from '@/lib/exercise/trainingStats';
 import { WEEKLY_MINUTES_GOAL, STRENGTH_DAYS_GOAL, isStrengthLog, type WeeklyActivity } from '@/lib/exercise/weeklyActivity';
+import { formatNotesWithDistance, isDistanceCompatibleActivity, parseDistanceFromNotes } from '@/lib/exercise/adaptiveMovement';
 import { FEELINGS } from './journal/shared';
 import { useLanguage } from '@/i18n/LanguageContext';
 
@@ -42,6 +43,8 @@ interface Props {
   saving: boolean;
   /** Day preselected when adding from the calendar. */
   initialDate?: string | null;
+  /** Optional activity preselected when opened from a quick shortcut. */
+  initialActivity?: ActivityId | null;
   /** A quick log being edited: the form starts with its values. */
   editing?: { date: string; title: string; minutes: number; feeling: number | null; notes: string | null } | null;
   onSave: (input: WorkoutLogInput) => Promise<boolean>;
@@ -49,7 +52,7 @@ interface Props {
 }
 
 /** Quick workout log: activity, optional exercises, minutes, intensity and mood, with the weekly impact. */
-const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, saving, initialDate, editing, onSave, onClose }) => {
+const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, saving, initialDate, initialActivity, editing, onSave, onClose }) => {
   const { language } = useLanguage();
   const isEn = language === 'en';
   const l = (o: { es: string; en: string }) => (isEn ? o.en : o.es);
@@ -60,6 +63,7 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
   const [exercises, setExercises] = useState<string[]>([]);
   const [search, setSearch] = useState<string | null>(null);
   const [minutes, setMinutes] = useState(45);
+  const [distanceKm, setDistanceKm] = useState<string>('');
   const [intensity, setIntensity] = useState<(typeof INTENSITIES)[number]['id']>('moderate');
   const [feeling, setFeeling] = useState(4);
   const [note, setNote] = useState<string | null>(null);
@@ -67,15 +71,17 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
 
   useEffect(() => {
     if (!open) return;
-    setWhen('today'); setActivity('strength'); setExercises([]); setSearch(null); setMinutes(45);
-    setIntensity('moderate'); setFeeling(4); setNote(null); setError(null);
+    setWhen('today'); setActivity(initialActivity ?? 'strength'); setExercises([]); setSearch(null); setMinutes(45);
+    setDistanceKm(''); setIntensity('moderate'); setFeeling(4); setNote(null); setError(null);
     const day = editing?.date ?? initialDate ?? today;
     if (day === today) setWhen('today'); else if (day === yesterday) setWhen('yesterday'); else { setWhen('other'); setOtherDate(day); }
     if (editing) {
-      const parts = (editing.notes ?? '').split(' · ');
+      const { distanceKm: parsedDist, cleanNotes } = parseDistanceFromNotes(editing.notes);
+      const parts = (cleanNotes ?? '').split(' · ');
       const inten = INTENSITIES.find((i) => parts.includes(i.es) || parts.includes(i.en));
       const act = GUESS.find(([re]) => re.test(editing.title))?.[1] ?? 'other';
       setActivity(act); setMinutes(Math.min(300, editing.minutes || 30));
+      if (parsedDist != null) setDistanceKm(String(parsedDist));
       if (editing.feeling) setFeeling(editing.feeling);
       if (inten) setIntensity(inten.id);
       if (act === 'strength' && parts[0] && parts[0] !== inten?.es && parts[0] !== inten?.en) setExercises(parts[0].split(', '));
@@ -120,7 +126,14 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
     if (date > today) return setError(isEn ? 'You cannot log a future day.' : 'No puedes registrar un día futuro.');
     const act = ACTIVITIES.find((a) => a.id === activity)!;
     const inten = INTENSITIES.find((i) => i.id === intensity)!;
-    const notes = [strength && exercises.length ? exercises.join(', ') : null, l(inten), note?.trim()].filter(Boolean).join(' · ').slice(0, 300);
+    const parsedDistance = isDistanceCompatibleActivity(activity) && distanceKm.trim() !== ''
+      ? Number(distanceKm.replace(',', '.'))
+      : null;
+    if (parsedDistance != null && (!Number.isFinite(parsedDistance) || parsedDistance < 0 || parsedDistance > 500)) {
+      return setError(isEn ? 'Enter a valid distance in km.' : 'Introduce una distancia válida en km.');
+    }
+    const baseNotes = [strength && exercises.length ? exercises.join(', ') : null, l(inten), note?.trim()].filter(Boolean).join(' · ');
+    const notes = (formatNotesWithDistance(baseNotes, parsedDistance && parsedDistance > 0 ? parsedDistance : null) ?? '').slice(0, 300);
     setError(null);
     const ok = await onSave({
       exercise: l(act), sets: null, weightKg: null, durationMinutes: minutes, feeling, notes,
@@ -233,6 +246,23 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
                     className={`min-h-10 rounded-full text-sm font-semibold cursor-pointer ${minutes === m ? 'bg-foreground text-background' : 'bg-secondary text-muted-foreground'}`}>{m}</button>
                 ))}
               </div>
+              {isDistanceCompatibleActivity(activity) && (
+                <label className="mt-1 flex items-center justify-between gap-3 rounded-2xl bg-secondary/70 px-3.5 py-2 text-sm">
+                  <span className="font-semibold text-foreground">{isEn ? 'Distance (optional)' : 'Distancia (opcional)'}</span>
+                  <span className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={distanceKm}
+                      onChange={(e) => setDistanceKm(e.target.value)}
+                      placeholder="—"
+                      aria-label={isEn ? 'Distance in kilometers' : 'Distancia en kilómetros'}
+                      className="w-20 min-h-9 rounded-full border border-border bg-card px-3 text-right text-sm tabular-nums"
+                    />
+                    <span className="text-xs font-medium text-muted-foreground">km</span>
+                  </span>
+                </label>
+              )}
             </section>
             <section className="flex flex-col gap-2.5">
               <h3 className="text-sm font-semibold text-foreground">{isEn ? 'Intensity' : 'Intensidad'}</h3>

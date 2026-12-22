@@ -1,12 +1,47 @@
 /** Skincare products, routines and zones. Pure helpers shared by the skincare view. */
 import { daysBetweenISO } from '@/lib/cycle/cycleEngine';
+import type { Habit, HabitLog, HabitLogStatus, HabitStepDetail } from '@/types';
 
 export { daysBetweenISO as daysBetween };
 
 export type RoutineTime = 'morning' | 'evening';
 export type SkinZone = 'face' | 'neck' | 'armpits' | 'folds' | 'chest' | 'back' | 'scalp' | 'other';
 export type ProductCategory = 'cleanser' | 'treatment' | 'exfoliant' | 'hydration' | 'sunscreen' | 'night' | 'other';
+export type RemainingAmount = '' | 'full' | 'medium' | 'low' | 'empty';
+export type ProductFrequency = '' | 'daily' | 'twice_daily' | 'alternate' | 'weekly' | 'as_needed';
 type Label = { es: string; en: string };
+
+export const PERSONAL_CARE_DEPARTMENT = 'Cuidado personal';
+
+export const REMAINING_LEVELS: Record<Exclude<RemainingAmount, ''>, Label> = {
+  full: { es: 'Lleno', en: 'Full' },
+  medium: { es: 'A mitad', en: 'Halfway' },
+  low: { es: 'Queda poco', en: 'Running low' },
+  empty: { es: 'Agotado', en: 'Empty' },
+};
+export const REMAINING_KEYS = Object.keys(REMAINING_LEVELS) as Exclude<RemainingAmount, ''>[];
+
+export const PRODUCT_FREQUENCIES: Record<Exclude<ProductFrequency, ''>, Label> = {
+  daily: { es: 'Diario', en: 'Daily' },
+  twice_daily: { es: '2 veces al día', en: 'Twice daily' },
+  alternate: { es: 'Días alternos', en: 'Every other day' },
+  weekly: { es: 'Semanal', en: 'Weekly' },
+  as_needed: { es: 'Según necesidad', en: 'As needed' },
+};
+export const FREQUENCY_KEYS = Object.keys(PRODUCT_FREQUENCIES) as Exclude<ProductFrequency, ''>[];
+
+export const PRODUCT_ICONS = [
+  'hand_soap',
+  'water_drop',
+  'science',
+  'drop_half',
+  'wb_sunny',
+  'nightlight',
+  'spa',
+  'clean_hands',
+  'sanitizer',
+  'sparkle',
+] as const;
 
 export const SKIN_ZONES: Record<SkinZone, Label & { icon: string }> = {
   face: { es: 'Cara', en: 'Face', icon: 'face' },
@@ -60,16 +95,27 @@ export interface SkinProduct {
   paused_at: string | null;
   morning_position: number | null;
   evening_position: number | null;
+  brand?: string;
+  opened_at?: string | null;
+  expires_at?: string | null;
+  frequency?: string;
+  remaining_amount?: RemainingAmount;
+  rating?: number | null;
+  custom_icon?: string;
 }
 
 const isTime = (v: unknown): v is RoutineTime => v === 'morning' || v === 'evening';
 const isZone = (v: unknown): v is SkinZone => typeof v === 'string' && Object.hasOwn(SKIN_ZONES, v);
+const isRemaining = (v: unknown): v is RemainingAmount =>
+  v === '' || v === 'full' || v === 'medium' || v === 'low' || v === 'empty';
 
 /** Turns a raw `self_care_entries` row into a product, dropping unknown values. */
 export function parseProduct(row: Record<string, unknown>): SkinProduct {
   const category = typeof row.category === 'string' && Object.hasOwn(PRODUCT_CATEGORIES, row.category) ? row.category as ProductCategory : 'other';
   const date = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const rawRating = num(row.rating);
+  const rating = rawRating !== null && rawRating >= 1 && rawRating <= 5 ? Math.round(rawRating) : null;
   return {
     id: String(row.id),
     title: String(row.title ?? ''),
@@ -83,6 +129,13 @@ export function parseProduct(row: Record<string, unknown>): SkinProduct {
     paused_at: date(row.paused_at),
     morning_position: num(row.morning_position),
     evening_position: num(row.evening_position),
+    brand: typeof row.brand === 'string' ? row.brand : '',
+    opened_at: date(row.opened_at),
+    expires_at: date(row.expires_at),
+    frequency: typeof row.frequency === 'string' ? row.frequency : '',
+    remaining_amount: isRemaining(row.remaining_amount) ? row.remaining_amount : '',
+    rating,
+    custom_icon: typeof row.custom_icon === 'string' ? row.custom_icon : '',
   };
 }
 
@@ -150,4 +203,149 @@ export function weekDates(today: string): string[] {
     x.setUTCDate(monday.getUTCDate() + i);
     return x.toISOString().slice(0, 10);
   });
+}
+
+/* ------------------------------------------- Persistent habit linking */
+
+export interface RoutineHabitResolution {
+  /** Resolved habit when unambiguous (either persistently linked or unique legacy match). */
+  habit: Habit | null;
+  /** Multiple legacy name matches that require the user to pick one without losing either history. */
+  ambiguousCandidates: Habit[];
+  /** True when the resolved habit came from a unique legacy name match and should be linked persistently. */
+  needsLinkMigration: boolean;
+}
+
+/**
+ * Resolves the habit for morning/evening skincare preferring the persistent
+ * `linked_activity_type === 'skincare' && linked_activity_id === time` link.
+ * Falls back to legacy name matching only when unambiguous; returns candidates if 2+ match.
+ */
+export function resolveRoutineHabit(habits: Habit[], time: RoutineTime): RoutineHabitResolution {
+  const active = habits.filter((h) => !h.archived_at && h.active !== false);
+  const linked = active.find((h) => h.linked_activity_type === 'skincare' && h.linked_activity_id === time);
+  if (linked) {
+    return { habit: linked, ambiguousCandidates: [], needsLinkMigration: false };
+  }
+  const legacyMatches = active.filter((h) => !h.linked_activity_type && routineHabitTime(h.name) === time);
+  if (legacyMatches.length === 1) {
+    return { habit: legacyMatches[0], ambiguousCandidates: [], needsLinkMigration: true };
+  }
+  if (legacyMatches.length > 1) {
+    return { habit: null, ambiguousCandidates: legacyMatches, needsLinkMigration: false };
+  }
+  return { habit: null, ambiguousCandidates: [], needsLinkMigration: false };
+}
+
+/* ---------------------------------------- Immutable daily step snapshots */
+
+/**
+ * Builds the step snapshot for a date from active `routineSteps`.
+ * If `existing` already has recorded steps for that day, keeps those entries intact
+ * so reordering, pausing or ending a product later never rewrites the past.
+ */
+export function buildRoutineStepSnapshot(
+  activeSteps: SkinProduct[],
+  existing?: HabitStepDetail[] | null,
+): HabitStepDetail[] {
+  if (Array.isArray(existing) && existing.length > 0) {
+    return existing.map((step) => ({ id: step.id, label: step.label, done: Boolean(step.done) }));
+  }
+  return activeSteps.map((p) => ({
+    id: p.id,
+    label: productLabel(p),
+    done: false,
+  }));
+}
+
+export interface RoutineStepOutcome {
+  steps: HabitStepDetail[];
+  doneCount: number;
+  totalCount: number;
+  completed: boolean;
+  status: HabitLogStatus;
+}
+
+export function evaluateRoutineSteps(steps: HabitStepDetail[]): RoutineStepOutcome {
+  const totalCount = steps.length;
+  const doneCount = steps.filter((s) => s.done).length;
+  if (totalCount === 0) {
+    return { steps, doneCount: 0, totalCount: 0, completed: false, status: 'pending' };
+  }
+  const completed = doneCount === totalCount;
+  const status: HabitLogStatus = completed ? 'done' : doneCount > 0 ? 'partial' : 'pending';
+  return { steps, doneCount, totalCount, completed, status };
+}
+
+export function toggleRoutineStepSnapshot(
+  steps: HabitStepDetail[],
+  stepId: string,
+): RoutineStepOutcome {
+  const next = steps.map((s) => (s.id === stepId ? { ...s, done: !s.done } : s));
+  return evaluateRoutineSteps(next);
+}
+
+export function completeAllRoutineStepsSnapshot(steps: HabitStepDetail[]): RoutineStepOutcome {
+  const next = steps.map((s) => ({ ...s, done: true }));
+  return evaluateRoutineSteps(next);
+}
+
+export type RoutineLogMode = 'detailed' | 'legacy' | 'empty';
+
+/**
+ * Summarizes a routine log without ever converting old `completed: true` rows
+ * without `step_details` into claims that every individual product was used.
+ */
+export function summarizeRoutineLog(log?: HabitLog | null): {
+  mode: RoutineLogMode;
+  doneCount: number;
+  totalCount: number;
+  completed: boolean;
+  status: HabitLogStatus;
+} {
+  if (!log) {
+    return { mode: 'empty', doneCount: 0, totalCount: 0, completed: false, status: 'pending' };
+  }
+  if (Array.isArray(log.step_details) && log.step_details.length > 0) {
+    const out = evaluateRoutineSteps(log.step_details);
+    return {
+      mode: 'detailed',
+      doneCount: out.doneCount,
+      totalCount: out.totalCount,
+      completed: out.completed,
+      status: log.status ?? out.status,
+    };
+  }
+  if (log.completed) {
+    return { mode: 'legacy', doneCount: 0, totalCount: 0, completed: true, status: log.status ?? 'done' };
+  }
+  return { mode: 'empty', doneCount: 0, totalCount: 0, completed: false, status: log.status ?? 'pending' };
+}
+
+/* ------------------------------------------- Expiry & private restocking */
+
+export type ProductExpiryState = 'none' | 'ok' | 'soon' | 'expired';
+
+/** Checks declared expiry date relative to `today` (soon = 0..30 days). */
+export function productExpiryState(expiresAt: string | null | undefined, today: string): ProductExpiryState {
+  if (!expiresAt) return 'none';
+  if (expiresAt < today) return 'expired';
+  if (daysBetweenISO(today, expiresAt) <= 30) return 'soon';
+  return 'ok';
+}
+
+/** Builds a private personal-care restock line for the shared shopping list. */
+export function buildRestockShoppingInput(product: Pick<SkinProduct, 'id' | 'title' | 'brand' | 'concentration'>, weekStart: string) {
+  const parts = [product.brand?.trim(), productLabel(product)].filter(Boolean);
+  return {
+    weekStart,
+    label: parts.join(' ').slice(0, 80),
+    source: 'restock' as const,
+    quantity: 1,
+    unit: 'unit',
+    department: PERSONAL_CARE_DEPARTMENT,
+    isPrivate: true,
+    extraPurchase: true,
+    recipeRef: `skincare:${product.id}`,
+  };
 }

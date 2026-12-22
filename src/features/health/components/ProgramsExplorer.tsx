@@ -195,7 +195,7 @@ export interface ProgramsExplorerProps {
   /** Called when the user finishes a started routine. */
   onFinishSession?: (summary: ProgramSessionSummary) => void;
   /** Sets from the user's last log of an exercise, used to prefill the form. */
-  getLastSets?: (exerciseName: string) => { reps: number | null; weight: number | null }[] | null;
+  getLastSets?: (exerciseName: string, exerciseId?: string | null) => { reps: number | null; weight: number | null }[] | null;
   /** Current cycle phase, used to tint the session UI and highlight recommended programs. */
   phaseKey?: string;
   /** User's recorded energy level (1-5), used to prioritize gentle programs when low. */

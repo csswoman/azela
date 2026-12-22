@@ -5,12 +5,45 @@ import { TREATMENTS_CHANGED_EVENT } from '@/lib/pmos/treatmentComparison';
 import { toISODate } from '@/lib/cycle/cycleEngine';
 import { parseProduct, type RoutineTime, type SkinProduct, type SkinZone, ZONE_KEYS } from '@/lib/skincare/skincare';
 
-const COLUMNS = 'id,title,details,category,concentration,routine_times,zones,entry_date,end_date,paused_at,morning_position,evening_position';
+const BASE_COLUMNS = 'id,title,details,category,concentration,routine_times,zones,entry_date,end_date,paused_at,morning_position,evening_position';
+const EXTENDED_COLUMNS = `${BASE_COLUMNS},brand,opened_at,expires_at,frequency,remaining_amount,rating,custom_icon`;
+
+const EXTENDED_KEYS = ['brand', 'opened_at', 'expires_at', 'frequency', 'remaining_amount', 'rating', 'custom_icon'] as const;
+
+function isMissingColumnError(error: unknown): boolean {
+  const err = error as { code?: string; message?: string } | null;
+  const code = String(err?.code ?? '');
+  const msg = String(err?.message ?? '');
+  return code === '42703' || code === 'PGRST204' || /column|schema cache|does not exist/i.test(msg);
+}
+
+function stripExtendedFields<T extends Record<string, unknown>>(row: T): Record<string, unknown> {
+  const copy = { ...row };
+  for (const k of EXTENDED_KEYS) delete copy[k];
+  return copy;
+}
 
 /** Free-text morning/evening routines saved with the earlier self-care form. */
 export interface RoutineNote { id: string; kind: RoutineTime; title: string; details: string }
 
-export type ProductInput = Pick<SkinProduct, 'title' | 'details' | 'category' | 'concentration' | 'routine_times' | 'zones' | 'entry_date' | 'end_date'>;
+export type ProductInput = Pick<
+  SkinProduct,
+  | 'title'
+  | 'details'
+  | 'category'
+  | 'concentration'
+  | 'routine_times'
+  | 'zones'
+  | 'entry_date'
+  | 'end_date'
+  | 'brand'
+  | 'opened_at'
+  | 'expires_at'
+  | 'frequency'
+  | 'remaining_amount'
+  | 'rating'
+  | 'custom_icon'
+>;
 
 /** Products (`self_care_entries` of kind 'product') and the zones a user cares for. */
 export function useSkincare(userId: string | null) {
@@ -26,8 +59,11 @@ export function useSkincare(userId: string | null) {
     const token = ++seq.current;
     if (!userId) { setLoading(false); return; }
     setError(false);
-    const [p, n, z] = await Promise.all([
-      supabase.from('self_care_entries').select(COLUMNS).eq('user_id', userId).eq('kind', 'product').order('created_at'),
+    let p = await supabase.from('self_care_entries').select(EXTENDED_COLUMNS).eq('user_id', userId).eq('kind', 'product').order('created_at');
+    if (p.error && isMissingColumnError(p.error)) {
+      p = await supabase.from('self_care_entries').select(BASE_COLUMNS).eq('user_id', userId).eq('kind', 'product').order('created_at') as typeof p;
+    }
+    const [n, z] = await Promise.all([
       supabase.from('self_care_entries').select('id,kind,title,details').eq('user_id', userId).in('kind', ['morning', 'evening']).order('created_at'),
       supabase.from('skin_care_zones').select('zones').eq('user_id', userId).maybeSingle(),
     ]);
@@ -124,16 +160,33 @@ export function useSkincare(userId: string | null) {
   const saveProduct = useCallback((input: ProductInput, id?: string) => {
     if (!userId) return Promise.resolve(false);
     const row = { ...input, user_id: userId, kind: 'product' as const };
-    return write(() => id
-      ? supabase.from('self_care_entries').update(row).eq('id', id).eq('user_id', userId)
-      : supabase.from('self_care_entries').insert(row));
+    return write(async () => {
+      const res = id
+        ? await supabase.from('self_care_entries').update(row).eq('id', id).eq('user_id', userId)
+        : await supabase.from('self_care_entries').insert(row);
+      if (res.error && isMissingColumnError(res.error)) {
+        const base = stripExtendedFields(row);
+        return id
+          ? supabase.from('self_care_entries').update(base).eq('id', id).eq('user_id', userId)
+          : supabase.from('self_care_entries').insert(base);
+      }
+      return res;
+    });
   }, [userId, write]);
 
   const patchProduct = useCallback((id: string, patch: Partial<SkinProduct>) => {
     if (!userId) return Promise.resolve(false);
     // Optimistic so arrows and pause feel instant.
     setProducts((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
-    return write(() => supabase.from('self_care_entries').update(patch).eq('id', id).eq('user_id', userId));
+    return write(async () => {
+      const res = await supabase.from('self_care_entries').update(patch).eq('id', id).eq('user_id', userId);
+      if (res.error && isMissingColumnError(res.error)) {
+        const base = stripExtendedFields(patch as Record<string, unknown>);
+        if (Object.keys(base).length === 0) return { error: null };
+        return supabase.from('self_care_entries').update(base).eq('id', id).eq('user_id', userId);
+      }
+      return res;
+    });
   }, [userId, write]);
 
   const deleteProduct = useCallback((id: string) => {

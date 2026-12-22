@@ -5,9 +5,28 @@ import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { toISODate } from '@/lib/cycle/cycleEngine';
+import { weekStartOf } from '@/lib/planner/week';
+import { addManualShoppingItem } from '@/services/shoppingService';
 import {
-  CATEGORY_KEYS, dayOfUse, PRODUCT_CATEGORIES, productStatus, SKIN_ZONES, ZONE_KEYS,
-  type ProductCategory, type RoutineTime, type SkinProduct, type SkinZone,
+  buildRestockShoppingInput,
+  CATEGORY_KEYS,
+  dayOfUse,
+  FREQUENCY_KEYS,
+  PRODUCT_CATEGORIES,
+  PRODUCT_FREQUENCIES,
+  PRODUCT_ICONS,
+  productExpiryState,
+  productStatus,
+  REMAINING_KEYS,
+  REMAINING_LEVELS,
+  SKIN_ZONES,
+  ZONE_KEYS,
+  type ProductCategory,
+  type ProductFrequency,
+  type RemainingAmount,
+  type RoutineTime,
+  type SkinProduct,
+  type SkinZone,
 } from '@/lib/skincare/skincare';
 import type { useSkincare, ProductInput } from './useSkincare';
 
@@ -27,7 +46,23 @@ function timesLabel(times: RoutineTime[], es: boolean) {
 
 /* ----------------------------------------------------------------- Dialog */
 
-const EMPTY: ProductInput = { title: '', details: '', category: 'treatment', concentration: '', routine_times: [], zones: [], entry_date: null, end_date: null };
+const EMPTY: ProductInput = {
+  title: '',
+  details: '',
+  category: 'treatment',
+  concentration: '',
+  routine_times: [],
+  zones: [],
+  entry_date: null,
+  end_date: null,
+  brand: '',
+  opened_at: null,
+  expires_at: null,
+  frequency: '',
+  remaining_amount: '',
+  rating: null,
+  custom_icon: '',
+};
 
 function ProductDialog({ lang, product, onClose, onSave, onDelete }: {
   lang: Lang; product: SkinProduct | null; onClose: () => void;
@@ -36,7 +71,23 @@ function ProductDialog({ lang, product, onClose, onSave, onDelete }: {
   const es = lang === 'es';
   const id = useId();
   const [form, setForm] = useState<ProductInput>(() => product
-    ? { title: product.title, details: product.details, category: product.category, concentration: product.concentration, routine_times: product.routine_times, zones: product.zones, entry_date: product.entry_date, end_date: product.end_date }
+    ? {
+      title: product.title,
+      details: product.details,
+      category: product.category,
+      concentration: product.concentration,
+      routine_times: product.routine_times,
+      zones: product.zones,
+      entry_date: product.entry_date,
+      end_date: product.end_date,
+      brand: product.brand ?? '',
+      opened_at: product.opened_at ?? null,
+      expires_at: product.expires_at ?? null,
+      frequency: product.frequency ?? '',
+      remaining_amount: product.remaining_amount ?? '',
+      rating: product.rating ?? null,
+      custom_icon: product.custom_icon ?? '',
+    }
     : { ...EMPTY, entry_date: toISODate(new Date()) });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -54,7 +105,16 @@ function ProductDialog({ lang, product, onClose, onSave, onDelete }: {
     e.preventDefault();
     if (!form.title.trim()) return;
     setBusy(true); setFailed(false);
-    const ok = await onSave({ ...form, title: form.title.trim(), concentration: form.concentration.trim(), details: form.details.trim(), end_date: form.entry_date ? form.end_date : null });
+    const ok = await onSave({
+      ...form,
+      title: form.title.trim(),
+      brand: (form.brand ?? '').trim(),
+      concentration: form.concentration.trim(),
+      details: form.details.trim(),
+      frequency: (form.frequency ?? '').trim(),
+      custom_icon: (form.custom_icon ?? '').trim(),
+      end_date: form.entry_date ? form.end_date : null,
+    });
     setBusy(false);
     if (ok) onClose(); else setFailed(true);
   };
@@ -87,12 +147,86 @@ function ProductDialog({ lang, product, onClose, onSave, onDelete }: {
                 <input id={`${id}-conc`} maxLength={20} className={`${control} mt-1`} value={form.concentration} onChange={(e) => set('concentration', e.target.value)} placeholder="10 %" />
               </div>
             </div>
-            <div>
-              <label htmlFor={`${id}-cat`} className="text-sm text-foreground">{es ? 'Tipo' : 'Type'}</label>
-              <select id={`${id}-cat`} className={`${control} appearance-none mt-1`} value={form.category} onChange={(e) => set('category', e.target.value as ProductCategory)}>
-                {CATEGORY_KEYS.map((c) => <option key={c} value={c}>{PRODUCT_CATEGORIES[c][lang]}</option>)}
-              </select>
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor={`${id}-brand`} className="text-sm text-foreground">{es ? 'Marca (opcional)' : 'Brand (optional)'}</label>
+                <input id={`${id}-brand`} maxLength={80} className={`${control} mt-1`} value={form.brand ?? ''} onChange={(e) => set('brand', e.target.value)} placeholder={es ? 'ej., CeraVe' : 'e.g., CeraVe'} />
+              </div>
+              <div>
+                <label htmlFor={`${id}-cat`} className="text-sm text-foreground">{es ? 'Tipo' : 'Type'}</label>
+                <select id={`${id}-cat`} className={`${control} appearance-none mt-1`} value={form.category} onChange={(e) => set('category', e.target.value as ProductCategory)}>
+                  {CATEGORY_KEYS.map((c) => <option key={c} value={c}>{PRODUCT_CATEGORIES[c][lang]}</option>)}
+                </select>
+              </div>
             </div>
+            <fieldset>
+              <legend className="text-sm text-foreground mb-2">{es ? 'Icono' : 'Icon'}</legend>
+              <div className="flex flex-wrap gap-2">
+                {PRODUCT_ICONS.map((iconName) => {
+                  const active = (form.custom_icon || PRODUCT_CATEGORIES[form.category].icon) === iconName;
+                  return (
+                    <button
+                      key={iconName}
+                      type="button"
+                      aria-pressed={active}
+                      aria-label={iconName}
+                      onClick={() => set('custom_icon', iconName)}
+                      className={`size-11 rounded-2xl border flex items-center justify-center transition-colors cursor-pointer ${active ? 'border-rosa bg-rosa-soft text-vino' : 'border-border bg-muted text-muted-foreground hover:bg-segmented'}`}
+                    >
+                      <Icon name={iconName} size={20} />
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor={`${id}-freq`} className="text-sm text-foreground">{es ? 'Frecuencia' : 'Frequency'}</label>
+                <select id={`${id}-freq`} className={`${control} appearance-none mt-1`} value={form.frequency ?? ''} onChange={(e) => set('frequency', e.target.value as ProductFrequency)}>
+                  <option value="">{es ? 'Sin especificar' : 'Unspecified'}</option>
+                  {FREQUENCY_KEYS.map((f) => <option key={f} value={f}>{PRODUCT_FREQUENCIES[f][lang]}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-sm text-foreground">{es ? 'Valoración' : 'Rating'}</label>
+                <div className="flex items-center gap-1 mt-1 min-h-12">
+                  {[1, 2, 3, 4, 5].map((n) => {
+                    const active = (form.rating ?? 0) >= n;
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={form.rating === n}
+                        aria-label={`${n} / 5`}
+                        onClick={() => set('rating', form.rating === n ? null : n)}
+                        className={`size-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${active ? 'bg-rosa-soft text-vino' : 'bg-muted text-muted-foreground hover:bg-segmented'}`}
+                      >
+                        <Icon name="star" size={18} weight={active ? 'bold' : 'regular'} />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <fieldset>
+              <legend className="text-sm text-foreground mb-2">{es ? 'Cantidad restante' : 'Remaining amount'}</legend>
+              <div className="flex flex-wrap gap-2">
+                {REMAINING_KEYS.map((lvl) => {
+                  const on = (form.remaining_amount ?? '') === lvl;
+                  return (
+                    <button
+                      key={lvl}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => set('remaining_amount', (on ? '' : lvl) as RemainingAmount)}
+                      className={chip(on)}
+                    >
+                      {REMAINING_LEVELS[lvl][lang]}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
             <fieldset>
               <legend className="text-sm text-foreground mb-2">{es ? 'Rutina' : 'Routine'}</legend>
               <div className="flex flex-wrap gap-2">
@@ -115,15 +249,25 @@ function ProductDialog({ lang, product, onClose, onSave, onDelete }: {
             </fieldset>
             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
               <div>
-                <label htmlFor={`${id}-start`} className="text-sm text-foreground">{es ? 'Desde' : 'Since'}</label>
+                <label htmlFor={`${id}-start`} className="text-sm text-foreground">{es ? 'Inicio de uso' : 'Started using'}</label>
                 <input id={`${id}-start`} type="date" className={`${control} mt-1`} value={form.entry_date ?? ''} required={!!form.end_date} onChange={(e) => set('entry_date', e.target.value || null)} />
+              </div>
+              <div>
+                <label htmlFor={`${id}-opened`} className="text-sm text-foreground">{es ? 'Fecha de apertura' : 'Opened date'}</label>
+                <input id={`${id}-opened`} type="date" className={`${control} mt-1`} value={form.opened_at ?? ''} onChange={(e) => set('opened_at', e.target.value || null)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor={`${id}-exp`} className="text-sm text-foreground">{es ? 'Caducidad declarada' : 'Declared expiry'}</label>
+                <input id={`${id}-exp`} type="date" className={`${control} mt-1`} value={form.expires_at ?? ''} onChange={(e) => set('expires_at', e.target.value || null)} />
               </div>
               <div>
                 <label htmlFor={`${id}-end`} className="text-sm text-foreground">{es ? 'Hasta (opcional)' : 'Until (optional)'}</label>
                 <input id={`${id}-end`} type="date" min={form.entry_date ?? undefined} disabled={!form.entry_date} className={`${control} mt-1`} value={form.end_date ?? ''} onChange={(e) => set('end_date', e.target.value || null)} />
               </div>
             </div>
-            <p className="-mt-2 text-sm text-muted-foreground">{es ? 'La fecha de inicio cuenta los días de uso y sirve para comparar tus registros antes y después.' : 'The start date counts days of use and lets you compare records before and after.'}</p>
+            <p className="-mt-2 text-sm text-muted-foreground">{es ? 'La fecha de inicio cuenta los días de uso y la comparación antes y después. La apertura es independiente.' : 'The start date counts days of use for before/after comparisons. Opened date is tracked separately.'}</p>
             <div>
               <label htmlFor={`${id}-notes`} className="text-sm text-foreground">{es ? 'Observaciones (opcional)' : 'Notes (optional)'}</label>
               <textarea id={`${id}-notes`} rows={3} maxLength={2000} className={`${control} mt-1`} value={form.details} onChange={(e) => set('details', e.target.value)} />
@@ -160,8 +304,42 @@ export default function ProductsPanel({ lang, skin }: { lang: Lang; skin: Return
   const [editing, setEditing] = useState<SkinProduct | 'new' | null>(null);
   const [confirmRowId, setConfirmRowId] = useState<string | null>(null);
   const [deletingRowId, setDeletingRowId] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<ProductCategory | 'all'>('all');
+  const [restockingId, setRestockingId] = useState<string | null>(null);
+  const [restockFeedback, setRestockFeedback] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const order: Record<string, number> = { active: 0, upcoming: 1, paused: 2, ended: 3 };
-  const list = [...skin.products].sort((a, b) => order[productStatus(a, today)] - order[productStatus(b, today)]);
+  const sorted = [...skin.products].sort((a, b) => order[productStatus(a, today)] - order[productStatus(b, today)]);
+  const usedCategories = CATEGORY_KEYS.filter((c) => sorted.some((p) => p.category === c));
+  const list = categoryFilter === 'all' ? sorted : sorted.filter((p) => p.category === categoryFilter);
+
+  const handleRestock = async (p: SkinProduct) => {
+    setRestockingId(p.id);
+    setRestockFeedback(null);
+    try {
+      const input = buildRestockShoppingInput(p, weekStartOf());
+      const { syncState } = await addManualShoppingItem(input);
+      if (syncState === 'error') {
+        setRestockFeedback({
+          kind: 'error',
+          text: es ? 'No se pudo añadir a Compras. Revisa tu conexión.' : 'Could not add to Shopping. Check your connection.',
+        });
+      } else {
+        setRestockFeedback({
+          kind: 'ok',
+          text: syncState === 'pending'
+            ? (es ? `«${p.title}» guardado en Compras (privado, pendiente de subir).` : `“${p.title}” saved to Shopping (private, pending sync).`)
+            : (es ? `«${p.title}» añadido a Compras en Cuidado personal (privado).` : `“${p.title}” added to Shopping under Personal care (private).`),
+        });
+      }
+    } catch {
+      setRestockFeedback({
+        kind: 'error',
+        text: es ? 'No se pudo añadir a Compras.' : 'Could not add to Shopping.',
+      });
+    } finally {
+      setRestockingId(null);
+    }
+  };
 
   const status = (p: SkinProduct) => {
     const s = productStatus(p, today);
@@ -171,10 +349,19 @@ export default function ProductsPanel({ lang, skin }: { lang: Lang; skin: Return
     const day = dayOfUse(p, today);
     return day ? `${es ? 'Día' : 'Day'} ${day}` : '';
   };
+  const freqLabel = (freq: string | undefined) => {
+    if (!freq) return '';
+    return Object.hasOwn(PRODUCT_FREQUENCIES, freq)
+      ? PRODUCT_FREQUENCIES[freq as Exclude<ProductFrequency, ''>][lang]
+      : freq;
+  };
   const meta = (p: SkinProduct) => [
+    p.brand?.trim() || '',
     timesLabel(p.routine_times, es),
+    freqLabel(p.frequency),
     p.zones.map((z) => SKIN_ZONES[z][lang]).join(', '),
-    p.entry_date ? `${es ? 'desde el' : 'since'} ${shortDate(p.entry_date, es)}` : '',
+    p.entry_date ? `${es ? 'uso desde' : 'used since'} ${shortDate(p.entry_date, es)}` : '',
+    p.opened_at ? `${es ? 'abierto' : 'opened'} ${shortDate(p.opened_at, es)}` : '',
   ].filter(Boolean).join(' · ');
 
   return (
@@ -191,6 +378,31 @@ export default function ProductsPanel({ lang, skin }: { lang: Lang; skin: Return
           <Icon name="add" size={18} weight="bold" />{es ? 'Añadir producto' : 'Add product'}
         </button>
       </div>
+
+      {usedCategories.length > 1 && (
+        <div role="group" aria-label={es ? 'Filtrar por categoría' : 'Filter by category'} className="flex flex-wrap gap-2">
+          {(['all', ...usedCategories] as const).map((catKey) => {
+            const on = categoryFilter === catKey;
+            return (
+              <button
+                key={catKey}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setCategoryFilter(catKey)}
+                className={`min-h-10 px-4 rounded-full text-sm transition-colors cursor-pointer ${on ? 'bg-foreground text-background font-semibold' : 'bg-muted text-foreground hover:bg-segmented'}`}
+              >
+                {catKey === 'all' ? (es ? 'Todos' : 'All') : PRODUCT_CATEGORIES[catKey][lang]}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {restockFeedback && (
+        <p role={restockFeedback.kind === 'error' ? 'alert' : 'status'} className={`rounded-2xl px-4 py-2.5 text-sm ${restockFeedback.kind === 'error' ? 'bg-rosa-soft text-vino' : 'bg-verde-soft text-verde-ink'}`}>
+          {restockFeedback.text}
+        </p>
+      )}
 
       {skin.loading ? (
         <div className="flex flex-col gap-2.5">{[0, 1, 2].map((i) => <div key={i} className="h-[76px] rounded-3xl bg-muted animate-pulse" />)}</div>
@@ -214,19 +426,43 @@ export default function ProductsPanel({ lang, skin }: { lang: Lang; skin: Return
             const cat = PRODUCT_CATEGORIES[p.category];
             const s = productStatus(p, today);
             const paused = s === 'paused';
+            const expiry = productExpiryState(p.expires_at, today);
             const confirmingDelete = confirmRowId === p.id;
+            const iconName = p.custom_icon || cat.icon;
             return (
               <li key={p.id} className={`flex flex-wrap items-center gap-3 sm:gap-4 rounded-3xl bg-muted p-3.5 sm:p-3 sm:pr-4 ${s === 'ended' ? 'opacity-70' : ''}`}>
                 <span className={`size-11 sm:size-12 shrink-0 rounded-2xl flex items-center justify-center ${paused || s === 'ended' ? 'bg-segmented text-muted-foreground' : cat.tone}`}>
-                  <Icon name={cat.icon} size={22} />
+                  <Icon name={iconName} size={22} />
                 </span>
                 <button type="button" onClick={() => setEditing(p)} className="min-w-[150px] flex-1 text-left rounded-xl focus-visible:outline-2 focus-visible:outline-primary cursor-pointer"
                   aria-label={`${es ? 'Editar' : 'Edit'} ${p.title}`}>
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="text-[15px] sm:text-base font-semibold text-foreground">{p.title}</span>
                     {p.concentration && <span className="rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-vino">{p.concentration}</span>}
+                    {p.remaining_amount && (
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${p.remaining_amount === 'low' || p.remaining_amount === 'empty' ? 'bg-durazno-soft text-durazno-ink' : 'bg-card text-muted-foreground'}`}>
+                        {REMAINING_LEVELS[p.remaining_amount][lang]}
+                      </span>
+                    )}
+                    {expiry === 'expired' && (
+                      <span className="rounded-full bg-rosa-soft px-2.5 py-0.5 text-xs font-semibold text-vino">
+                        {es ? 'Caducado' : 'Expired'}
+                      </span>
+                    )}
+                    {expiry === 'soon' && (
+                      <span className="rounded-full bg-durazno-soft px-2.5 py-0.5 text-xs font-semibold text-durazno-ink">
+                        {es ? `Caduca ${shortDate(p.expires_at!, es)}` : `Expires ${shortDate(p.expires_at!, es)}`}
+                      </span>
+                    )}
+                    {p.rating != null && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-foreground tabular-nums">
+                        <Icon name="star" size={12} weight="bold" className="text-rosa" />
+                        {p.rating}
+                      </span>
+                    )}
                   </span>
                   <span className="block text-sm text-muted-foreground">{meta(p)}</span>
+                  {p.details && <span className="block text-xs text-muted-foreground line-clamp-1 mt-0.5">{p.details}</span>}
                 </button>
                 <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2.5 pt-2 sm:pt-0 border-t border-border/50 sm:border-t-0">
                   <span className="shrink-0 text-sm font-semibold text-verde-ink tabular-nums">{status(p)}</span>
@@ -255,6 +491,16 @@ export default function ProductsPanel({ lang, skin }: { lang: Lang; skin: Return
                     </div>
                   ) : (
                     <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={restockingId === p.id}
+                        onClick={() => void handleRestock(p)}
+                        title={es ? 'Volver a comprar (privado en Compras)' : 'Buy again (private in Shopping)'}
+                        aria-label={es ? `Volver a comprar ${p.title}` : `Buy ${p.title} again`}
+                        className="size-10 rounded-full bg-card flex items-center justify-center text-foreground hover:bg-segmented focus-visible:outline-2 focus-visible:outline-primary cursor-pointer disabled:opacity-50"
+                      >
+                        <Icon name="add_shopping_cart" size={18} />
+                      </button>
                       {s !== 'ended' && (
                         <button type="button" onClick={() => void skin.patchProduct(p.id, { paused_at: paused ? null : today })}
                           aria-label={paused ? (es ? `Reanudar ${p.title}` : `Resume ${p.title}`) : (es ? `Pausar ${p.title}` : `Pause ${p.title}`)}

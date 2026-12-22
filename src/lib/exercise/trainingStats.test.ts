@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  computeStreak, dayTotals, groupHistory, lastProgramRoutine, lastSetsFor, logSource, monthGrid,
+  computeStreak, dayTotals, formatNotesWithExerciseId, groupHistory, hasRemainingLinkedSession,
+  lastProgramRoutine, lastSetsFor, logSource, matchPlannedWorkoutForLog, monthGrid,
   personalRecords, setsOf, type JournalLog,
 } from './trainingStats';
 
@@ -26,13 +27,34 @@ describe('sets', () => {
       { reps: 10, weight: 20 }, { reps: 8, weight: 22.5 }, { reps: null, weight: null },
     ]);
   });
-  it('lastSetsFor finds the newest log with sets, case-insensitive', () => {
+  it('lastSetsFor prefers exerciseId across ES/EN name changes and falls back to name', () => {
     const logs = [
-      log({ exercise: 'sentadilla', setDetails: [{ reps: 12, weight: 30 }] }),
-      log({ exercise: 'Sentadilla', setDetails: [{ reps: 10, weight: 25 }] }),
+      log({ exercise: 'Squat', source: 'routine', refId: 'routine-1', notes: formatNotesWithExerciseId('10 × 40 kg — Leg Day', 'ex-squat-1'), setDetails: [{ reps: 10, weight: 40 }] }),
+      log({ exercise: 'Sentadilla', setDetails: [{ reps: 12, weight: 30 }] }),
     ];
+    expect(lastSetsFor(logs, 'Sentadilla', 'ex-squat-1')).toEqual([{ reps: 10, weight: 40 }]);
     expect(lastSetsFor(logs, 'Sentadilla')).toEqual([{ reps: 12, weight: 30 }]);
-    expect(lastSetsFor(logs, 'Remo')).toBeNull();
+    expect(lastSetsFor(logs, 'Remo', 'ex-missing')).toBeNull();
+  });
+  it('sums explicitly logged distance without estimating missing days', () => {
+    const logs = [
+      log({ date: '2026-11-18', exercise: 'Caminata', durationMinutes: 30, notes: 'Moderada · [distancia: 3.2 km]' }),
+      log({ date: '2026-11-18', exercise: 'Yoga', durationMinutes: 20, notes: 'Suave' }),
+    ];
+    const totals = dayTotals(logs);
+    expect(totals.get('2026-11-18')?.distanceKm).toBe(3.2);
+  });
+  it('matches planned workouts strictly and checks remaining linked sessions on delete', () => {
+    const planned = [
+      { id: 'p-rest', date: '2026-11-18', kind: 'rest' as const, videoId: null, title: 'Descanso' },
+      { id: 'p-gym', date: '2026-11-18', kind: 'gym' as const, videoId: null, title: 'Pierna' },
+    ];
+    const s1 = log({ id: 'l1', date: '2026-11-18', exercise: 'Pierna', source: 'session', refName: 'Pierna' });
+    const s2 = log({ id: 'l2', date: '2026-11-18', exercise: 'Pierna', source: 'session', refName: 'Pierna' });
+    expect(matchPlannedWorkoutForLog(s1, planned)?.id).toBe('p-gym');
+    expect(matchPlannedWorkoutForLog({ ...s1, refName: 'Descanso' }, planned)).toBeNull();
+    expect(hasRemainingLinkedSession([s1, s2], new Set(['l1']), planned[1])).toBe(true);
+    expect(hasRemainingLinkedSession([s1], new Set(['l1']), planned[1])).toBe(false);
   });
 });
 

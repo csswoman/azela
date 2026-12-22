@@ -1,12 +1,34 @@
 import { describe, expect, it } from 'vitest';
+import type { Habit, HabitLog } from '@/types';
 import {
-  dayOfUse, moveStep, parseProduct, productStatus, productsOnDate, routineCandidates, routineHabitTime,
-  routineSteps, weekDates, zoneCounts, type SkinProduct,
+  buildRestockShoppingInput,
+  buildRoutineStepSnapshot,
+  completeAllRoutineStepsSnapshot,
+  dayOfUse,
+  moveStep,
+  parseProduct,
+  PERSONAL_CARE_DEPARTMENT,
+  productExpiryState,
+  productStatus,
+  productsOnDate,
+  resolveRoutineHabit,
+  routineCandidates,
+  routineHabitTime,
+  routineSteps,
+  summarizeRoutineLog,
+  toggleRoutineStepSnapshot,
+  weekDates,
+  zoneCounts,
+  type SkinProduct,
 } from './skincare';
 
 const product = (over: Partial<SkinProduct>): SkinProduct => ({
   id: 'p', title: 'P', details: '', category: 'other', concentration: '', routine_times: [], zones: [],
   entry_date: null, end_date: null, paused_at: null, morning_position: null, evening_position: null, ...over,
+});
+
+const habit = (over: Partial<Habit>): Habit => ({
+  id: 'h', user_id: 'u1', name: 'Habit', type: 'custom', goal: 1, unit: 'veces', active: true, ...over,
 });
 
 describe('skincare helpers', () => {
@@ -68,5 +90,114 @@ describe('skincare helpers', () => {
     expect(routineHabitTime('Rutina de piel de mañana')).toBe('morning');
     expect(routineHabitTime('Evening skincare')).toBe('evening');
     expect(routineHabitTime('Agua')).toBeNull();
+  });
+
+  it('parses vanity fields defensively and distinguishes opened_at from entry_date', () => {
+    const p = parseProduct({
+      id: 'p1',
+      title: 'Retinol',
+      brand: 'CeraVe',
+      entry_date: '2026-11-01',
+      opened_at: '2026-11-05',
+      expires_at: '2027-05-01',
+      frequency: 'alternate',
+      remaining_amount: 'low',
+      rating: 4.6,
+      custom_icon: 'nightlight',
+    });
+    expect(p.brand).toBe('CeraVe');
+    expect(p.entry_date).toBe('2026-11-01');
+    expect(p.opened_at).toBe('2026-11-05');
+    expect(p.expires_at).toBe('2027-05-01');
+    expect(p.frequency).toBe('alternate');
+    expect(p.remaining_amount).toBe('low');
+    expect(p.rating).toBe(5);
+    expect(p.custom_icon).toBe('nightlight');
+
+    const bad = parseProduct({ id: 'p2', title: 'X', remaining_amount: 'half', rating: 9, opened_at: 'invalid' });
+    expect(bad.remaining_amount).toBe('');
+    expect(bad.rating).toBeNull();
+    expect(bad.opened_at).toBeNull();
+  });
+
+  it('resolves routine habits by persistent ID even when renamed or language changes', () => {
+    const renamed = habit({
+      id: 'h-am',
+      name: 'Mi cuidado facial matinal',
+      linked_activity_type: 'skincare',
+      linked_activity_id: 'morning',
+    });
+    const res = resolveRoutineHabit([renamed], 'morning');
+    expect(res.habit?.id).toBe('h-am');
+    expect(res.needsLinkMigration).toBe(false);
+    expect(res.ambiguousCandidates).toEqual([]);
+  });
+
+  it('migrates only unambiguous legacy matches and surfaces ambiguous candidates', () => {
+    const legacyEs = habit({ id: 'h-es', name: 'Rutina de piel de mañana' });
+    const legacyEn = habit({ id: 'h-en', name: 'Morning skincare' });
+
+    const single = resolveRoutineHabit([legacyEs], 'morning');
+    expect(single.habit?.id).toBe('h-es');
+    expect(single.needsLinkMigration).toBe(true);
+
+    const both = resolveRoutineHabit([legacyEs, legacyEn], 'morning');
+    expect(both.habit).toBeNull();
+    expect(both.ambiguousCandidates.map((h) => h.id)).toEqual(['h-es', 'h-en']);
+  });
+
+  it('keeps immutable daily step snapshots and tracks partial vs complete outcomes', () => {
+    const steps = [
+      product({ id: 'a', title: 'Limpiador' }),
+      product({ id: 'b', title: 'Sérum' }),
+      product({ id: 'c', title: 'Hidratante' }),
+      product({ id: 'd', title: 'SPF' }),
+    ];
+    let snap = buildRoutineStepSnapshot(steps);
+    let outcome = toggleRoutineStepSnapshot(snap, 'a');
+    outcome = toggleRoutineStepSnapshot(outcome.steps, 'b');
+    expect(outcome.doneCount).toBe(2);
+    expect(outcome.totalCount).toBe(4);
+    expect(outcome.completed).toBe(false);
+    expect(outcome.status).toBe('partial');
+
+    // Reordering, pausing or ending a product later must not rewrite the saved snapshot.
+    const changedProducts = [product({ id: 'z', title: 'Nuevo' })];
+    const preserved = buildRoutineStepSnapshot(changedProducts, outcome.steps);
+    expect(preserved.map((s) => s.id)).toEqual(['a', 'b', 'c', 'd']);
+
+    const doneAll = completeAllRoutineStepsSnapshot(preserved);
+    expect(doneAll.doneCount).toBe(4);
+    expect(doneAll.completed).toBe(true);
+    expect(doneAll.status).toBe('done');
+  });
+
+  it('does not turn legacy completed routine logs into per-product claims', () => {
+    const legacyLog: HabitLog = {
+      id: 'l1', user_id: 'u1', habit_id: 'h1', date: '2026-12-01', value: 1, completed: true,
+    };
+    expect(summarizeRoutineLog(legacyLog)).toEqual({
+      mode: 'legacy', doneCount: 0, totalCount: 0, completed: true, status: 'done',
+    });
+  });
+
+  it('evaluates declared expiry state relative to today', () => {
+    expect(productExpiryState(null, '2026-12-21')).toBe('none');
+    expect(productExpiryState('2026-12-20', '2026-12-21')).toBe('expired');
+    expect(productExpiryState('2027-01-10', '2026-12-21')).toBe('soon');
+    expect(productExpiryState('2027-06-01', '2026-12-21')).toBe('ok');
+  });
+
+  it('builds a private personal-care restock line excluded from shared lists', () => {
+    const item = buildRestockShoppingInput({ id: 'p1', title: 'Niacinamida', brand: 'TO', concentration: '10%' }, '2026-12-21');
+    expect(item).toMatchObject({
+      weekStart: '2026-12-21',
+      label: 'TO Niacinamida 10%',
+      source: 'restock',
+      department: PERSONAL_CARE_DEPARTMENT,
+      isPrivate: true,
+      extraPurchase: true,
+      recipeRef: 'skincare:p1',
+    });
   });
 });

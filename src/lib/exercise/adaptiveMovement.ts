@@ -170,6 +170,46 @@ export function formatNotesWithEnergy(
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
+const DISTANCE_TAG_RE = /\[distancia:\s*([\d.,]+)\s*km\]/i;
+const DISTANCE_COMPATIBLE_IDS = new Set(['walk', 'cardio', 'bike', 'swim']);
+
+export function isDistanceCompatibleActivity(activityId: string): boolean {
+  return DISTANCE_COMPATIBLE_IDS.has(activityId);
+}
+
+/** Reads optional distance in km encoded in `workout_logs.notes`. Never estimates missing data. */
+export function parseDistanceFromNotes(notes: string | null | undefined): {
+  distanceKm: number | null;
+  cleanNotes: string | null;
+} {
+  if (!notes) return { distanceKm: null, cleanNotes: null };
+  const match = notes.match(DISTANCE_TAG_RE);
+  if (!match) return { distanceKm: null, cleanNotes: notes.trim() || null };
+  const parsed = Number(match[1].replace(',', '.'));
+  const distanceKm = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * 100) / 100 : null;
+  const clean = notes
+    .replace(DISTANCE_TAG_RE, '')
+    .replace(/(?:\s*·\s*)+$/g, '')
+    .replace(/^(?:\s*·\s*)+/g, '')
+    .replace(/\s*·\s*·\s*/g, ' · ')
+    .trim();
+  return { distanceKm, cleanNotes: clean || null };
+}
+
+export function formatNotesWithDistance(
+  note: string | null | undefined,
+  distanceKm: number | null | undefined,
+): string | null {
+  const { cleanNotes } = parseDistanceFromNotes(note);
+  const parts: string[] = [];
+  if (cleanNotes) parts.push(cleanNotes);
+  if (distanceKm != null && Number.isFinite(distanceKm) && distanceKm > 0) {
+    const rounded = Math.round(distanceKm * 100) / 100;
+    parts.push(`[distancia: ${rounded} km]`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
 export interface ExperienceLog extends ActivityLog {
   feeling: number;
   notes: string | null;

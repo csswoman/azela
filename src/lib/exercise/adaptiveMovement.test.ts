@@ -3,7 +3,10 @@ import {
   buildRestWorkout,
   buildShortenedWorkout,
   computeActivityExperience,
+  formatNotesWithDistance,
   formatNotesWithEnergy,
+  isDistanceCompatibleActivity,
+  parseDistanceFromNotes,
   parseEnergyFromNotes,
   pickLighterAlternative,
   pickMobilityAlternative,
@@ -82,5 +85,15 @@ describe('adaptiveMovement', () => {
     ], 3);
     expect(summary.enoughData).toBe(false);
     expect(summary.totalLogs).toBe(1);
+  });
+
+  it('encodes and parses optional distance only for compatible activities', () => {
+    expect(isDistanceCompatibleActivity('walk')).toBe(true);
+    expect(isDistanceCompatibleActivity('bike')).toBe(true);
+    expect(isDistanceCompatibleActivity('strength')).toBe(false);
+    const encoded = formatNotesWithDistance('Moderada', 4.5);
+    expect(encoded).toBe('Moderada · [distancia: 4.5 km]');
+    expect(parseDistanceFromNotes(encoded)).toEqual({ distanceKm: 4.5, cleanNotes: 'Moderada' });
+    expect(parseDistanceFromNotes('Moderada')).toEqual({ distanceKm: null, cleanNotes: 'Moderada' });
   });
 });

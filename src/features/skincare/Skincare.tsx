@@ -3,124 +3,42 @@
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useHabits } from '@/hooks/useHabits';
-import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
-import { qualitativeHabitStatus } from '@/features/dashboard/todaySummary';
 import { AccountScope } from '@/components/AccountScope';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { toISODate } from '@/lib/cycle/cycleEngine';
 import type { Habit } from '@/types';
 import {
-  moveStep, productLabel, ROUTINE_HABITS, routineCandidates, routineHabitTime, routineSteps, SKIN_ZONES, weekDates,
-  ZONE_KEYS, zoneCounts, type RoutineTime, type SkinProduct, type SkinZone,
+  buildRoutineStepSnapshot,
+  completeAllRoutineStepsSnapshot,
+  dayOfUse,
+  moveStep,
+  productLabel,
+  productStatus,
+  resolveRoutineHabit,
+  ROUTINE_HABITS,
+  routineCandidates,
+  routineSteps,
+  SKIN_ZONES,
+  summarizeRoutineLog,
+  toggleRoutineStepSnapshot,
+  weekDates,
+  ZONE_KEYS,
+  zoneCounts,
+  type RoutineTime,
+  type SkinProduct,
+  type SkinZone,
 } from '@/lib/skincare/skincare';
 import { useSkincare } from './useSkincare';
 import ProductsPanel from './ProductsPanel';
 import SkinPhotos from './SkinPhotos';
 import SkinNotesCard from './SkinNotesCard';
-import AddHabitDialog from './AddHabitDialog';
+import TodayHabitsStrip from '@/components/habits/TodayHabitsStrip';
+import HabitDialog from '@/components/habits/HabitDialog';
 
 type Lang = 'es' | 'en';
 type Habits = ReturnType<typeof useHabits>;
 const card = 'rounded-[28px] bg-card border border-border';
-
-const HABIT_LOOK: Record<Habit['type'], { icon: string; tone: string }> = {
-  water: { icon: 'water_drop', tone: 'text-agua-ink' },
-  sleep: { icon: 'bedtime', tone: 'text-lila-ink' },
-  mindfulness: { icon: 'plant', tone: 'text-verde-ink' },
-  custom: { icon: 'star', tone: 'text-vino' },
-};
-const STANDARD = {
-  es: { names: { water: 'Agua', sleep: 'Sueño', mindfulness: 'Mindfulness' }, units: { glasses: 'vasos', hours: 'h', minutes: 'min', times: 'veces' } },
-  en: { names: { water: 'Water', sleep: 'Sleep', mindfulness: 'Mindfulness' }, units: { glasses: 'glasses', hours: 'h', minutes: 'min', times: 'times' } },
-} as const;
-
-/* ------------------------------------------------------------------ Today */
-
-function TodayStrip({ lang, habits }: { lang: Lang; habits: Habits }) {
-  const es = lang === 'es';
-  const { hideNumbers } = useDisplayPrefs();
-  const { habits: list, loading, getLogForHabit, logHabit } = habits;
-  const done = list.filter((h) => getLogForHabit(h.id)?.completed).length;
-  const pct = list.length ? done / list.length : 0;
-  const today = new Date().toLocaleDateString(es ? 'es-ES' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' });
-  const r = 30;
-
-  return (
-    <section className={`${card} p-4 sm:p-5 flex flex-col gap-4`} aria-label={es ? 'Hábitos de hoy' : 'Today’s habits'}>
-      <div className="flex items-center gap-4">
-        <div className="relative size-[64px] shrink-0">
-          <svg viewBox="0 0 72 72" className="size-full -rotate-90" aria-hidden="true">
-            <circle cx="36" cy="36" r={r} fill="none" strokeWidth="6" className="stroke-rosa-soft" />
-            <circle cx="36" cy="36" r={r} fill="none" strokeWidth="6" strokeLinecap="round" className="stroke-rosa transition-[stroke-dashoffset] duration-500"
-              strokeDasharray={2 * Math.PI * r} strokeDashoffset={2 * Math.PI * r * (1 - pct)} />
-          </svg>
-          <span className="absolute inset-0 flex items-center justify-center text-base font-bold tabular-nums text-foreground">
-            {loading ? '…' : hideNumbers ? <Icon name={list.length > 0 && done === list.length ? 'check' : 'eco'} size={22} className="text-rosa" /> : `${done}/${list.length}`}
-          </span>
-        </div>
-        <div>
-          <p className="text-lg font-semibold text-foreground">{es ? 'Hoy' : 'Today'}</p>
-          <p className="text-sm text-muted-foreground first-letter:uppercase">{today}</p>
-        </div>
-      </div>
-      {loading ? (
-        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {[0, 1, 2].map((i) => <div key={i} className="h-[84px] rounded-3xl bg-muted animate-pulse" />)}
-        </div>
-      ) : (
-        <ul className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {list.map((h) => {
-            const log = getLogForHabit(h.id);
-            const value = log?.value ?? 0;
-            const goal = h.goal ?? 1;
-            const complete = !!log?.completed;
-            const routine = routineHabitTime(h.name);
-            const look = routine ? { icon: routine === 'morning' ? 'wb_sunny' : 'nightlight', tone: routine === 'morning' ? 'text-rosa' : 'text-vino' } : HABIT_LOOK[h.type];
-            const name = routine ? (es ? (routine === 'morning' ? 'Rutina de mañana' : 'Rutina de noche') : (routine === 'morning' ? 'Morning routine' : 'Evening routine'))
-              : h.type !== 'custom' ? STANDARD[lang].names[h.type] : h.name;
-            const unit = STANDARD[lang].units[h.unit as keyof (typeof STANDARD)['es']['units']] ?? h.unit ?? '';
-            const toggle = goal <= 1;
-            const sub = toggle
-              ? (complete ? (es ? 'Hecha' : 'Done') : (es ? 'Pendiente' : 'Pending'))
-              : hideNumbers
-                ? qualitativeHabitStatus(value, goal, lang)
-                : `${value} / ${goal} ${unit}`;
-            const act = () => toggle
-              ? logHabit(h.id, complete ? 0 : 1, !complete)
-              : logHabit(h.id, value + 1, value + 1 >= goal);
-            return (
-              <li key={h.id} className={`flex items-center gap-2.5 rounded-3xl p-3 pl-4 min-h-[84px] min-w-0 transition-colors ${complete ? 'bg-rosa-soft' : 'bg-muted'}`}>
-                <Icon name={look.icon} size={22} className={`${look.tone} shrink-0`} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-foreground leading-tight truncate">{name}</p>
-                  <p className="text-sm text-muted-foreground tabular-nums truncate">{sub}</p>
-                </div>
-                {!toggle && value > 0 && (
-                  <button type="button" onClick={() => void logHabit(h.id, value - 1, value - 1 >= goal)}
-                    aria-label={hideNumbers ? `${name}: ${es ? 'quitar' : 'remove'}` : `${name}: -1`}
-                    className="size-10 shrink-0 rounded-full flex items-center justify-center bg-card text-muted-foreground hover:text-foreground hover:bg-segmented transition-colors cursor-pointer">
-                    <Icon name="remove" size={18} />
-                  </button>
-                )}
-                <button type="button" onClick={() => void act()}
-                  aria-label={toggle
-                    ? `${name}: ${complete ? (es ? 'marcar pendiente' : 'mark pending') : (es ? 'marcar hecha' : 'mark done')}`
-                    : hideNumbers
-                      ? `${name}: ${es ? 'sumar' : 'add'}`
-                      : `${name}: +1`}
-                  aria-pressed={toggle ? complete : undefined}
-                  className={`size-11 shrink-0 rounded-full flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${toggle && complete ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-segmented'}`}>
-                  <Icon name={toggle ? (complete ? 'check' : 'radio_button_unchecked') : 'add'} size={20} weight={toggle && complete ? 'bold' : 'regular'} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
-}
 
 /* --------------------------------------------------------- Weekly routine */
 
@@ -134,14 +52,119 @@ function WeeklyRoutine({ lang, habits, products, patchProduct, setPositions }: {
   const es = lang === 'es';
   const [time, setTime] = useState<RoutineTime>(() => (new Date().getHours() >= 15 ? 'evening' : 'morning'));
   const [adding, setAdding] = useState(false);
+  const [linkingId, setLinkingId] = useState<string | null>(null);
   const [trackError, setTrackError] = useState(false);
+  const [stepFeedback, setStepFeedback] = useState<{ label: string; undo: () => Promise<void> } | null>(null);
   const today = toISODate(new Date());
   const week = weekDates(today);
-  const habit = habits.habits.find((h) => routineHabitTime(h.name) === time);
+
+  const resolution = resolveRoutineHabit(habits.habits, time);
+  const habit = resolution.habit;
   const doneDates = new Set(habit ? habits.weekLogs.filter((l) => l.habit_id === habit.id && l.completed).map((l) => l.date) : []);
+  const partialDates = new Set(
+    habit ? habits.weekLogs.filter((l) => l.habit_id === habit.id && !l.completed && l.status === 'partial').map((l) => l.date) : [],
+  );
+  const todayLog = habit ? habits.weekLogs.find((l) => l.habit_id === habit.id && l.date === today) : undefined;
+  const summary = summarizeRoutineLog(todayLog);
   const steps = routineSteps(products, time, today);
   const candidates = routineCandidates(products, time, today);
   const timeLabel = time === 'morning' ? (es ? 'mañana' : 'morning') : (es ? 'noche' : 'evening');
+
+  // Auto-persist unambiguous legacy name matches once so renaming or switching language never breaks the link.
+  useEffect(() => {
+    if (!resolution.needsLinkMigration || !resolution.habit) return;
+    const h = resolution.habit;
+    void habits.updateHabit(h.id, {
+      linked_activity_type: 'skincare',
+      linked_activity_id: time,
+      linked_activity_rule: 'routine_done',
+      tracking_mode: 'routine',
+      time_of_day: time,
+    }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolution.needsLinkMigration, resolution.habit?.id, time]);
+
+  const linkCandidate = async (candidate: Habit) => {
+    setLinkingId(candidate.id);
+    setTrackError(false);
+    try {
+      await habits.updateHabit(candidate.id, {
+        linked_activity_type: 'skincare',
+        linked_activity_id: time,
+        linked_activity_rule: 'routine_done',
+        tracking_mode: 'routine',
+        time_of_day: time,
+      });
+    } catch {
+      setTrackError(true);
+    } finally {
+      setLinkingId(null);
+    }
+  };
+
+  const todaySnapshot = buildRoutineStepSnapshot(steps, todayLog?.step_details);
+  const savedStepMap = new Map(
+    summary.mode === 'detailed' && todayLog?.step_details
+      ? todayLog.step_details.map((s) => [s.id, s.done])
+      : [],
+  );
+
+  const toggleStep = async (stepId: string) => {
+    if (!habit) return;
+    const prevValue = todayLog?.value ?? 0;
+    const prevCompleted = Boolean(todayLog?.completed);
+    const prevStatus = todayLog?.status ?? (prevCompleted ? 'done' : 'pending');
+    const prevDetails = todayLog?.step_details ?? null;
+
+    const outcome = toggleRoutineStepSnapshot(todaySnapshot, stepId);
+    await habits.logHabit(habit.id, outcome.completed ? 1 : 0, outcome.completed, {
+      date: today,
+      status: outcome.status,
+      stepDetails: outcome.steps,
+      source: 'manual',
+    });
+    setStepFeedback({
+      label: outcome.completed
+        ? (es ? 'Rutina completada' : 'Routine completed')
+        : (es ? `${outcome.doneCount}/${outcome.totalCount} pasos marcados` : `${outcome.doneCount}/${outcome.totalCount} steps checked`),
+      undo: async () => {
+        await habits.logHabit(habit.id, prevValue, prevCompleted, {
+          date: today,
+          status: prevStatus,
+          stepDetails: prevDetails,
+          source: 'manual',
+        });
+      },
+    });
+  };
+
+  const completeAllToday = async () => {
+    if (!habit) return;
+    const prevValue = todayLog?.value ?? 0;
+    const prevCompleted = Boolean(todayLog?.completed);
+    const prevStatus = todayLog?.status ?? (prevCompleted ? 'done' : 'pending');
+    const prevDetails = todayLog?.step_details ?? null;
+
+    const hasSteps = todaySnapshot.length > 0;
+    const outcome = hasSteps ? completeAllRoutineStepsSnapshot(todaySnapshot) : null;
+    await habits.logHabit(habit.id, 1, true, {
+      date: today,
+      status: 'done',
+      stepDetails: outcome ? outcome.steps : null,
+      source: 'manual',
+    });
+    setStepFeedback({
+      label: es ? 'Rutina completada' : 'Routine completed',
+      undo: async () => {
+        await habits.logHabit(habit.id, prevValue, prevCompleted, {
+          date: today,
+          status: prevStatus,
+          stepDetails: prevDetails,
+          source: 'manual',
+        });
+      },
+    });
+  };
 
   const zonesText = (p: SkinProduct) => p.zones.map((z) => SKIN_ZONES[z][lang]).join(', ');
   const move = (i: number, delta: -1 | 1) => void setPositions(time, moveStep(steps, i, delta, time));
@@ -156,9 +179,22 @@ function WeeklyRoutine({ lang, habits, products, patchProduct, setPositions }: {
   const track = async () => {
     setAdding(true);
     setTrackError(false);
-    try { await habits.addCustomHabit(ROUTINE_HABITS[time][lang], 1, es ? 'veces' : 'times'); }
-    catch { setTrackError(true); }
-    finally { setAdding(false); }
+    try {
+      await habits.addHabit({
+        name: ROUTINE_HABITS[time][lang],
+        goal: 1,
+        unit: es ? 'veces' : 'times',
+        tracking_mode: 'routine',
+        time_of_day: time,
+        linked_activity_type: 'skincare',
+        linked_activity_id: time,
+        linked_activity_rule: 'routine_done',
+      });
+    } catch {
+      setTrackError(true);
+    } finally {
+      setAdding(false);
+    }
   };
 
   return (
@@ -179,18 +215,32 @@ function WeeklyRoutine({ lang, habits, products, patchProduct, setPositions }: {
       <ol className="grid grid-cols-7 gap-1 sm:gap-2.5" aria-label={es ? `Rutina de ${timeLabel} esta semana` : `This week's ${timeLabel} routine`}>
         {week.map((date, i) => {
           const done = doneDates.has(date);
+          const partial = !done && partialDates.has(date);
           const isToday = date === today;
           const future = date > today;
           const content = (
             <>
               <span className="text-xs sm:text-sm font-semibold">{DAY_LETTERS[lang][i]}</span>
-              <Icon name={done ? 'check_circle' : 'radio_button_unchecked'} size={22} weight={done ? 'regular' : 'light'} />
+              <Icon
+                name={done ? 'check_circle' : partial ? 'timelapse' : 'radio_button_unchecked'}
+                size={22}
+                weight={done ? 'regular' : 'light'}
+              />
               <span className="text-xs sm:text-sm tabular-nums">{Number(date.slice(8))}</span>
             </>
           );
-          const tone = done ? 'bg-rosa-soft text-vino' : 'bg-muted text-muted-foreground';
+          const tone = done
+            ? 'bg-rosa-soft text-vino'
+            : partial
+              ? 'bg-durazno-soft text-durazno-ink'
+              : 'bg-muted text-muted-foreground';
           const base = `flex w-full flex-col items-center gap-1 sm:gap-1.5 rounded-2xl px-0.5 py-2.5 sm:py-3 ${tone} ${future ? 'opacity-50' : ''} ${isToday ? 'ring-2 ring-rosa/60 ring-offset-2 ring-offset-card' : ''}`;
-          const label = `${new Date(`${date}T12:00:00`).toLocaleDateString(es ? 'es-ES' : 'en-US', { weekday: 'long', day: 'numeric' })}: ${done ? (es ? 'hecha' : 'done') : (es ? 'sin marcar' : 'not marked')}`;
+          const stateText = done
+            ? (es ? 'hecha' : 'done')
+            : partial
+              ? (es ? 'parcial' : 'partial')
+              : (es ? 'sin marcar' : 'not marked');
+          const label = `${new Date(`${date}T12:00:00`).toLocaleDateString(es ? 'es-ES' : 'en-US', { weekday: 'long', day: 'numeric' })}: ${stateText}`;
           return (
             <li key={date}>
               {isToday && habit ? (
@@ -198,7 +248,7 @@ function WeeklyRoutine({ lang, habits, products, patchProduct, setPositions }: {
                   type="button"
                   aria-pressed={done}
                   aria-label={label}
-                  onClick={() => void habits.logHabit(habit.id, done ? 0 : 1, !done)}
+                  onClick={() => void (done ? habits.logHabit(habit.id, 0, false, { date: today, status: 'pending', stepDetails: null, source: 'manual' }) : completeAllToday())}
                   className={`${base} cursor-pointer hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-primary`}
                 >
                   {content}
@@ -211,9 +261,70 @@ function WeeklyRoutine({ lang, habits, products, patchProduct, setPositions }: {
         })}
       </ol>
 
-      {habit && <p className="-mt-2 text-sm text-muted-foreground">{es ? 'Toca hoy para marcarlo aquí o arriba en Hoy.' : 'Tap today to tick it off here or above in Today.'}</p>}
+      {habit && (
+        <div className="flex flex-wrap items-center justify-between gap-3 -mt-1">
+          <p className="text-sm text-muted-foreground">
+            {summary.mode === 'detailed'
+              ? (es ? `Hoy: ${summary.doneCount}/${summary.totalCount} pasos marcados.` : `Today: ${summary.doneCount}/${summary.totalCount} steps checked.`)
+              : summary.mode === 'legacy'
+                ? (es ? 'Rutina de hoy marcada como hecha (sin detalle por paso).' : 'Today’s routine marked done (no per-step detail).')
+                : (es ? 'Toca hoy o marca cada paso aquí abajo.' : 'Tap today or check off each step below.')}
+          </p>
+          {!summary.completed && (
+            <button
+              type="button"
+              onClick={() => void completeAllToday()}
+              className="inline-flex items-center gap-1.5 min-h-10 rounded-full bg-rosa-soft px-4 text-sm font-semibold text-vino hover:opacity-90 cursor-pointer"
+            >
+              <Icon name="check" size={16} weight="bold" />
+              {es ? 'Completar rutina' : 'Complete routine'}
+            </button>
+          )}
+        </div>
+      )}
 
-      {!habit && !habits.loading && (
+      {stepFeedback && (
+        <div role="status" className="flex items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-2.5 text-sm text-foreground">
+          <span>{stepFeedback.label}</span>
+          <button
+            type="button"
+            onClick={async () => {
+              const undoFn = stepFeedback.undo;
+              setStepFeedback(null);
+              await undoFn();
+            }}
+            className="min-h-9 rounded-full bg-card px-3.5 text-xs font-semibold text-vino hover:bg-segmented cursor-pointer"
+          >
+            {es ? 'Deshacer' : 'Undo'}
+          </button>
+        </div>
+      )}
+
+      {!habit && resolution.ambiguousCandidates.length > 1 && (
+        <div className="flex flex-col gap-2 rounded-2xl bg-durazno-soft px-4 py-3 text-sm text-durazno-ink">
+          <p className="font-semibold">
+            {es ? `Hay ${resolution.ambiguousCandidates.length} hábitos que coinciden con la rutina de ${timeLabel}.` : `There are ${resolution.ambiguousCandidates.length} habits matching your ${timeLabel} routine.`}
+          </p>
+          <p className="text-xs">
+            {es ? 'Elige cuál vincular. Ambos historiales se conservan.' : 'Pick which one to link. Both histories are preserved.'}
+          </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            {resolution.ambiguousCandidates.map((cand) => (
+              <button
+                key={cand.id}
+                type="button"
+                disabled={linkingId === cand.id}
+                onClick={() => void linkCandidate(cand)}
+                className="min-h-10 rounded-full bg-card px-4 text-sm font-semibold text-foreground hover:bg-segmented cursor-pointer disabled:opacity-50"
+              >
+                {cand.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!habit && resolution.ambiguousCandidates.length === 0 && !habits.loading && (
         <div className="flex flex-col gap-2 rounded-2xl bg-muted px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">{es ? `Sigue tu rutina de ${timeLabel} en Hoy para marcarla cada día.` : `Track your ${timeLabel} routine in Today to tick it off each day.`}</p>
@@ -240,37 +351,52 @@ function WeeklyRoutine({ lang, habits, products, patchProduct, setPositions }: {
           </p>
         ) : (
           <ol className="flex flex-col gap-2">
-            {steps.map((p, i) => (
-              <li key={p.id} className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 sm:gap-3 rounded-2xl bg-muted px-3 py-2.5">
-                <span className="size-8 shrink-0 rounded-full bg-card flex items-center justify-center text-sm font-semibold tabular-nums text-foreground">{i + 1}</span>
-                <div className="min-w-[140px] flex-1">
-                  <p className="text-[15px] font-semibold text-foreground leading-tight truncate">{productLabel(p)}</p>
-                  {p.zones.length > 0 && <p className="text-sm text-muted-foreground truncate">{zonesText(p)}</p>}
-                </div>
-                {steps.length > 1 && (
-                  <div className="flex items-center gap-1 shrink-0">
-                    {i > 0 && (
-                      <button type="button" onClick={() => move(i, -1)}
-                        aria-label={es ? `Subir ${p.title}` : `Move ${p.title} up`}
-                        className="size-10 rounded-full bg-card flex items-center justify-center text-foreground hover:bg-segmented focus-visible:outline-2 focus-visible:outline-primary cursor-pointer">
-                        <Icon name="expand_less" size={18} weight="bold" />
-                      </button>
-                    )}
-                    {i < steps.length - 1 && (
-                      <button type="button" onClick={() => move(i, 1)}
-                        aria-label={es ? `Bajar ${p.title}` : `Move ${p.title} down`}
-                        className="size-10 rounded-full bg-card flex items-center justify-center text-foreground hover:bg-segmented focus-visible:outline-2 focus-visible:outline-primary cursor-pointer">
-                        <Icon name="expand_more" size={18} weight="bold" />
-                      </button>
-                    )}
+            {steps.map((p, i) => {
+              const stepDone = savedStepMap.get(p.id) === true;
+              return (
+                <li key={p.id} className={`flex flex-wrap sm:flex-nowrap items-center gap-2.5 sm:gap-3 rounded-2xl px-3 py-2.5 ${stepDone ? 'bg-verde-soft/60' : 'bg-muted'}`}>
+                  {habit ? (
+                    <button
+                      type="button"
+                      aria-pressed={stepDone}
+                      aria-label={`${stepDone ? (es ? 'Desmarcar' : 'Uncheck') : (es ? 'Marcar' : 'Check')} ${productLabel(p)}`}
+                      onClick={() => void toggleStep(p.id)}
+                      className={`size-9 shrink-0 rounded-full flex items-center justify-center transition-colors cursor-pointer ${stepDone ? 'bg-verde text-card' : 'bg-card text-muted-foreground hover:bg-segmented'}`}
+                    >
+                      <Icon name={stepDone ? 'check' : 'radio_button_unchecked'} size={18} weight={stepDone ? 'bold' : 'light'} />
+                    </button>
+                  ) : (
+                    <span className="size-8 shrink-0 rounded-full bg-card flex items-center justify-center text-sm font-semibold tabular-nums text-foreground">{i + 1}</span>
+                  )}
+                  <div className="min-w-[140px] flex-1">
+                    <p className={`text-[15px] font-semibold leading-tight truncate ${stepDone ? 'text-verde-ink line-through' : 'text-foreground'}`}>{productLabel(p)}</p>
+                    {p.zones.length > 0 && <p className="text-sm text-muted-foreground truncate">{zonesText(p)}</p>}
                   </div>
-                )}
-                <button type="button" onClick={() => removeStep(p)} aria-label={es ? `Quitar ${p.title} de la rutina` : `Remove ${p.title} from the routine`}
-                  className="size-11 shrink-0 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-card focus-visible:outline-2 focus-visible:outline-primary">
-                  <Icon name="close" size={18} />
-                </button>
-              </li>
-            ))}
+                  {steps.length > 1 && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      {i > 0 && (
+                        <button type="button" onClick={() => move(i, -1)}
+                          aria-label={es ? `Subir ${p.title}` : `Move ${p.title} up`}
+                          className="size-10 rounded-full bg-card flex items-center justify-center text-foreground hover:bg-segmented focus-visible:outline-2 focus-visible:outline-primary cursor-pointer">
+                          <Icon name="expand_less" size={18} weight="bold" />
+                        </button>
+                      )}
+                      {i < steps.length - 1 && (
+                        <button type="button" onClick={() => move(i, 1)}
+                          aria-label={es ? `Bajar ${p.title}` : `Move ${p.title} down`}
+                          className="size-10 rounded-full bg-card flex items-center justify-center text-foreground hover:bg-segmented focus-visible:outline-2 focus-visible:outline-primary cursor-pointer">
+                          <Icon name="expand_more" size={18} weight="bold" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  <button type="button" onClick={() => removeStep(p)} aria-label={es ? `Quitar ${p.title} de la rutina` : `Remove ${p.title} from the routine`}
+                    className="size-11 shrink-0 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-card focus-visible:outline-2 focus-visible:outline-primary">
+                    <Icon name="close" size={18} />
+                  </button>
+                </li>
+              );
+            })}
           </ol>
         )}
         {candidates.length > 0 && (
@@ -325,6 +451,56 @@ function CareZones({ lang, products, zones, onToggle }: { lang: Lang; products: 
   );
 }
 
+/* --------------------------------------------------------------- Timeline */
+
+function ProductTimeline({ lang, products }: { lang: Lang; products: SkinProduct[] }) {
+  const es = lang === 'es';
+  const today = toISODate(new Date());
+  const dated = products
+    .filter((p) => p.entry_date)
+    .sort((a, b) => (b.entry_date ?? '').localeCompare(a.entry_date ?? ''));
+  if (dated.length === 0) return null;
+
+  const fmt = (iso: string) =>
+    new Date(`${iso}T12:00:00`).toLocaleDateString(es ? 'es-ES' : 'en-US', { day: 'numeric', month: 'short' }).replace('.', '');
+
+  return (
+    <section className={`${card} p-5 sm:p-7 flex flex-col gap-3`} aria-labelledby="skin-timeline-title">
+      <div className="flex items-center justify-between gap-2">
+        <h3 id="skin-timeline-title" className="text-lg sm:text-xl font-semibold text-foreground tracking-tight">
+          {es ? 'Cronología de productos' : 'Product timeline'}
+        </h3>
+        <span className="text-xs text-muted-foreground">{es ? 'Privada' : 'Private'}</span>
+      </div>
+      <ol className="flex flex-col gap-2">
+        {dated.slice(0, 8).map((p) => {
+          const s = productStatus(p, today);
+          const day = dayOfUse(p, today);
+          return (
+            <li key={p.id} className="flex items-start gap-3 rounded-2xl bg-muted px-3.5 py-2.5 text-sm">
+              <span className={`mt-0.5 size-2.5 shrink-0 rounded-full ${s === 'active' ? 'bg-verde' : s === 'paused' ? 'bg-durazno' : 'bg-muted-foreground'}`} aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-foreground truncate">{productLabel(p)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {es ? 'Inicio' : 'Started'} {fmt(p.entry_date!)}
+                  {p.opened_at && p.opened_at !== p.entry_date ? ` · ${es ? 'Abierto' : 'Opened'} ${fmt(p.opened_at)}` : ''}
+                  {p.paused_at ? ` · ${es ? 'Pausado' : 'Paused'} ${fmt(p.paused_at)}` : ''}
+                  {p.end_date ? ` · ${es ? 'Hasta' : 'Until'} ${fmt(p.end_date)}` : ''}
+                </p>
+              </div>
+              {s === 'active' && day != null && (
+                <span className="shrink-0 text-xs font-semibold text-verde-ink tabular-nums">
+                  {es ? `Día ${day}` : `Day ${day}`}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
 /* ------------------------------------------------------------------- Page */
 
 function SkincareContent({ lang, userId }: { lang: Lang; userId: string | null }) {
@@ -332,6 +508,7 @@ function SkincareContent({ lang, userId }: { lang: Lang; userId: string | null }
   const habits = useHabits();
   const skin = useSkincare(userId);
   const [addingHabit, setAddingHabit] = useState(false);
+  const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
 
   // Links such as /skincare?add=habit open the dialog straight away.
   useEffect(() => {
@@ -369,11 +546,22 @@ function SkincareContent({ lang, userId }: { lang: Lang; userId: string | null }
   return (
     <>
       {header}
-      {addingHabit && (
-        <AddHabitDialog lang={lang} existingNames={habits.habits.map((h) => h.name)} onAdd={habits.addCustomHabit} onClose={() => setAddingHabit(false)} />
+      {(addingHabit || editingHabit) && (
+        <HabitDialog
+          lang={lang}
+          habit={editingHabit}
+          existingNames={habits.habits.map((h) => h.name)}
+          onCreate={habits.addHabit}
+          onUpdate={habits.updateHabit}
+          onPause={habits.pauseHabit}
+          onResume={habits.resumeHabit}
+          onArchive={habits.archiveHabit}
+          onAdd={habits.addCustomHabit}
+          onClose={() => { setAddingHabit(false); setEditingHabit(null); }}
+        />
       )}
 
-      <TodayStrip lang={lang} habits={habits} />
+      <TodayHabitsStrip lang={lang} habits={habits} onEditHabit={setEditingHabit} />
 
       <div className="flex flex-wrap items-center justify-between gap-3 -mb-2">
         <div className="flex items-center gap-2">
@@ -403,6 +591,7 @@ function SkincareContent({ lang, userId }: { lang: Lang; userId: string | null }
         <div className="flex flex-col gap-5 sm:gap-6 min-w-0">
           <CareZones lang={lang} products={skin.products} zones={skin.zones} onToggle={(z) => void skin.toggleZone(z)} />
           <SkinNotesCard lang={lang} caredZones={skin.zones} />
+          <ProductTimeline lang={lang} products={skin.products} />
         </div>
       </div>
 

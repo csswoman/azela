@@ -18,6 +18,7 @@ export interface ActivityLog {
   sets: number | null;
   weightKg: number | null;
   durationMinutes: number | null;
+  notes?: string | null;
 }
 
 export interface WeeklyActivity {
@@ -28,6 +29,8 @@ export interface WeeklyActivity {
   strengthDays: number;
   /** Distinct days with any logged activity. */
   activeDays: number;
+  /** Sum of explicitly logged distance (km) this week; null when none logged. */
+  knownDistanceKm?: number | null;
   minutesGoalMet: boolean;
   strengthGoalMet: boolean;
   /** True when every strength day so far is back to back with another one (no rest day between). */
@@ -63,6 +66,16 @@ export function summarizeWeek(logs: ActivityLog[], now: Date = new Date()): Week
   const minutes = week.reduce((sum, l) => sum + (l.durationMinutes ?? 0), 0);
   const strength = Array.from(new Set(week.filter(isStrengthLog).map((l) => l.date.slice(0, 10)))).sort();
   const activeDays = new Set(week.map((l) => l.date.slice(0, 10))).size;
+  const distRe = /\[distancia:\s*([\d.,]+)\s*km\]/i;
+  const dists = week
+    .map((l) => {
+      const m = l.notes?.match(distRe);
+      if (!m) return null;
+      const v = Number(m[1].replace(',', '.'));
+      return Number.isFinite(v) && v > 0 ? v : null;
+    })
+    .filter((v): v is number => v != null);
+  const knownDistanceKm = dists.length ? Math.round(dists.reduce((s, v) => s + v, 0) * 100) / 100 : null;
 
   const dayNumber = (iso: string) => Math.round(new Date(`${iso}T00:00:00Z`).getTime() / 86_400_000);
   const strengthDaysConsecutive = strength.length >= 2
@@ -77,6 +90,7 @@ export function summarizeWeek(logs: ActivityLog[], now: Date = new Date()): Week
     minutes,
     strengthDays: strength.length,
     activeDays,
+    knownDistanceKm,
     minutesGoalMet: minutes >= WEEKLY_MINUTES_GOAL,
     strengthGoalMet: strength.length >= STRENGTH_DAYS_GOAL,
     strengthDaysConsecutive,

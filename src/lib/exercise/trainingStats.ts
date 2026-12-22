@@ -5,6 +5,7 @@
  */
 
 import { isStrengthLog } from './weeklyActivity';
+import { parseDistanceFromNotes } from './adaptiveMovement';
 
 export type LogSource = 'free' | 'routine' | 'program' | 'video' | 'quick' | 'session';
 
@@ -46,11 +47,28 @@ export const addDays = (iso: string, n: number) => {
   return isoDay(d);
 };
 
+const EX_ID_TAG_RE = /\[exId:\s*([^\]]+)\]/i;
+
+/** Reads an optional exercise identifier tag stored in notes so routine logs preserve `refId` for the routine itself. */
+export function parseExerciseIdTag(notes: string | null | undefined): string | null {
+  if (!notes) return null;
+  const match = notes.match(EX_ID_TAG_RE);
+  return match?.[1]?.trim() || null;
+}
+
+/** Appends `[exId: <id>]` to notes without discarding existing text. */
+export function formatNotesWithExerciseId(notes: string | null | undefined, exerciseId: string | null | undefined): string {
+  const id = exerciseId?.trim();
+  const base = (notes ?? '').trim();
+  if (!id || parseExerciseIdTag(base)) return base;
+  return base ? `${base} · [exId: ${id}]` : `[exId: ${id}]`;
+}
+
 /** Sets of an exercise: the structured column, or the note format "10 × 20 kg · 8 × 22.5 kg — Programa, Día". */
 export function setsOf(log: Pick<JournalLog, 'setDetails' | 'notes'>): SetEntry[] | null {
   if (log.setDetails && log.setDetails.length > 0) return log.setDetails;
   if (!log.notes || !log.notes.includes(' — ')) return null;
-  const parts = log.notes.split(' — ')[0].split(' · ');
+  const parts = log.notes.replace(EX_ID_TAG_RE, '').split(' — ')[0].split(' · ');
   const sets = parts.map((part) => {
     const m = part.trim().match(/^(\d+|–)(?: × ([\d.,]+) kg)?$/);
     if (!m) return null;
@@ -59,8 +77,22 @@ export function setsOf(log: Pick<JournalLog, 'setDetails' | 'notes'>): SetEntry[
   return sets.length > 0 && sets.every(Boolean) ? (sets as SetEntry[]) : null;
 }
 
-/** Sets of the most recent log of an exercise, to prefill the next session. Logs are newest first. */
-export function lastSetsFor(logs: JournalLog[], exerciseName: string): SetEntry[] | null {
+/**
+ * Sets of the most recent log of an exercise, to prefill the next session. Logs are newest first.
+ * Prefers stable `exerciseId` (from `[exId: ...]` tag or `refId` on non-routine rows) so history
+ * survives ES/EN language changes, and falls back to case-insensitive name matching.
+ */
+export function lastSetsFor(logs: JournalLog[], exerciseName: string, exerciseId?: string | null): SetEntry[] | null {
+  const idNeedle = exerciseId?.trim() || null;
+  if (idNeedle) {
+    for (const log of logs) {
+      const tagged = parseExerciseIdTag(log.notes);
+      const matchesRef = log.source !== 'routine' && log.refId === idNeedle;
+      if (tagged !== idNeedle && !matchesRef) continue;
+      const sets = setsOf(log);
+      if (sets) return sets;
+    }
+  }
   const key = exerciseName.trim().toLowerCase();
   for (const log of logs) {
     if (log.exercise.trim().toLowerCase() !== key) continue;
@@ -76,17 +108,21 @@ export interface DayTotal {
   strength: boolean;
   /** Logged items that day (a session and its exercises count as one). */
   activities: number;
+  /** Sum of explicitly logged distance (km) that day; null when none logged. */
+  distanceKm: number | null;
 }
 
 /** Per-day totals for the calendar and streak. */
 export function dayTotals(logs: JournalLog[]): Map<string, DayTotal> {
   const out = new Map<string, DayTotal>();
   for (const day of groupHistory(logs)) {
+    const dists = day.items.map((it) => it.distanceKm).filter((d): d is number => d != null && d > 0);
     out.set(day.date, {
       date: day.date,
       minutes: day.minutes,
       strength: day.items.some((it) => it.strength),
       activities: day.items.length,
+      distanceKm: dists.length ? Math.round(dists.reduce((s, x) => s + x, 0) * 100) / 100 : null,
     });
   }
   return out;
@@ -145,6 +181,8 @@ export interface HistoryItem {
   /** Exercises of the item (the row itself for a single log). */
   exercises: JournalLog[];
   minutes: number;
+  /** Explicitly logged distance in km; null when not recorded. */
+  distanceKm: number | null;
   strength: boolean;
   feeling: number | null;
   /** Ids to delete to remove the whole item. */
@@ -187,6 +225,7 @@ export function groupHistory(logs: JournalLog[]): HistoryDay[] {
       const all = session ? [session, ...exercises] : exercises;
       const head = session ?? exercises[0];
       const feelings = all.map((r) => r.feeling).filter((f) => f >= 1);
+      const dists = all.map((r) => parseDistanceFromNotes(r.notes).distanceKm).filter((d): d is number => d != null && d > 0);
       return {
         id: head.id,
         title: head.exercise,
@@ -194,6 +233,7 @@ export function groupHistory(logs: JournalLog[]): HistoryDay[] {
         session,
         exercises,
         minutes: all.reduce((s, r) => s + (r.durationMinutes ?? 0), 0),
+        distanceKm: dists.length ? Math.round(dists.reduce((s, x) => s + x, 0) * 100) / 100 : null,
         strength: all.some((r) => isStrengthLog(r)),
         feeling: session ? session.feeling : feelings[0] ?? null,
         ids: all.map((r) => r.id),
@@ -247,4 +287,51 @@ export function lastDoneByRoutine(logs: JournalLog[]): Record<string, string> {
     if (logSource(l) === 'routine' && l.refId && !(l.refId in out)) out[l.refId] = l.date;
   }
   return out;
+}
+
+export interface PlannedWorkoutRef {
+  id: string;
+  date: string;
+  kind: 'video' | 'gym' | 'rest';
+  videoId: string | null;
+  title: string;
+}
+
+/**
+ * Matches a workout log to the single corresponding planned entry (never matching rest days
+ * or unrelated workouts on the same date).
+ */
+export function matchPlannedWorkoutForLog(
+  log: Pick<JournalLog, 'date' | 'source' | 'refId' | 'refName' | 'exercise'>,
+  planned: PlannedWorkoutRef[],
+): PlannedWorkoutRef | null {
+  const candidates = planned.filter((p) => p.date === log.date && p.kind !== 'rest');
+  if (candidates.length === 0) return null;
+
+  if (log.source === 'video' && log.refId) {
+    return candidates.find((p) => p.kind === 'video' && p.videoId === log.refId) ?? null;
+  }
+
+  const name = (log.refName ?? log.exercise).trim().toLowerCase();
+  if (!name) return null;
+  return candidates.find((p) => p.kind === 'gym' && p.title.trim().toLowerCase() === name) ?? null;
+}
+
+/**
+ * Checks whether any other logged session still satisfies a planned workout after deleting rows.
+ * Used to avoid unmarking a plan entry that still has another linked session.
+ */
+export function hasRemainingLinkedSession(
+  logs: JournalLog[],
+  removedIds: Set<string>,
+  planned: PlannedWorkoutRef,
+): boolean {
+  if (planned.kind === 'rest') return false;
+  return logs.some((log) => {
+    if (removedIds.has(log.id)) return false;
+    if (log.date !== planned.date) return false;
+    const src = logSource(log);
+    if (src !== 'video' && src !== 'session' && src !== 'program' && src !== 'routine') return false;
+    return matchPlannedWorkoutForLog({ ...log, source: src }, [planned])?.id === planned.id;
+  });
 }

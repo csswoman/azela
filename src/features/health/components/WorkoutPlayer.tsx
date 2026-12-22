@@ -16,6 +16,10 @@ interface Props {
   exercises: ExerciseItem[];
   /** Sets of every exercise, same order as `exercises`. */
   sets: SetState[][];
+  /** Optional previous session sets per exercise, shown as reference without marking done. */
+  previousSets?: ({ reps: number | null; weight: number | null }[] | null)[];
+  /** Optional callback to adjust rest seconds for an exercise. */
+  onRestChange?: (idx: number, seconds: number) => void;
   currentIdx: number;
   elapsed: number;
   paused: boolean;
@@ -162,23 +166,41 @@ export const WorkoutPlayer: React.FC<Props> = (p) => {
               {ex.formTip && <p className="text-sm text-muted-foreground"><strong className="text-verde-ink">{isEn ? 'Technique:' : 'Técnica:'}</strong> {ex.formTip}</p>}
 
               <div className="mt-1 flex flex-col gap-2">
-                <div className={`grid ${p.lightMode ? 'grid-cols-[2rem_1fr_2.75rem]' : 'grid-cols-[2rem_1fr_1fr_2.75rem]'} gap-2 px-2 text-[11px] text-muted-foreground`}>
-                  <span>{isEn ? 'Set' : 'Serie'}</span><span className="text-center">Reps</span>{!p.lightMode && <span className="text-center">{isEn ? 'Weight (kg)' : 'Peso (kg)'}</span>}<span />
+                <div className={`grid ${p.lightMode ? 'grid-cols-[2rem_minmax(0,0.8fr)_1fr_2.75rem]' : 'grid-cols-[2rem_minmax(0,0.8fr)_1fr_1fr_2.75rem]'} gap-2 px-2 text-[11px] text-muted-foreground`}>
+                  <span>{isEn ? 'Set' : 'Serie'}</span>
+                  <span className="text-center">{isEn ? 'Prev' : 'Anterior'}</span>
+                  <span className="text-center">{isEn ? 'Today reps' : 'Hoy reps'}</span>
+                  {!p.lightMode && <span className="text-center">{isEn ? 'Weight (kg)' : 'Peso (kg)'}</span>}
+                  <span />
                 </div>
-                {rows.map((s, i) => (
-                  <div key={i} className={`grid ${p.lightMode ? 'grid-cols-[2rem_1fr_2.75rem]' : 'grid-cols-[2rem_1fr_1fr_2.75rem]'} gap-2 items-center rounded-2xl p-2 ${s.done ? 'bg-verde-soft' : i === currentSet ? 'bg-rosa-soft' : 'bg-secondary'}`}>
+                {rows.map((s, i) => {
+                  const prevRow = p.previousSets?.[p.currentIdx]?.[i] ?? null;
+                  const prevLabel = prevRow
+                    ? `${prevRow.reps ?? '–'}${!p.lightMode && prevRow.weight != null ? ` × ${prevRow.weight}` : ''}`
+                    : '—';
+                  return (
+                  <div key={i} className={`grid ${p.lightMode ? 'grid-cols-[2rem_minmax(0,0.8fr)_1fr_2.75rem]' : 'grid-cols-[2rem_minmax(0,0.8fr)_1fr_1fr_2.75rem]'} gap-2 items-center rounded-2xl p-2 ${s.done ? 'bg-verde-soft' : i === currentSet ? 'bg-rosa-soft' : 'bg-secondary'}`}>
                     <span className="text-sm font-semibold tabular-nums text-center">{i + 1}</span>
+                    <span className="text-xs font-medium text-muted-foreground tabular-nums text-center truncate" title={isEn ? 'Previous session' : 'Sesión anterior'}>{prevLabel}</span>
                     <Stepper value={s.reps} label={isEn ? `Reps, set ${i + 1}` : `Repeticiones, serie ${i + 1}`} step={1} onChange={(v) => update(i, { reps: v })} />
                     {!p.lightMode && <Stepper value={s.weight} label={isEn ? `Weight, set ${i + 1}` : `Peso, serie ${i + 1}`} step={STEP_WEIGHT} onChange={(v) => update(i, { weight: v })} />}
                     <button type="button" aria-pressed={s.done} aria-label={isEn ? `Mark set ${i + 1} done` : `Marcar serie ${i + 1} como hecha`} onClick={() => update(i, { done: !s.done })} className={`size-11 rounded-full flex items-center justify-center cursor-pointer ${s.done ? 'bg-verde text-white' : 'bg-card text-foreground'}`}>
                       <span aria-hidden className="material-symbols-outlined text-xl">check</span>
                     </button>
                   </div>
-                ))}
+                  );
+                })}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <button type="button" disabled={rows.length >= 10} onClick={() => p.onSetsChange(p.currentIdx, [...rows, { reps: rows.at(-1)?.reps ?? null, weight: rows.at(-1)?.weight ?? null, done: false }])} className="inline-flex items-center gap-1 min-h-11 px-2 text-sm font-semibold text-vino hover:underline disabled:opacity-40 cursor-pointer">
                     <span aria-hidden className="material-symbols-outlined text-lg">add</span>{isEn ? 'Add set' : 'Añadir serie'}
                   </button>
+                  {p.onRestChange && (
+                    <div className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 min-h-10 text-xs font-semibold text-foreground tabular-nums" role="group" aria-label={isEn ? 'Rest timer setting' : 'Descanso entre series'}>
+                      <button type="button" aria-label={isEn ? 'Less rest' : 'Menos descanso'} onClick={() => p.onRestChange!(p.currentIdx, Math.max(15, (ex.restSeconds ?? 60) - 15))} className="size-8 rounded-full bg-card flex items-center justify-center cursor-pointer">−</button>
+                      <span className="px-1">{ex.restSeconds ?? 60} s</span>
+                      <button type="button" aria-label={isEn ? 'More rest' : 'Más descanso'} onClick={() => p.onRestChange!(p.currentIdx, Math.min(300, (ex.restSeconds ?? 60) + 15))} className="size-8 rounded-full bg-card flex items-center justify-center cursor-pointer">+</button>
+                    </div>
+                  )}
                   {restLeft != null && restLeft > 0 && (
                     <div role="status" className="inline-flex items-center gap-2 rounded-full bg-rosa-soft px-3.5 min-h-10 text-xs font-semibold text-vino tabular-nums">
                       <span aria-hidden className="material-symbols-outlined text-base">timer</span>

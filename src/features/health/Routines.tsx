@@ -32,6 +32,17 @@ import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 import { OneRepMaxCalculator } from './components/OneRepMaxCalculator';
 import { ActivityExperienceCard } from './components/ActivityExperienceCard';
 import { exerciseDisplayName } from '@/data/exerciseNamesEs';
+import {
+  DEFAULT_MOVEMENT_PREFS,
+  EQUIPMENT_OPTIONS,
+  isExerciseExcluded,
+  readMovementPrefs,
+  saveMovementPrefs,
+  type MovementPrefs,
+  type TrainingLocation,
+} from '@/lib/exercise/movementPrefs';
+import { AdaptWorkoutModal } from '@/features/planner/AdaptWorkoutModal';
+import { shortenDuration } from '@/lib/exercise/adaptiveMovement';
 
 const VIDEOS_PAGE = 9;
 
@@ -70,11 +81,11 @@ const EFFORT_ORDER: { id: Effort; es: string; en: string }[] = [
   { id: 'strong', es: 'Intensa', en: 'Intense' },
 ];
 
-const FREE_ACTIVITIES: { id: string; es: string; en: string }[] = [
+const FREE_ACTIVITIES: { id: 'walk' | 'bike' | 'yoga' | 'strength'; es: string; en: string }[] = [
   { id: 'walk', es: 'Caminata', en: 'Walk' },
+  { id: 'bike', es: 'Bici', en: 'Bike' },
   { id: 'yoga', es: 'Yoga', en: 'Yoga' },
-  { id: 'class', es: 'Clase', en: 'Class' },
-  { id: 'bike', es: 'Bicicleta', en: 'Bike' },
+  { id: 'strength', es: 'Fuerza', en: 'Strength' },
 ];
 
 const getCategories = (isEs: boolean): { id: VideoCategory | 'all'; label: string }[] => [
@@ -231,17 +242,25 @@ const Routines: React.FC = () => {
   }, [calculadoraOpen, intensityMenuOpen]);
   const [logOpen, setLogOpen] = useState(false);
   const [logDate, setLogDate] = useState<string | null>(null);
+  const [logInitialActivity, setLogInitialActivity] = useState<'strength' | 'walk' | 'cardio' | 'yoga' | 'dance' | 'bike' | 'swim' | 'other' | null>(null);
   const [logEditing, setLogEditing] = useState<{ ids: string[]; date: string; title: string; minutes: number; feeling: number | null; notes: string | null } | null>(null);
   const [editSession, setEditSession] = useState<HistoryItem | null>(null);
+  const [movementPrefs, setMovementPrefs] = useState<MovementPrefs>(DEFAULT_MOVEMENT_PREFS);
+  const [prefsUserId, setPrefsUserId] = useState<string | null>(null);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [shortMode, setShortMode] = useState(false);
+  const [adaptOpen, setAdaptOpen] = useState(false);
+  const [excludeDraft, setExcludeDraft] = useState('');
   const editItem = (item: HistoryItem, date: string) => (item.source === 'quick' ? openLog(date, item) : setEditSession(item));
-  const openLog = (date: string | null = null, item?: HistoryItem) => {
+  const openLog = (date: string | null = null, item?: HistoryItem, activity?: 'strength' | 'walk' | 'cardio' | 'yoga' | 'dance' | 'bike' | 'swim' | 'other') => {
     if (isGuest) return promptSignup();
     setLogDate(date);
+    setLogInitialActivity(activity ?? null);
     setLogEditing(item && date ? { ids: item.ids, date, title: item.title, minutes: item.minutes, feeling: item.feeling, notes: item.exercises[0]?.notes ?? item.session?.notes ?? null } : null);
     setLogOpen(true);
   };
   const [effortPick, setEffortPick] = useState<Effort | null>(null);
-  const [freeActivity, setFreeActivity] = useState('walk');
+  const [freeActivity, setFreeActivity] = useState<'walk' | 'bike' | 'yoga' | 'strength'>('walk');
   const [freeMinutes, setFreeMinutes] = useState(30);
 
   // The phase comes from the cycle and is never picked by hand. Guests have no cycle, so they see
@@ -279,12 +298,24 @@ const Routines: React.FC = () => {
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.user) return;
+      if (active) {
+        setPrefsUserId(session.user.id);
+        setMovementPrefs(readMovementPrefs(session.user.id));
+      }
       const day = toISODate(new Date());
       const { data } = await readDailyLogs(session.user.id, day, day, false);
       if (active) setEnergyToday(data[0]?.energy_level ?? null);
     })().catch(() => {});
     return () => { active = false; };
   }, [recordsRevision]);
+
+  const updateMovementPrefs = (patch: Partial<MovementPrefs>) => {
+    setMovementPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      saveMovementPrefs(prefsUserId, next);
+      return next;
+    });
+  };
 
   const filteredVideos = workoutVideos
     .filter((v) => videoCategory === 'all' || v.category === videoCategory)
@@ -403,13 +434,21 @@ const Routines: React.FC = () => {
   );
 
   // Sets of the last log of an exercise, to prefill the program guide.
-  const getLastSets = (exerciseName: string) => lastSetsFor(workoutLogs.logs, exerciseName);
+  const getLastSets = (exerciseName: string, exerciseId?: string | null) => lastSetsFor(workoutLogs.logs, exerciseName, exerciseId);
 
   const startRoutine = (r: Routine) => (isGuest ? promptSignup() : setPlay({ title: r.name, eyebrow: isEs ? 'Mi rutina' : 'My routine', exercises: r.exercises, refId: r.id, source: 'routine' }));
   const carouselRef = useRef<HTMLOListElement>(null);
   const [canScroll, setCanScroll] = useState({ left: false, right: false });
+  const filteredRecommended = useMemo(
+    () => recommendedExercises.filter((ex) => !isExerciseExcluded(exerciseDisplayName(ex, language), movementPrefs.excludedKeywords)),
+    [recommendedExercises, language, movementPrefs.excludedKeywords],
+  );
+  const baseSessionCount = shortMode ? Math.max(2, Math.ceil(eff.count * 0.6)) : eff.count;
+  const sessionExercises = filteredRecommended.slice(0, baseSessionCount);
+  const sessionEstimatedMinutes = shortMode
+    ? shortenDuration(eff.count * 5)
+    : sessionExercises.length * 5;
   const startPhaseSession = () => setPlay({ title: eff.label[isEs ? 'es' : 'en'], eyebrow: todayContextEyebrow, exercises: sessionExercises, refId: null, source: 'free' });
-  const sessionExercises = recommendedExercises.slice(0, eff.count);
   const toggleQuickExercise = async (ex: Exercise) => {
     if (isGuest) return promptSignup();
     const name = exerciseDisplayName(ex, language);
@@ -631,16 +670,36 @@ const Routines: React.FC = () => {
                 </ol>
                 </div>
 
-                <div className="mt-3 sm:mt-5 flex items-center justify-between gap-3">
+                <div className="mt-3 sm:mt-5 flex flex-wrap items-center justify-between gap-2.5">
                   {loading ? (
                     <span className="h-4 w-32 rounded-full bg-secondary animate-pulse" aria-hidden />
                   ) : (
-                    <p className="text-xs text-muted-foreground tabular-nums">~{sessionExercises.length * 5} min · {sessionExercises.length} {pick(COPY.exercises, language)}</p>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      ~{sessionEstimatedMinutes} min · {sessionExercises.length} {pick(COPY.exercises, language)}
+                      {shortMode ? (isEs ? ' · versión corta' : ' · short version') : ''}
+                    </p>
                   )}
-                  <button type="button" onClick={startPhaseSession} disabled={sessionExercises.length === 0} className={`${primaryBtn} min-h-11 px-6`}>
-                    <span aria-hidden className="material-symbols-outlined !text-lg">play_arrow</span>
-                    {isEs ? 'Empezar sesión' : 'Start session'}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 ml-auto">
+                    <button
+                      type="button"
+                      onClick={() => setShortMode((v) => !v)}
+                      aria-pressed={shortMode}
+                      className={`min-h-10 px-4 rounded-full text-sm font-semibold border transition-colors cursor-pointer ${shortMode ? 'bg-rosa-soft text-vino border-primary/40' : 'bg-secondary text-foreground border-transparent hover:border-border'}`}
+                    >
+                      {shortMode ? (isEs ? 'Duración normal' : 'Full length') : (isEs ? 'Tengo menos tiempo' : 'Less time')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAdaptOpen(true)}
+                      className="min-h-10 px-4 rounded-full text-sm font-semibold bg-secondary text-foreground hover:bg-muted transition-colors cursor-pointer"
+                    >
+                      {isEs ? 'Cambiar' : 'Swap'}
+                    </button>
+                    <button type="button" onClick={startPhaseSession} disabled={sessionExercises.length === 0} className={`${primaryBtn} min-h-11 px-6`}>
+                      <span aria-hidden className="material-symbols-outlined !text-lg">play_arrow</span>
+                      {isEs ? 'Comenzar' : 'Start'}
+                    </button>
+                  </div>
                 </div>
               </>
             )}
@@ -695,7 +754,7 @@ const Routines: React.FC = () => {
                       <button key={a.id} type="button" aria-pressed={freeActivity === a.id} onClick={() => setFreeActivity(a.id)} className={chip(freeActivity === a.id)}>{isEs ? a.es : a.en}</button>
                     ))}
                   </div>
-                  <div className="mt-5 flex items-center gap-3">
+                  <div className="mt-5 flex flex-wrap items-center gap-2.5">
                     <div className="flex items-center gap-1 rounded-full bg-secondary p-1 shrink-0">
                       <button type="button" aria-label={isEs ? 'Menos minutos' : 'Fewer minutes'} onClick={() => setFreeMinutes((m) => Math.max(5, m - 5))} className="size-10 rounded-full bg-card flex items-center justify-center cursor-pointer"><span aria-hidden className="material-symbols-outlined !text-lg">remove</span></button>
                       <span className="w-16 text-center text-sm font-semibold tabular-nums">{freeMinutes} min</span>
@@ -703,6 +762,13 @@ const Routines: React.FC = () => {
                     </div>
                     <button type="button" onClick={() => void submitFree()} disabled={workoutLogs.saving} className={`${primaryBtn} min-h-11 flex-1`}>
                       {workoutLogs.saving ? (isEs ? 'Guardando…' : 'Saving…') : `${isEs ? 'Registrar' : 'Log'} ${activityLabel(freeActivity).toLowerCase()}`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openLog(today, undefined, freeActivity)}
+                      className="min-h-11 px-4 rounded-full bg-secondary text-foreground text-sm font-semibold hover:bg-muted transition-colors cursor-pointer"
+                    >
+                      {isEs ? 'Con detalle' : 'Details'}
                     </button>
                   </div>
                 </section>
@@ -722,6 +788,12 @@ const Routines: React.FC = () => {
                       <span className="leading-tight"><span className="block text-xs text-muted-foreground">{isEs ? 'Días de fuerza' : 'Strength days'}</span><span className="block text-xl font-semibold tabular-nums">{week.strengthDays}<span className="text-xs font-medium text-muted-foreground"> /2</span></span></span>
                     </div>
                   </div>
+                  {week.knownDistanceKm != null && (
+                    <p className="mt-2.5 text-xs text-muted-foreground tabular-nums">
+                      {isEs ? 'Distancia registrada esta semana:' : 'Logged distance this week:'}{' '}
+                      <strong className="text-foreground">{week.knownDistanceKm} km</strong>
+                    </p>
+                  )}
                   <ul className="mt-3 grid grid-cols-7 gap-1.5">
                     {weekDates.map((d, i) => {
                       const mins = trainingDays.get(d)?.minutes ?? 0;
@@ -764,6 +836,122 @@ const Routines: React.FC = () => {
                 </section>
               </div>
               <ActivityExperienceCard logs={workoutLogs.logs} isEs={isEs} />
+              <section className={card}>
+                <button
+                  type="button"
+                  onClick={() => setPrefsOpen((v) => !v)}
+                  aria-expanded={prefsOpen}
+                  className="w-full flex items-center justify-between gap-3 text-left cursor-pointer min-h-10"
+                >
+                  <div>
+                    <h3 className="text-base font-semibold text-foreground">{isEs ? 'Preferencias de movimiento' : 'Movement preferences'}</h3>
+                    <p className="text-xs text-muted-foreground">
+                      {movementPrefs.location === 'home' ? (isEs ? 'Casa' : 'Home') : movementPrefs.location === 'gym' ? (isEs ? 'Gimnasio' : 'Gym') : (isEs ? 'Casa y gimnasio' : 'Home & gym')}
+                      {' · '}~{movementPrefs.preferredMinutes} min
+                      {movementPrefs.restDays.length > 0 ? ` · ${movementPrefs.restDays.length} ${isEs ? 'días de descanso' : 'rest days'}` : ''}
+                    </p>
+                  </div>
+                  <span aria-hidden className="material-symbols-outlined text-muted-foreground">{prefsOpen ? 'expand_less' : 'expand_more'}</span>
+                </button>
+                {prefsOpen && (
+                  <div className="mt-4 pt-4 border-t border-border flex flex-col gap-4 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="w-24 text-xs font-semibold text-muted-foreground">{isEs ? 'Lugar' : 'Place'}</span>
+                      {(['home', 'gym', 'both'] as TrainingLocation[]).map((loc) => (
+                        <button key={loc} type="button" aria-pressed={movementPrefs.location === loc} onClick={() => updateMovementPrefs({ location: loc })} className={chip(movementPrefs.location === loc)}>
+                          {loc === 'home' ? (isEs ? 'Casa' : 'Home') : loc === 'gym' ? (isEs ? 'Gimnasio' : 'Gym') : (isEs ? 'Ambos' : 'Both')}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="w-24 text-xs font-semibold text-muted-foreground">{isEs ? 'Equipo' : 'Equipment'}</span>
+                      {EQUIPMENT_OPTIONS.map((eq) => {
+                        const on = movementPrefs.equipment.includes(eq.id);
+                        return (
+                          <button
+                            key={eq.id}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => updateMovementPrefs({
+                              equipment: on ? movementPrefs.equipment.filter((x) => x !== eq.id) : [...movementPrefs.equipment, eq.id],
+                            })}
+                            className={chip(on)}
+                          >
+                            {isEs ? eq.es : eq.en}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="w-24 text-xs font-semibold text-muted-foreground">{isEs ? 'Duración' : 'Duration'}</span>
+                      {[15, 20, 30, 45, 60].map((m) => (
+                        <button key={m} type="button" aria-pressed={movementPrefs.preferredMinutes === m} onClick={() => updateMovementPrefs({ preferredMinutes: m })} className={chip(movementPrefs.preferredMinutes === m)}>
+                          {m} min
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="w-24 text-xs font-semibold text-muted-foreground">{isEs ? 'Descanso' : 'Rest days'}</span>
+                      {weekdayLetters.map((letter, idx) => {
+                        const on = movementPrefs.restDays.includes(idx);
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            aria-pressed={on}
+                            aria-label={`${isEs ? 'Descanso' : 'Rest'} ${weekdayNames[idx]}`}
+                            onClick={() => updateMovementPrefs({
+                              restDays: on ? movementPrefs.restDays.filter((d) => d !== idx) : [...movementPrefs.restDays, idx].sort((a, b) => a - b),
+                            })}
+                            className={`size-10 rounded-full text-xs font-semibold border cursor-pointer ${on ? 'bg-rosa-soft text-vino border-primary/40' : 'bg-secondary text-foreground border-transparent'}`}
+                          >
+                            {letter}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <span className="text-xs font-semibold text-muted-foreground">{isEs ? 'Excluir ejercicios que contengan' : 'Exclude exercises containing'}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {movementPrefs.excludedKeywords.map((kw) => (
+                          <button
+                            key={kw}
+                            type="button"
+                            onClick={() => updateMovementPrefs({ excludedKeywords: movementPrefs.excludedKeywords.filter((k) => k !== kw) })}
+                            className="min-h-9 px-3 rounded-full bg-rosa-soft text-vino text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            {kw}
+                            <span aria-hidden className="material-symbols-outlined !text-sm">close</span>
+                          </button>
+                        ))}
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const v = excludeDraft.trim();
+                            if (v && !movementPrefs.excludedKeywords.includes(v)) {
+                              updateMovementPrefs({ excludedKeywords: [...movementPrefs.excludedKeywords, v] });
+                            }
+                            setExcludeDraft('');
+                          }}
+                          className="flex items-center gap-2"
+                        >
+                          <input
+                            type="text"
+                            value={excludeDraft}
+                            onChange={(e) => setExcludeDraft(e.target.value)}
+                            placeholder={isEs ? 'Ej. salto, burpee' : 'e.g. jump, burpee'}
+                            aria-label={isEs ? 'Palabra clave a excluir' : 'Keyword to exclude'}
+                            className="min-h-9 rounded-full border border-border bg-background px-3 text-xs"
+                          />
+                          <button type="submit" className="min-h-9 px-3 rounded-full bg-secondary text-foreground text-xs font-semibold cursor-pointer">
+                            {isEs ? 'Añadir' : 'Add'}
+                          </button>
+                        </form>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </section>
             </>
           )}
         </div>
@@ -1099,9 +1287,43 @@ const Routines: React.FC = () => {
             isGuest={isGuest}
             lightMode={play.source === 'free' && effortId === 'gentle'}
             getLastSets={getLastSets}
+            initialEnergyBefore={energyToday}
             addLog={workoutLogs.addLogWithId}
             onClose={() => setPlay(null)}
             onSaved={(msg) => (isGuest ? promptSignup() : showToast(msg))}
+          />
+        )}
+
+        {adaptOpen && (
+          <AdaptWorkoutModal
+            isEs={isEs}
+            workout={{
+              id: 'suggested-today',
+              date: today,
+              kind: 'gym',
+              videoId: null,
+              title: eff.label[isEs ? 'es' : 'en'],
+              durationMinutes: sessionEstimatedMinutes,
+              done: false,
+            }}
+            onApply={async (next) => {
+              if (next.kind === 'rest') {
+                setEffortPick('gentle');
+                setShortMode(true);
+                showToast(isEs ? 'Hoy queda como descanso suave.' : 'Today set as gentle rest.');
+              } else if (next.durationMinutes && next.durationMinutes < sessionEstimatedMinutes) {
+                setShortMode(true);
+                showToast(isEs ? `Sesión ajustada a ~${next.durationMinutes} min.` : `Session adjusted to ~${next.durationMinutes} min.`);
+              } else {
+                setEffortPick('gentle');
+                showToast(isEs ? `Cambiada a: ${next.title}` : `Swapped to: ${next.title}`);
+              }
+            }}
+            onMove={async (targetDate) => {
+              setShortMode(true);
+              showToast(isEs ? `Sugerencia movida al ${targetDate}.` : `Suggestion moved to ${targetDate}.`);
+            }}
+            onClose={() => setAdaptOpen(false)}
           />
         )}
 
@@ -1119,6 +1341,7 @@ const Routines: React.FC = () => {
           phaseKey={phaseReliable ? phaseKey : ''}
           saving={workoutLogs.saving}
           initialDate={logDate}
+          initialActivity={logInitialActivity}
           editing={logEditing}
           onSave={async (input) => {
             const ok = await workoutLogs.addLog(input);
