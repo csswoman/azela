@@ -10,19 +10,34 @@ import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { evaluatePmosImpact } from '@/lib/nutrition/pmosImpact';
 import { Icon } from '@/components/ui/Icon';
 
+export interface RecipeAvailabilityBadge {
+  label: string;
+  tone: 'ready' | 'review' | 'almost' | 'partial' | 'soon';
+}
+
 interface RecipeCardProps {
   recipe: LibraryRecipe;
   /** Visible first-row images should not wait for lazy-loading layout checks. */
   eagerImage?: boolean;
+  /** Optional pantry coverage badge computed by the shared availability engine. */
+  availabilityBadge?: RecipeAvailabilityBadge | null;
   /** Left out in read-only (guest) mode, which hides the favorite button. */
   onToggleFavorite?: (recipe: LibraryRecipe) => void;
   onOpen: (recipe: LibraryRecipe) => void;
 }
 
+const BADGE_CLASSES: Record<RecipeAvailabilityBadge['tone'], string> = {
+  ready: 'bg-verde-soft text-verde-ink border-verde/30',
+  review: 'bg-agua-soft text-agua-ink border-agua/30',
+  almost: 'bg-durazno-soft text-durazno-ink border-durazno/40',
+  soon: 'bg-durazno-soft text-durazno-ink border-durazno/40',
+  partial: 'bg-secondary text-foreground border-border-separator',
+};
+
 // Local catalog photos have a 400px copy made by `npm run recipes:thumbs`; other URLs are used as they are.
 export const thumbOf = (url: string) => (/^\/recipes\/[^/]+\.[a-z]+$/i.test(url) ? url.replace(/^\/recipes\/(.+)\.[a-z]+$/i, '/recipes/thumbs/$1.webp') : null);
 
-export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, eagerImage = false, onToggleFavorite, onOpen }) => {
+export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, eagerImage = false, availabilityBadge = null, onToggleFavorite, onOpen }) => {
   const { language } = useLanguage();
   const { hideNumbers } = useDisplayPrefs();
   const isEs = language === 'es';
@@ -119,6 +134,23 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({ recipe: r, eagerImage = 
           </button>
         </h3>
         {displayDesc && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 text-pretty">{displayDesc}</p>}
+        {availabilityBadge && (
+          <p className={`self-start inline-flex items-center gap-1.5 min-h-7 px-2.5 rounded-full border text-xs font-semibold ${BADGE_CLASSES[availabilityBadge.tone]}`}>
+            <Icon
+              name={
+                availabilityBadge.tone === 'ready'
+                  ? 'check_circle'
+                  : availabilityBadge.tone === 'soon'
+                    ? 'schedule'
+                    : availabilityBadge.tone === 'review'
+                      ? 'help'
+                      : 'shopping_basket'
+              }
+              size={14}
+            />
+            <span>{availabilityBadge.label}</span>
+          </p>
+        )}
         {macros.length > 0 && (
           <dl className="mt-auto pt-1 grid grid-cols-3 gap-1.5">
             {macros.map((m) => (

@@ -3,14 +3,29 @@
 import { useTodayCheckin } from '@/hooks/useTodayCheckin';
 import { DailyNutritionTip } from './components/DailyNutritionTip';
 import {
-  listPantry,
-  listFrequentMeals,
   saveFrequentMeal,
   deleteFrequentMeal,
   logFrequentMealToPlan,
-  type PantryItem,
-  type FrequentMeal,
+  markFrequentMealUsed,
+  loadDay,
+  type MealEntry,
 } from '@/services/plannerService';
+import { addMissingRecipeItemsToShopping } from '@/services/shoppingService';
+import { usePantryData } from '@/hooks/usePantryData';
+import { useLocalToday } from '@/hooks/useLocalToday';
+import { availablePantryNames, isPantryItemAvailable } from '@/lib/planner/pantry';
+import { KitchenPanel } from '@/features/planner/KitchenPanel';
+import { TodayMealsPanel } from './components/TodayMealsPanel';
+import {
+  aggregateIntakeRange,
+  buildRepeatMealDraft,
+  currentLocalTime,
+  effectiveDate,
+  effectiveStatus,
+  inferSlotFromTime,
+  isCountedAsIntake,
+  makeMealOperationKey,
+} from '@/lib/nutrition/mealIntake';
 import Link from 'next/link';
 
 import { useAppStore } from '@/stores/appStore';
@@ -50,17 +65,16 @@ import { calculateNutritionTargets, buildProteinMealPlan, type MealsPerDay } fro
 import { ProteinMealPlanCard } from './components/ProteinMealPlanCard';
 import { ProteinWaterIdeas } from './components/ProteinWaterIdeas';
 import { useBodyData } from '@/hooks/useBodyData';
-import { todayLocal } from '@/features/health/pmos/shared';
 import { useGuest } from '@/hooks/useGuest';
 import { useOnboardingAnswers, usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
 import { usePMOSSymptoms } from '@/hooks/usePMOSSymptoms';
 import { usesHormonalContraception } from '@/features/setup/onboarding';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 
-type ActiveTab = 'plate' | 'calculator' | 'tastes' | 'recipes' | 'analyze';
+type ActiveTab = 'plate' | 'kitchen' | 'calculator' | 'tastes' | 'recipes' | 'analyze';
 
 // Guests can browse recipes and try the calculators; tabs that save data or call the AI are locked.
-const GUEST_TABS: ActiveTab[] = ['recipes', 'plate'];
+const GUEST_TABS: ActiveTab[] = ['recipes', 'plate', 'kitchen'];
 
 const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const { language, t } = useLanguage();
@@ -77,7 +91,9 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const [selectedAnalysis, setSelectedAnalysis] = useState<string | null>(null);
   const [liveImage, setLiveImage] = useState<string | null>(null);
   const analysisDetailRef = useRef<HTMLDivElement>(null);
+  const plateBuilderRef = useRef<HTMLDivElement>(null);
   const [mealDescription, setMealDescription] = useState('');
+  const [todayPlannedMeals, setTodayPlannedMeals] = useState<MealEntry[]>([]);
   const [isBarcodeOpen, setIsBarcodeOpen] = useState(false);
   const { cycleInfo } = useCycleInfo();
   const answers = useOnboardingAnswers();
@@ -97,17 +113,32 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   });
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ActiveTab>('plate');
+  const [initialPantryOnly, setInitialPantryOnly] = useState(false);
+  const [initialIngredients, setInitialIngredients] = useState<string[]>([]);
+  const [initialMatchMode, setInitialMatchMode] = useState<'all' | 'any'>('all');
+  const todayIso = useLocalToday();
   // Deep link such as /nutrition?tab=tastes or /nutrition?tab=analyze&analysis=<id>
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requested = params.get('tab');
     const requestedAnalysis = params.get('analysis');
+    const ingParam = params.get('ingredients');
+    if (ingParam) {
+      const list = ingParam.split(',').map((s) => s.trim()).filter(Boolean);
+      if (list.length > 0) {
+        setInitialIngredients(list);
+        setInitialMatchMode(params.get('match') === 'any' ? 'any' : 'all');
+      }
+    }
     if (requestedAnalysis) setSelectedAnalysis(requestedAnalysis);
-    // ?tab=generate is the old AI tab: it now opens the generator modal over the recipes.
+    // ?tab=generate and ?tab=pantry keep their legacy intent: open the generator modal over the recipes.
     if (requested === 'generate' || requested === 'pantry') { setActiveTab('recipes'); setShowGenerator(true); }
+    // Direct entry from the planner to the pantry-filtered catalog without opening the AI generator.
+    else if (requested === 'recipes' && params.get('filter') === 'pantry') { setActiveTab('recipes'); setInitialPantryOnly(true); }
+    else if (requested === 'recipes' && ingParam) { setActiveTab('recipes'); }
     // Progress moved to its own page.
     else if (requested === 'progress') router.replace('/progress');
-    else if (requested && ['plate', 'calculator', 'tastes', 'recipes', 'analyze'].includes(requested)) setActiveTab(requested as ActiveTab);
+    else if (requested && ['plate', 'kitchen', 'calculator', 'tastes', 'recipes', 'analyze'].includes(requested)) setActiveTab(requested as ActiveTab);
   }, [router]);
   // Guests land on the recipe catalog, the part of this page they can fully use.
   useEffect(() => {
@@ -150,7 +181,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const [weightSaved, setWeightSaved] = useState(false);
   const handleLogWeight = async () => {
     // One reading per day: saving again today corrects today's weight instead of adding another.
-    const res = await bodyData.saveMeasures(todayLocal(), { weight_kg: userWeightKg });
+    const res = await bodyData.saveMeasures(todayIso, { weight_kg: userWeightKg });
     if (!res.ok) return;
     setDraftKg(null);
     setWeightSaved(true);
@@ -180,30 +211,28 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Generate tab state
+  // Generate tab & shared kitchen state
   const [ingredients, setIngredients] = useState<string[]>([]);
-  const [pantry, setPantry] = useState<string[] | null>(null);
-  const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
-  const [frequentMeals, setFrequentMeals] = useState<FrequentMeal[]>([]);
-  const [pantryError, setPantryError] = useState(false);
   const [frequentNotice, setFrequentNotice] = useState<string | null>(null);
-
+  const kitchen = usePantryData({
+    enabled: !isGuest && !!userId && (activeTab === 'plate' || activeTab === 'recipes' || activeTab === 'kitchen' || showGenerator),
+  });
   useEffect(() => {
-    if (!showGenerator || isGuest || !userId) return;
+    if (isGuest || !userId || activeTab !== 'plate') return;
     let active = true;
-    setPantry(null);
-    setPantryError(false);
-    listPantry().then((items) => {
-      if (active) {
-        setPantryItems(items);
-        setPantry(items.map((item) => item.name));
-      }
-    }).catch(() => { if (active) setPantryError(true); });
-    listFrequentMeals().then((items) => {
-      if (active) setFrequentMeals(items);
-    }).catch(() => { /* optional table before migration */ });
+    loadDay(todayIso)
+      .then((res) => { if (active) setTodayPlannedMeals(res.meals); })
+      .catch(() => { if (active) setTodayPlannedMeals([]); });
     return () => { active = false; };
-  }, [showGenerator, isGuest, userId]);
+  }, [isGuest, userId, activeTab, todayIso]);
+  const activePantryItems = useMemo(
+    () => kitchen.pantryItems.filter((item) => isPantryItemAvailable(item, todayIso)),
+    [kitchen.pantryItems, todayIso],
+  );
+  const pantryNames = useMemo(
+    () => availablePantryNames(kitchen.pantryItems, todayIso),
+    [kitchen.pantryItems, todayIso],
+  );
 
   const loadPantry = useCallback((items: string[]) => {
     setIngredients((current) => {
@@ -215,11 +244,11 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
 
   const pantryAutoload = useRef(false);
   useEffect(() => {
-    if (!showGenerator || !pantry || pantryAutoload.current) return;
+    if (!showGenerator || kitchen.pantryStatus !== 'ready' || pantryAutoload.current) return;
     if (new URLSearchParams(window.location.search).get('tab') !== 'pantry') return;
     pantryAutoload.current = true;
-    loadPantry(pantry);
-  }, [showGenerator, pantry, loadPantry]);
+    if (pantryNames.length > 0) loadPantry(pantryNames);
+  }, [showGenerator, kitchen.pantryStatus, pantryNames, loadPantry]);
   const [ingredientInput, setIngredientInput] = useState('');
   const [dietaryPrefs, setDietaryPrefs] = useState<string[]>([]);
 
@@ -256,22 +285,16 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     () => buildProteinMealPlan(nutritionTargets, mealsPerDay, firstMealTime),
     [nutritionTargets, mealsPerDay, firstMealTime]
   );
-  // What today already holds: meals analyzed and logged today (same source as RecipesTab).
-  const dayIntake = useMemo<DayIntake>(() => {
-    const today = todayLocal();
-    const mid = (r: { min: number; max: number } | null | undefined) => (r ? (r.min + r.max) / 2 : 0);
-    return savedAnalyses.items
-      .filter((a) => {
-        const d = new Date(a.created_at);
-        const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        return local === today && a.result;
-      })
-      .reduce((acc, a) => ({
-        protein: acc.protein + mid(a.result?.macros?.protein),
-        fat: acc.fat + mid(a.result?.macros?.fat),
-        calories: acc.calories + mid(a.result?.calories),
-      }), { protein: 0, fat: 0, calories: 0 });
-  }, [savedAnalyses.items]);
+  // Unified daily intake summary (confirmed + legacy only; preliminary analyses do NOT count).
+  const todayIntakeSummary = useMemo(
+    () => aggregateIntakeRange(savedAnalyses.items, todayIso, todayIso).total,
+    [savedAnalyses.items, todayIso]
+  );
+  const dayIntake = useMemo<DayIntake>(() => ({
+    protein: todayIntakeSummary.protein,
+    fat: todayIntakeSummary.fat,
+    calories: todayIntakeSummary.calories,
+  }), [todayIntakeSummary]);
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
@@ -330,23 +353,11 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
       hideNumbers={hideNumbers}
     />
   );
-  // What was eaten today, from the plates analyzed and saved today (midpoint of each range).
+  // What was eaten today, from confirmed intakes and preserved legacy records.
   const todayIntake = useMemo(() => {
     if (isGuest || !savedAnalyses.available) return null;
-    const day = todayLocal();
-    let protein = 0;
-    let kcal = 0;
-    for (const a of savedAnalyses.items) {
-      const d = new Date(a.created_at);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      if (key !== day || !a.result) continue;
-      const p = a.result.macros?.protein;
-      if (p) protein += (p.min + p.max) / 2;
-      const c = a.result.calories;
-      if (c) kcal += (c.min + c.max) / 2;
-    }
-    return { protein, kcal };
-  }, [isGuest, savedAnalyses.available, savedAnalyses.items]);
+    return { protein: todayIntakeSummary.protein, kcal: todayIntakeSummary.calories };
+  }, [isGuest, savedAnalyses.available, todayIntakeSummary]);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -361,11 +372,12 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   };
 
   // Every analysis is saved with a small thumbnail so it shows up in the history below.
-  // Shows the new analysis in the detail panel and saves it; once saved it is the newest in the list.
+  // When the extended schema is active, new analyses start as 'preliminary' and only count as intake once confirmed.
   const runAnalysis = async (
     analyze: () => Promise<{ result: MealAnalysis | null; raw: string } | null>,
     image: string | null,
     thumbnail: Promise<string | null> = Promise.resolve(null),
+    source: 'photo' | 'text' | 'barcode' = analysisMode,
   ) => {
     setAnalysisSaved(null);
     setLiveImage(image);
@@ -373,24 +385,33 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     showAnalysisDetail();
     const [outcome, thumb] = await Promise.all([analyze(), thumbnail]);
     if (!outcome || isGuest || !savedAnalyses.available) return;
-    const saved = await savedAnalyses.save({ thumbnail: thumb, ...outcome });
-    setAnalysisSaved(saved);
+    const nowTime = currentLocalTime();
+    const saved = await savedAnalyses.save({
+      thumbnail: thumb,
+      ...outcome,
+      status: savedAnalyses.schemaExtended ? 'preliminary' : 'legacy',
+      source,
+      consumed_date: todayIso,
+      consumed_time: nowTime,
+      slot: inferSlotFromTime(nowTime, mealPlan),
+    });
+    setAnalysisSaved(Boolean(saved));
     if (saved) setSelectedAnalysis(null);
   };
 
   const handleAnalyze = () => {
     if (!previewImage) return;
-    void runAnalysis(() => analyzePlate(previewImage, language), previewImage, makeThumbnail(previewImage));
+    void runAnalysis(() => analyzePlate(previewImage, language), previewImage, makeThumbnail(previewImage), 'photo');
   };
 
   const handleTextAnalyze = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!mealDescription.trim() || analysis.loading) return;
-    void runAnalysis(() => analyzeText(mealDescription.trim(), language), null);
+    void runAnalysis(() => analyzeText(mealDescription.trim(), language), null, Promise.resolve(null), 'text');
   };
 
   const handleBarcodeDetected = (code: string) => {
-    void runAnalysis(() => analyzeBarcode(code, language), null);
+    void runAnalysis(() => analyzeBarcode(code, language), null, Promise.resolve(null), 'barcode');
   };
 
   // On one column the detail sits below the form, so bring it into view.
@@ -459,6 +480,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
 
   const visibleTabs: { id: ActiveTab; label: string; icon: string }[] = [
     { id: 'plate', label: isEs ? 'Hoy' : 'Today', icon: 'calendar_today' },
+    { id: 'kitchen', label: isEs ? 'Mi cocina' : 'Kitchen', icon: 'kitchen' },
     { id: 'recipes', label: isEs ? 'Recetas' : 'Recipes', icon: 'menu_book' },
     { id: 'tastes', label: isEs ? 'Mis gustos' : 'My tastes', icon: 'favorite' },
     { id: 'analyze', label: isEs ? 'Analizar plato' : 'Analyze plate', icon: 'photo_camera' },
@@ -552,8 +574,26 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
           )}
         </header>
 
+        {/* Quick links to Weekly Planner and Shopping list (single row, no stacked tab bar) */}
+        <div className="w-full flex flex-wrap items-center gap-2 -mt-1 sm:-mt-3">
+          <Link
+            href="/planner"
+            className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full bg-card border border-border-separator text-xs font-semibold text-foreground hover:bg-rosa-soft hover:text-vino transition-colors"
+          >
+            <Icon name="calendar_month" size={15} />
+            {isEs ? 'Plan semanal' : 'Weekly plan'}
+          </Link>
+          <Link
+            href="/planner#grocery-title"
+            className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full bg-card border border-border-separator text-xs font-semibold text-foreground hover:bg-rosa-soft hover:text-vino transition-colors"
+          >
+            <Icon name="shopping_cart" size={15} />
+            {isEs ? 'Compras' : 'Shopping'}
+          </Link>
+        </div>
+
         {/* Tab Switcher */}
-        <div role="tablist" aria-label={isEs ? 'Secciones de nutrición' : 'Nutrition sections'} className="w-full grid grid-cols-4 sm:flex gap-1 bg-card p-1 sm:p-1.5 rounded-3xl sm:rounded-full">
+        <div role="tablist" aria-label={isEs ? 'Secciones de nutrición' : 'Nutrition sections'} className="w-full flex items-center gap-1 bg-card p-1 sm:p-1.5 rounded-3xl sm:rounded-full overflow-x-auto scrollbar-hide">
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -566,7 +606,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                 else setActiveTab(tab.id);
               }}
               aria-disabled={isLocked(tab.id) || undefined}
-              className={`sm:flex-1 min-h-11 sm:min-h-12 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 px-1 sm:px-4 py-1.5 sm:py-0 rounded-2xl sm:rounded-full text-xs sm:text-[15px] leading-tight transition-colors text-center cursor-pointer ${
+              className={`shrink-0 sm:flex-1 min-h-11 sm:min-h-12 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-0 rounded-2xl sm:rounded-full text-xs sm:text-[15px] leading-tight transition-colors text-center cursor-pointer ${
                 shownTab === tab.id
                   ? 'bg-foreground text-background font-semibold'
                   : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
@@ -585,6 +625,53 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
         {shownTab === 'plate' && (
           <section role="tabpanel" id="nutrition-panel-plate" aria-labelledby="nutrition-tab-plate" tabIndex={0} className="w-full flex flex-col gap-4 sm:gap-6">
             {!isGuest && <DailyNutritionTip checkin={checkin} lang={lang} />}
+            {!isGuest && savedAnalyses.available && (
+              <TodayMealsPanel
+                todayIso={todayIso}
+                mealPlan={mealPlan}
+                items={savedAnalyses.items}
+                plannedMeals={todayPlannedMeals}
+                frequentMeals={kitchen.frequentMeals}
+                hideNumbers={hideNumbers}
+                isEs={isEs}
+                schemaExtended={savedAnalyses.schemaExtended}
+                available={savedAnalyses.available}
+                onSave={savedAnalyses.save}
+                onConfirm={savedAnalyses.confirm}
+                onUpdate={savedAnalyses.update}
+                onRemove={savedAnalyses.remove}
+                onUseFrequentAsIntake={async (fm, slot, servings) => {
+                  const nowTime = currentLocalTime();
+                  const saved = await savedAnalyses.save({
+                    thumbnail: null,
+                    result: null,
+                    raw: '',
+                    status: 'confirmed',
+                    consumed_date: todayIso,
+                    consumed_time: nowTime,
+                    slot,
+                    source: 'frequent',
+                    title: fm.title,
+                    servings,
+                    operation_key: makeMealOperationKey('frequent', fm.id, todayIso, slot, Date.now()),
+                  });
+                  if (!saved) return false;
+                  void markFrequentMealUsed(fm).catch(() => {});
+                  kitchen.setFrequentMeals((prev) => prev.map((x) => (x.id === fm.id ? { ...x, useCount: x.useCount + 1 } : x)));
+                  return true;
+                }}
+                onAddFrequentToPlan={async (fm, slot) => {
+                  const entry = await logFrequentMealToPlan(fm, todayIso, slot, 1);
+                  setTodayPlannedMeals((prev) => [...prev.filter((m) => !(m.date === entry.date && m.slot === entry.slot)), entry]);
+                  kitchen.setFrequentMeals((prev) => prev.map((x) => (x.id === fm.id ? { ...x, useCount: x.useCount + 1 } : x)));
+                  setFrequentNotice(isEs ? `Añadida "${fm.title}" al plan de hoy.` : `Added "${fm.title}" to today's plan.`);
+                  setTimeout(() => setFrequentNotice(null), 3500);
+                }}
+                onJumpToPlate={() => plateBuilderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                onOpenAnalyze={(mode) => { setAnalysisMode(mode); setActiveTab('analyze'); }}
+              />
+            )}
+            <div ref={plateBuilderRef} className="scroll-mt-4">
             <PlateBuilder
               weightKg={userWeightKg}
               heightCm={userHeightCm}
@@ -593,9 +680,18 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               language={language}
               onOpenTastes={showTastes}
               onLogToToday={isGuest || !savedAnalyses.available ? undefined : async (p) => {
+                const nowTime = currentLocalTime();
                 const ok = await savedAnalyses.save({
                   thumbnail: null,
                   raw: '',
+                  status: 'confirmed',
+                  source: 'plate',
+                  title: p.label,
+                  consumed_date: todayIso,
+                  consumed_time: nowTime,
+                  slot: inferSlotFromTime(nowTime, mealPlan),
+                  servings: 1,
+                  operation_key: makeMealOperationKey('plate', todayIso, p.label, Date.now()),
                   result: {
                     name: p.label,
                     summary: '',
@@ -618,6 +714,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                 await library.addCustom(recipe);
               }}
             />
+            </div>
             {hideNumbers ? (
               !isGuest && waterHabit && (
                 <TodayTargetsCard
@@ -654,7 +751,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                     saving={bodyData.saving}
                     saved={weightSaved}
                     error={bodyData.error}
-                    today={todayLocal()}
+                    today={todayIso}
                     onSave={handleLogWeight}
                     onOpenProgress={isGuest ? undefined : () => router.push('/progress')}
                     language={language}
@@ -712,6 +809,22 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
           </div>
         )}
 
+        {/* === KITCHEN TAB === */}
+        {shownTab === 'kitchen' && (
+          <section role="tabpanel" id="nutrition-panel-kitchen" aria-labelledby="nutrition-tab-kitchen" tabIndex={0} className="w-full">
+            <KitchenPanel
+              items={kitchen.pantryItems}
+              status={kitchen.pantryStatus}
+              onRetry={() => void kitchen.refresh()}
+              onItemsChange={kitchen.setPantryItems}
+              today={todayIso}
+              isEs={isEs}
+              isGuest={isGuest}
+              onPromptSignup={promptSignup}
+            />
+          </section>
+        )}
+
         {/* === RECIPES TAB === */}
         {shownTab === 'recipes' && (
           <section role="tabpanel" id="nutrition-panel-recipes" aria-labelledby="nutrition-tab-recipes" className="w-full">
@@ -725,13 +838,19 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               allergies={allergies}
               proteinTarget={nutritionTargets.proteinGrams}
               today={todayIntake}
-              pantryItems={pantryItems}
+              todayIso={todayIso}
+              pantryItems={activePantryItems}
+              pantryStatus={kitchen.pantryStatus}
+              onRetryPantry={() => void kitchen.refresh()}
+              initialPantryOnly={initialPantryOnly}
+              initialIngredients={initialIngredients}
+              initialMatchMode={initialMatchMode}
               lowEnergySuggested={checkin.log.energyLevel != null && checkin.log.energyLevel <= 2}
-              frequentMeals={frequentMeals}
+              frequentMeals={kitchen.frequentMeals}
               onUseFrequentMeal={async (fm) => {
                 try {
-                  await logFrequentMealToPlan(fm, todayLocal(), fm.slot, 1);
-                  setFrequentMeals((prev) => prev.map((x) => (x.id === fm.id ? { ...x, useCount: x.useCount + 1 } : x)));
+                  await logFrequentMealToPlan(fm, todayIso, fm.slot, 1);
+                  kitchen.setFrequentMeals((prev) => prev.map((x) => (x.id === fm.id ? { ...x, useCount: x.useCount + 1 } : x)));
                   setFrequentNotice(isEs ? `Añadida "${fm.title}" al plan de hoy.` : `Added "${fm.title}" to today's plan.`);
                   setTimeout(() => setFrequentNotice(null), 3500);
                 } catch {
@@ -742,7 +861,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               onDeleteFrequentMeal={async (id) => {
                 try {
                   await deleteFrequentMeal(id);
-                  setFrequentMeals((prev) => prev.filter((x) => x.id !== id));
+                  kitchen.setFrequentMeals((prev) => prev.filter((x) => x.id !== id));
                 } catch {
                   /* ignore */
                 }
@@ -805,7 +924,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
           };
           const isToday = (iso: string) => {
             const d = new Date(iso);
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` === todayLocal();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` === todayIso;
           };
           const removeSaved = (id: string) => { savedAnalyses.remove(id); setSelectedAnalysis(null); };
           const segment = 'min-h-12 px-2 sm:px-3 w-full inline-flex items-center justify-center gap-2 rounded-full text-sm text-muted-foreground transition-colors peer-checked:bg-foreground peer-checked:text-background peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-primary';
@@ -939,9 +1058,19 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                     image={liveImage}
                     onAddToDay={isGuest || !savedAnalyses.available ? undefined : async () => {
                       const thumbnail = liveImage ? await makeThumbnail(liveImage) : null;
-                      const saved = await savedAnalyses.save({ thumbnail, result: analysis.result, raw: '' });
+                      const nowTime = currentLocalTime();
+                      const saved = await savedAnalyses.save({
+                        thumbnail,
+                        result: analysis.result,
+                        raw: '',
+                        status: 'confirmed',
+                        source: analysisMode,
+                        consumed_date: todayIso,
+                        consumed_time: nowTime,
+                        slot: inferSlotFromTime(nowTime, mealPlan),
+                      });
                       if (saved) { setAnalysisSaved(true); setSelectedAnalysis(null); }
-                      return saved;
+                      return Boolean(saved);
                     }}
                     onSaveRecipe={saveRecipe?.(analysis.result)}
                   />
@@ -961,12 +1090,24 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                   image={savedItem.thumbnail}
                   when={formatAnalysisWhen(savedItem.created_at, isEs)}
                   onDelete={() => removeSaved(savedItem.id)}
-                  inToday={isToday(savedItem.created_at)}
-                  // A meal from another day is logged again with today's date, so it counts toward today.
+                  inToday={effectiveDate(savedItem) === todayIso && isCountedAsIntake(savedItem)}
+                  // Confirming a preliminary analysis updates that same row.
+                  // Repeating a meal from another day creates a new confirmed row WITHOUT copying the photo.
                   onAddToDay={async () => {
-                    const saved = await savedAnalyses.save({ thumbnail: savedItem.thumbnail, result: savedItemResult, raw: '' });
+                    if (effectiveStatus(savedItem) === 'preliminary' && savedAnalyses.schemaExtended) {
+                      const nowTime = currentLocalTime();
+                      const updated = await savedAnalyses.confirm(savedItem.id, {
+                        consumed_date: todayIso,
+                        consumed_time: nowTime,
+                        slot: savedItem.slot ?? inferSlotFromTime(nowTime, mealPlan),
+                      });
+                      if (updated) setSelectedAnalysis(null);
+                      return Boolean(updated);
+                    }
+                    const draft = buildRepeatMealDraft(savedItem, todayIso, currentLocalTime());
+                    const saved = await savedAnalyses.save(draft);
                     if (saved) setSelectedAnalysis(null);
-                    return saved;
+                    return Boolean(saved);
                   }}
                   onSaveRecipe={saveRecipe?.(savedItemResult)}
                 />
@@ -1030,6 +1171,11 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
           suggestions={suggestions}
           avoid={avoid}
           allergies={allergies}
+          pantryItems={activePantryItems}
+          todayIso={todayIso}
+          onAddMissingToShopping={isGuest ? undefined : async (missing) => {
+            await addMissingRecipeItemsToShopping(missing, openRecipe.title);
+          }}
           onSaveFrequent={isGuest ? undefined : async (recipe) => {
             const h = new Date().getHours();
             const slot = h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 18 ? 'snack' : 'dinner';
@@ -1041,7 +1187,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               recipeId: recipe.id,
             });
             if (created) {
-              setFrequentMeals((prev) => [created, ...prev]);
+              kitchen.setFrequentMeals((prev) => [created, ...prev]);
               setFrequentNotice(isEs ? `"${recipe.title}" guardada en comidas habituales.` : `"${recipe.title}" saved to frequent meals.`);
               setTimeout(() => setFrequentNotice(null), 3500);
             }
@@ -1097,14 +1243,23 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
 
               {/* Ingredient Input */}
               <div>
-                <button type="button" disabled={!pantry?.length}
-                  onClick={() => pantry && loadPantry(pantry)}
+                <button type="button" disabled={kitchen.pantryStatus !== 'ready' || pantryNames.length === 0}
+                  onClick={() => loadPantry(pantryNames)}
                   className="mb-3 min-h-12 w-full rounded-xl border border-primary/30 bg-primary/10 px-3 text-sm font-semibold text-primary disabled:opacity-50">
-                  {isEs ? 'Cargar ingredientes de mi despensa' : 'Load ingredients from my pantry'}
-                  {pantry && (isEs ? ' · ' + pantry.length + ' disponibles' : ' · ' + pantry.length + ' available')}
+                  {kitchen.pantryStatus === 'loading' || kitchen.pantryStatus === 'idle'
+                    ? (isEs ? 'Cargando tu despensa…' : 'Loading your pantry…')
+                    : (isEs ? 'Cargar ingredientes de mi despensa' : 'Load ingredients from my pantry')}
+                  {kitchen.pantryStatus === 'ready' && (isEs ? ' · ' + pantryNames.length + ' disponibles' : ' · ' + pantryNames.length + ' available')}
                 </button>
                 {ingredients.length > 20 && <p className="mb-3 text-sm text-muted-foreground">{isEs ? 'El generador usará los primeros 20 ingredientes.' : 'The generator will use the first 20 ingredients.'}</p>}
-                {pantryError && <p role="status" className="mb-3 text-sm text-muted-foreground">{isEs ? 'No se pudo cargar la despensa. Puedes añadir ingredientes manualmente.' : 'Could not load the pantry. You can add ingredients manually.'}</p>}
+                {kitchen.pantryStatus === 'error' && (
+                  <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                    <span>{isEs ? 'No se pudo cargar la despensa. Puedes añadir ingredientes manualmente.' : 'Could not load the pantry. You can add ingredients manually.'}</span>
+                    <button type="button" onClick={() => void kitchen.refresh()} className="min-h-9 px-3 rounded-full bg-secondary text-foreground text-xs font-semibold hover:bg-accent cursor-pointer">
+                      {isEs ? 'Reintentar' : 'Retry'}
+                    </button>
+                  </div>
+                )}
                 <label htmlFor="recipe-ingredient" className="block text-sm font-semibold mb-2 text-foreground">{isEs ? 'Tus ingredientes'  : 'Your ingredients'}</label>
                 <div className="flex gap-2">
                   <input

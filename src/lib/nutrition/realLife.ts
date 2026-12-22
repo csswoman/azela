@@ -1,9 +1,15 @@
-import { normalizeItem, groceryLabel, groceryKey, type GroceryItem } from '@/lib/planner/grocery';
+import { normalizeItem, canonicalIngredientKey, type GroceryItem } from '@/lib/planner/grocery';
+import { isExpiringInWindow } from '@/lib/planner/pantry';
+import {
+  evaluateRecipeAvailability,
+  type PantryAvailabilityInput,
+  type RecipeAvailabilityResult,
+} from '@/lib/planner/availability';
 import { addDays } from '@/lib/planner/week';
 import { allergensIn, avoidedIn } from './foodPreferences';
 import type { LibraryRecipe } from '@/types/recipes';
 
-export interface PantryEntryInput {
+export interface PantryEntryInput extends PantryAvailabilityInput {
   name: string;
   expiresAt?: string | null;
 }
@@ -14,63 +20,49 @@ export interface PantryMatchResult {
   expiringMatches: string[];
   ratio: number;
   score: number;
+  availability: RecipeAvailabilityResult;
 }
 
 /**
- * Returns true if `expiresAt` (YYYY-MM-DD) is today, past, or within `withinDays` days.
+ * Returns true if `expiresAt` (YYYY-MM-DD) is today or within the next `withinDays` days.
+ * Past dates are excluded so expired items never enter "Use soon" recommendations.
  */
 export function isExpiringSoon(expiresAt: string | null | undefined, today: string, withinDays = 3): boolean {
-  if (!expiresAt) return false;
-  const date = expiresAt.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
-  const cutoff = addDays(today, withinDays);
-  return date <= cutoff;
+  return isExpiringInWindow(expiresAt, today, withinDays);
 }
 
 /**
  * Evaluates how well a recipe's ingredients match what is currently in the pantry.
- * Expiring-soon matches get extra weight in `score` so they rise to the top.
+ * Delegates to the shared `evaluateRecipeAvailability` engine used by Shopping.
  */
 export function scorePantryMatch(
   ingredients: string[],
   pantry: PantryEntryInput[],
   today?: string,
+  opts?: { baseServings?: number; desiredServings?: number; includeBasicKeys?: string[] },
 ): PantryMatchResult {
-  const cleanPantry = pantry
-    .map((item) => ({
-      raw: item.name,
-      norm: groceryKey(groceryLabel(item.name) || item.name),
-      expiring: today ? isExpiringSoon(item.expiresAt, today) : false,
-    }))
-    .filter((item) => item.norm.length > 0);
+  const availability = evaluateRecipeAvailability(ingredients, pantry, {
+    today,
+    baseServings: opts?.baseServings,
+    desiredServings: opts?.desiredServings,
+    includeBasicKeys: opts?.includeBasicKeys,
+  });
 
-  const matched: string[] = [];
-  const missing: string[] = [];
-  const expiringMatches: string[] = [];
-  const seen = new Set<string>();
+  const matched = [...availability.available, ...availability.toConfirm].map((i) => i.label);
+  const missing = [...availability.missing, ...availability.insufficient].map((i) => i.label);
+  const expiringMatches = availability.expiringMatches.map((i) => i.label);
 
-  for (const ing of ingredients) {
-    const label = groceryLabel(ing);
-    if (!label) continue;
-    const key = groceryKey(label);
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-
-    const hit = cleanPantry.find((p) => key.includes(p.norm) || p.norm.includes(key));
-    if (hit) {
-      matched.push(label);
-      if (hit.expiring) expiringMatches.push(label);
-    } else {
-      missing.push(label);
-    }
-  }
-
-  const total = matched.length + missing.length;
-  const ratio = total > 0 ? matched.length / total : 0;
-  // Expiring ingredients get strong priority (+0.5 each) on top of match ratio.
-  const score = ratio + expiringMatches.length * 0.5;
-  return { matched, missing, expiringMatches, ratio, score };
+  return {
+    matched,
+    missing,
+    expiringMatches,
+    ratio: availability.ratio,
+    score: availability.score,
+    availability,
+  };
 }
+
+export { canonicalIngredientKey };
 
 /**
  * True when a recipe is realistic for a low-energy day:

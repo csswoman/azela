@@ -38,12 +38,12 @@ describe('buildGroceryList', () => {
       .toBe('0.75 cup');
   });
 
-  it('merges repeated items ignoring case and accents, and skips pantry items', () => {
+  it('merges repeated items ignoring case and accents, and skips exact pantry matches without partial collisions', () => {
     const list = buildGroceryList(
-      [['Huevos', 'Arroz integral', 'Espinaca'], ['huevos', 'Limón']],
-      ['arroz'],
+      [['Huevos', 'Arroz integral', 'Espinaca', 'Leche de coco'], ['huevos', 'Limón']],
+      ['arroz', 'leche', 'arroz integral'],
     );
-    expect(list.map((i) => i.label)).toEqual(['Espinaca', 'Huevos', 'Limón']);
+    expect(list.map((i) => i.label)).toEqual(['Espinaca', 'Huevos', 'Leche de coco', 'Limón']);
     expect(list.find((i) => i.key === 'huevo')?.count).toBe(2);
   });
 });

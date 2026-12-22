@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/components/ui/Icon';
 import { useBodyData } from '@/hooks/useBodyData';
 import { useRecordsRevision } from '@/hooks/useRecordsRevision';
-import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
+import { PANTRY_CHANGED_EVENT, RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { calculateNutritionTargets } from '@/lib/nutrition/targets';
 import { useLanguage } from '@/i18n/LanguageContext';
@@ -16,6 +16,30 @@ import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 import { listLibrary } from '@/services/recipesService';
 import { samples as CATALOG_RECIPES, photos as CATALOG_ORIGINAL_TITLES } from '@/data/catalogPreview.generated.json';
 import { foodImageFor } from '@/lib/planner/foodImage';
+import { availablePantryNames } from '@/lib/planner/pantry';
+import { KitchenPanel } from './KitchenPanel';
+import { ShoppingListPanel } from './ShoppingListPanel';
+import { CookRecipeModal } from './CookRecipeModal';
+import { WeekHabitsLayer } from './WeekHabitsLayer';
+import {
+    applyMovementEntriesLocally,
+    consolidateShoppingList,
+    type InventoryMovementRecord,
+    type ManualShoppingItem,
+} from '@/lib/planner/shopping';
+import {
+    addManualShoppingItem,
+    addMissingRecipeItemsToShopping,
+    applyInventoryOperation,
+    listInventoryMovements,
+    listManualShoppingItems,
+    mergeOfflineShoppingChecks,
+    removeManualShoppingItem,
+    revertInventoryMovement,
+    setShoppingCheckedSafe,
+    type SyncState,
+} from '@/services/shoppingService';
+import { syncAll } from '@/hooks/useOfflineSync';
 import WorkoutPicker from './WorkoutPicker';
 import MealPicker from './MealPicker';
 import DayDetailDialog from './DayDetailDialog';
@@ -123,7 +147,8 @@ const TEXT = {
         prevPage: 'Página anterior',
         nextPage: 'Página siguiente',
         pantryCount: (n: number) => `${n} ${n === 1 ? 'ingrediente' : 'ingredientes'}`,
-        pantryRecipes: 'Sugerir recetas con estos ingredientes',
+        pantryCatalogRecipes: 'Ver recetas con mi despensa',
+        pantryRecipes: 'Generar con IA con estos ingredientes',
         gapsTitle: '¿Huecos en tu semana?',
         gapsBody: (n: number) => `${n} ${n === 1 ? 'espacio vacío' : 'espacios vacíos'}. La IA puede llenarlos con tus gustos, tu despensa y tu meta de proteína.`,
         completeWeek: 'Completar mi semana',
@@ -241,7 +266,8 @@ const TEXT = {
         prevPage: 'Previous page',
         nextPage: 'Next page',
         pantryCount: (n: number) => `${n} ${n === 1 ? 'ingredient' : 'ingredients'}`,
-        pantryRecipes: 'Suggest recipes with these ingredients',
+        pantryCatalogRecipes: 'See recipes with my pantry',
+        pantryRecipes: 'Generate with AI using these ingredients',
         gapsTitle: 'Gaps in your week?',
         gapsBody: (n: number) => `${n} empty ${n === 1 ? 'slot' : 'slots'}. The AI can fill them with your tastes, your pantry and your protein goal.`,
         completeWeek: 'Complete my week',
@@ -399,11 +425,29 @@ const WeeklyPlanner: React.FC = () => {
     const phase = phaseReliable ? cycleInfo.phase : '';
     const phaseLabel = phase ? (PHASE_NAMES[phase]?.[isEs ? 'es' : 'en'] ?? phase) : tx.undetermined;
 
-    const [weekStart, setWeekStart] = useState(() => weekStartOf());
+    const [weekStart, setWeekStart] = useState(() => {
+        if (typeof window !== 'undefined') {
+            const w = new URLSearchParams(window.location.search).get('week');
+            if (w && /^\d{4}-\d{2}-\d{2}$/.test(w)) return weekStartOf(parseISODate(w));
+        }
+        return weekStartOf();
+    });
+    const [showHabitsLayer, setShowHabitsLayer] = useState(() => {
+        if (typeof window !== 'undefined') {
+            const layers = new URLSearchParams(window.location.search).get('layers') ?? '';
+            return layers.split(',').includes('habits');
+        }
+        return false;
+    });
     const recordsRevision = useRecordsRevision();
     const [meals, setMeals] = useState<MealEntry[]>([]);
     const [workouts, setWorkouts] = useState<WorkoutEntry[]>([]);
     const [checked, setChecked] = useState<Set<string>>(new Set());
+    const [manualShopping, setManualShopping] = useState<ManualShoppingItem[]>([]);
+    const [movements, setMovements] = useState<InventoryMovementRecord[]>([]);
+    const [syncState, setSyncState] = useState<SyncState>('saved');
+    const [pendingSyncCount, setPendingSyncCount] = useState(0);
+    const [cookModal, setCookModal] = useState<{ title: string; ingredients: string[]; factor: number } | null>(null);
     const [pantry, setPantry] = useState<PantryItem[]>([]);
     const [householdSettings, setHouseholdSettings] = useState<HouseholdSettings>({ defaultServings: 1, weeklyBudget: null, currency: 'USD' });
     const [groceryPrices, setGroceryPrices] = useState<Record<string, number>>({});
@@ -498,10 +542,20 @@ const WeeklyPlanner: React.FC = () => {
 
     const refresh = useCallback(async () => {
         try {
-            const week = await loadWeek(weekStart);
+            const [week, manualRes, movs] = await Promise.all([
+                loadWeek(weekStart),
+                listManualShoppingItems(weekStart).catch(() => ({ items: [] as ManualShoppingItem[], pendingCount: 0 })),
+                listInventoryMovements(15).catch(() => [] as InventoryMovementRecord[]),
+            ]);
+            const mergedChecks = await mergeOfflineShoppingChecks(weekStart, week.checked);
             setMeals(week.meals);
             setWorkouts(week.workouts);
-            setChecked(new Set(week.checked));
+            setChecked(mergedChecks.checked);
+            setManualShopping(manualRes.items);
+            setMovements(movs);
+            const totalPending = mergedChecks.pendingCount + manualRes.pendingCount + movs.filter((m) => m.syncStatus === 'pending').length;
+            setPendingSyncCount(totalPending);
+            setSyncState(totalPending > 0 ? 'pending' : 'saved');
             setError(null);
         } catch (err) {
             fail(err);
@@ -518,6 +572,8 @@ const WeeklyPlanner: React.FC = () => {
 
     useEffect(() => {
         listPantry().then(setPantry).catch(fail);
+        const onPantryChanged = () => { listPantry().then(setPantry).catch(() => undefined); };
+        window.addEventListener(PANTRY_CHANGED_EVENT, onPantryChanged);
         loadHouseholdSettings().then(setHouseholdSettings).catch(() => undefined);
         listGroceryPrices().then(setGroceryPrices).catch(() => undefined);
         fetchWorkoutVideos().then(setVideos).catch(() => undefined);
@@ -536,6 +592,7 @@ const WeeklyPlanner: React.FC = () => {
                 setRecipePhotos(collectPhotos([...lib, ...CATALOG_RECIPES, ...CATALOG_ORIGINAL_TITLES]));
             })
             .catch(() => setRecipePhotos(collectPhotos([...CATALOG_RECIPES, ...CATALOG_ORIGINAL_TITLES])));
+        return () => window.removeEventListener(PANTRY_CHANGED_EVENT, onPantryChanged);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -648,19 +705,29 @@ const WeeklyPlanner: React.FC = () => {
 
     const groceryMeals = useMemo(
         () => meals.map((m) => ({
+            title: m.title,
             ingredients: m.ingredients,
             servings: Math.max(m.servings ?? 1, householdSettings.defaultServings),
             isLeftovers: !!m.leftoversFrom,
         })),
         [meals, householdSettings.defaultServings],
     );
+    const activePantryNames = useMemo(
+        () => availablePantryNames(pantry, todayISO),
+        [pantry, todayISO],
+    );
     const grocery = useMemo(
-        () => buildGroceryListScaled(groceryMeals, pantry.map((p) => p.name)),
-        [groceryMeals, pantry],
+        () => consolidateShoppingList({
+            meals: groceryMeals,
+            pantry,
+            manualItems: manualShopping,
+            today: todayISO,
+        }),
+        [groceryMeals, pantry, manualShopping, todayISO],
     );
     const inPantryCount = useMemo(
-        () => buildGroceryListScaled(groceryMeals, []).length - grocery.length,
-        [groceryMeals, grocery],
+        () => buildGroceryListScaled(groceryMeals, []).length - buildGroceryListScaled(groceryMeals, pantry, todayISO).length,
+        [groceryMeals, pantry, todayISO],
     );
 
     const groceryCheckedCount = useMemo(
@@ -720,7 +787,7 @@ const WeeklyPlanner: React.FC = () => {
             const generated = await requestPlan({
                 language: lang,
                 phase,
-                pantry: pantry.map((p) => p.name),
+                pantry: activePantryNames,
                 avoid: entriesToNames(foodPrefs.prefs.avoid, lang),
                 allergies: foodPrefs.prefs.allergies ?? [],
                 includeMeals,
@@ -746,7 +813,7 @@ const WeeklyPlanner: React.FC = () => {
             const taken = new Set(meals.map((m) => `${days.indexOf(m.date)}-${m.slot}`));
             const result = await planMealsFromLibrary(weekStart, {
                 language: lang,
-                pantry: pantry.map((p) => p.name),
+                pantry: activePantryNames,
                 avoid: [...foodPrefs.prefs.avoid, ...(foodPrefs.prefs.allergies ?? [])],
                 likes: foodPrefs.prefs.likes,
                 taken,
@@ -898,7 +965,11 @@ const WeeklyPlanner: React.FC = () => {
             else s.delete(key);
             return s;
         });
-        setGroceryChecked(weekStart, key, next).catch(fail);
+        setShoppingCheckedSafe(weekStart, key, next).then((state) => {
+            setSyncState(state);
+            if (state === 'pending') setPendingSyncCount((c) => c + 1);
+            else if (state === 'saved') setPendingSyncCount((c) => Math.max(0, c - 1));
+        }).catch(fail);
     };
 
     const addPantry = async (suggestedName?: string) => {
@@ -1023,6 +1094,15 @@ const WeeklyPlanner: React.FC = () => {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+                            <button
+                                type="button"
+                                aria-pressed={showHabitsLayer}
+                                onClick={() => setShowHabitsLayer((v) => !v)}
+                                className={`${pillClass} ${showHabitsLayer ? 'ring-1 ring-primary/50 text-primary' : ''}`}
+                            >
+                                <Icon name="checklist" size={18} />
+                                <span>{isEs ? 'Rutinas y hábitos' : 'Routines & habits'}</span>
+                            </button>
                             <button type="button" disabled={busy} onClick={planFromRecipes} className={pillClass}>
                                 <Icon name="menu_book" size={18} />
                                 <span>{recipesBusy ? tx.fromRecipesBusy : tx.fromRecipes}</span>
@@ -1165,6 +1245,14 @@ const WeeklyPlanner: React.FC = () => {
                         )}
                     </div>
                 </div>
+
+                {showHabitsLayer && (
+                    <WeekHabitsLayer
+                        weekStart={weekStart}
+                        isEs={isEs}
+                        onClose={() => setShowHabitsLayer(false)}
+                    />
+                )}
 
                 <RealLifePlannerTools
                     isEs={isEs}
@@ -1703,6 +1791,12 @@ const WeeklyPlanner: React.FC = () => {
                     <RecipeDetailModal
                         recipe={recipeView.recipe}
                         suggestions={[]}
+                        pantryItems={pantry}
+                        todayIso={todayISO}
+                        onAddMissingToShopping={async (missing) => {
+                            await addMissingRecipeItemsToShopping(missing, recipeView.meal.title, weekStart);
+                            await refresh();
+                        }}
                         onClose={() => {
                             const back = recipeView.fromDay;
                             setRecipeView(null);
@@ -1710,6 +1804,23 @@ const WeeklyPlanner: React.FC = () => {
                         }}
                         actions={
                             <>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const m = recipeView.meal;
+                                        const r = recipeView.recipe;
+                                        setRecipeView(null);
+                                        setCookModal({
+                                            title: m.title,
+                                            ingredients: m.ingredients.length > 0 ? m.ingredients : r.ingredients,
+                                            factor: Math.max(m.servings ?? 1, householdSettings.defaultServings),
+                                        });
+                                    }}
+                                    className={pillClass}
+                                >
+                                    <Icon name="soup_kitchen" size={17} />
+                                    {isEs ? 'Preparé esta receta' : 'I cooked this'}
+                                </button>
                                 <button
                                     type="button"
                                     disabled={busy}
@@ -1773,241 +1884,119 @@ const WeeklyPlanner: React.FC = () => {
                     />
                 )}
 
+                {cookModal && (
+                    <CookRecipeModal
+                        isEs={isEs}
+                        title={cookModal.title}
+                        ingredients={cookModal.ingredients}
+                        pantry={pantry}
+                        today={todayISO}
+                        factor={cookModal.factor}
+                        onConfirm={async (entries, opId) => {
+                            setPantry((prev) => applyMovementEntriesLocally(prev, entries));
+                            const res = await applyInventoryOperation({
+                                operationId: opId,
+                                kind: 'cook_recipe',
+                                weekStart,
+                                title: cookModal.title,
+                                entries,
+                            });
+                            setMovements((prev) => [res.movement, ...prev]);
+                            setSyncState(res.syncState);
+                            setNotice(isEs ? 'Uso registrado en tu cocina.' : 'Usage saved to your kitchen.');
+                            listPantry().then(setPantry).catch(() => undefined);
+                        }}
+                        onClose={() => setCookModal(null)}
+                    />
+                )}
+
                 {/* BOTTOM SECTION: SHOPPING LIST + PANTRY */}
                 <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] gap-4 items-start">
-                    {/* SHOPPING LIST */}
-                    <section aria-labelledby="grocery-title" className="rounded-card bg-card p-4 sm:p-6 flex flex-col gap-4">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="min-w-0">
-                                <h2 id="grocery-title" className="text-lg font-bold text-foreground leading-tight">{tx.grocery}</h2>
-                                <p className="text-sm text-muted-foreground mt-0.5">{tx.grocerySubtitle}</p>
-                            </div>
-                            {grocery.length > 0 && (
-                                <div className="flex items-center gap-2 max-sm:w-full">
-                                    <button type="button" aria-pressed={hideBought} onClick={() => setHideBought((h) => !h)} className={`${pillClass} max-sm:flex-1`}>
-                                        <Icon name={hideBought ? 'visibility' : 'visibility_off'} size={17} />
-                                        {hideBought ? tx.showBought : tx.hideBought}
-                                    </button>
-                                    <button type="button" onClick={() => groceryDialog.current?.showModal()} className={`${pillClass} max-sm:flex-1`}>
-                                        <Icon name="export" size={17} />
-                                        {tx.exportList}
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                            {[
-                                { label: tx.toBuy, value: grocery.length - groceryCheckedCount, cls: 'bg-muted', ink: 'text-muted-foreground' },
-                                { label: tx.bought, value: groceryCheckedCount, cls: 'bg-verde-soft-alt', ink: 'text-verde-ink' },
-                                { label: tx.inPantry, value: inPantryCount, cls: 'bg-agua-soft', ink: 'text-agua-ink' },
-                            ].map((t) => (
-                                <div key={t.label} className={`rounded-2xl ${t.cls} px-3 py-3 sm:px-5 sm:py-4 flex flex-col gap-1 min-w-0`}>
-                                    <span className={`text-xs sm:text-sm ${t.ink} leading-tight`}>{t.label}</span>
-                                    <span className={`text-2xl sm:text-3xl font-bold tabular-nums leading-none ${t.cls === 'bg-muted' ? 'text-foreground' : t.ink}`}>{t.value}</span>
-                                </div>
-                            ))}
-                        </div>
-
-                        {loading ? (
-                            <p className="text-sm text-muted-foreground py-4 text-center">{tx.loadingList}</p>
-                        ) : grocery.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-8 text-center px-4">
-                                <div className="size-12 rounded-2xl bg-muted flex items-center justify-center text-muted-foreground mb-3">
-                                    <Icon name="meal_ideas" size={24} />
-                                </div>
-                                <p className="text-sm text-muted-foreground max-w-sm text-wrap-pretty leading-relaxed">{tx.groceryEmpty}</p>
-                            </div>
-                        ) : visibleGroups.length === 0 ? (
-                            <p className="text-sm text-verde-ink bg-verde-soft-alt rounded-2xl py-4 px-4 text-center font-medium">{tx.allBought}</p>
-                        ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
-                                {visibleGroups.map(({ department, items, list, shown, page, pages, pending }) => (
-                                    <section key={department} aria-labelledby={`dept-${department}`} className="rounded-2xl bg-muted px-4 py-3 flex flex-col">
-                                        <div className="flex items-center justify-between gap-2 pb-1">
-                                            <h3 id={`dept-${department}`} className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                                                <Icon name={DEPT_STYLE[department].icon} size={17} className={DEPT_STYLE[department].tone} />
-                                                {departmentLabels[department]}
-                                            </h3>
-                                            <span className="text-xs text-muted-foreground tabular-nums">
-                                                {pending < items.length ? `${pending}/${items.length}` : tx.items(items.length)}
-                                            </span>
-                                        </div>
-                                        <ul
-                                            id={`dept-list-${department}`}
-                                            aria-live="polite"
-                                            className={`divide-y divide-border/70 ${pages > 1 ? 'min-h-[12.5rem]' : ''}`}
-                                        >
-                                            {shown.map((item) => {
-                                                const isChecked = checked.has(item.key);
-                                                return (
-                                                    <li key={item.key}>
-                                                        <label title={item.label} className="flex items-center gap-2.5 min-h-10 cursor-pointer">
-                                                            <input type="checkbox" checked={isChecked} onChange={() => toggleGrocery(item.key)} className="peer sr-only" />
-                                                            <span
-                                                                aria-hidden="true"
-                                                                className={`grid size-5 place-items-center rounded-md shrink-0 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-primary/50 ${
-                                                                    isChecked ? 'bg-verde text-card' : 'bg-card border-2 border-border-empty dark:border-muted-foreground/40'
-                                                                }`}
-                                                            >
-                                                                {isChecked && <Icon name="check" size={13} weight="bold" />}
-                                                            </span>
-                                                            <span className={`flex-1 min-w-0 truncate text-sm ${isChecked ? 'line-through text-muted-foreground' : 'text-foreground'}`}>{item.label}</span>
-                                                            <span className="shrink-0 max-w-[45%] truncate text-xs text-muted-foreground tabular-nums">{formatGroceryQuantity(item, isEs)}</span>
-                                                        </label>
-                                                    </li>
-                                                );
-                                            })}
-                                        </ul>
-                                        {pages > 1 && (
-                                            <nav
-                                                aria-label={tx.pageNav(departmentLabels[department])}
-                                                className="mt-2 pt-2 border-t border-border/70 flex flex-wrap items-center justify-between gap-2 min-w-0"
-                                            >
-                                                <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-                                                    {tx.pageRange(page * GROCERY_PAGE_SIZE + 1, Math.min((page + 1) * GROCERY_PAGE_SIZE, list.length), list.length)}
-                                                </span>
-                                                <div className="flex items-center gap-1 shrink-0">
-                                                    <button
-                                                        type="button"
-                                                        disabled={page === 0}
-                                                        aria-controls={`dept-list-${department}`}
-                                                        aria-label={tx.prevPage}
-                                                        title={tx.prevPage}
-                                                        onClick={() => goToPage(department, page - 1)}
-                                                        className="grid size-10 place-items-center rounded-full bg-card dark:bg-white/10 text-foreground hover:text-vino transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
-                                                    >
-                                                        <Icon name="chevron_left" size={16} weight="bold" />
-                                                    </button>
-                                                    <span aria-label={tx.pageN(page + 1)} className="min-w-[3.5rem] px-1 text-center text-xs font-semibold tabular-nums text-foreground whitespace-nowrap">
-                                                        {page + 1} / {pages}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        disabled={page === pages - 1}
-                                                        aria-controls={`dept-list-${department}`}
-                                                        aria-label={tx.nextPage}
-                                                        title={tx.nextPage}
-                                                        onClick={() => goToPage(department, page + 1)}
-                                                        className="grid size-10 place-items-center rounded-full bg-card dark:bg-white/10 text-foreground hover:text-vino transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
-                                                    >
-                                                        <Icon name="chevron_right" size={16} weight="bold" />
-                                                    </button>
-                                                </div>
-                                            </nav>
-                                        )}
-                                    </section>
-                                ))}
-                            </div>
-                        )}
-
-                        {grocery.length > 0 && (
-                            <dialog
-                                ref={groceryDialog}
-                                aria-labelledby="grocery-dialog-title"
-                                className="m-auto w-[calc(100%-2rem)] max-w-xl max-h-[85dvh] rounded-card border border-border bg-card text-foreground p-5 overscroll-contain backdrop:bg-black/60"
-                            >
-                                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                                    <h2 id="grocery-dialog-title" className="text-lg font-semibold">{tx.exportTitle}</h2>
-                                    <form method="dialog">
-                                        <button autoFocus className={pillClass}>{tx.close}</button>
-                                    </form>
-                                </div>
-                                <div className="flex flex-wrap gap-2 mb-4">
-                                    <button type="button" onClick={copyGroceryList} className={pillClass}>
-                                        <Icon name="content_copy" size={16} />
-                                        {copied ? tx.groceryCopied : tx.groceryCopy}
-                                    </button>
-                                    <a href={'https://wa.me/?text=' + encodeURIComponent(groceryText)} target="_blank" rel="noopener noreferrer" className={pillClass}>
-                                        <Icon name="send" size={16} />
-                                        {tx.share}
-                                    </a>
-                                </div>
-                                {copyFailed && <p role="status" className="text-sm mb-4">{tx.copyFailed}</p>}
-                                <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed bg-muted rounded-2xl p-4 max-h-[50dvh] overflow-auto">{groceryText}</pre>
-                            </dialog>
-                        )}
-                    </section>
+                    <ShoppingListPanel
+                        isEs={isEs}
+                        loading={loading}
+                        items={grocery}
+                        checked={checked}
+                        inPantryCount={inPantryCount}
+                        manualItems={manualShopping}
+                        movements={movements}
+                        syncState={syncState}
+                        pendingCount={pendingSyncCount}
+                        onToggleCheck={toggleGrocery}
+                        onAddManual={async (input) => {
+                            const { item, syncState: nextState } = await addManualShoppingItem({
+                                weekStart,
+                                label: input.label,
+                                source: 'manual',
+                                quantity: input.quantity,
+                                unit: input.unit,
+                                department: input.department,
+                                isPrivate: input.isPrivate,
+                                extraPurchase: input.extraPurchase,
+                            });
+                            setManualShopping((prev) => [...prev, item]);
+                            setSyncState(nextState);
+                            if (nextState === 'pending') setPendingSyncCount((c) => c + 1);
+                        }}
+                        onDeleteManual={async (item) => {
+                            setManualShopping((prev) => prev.filter((x) => x.id !== item.id));
+                            const nextState = await removeManualShoppingItem(weekStart, item);
+                            setSyncState(nextState);
+                        }}
+                        onConfirmPurchaseToKitchen={async (entries, opId, title) => {
+                            const res = await applyInventoryOperation({
+                                operationId: opId,
+                                kind: 'purchase_confirm',
+                                weekStart,
+                                title,
+                                entries,
+                            });
+                            if (!res.replayed) {
+                                setPantry((prev) => applyMovementEntriesLocally(prev, entries));
+                                setMovements((prev) => [res.movement, ...prev]);
+                            }
+                            setSyncState(res.syncState);
+                            listPantry().then(setPantry).catch(() => undefined);
+                            return { replayed: res.replayed };
+                        }}
+                        onUndoMovement={async (movement) => {
+                            const res = await revertInventoryMovement(movement);
+                            if (!res.replayed) {
+                                setPantry((prev) => applyMovementEntriesLocally(prev, res.movement.entries));
+                                setMovements((prev) => [res.movement, ...prev]);
+                            }
+                            setSyncState(res.syncState);
+                            listPantry().then(setPantry).catch(() => undefined);
+                        }}
+                        onRepeatMovement={async (movement) => {
+                            for (const entry of movement.entries) {
+                                const { item } = await addManualShoppingItem({
+                                    weekStart,
+                                    label: entry.name,
+                                    source: 'manual',
+                                    quantity: Math.abs(entry.deltaQty) || null,
+                                    unit: entry.unit,
+                                    extraPurchase: true,
+                                });
+                                setManualShopping((prev) => [...prev, item]);
+                            }
+                            setNotice(isEs ? 'Productos añadidos de nuevo a la lista.' : 'Items added back to the list.');
+                        }}
+                        onRetrySync={async () => {
+                            await syncAll();
+                            await refresh();
+                        }}
+                    />
 
                     <div className="flex flex-col gap-4">
-                        {/* PANTRY */}
-                        <section aria-labelledby="pantry-title" className="rounded-card bg-card p-5 sm:p-6 flex flex-col gap-4">
-                            <div className="flex items-center justify-between gap-2">
-                                <h2 id="pantry-title" className="text-lg font-bold text-foreground">{tx.pantry}</h2>
-                                <span className="text-xs font-semibold tabular-nums text-foreground bg-muted px-3 py-1.5 rounded-full">{tx.pantryCount(pantry.length)}</span>
-                            </div>
-                            <p className="text-sm text-muted-foreground leading-relaxed -mt-2 text-wrap-pretty">{tx.pantryHint}</p>
-
-                            <form
-                                className="flex gap-2"
-                                onSubmit={(e) => {
-                                    e.preventDefault();
-                                    addPantry();
-                                }}
-                            >
-                                <input
-                                    className="flex-1 min-w-0 min-h-12 rounded-full bg-muted px-5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                                    placeholder={tx.pantryPlaceholder}
-                                    aria-label={tx.pantry}
-                                    value={pantryInput}
-                                    onChange={(e) => setPantryInput(e.target.value)}
-                                />
-                                <button type="submit" className="min-h-12 px-5 rounded-full bg-primary text-primary-foreground text-sm font-semibold shrink-0 hover:bg-primary-hover transition-colors cursor-pointer">
-                                    {tx.pantryAdd}
-                                </button>
-                            </form>
-
-                            {pantry.length > 0 && (
-                                <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto">
-                                    {pantry.map((p) => (
-                                        <span key={p.id} className="inline-flex items-center gap-2 rounded-full bg-agua-soft pl-1 pr-1 min-h-10 text-sm font-medium text-foreground">
-                                            <FoodThumb name={p.name} />
-                                            <span>{p.name}</span>
-                                                <button
-                                                type="button"
-                                                aria-label={tx.removeItem(p.name)}
-                                                className="grid size-10 place-items-center rounded-full text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
-                                                onClick={() =>
-                                                    removePantryItem(p.id)
-                                                        .then(() => setPantry((prev) => prev.filter((x) => x.id !== p.id)))
-                                                        .catch(fail)
-                                                }
-                                            >
-                                                <Icon name="close" size={14} />
-                                            </button>
-                                        </span>
-                                    ))}
-                                </div>
-                            )}
-                            {pantry.length > 0 && (
-                                <Link href="/nutrition?tab=pantry" className="self-start inline-flex items-center gap-1.5 min-h-10 text-sm font-semibold text-vino hover:underline">
-                                    {tx.pantryRecipes}
-                                    <Icon name="arrow_forward" size={15} />
-                                </Link>
-                            )}
-
-                            {(() => {
-                                const suggestions = QUICK_PANTRY_SUGGESTIONS[isEs ? 'es' : 'en'].filter((s) => !pantry.some((p) => p.name.toLowerCase() === s.toLowerCase()));
-                                return suggestions.length > 0 ? (
-                                    <div className="flex flex-col gap-2.5">
-                                        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{tx.pantryQuickSuggestions}</span>
-                                        <div className="flex flex-wrap gap-2">
-                                            {suggestions.map((sug) => (
-                                                <button
-                                                    key={sug}
-                                                    type="button"
-                                                    onClick={() => addPantry(sug)}
-                                                    className="inline-flex items-center gap-2 rounded-full bg-muted hover:bg-rosa-soft px-4 min-h-10 text-sm text-foreground transition-colors cursor-pointer"
-                                                >
-                                                    <Icon name="add" size={14} />
-                                                    {sug}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-                                ) : null;
-                            })()}
-                        </section>
+                        {/* SHARED VISUAL KITCHEN */}
+                        <KitchenPanel
+                            items={pantry}
+                            onItemsChange={setPantry}
+                            today={todayISO}
+                            isEs={isEs}
+                            compact
+                        />
 
                         {/* EMPTY SLOTS → AI */}
                         {!loading && emptyCount > 0 && (

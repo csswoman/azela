@@ -1,6 +1,15 @@
 import { supabase } from '@/lib/supabase';
 import { aiFetch } from '@/lib/ai/consent';
+import { PANTRY_CHANGED_EVENT } from '@/lib/sync/recordEvents';
 import { addDays, weekDays, type MealSlot } from '@/lib/planner/week';
+import {
+    findFoodCatalogMatch,
+    inferPantryCategory,
+    parseQuantityText,
+    type PantryCategory,
+    type PantryLocation,
+    type PantryStockStatus,
+} from '@/lib/planner/pantry';
 import type { GeneratedPlan } from '@/lib/planner/plan';
 import { buildPlanFromRecipes } from '@/lib/planner/fromRecipes';
 import { listLibrary } from '@/services/recipesService';
@@ -33,6 +42,26 @@ export interface PantryItem {
     name: string;
     expiresAt?: string | null;
     quantity?: string | null;
+    location?: PantryLocation | null;
+    stockStatus?: PantryStockStatus;
+    numericQty?: number | null;
+    unit?: string | null;
+    minQty?: number | null;
+    catalogFoodId?: string | null;
+    category?: PantryCategory | null;
+}
+
+export interface PantryItemPatch {
+    name?: string;
+    expiresAt?: string | null;
+    quantity?: string | null;
+    location?: PantryLocation | null;
+    stockStatus?: PantryStockStatus;
+    numericQty?: number | null;
+    unit?: string | null;
+    minQty?: number | null;
+    catalogFoodId?: string | null;
+    category?: PantryCategory | null;
 }
 
 export interface FrequentMeal {
@@ -89,11 +118,24 @@ const toWorkout = (r: any): WorkoutEntry => ({
     done: !!r.done,
 });
 
+const toNumOrNull = (v: unknown): number | null => {
+    if (v == null || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+};
+
 const toPantry = (r: any): PantryItem => ({
     id: r.id,
     name: r.name,
     expiresAt: r.expires_at ? String(r.expires_at).slice(0, 10) : null,
     quantity: r.quantity ?? null,
+    location: r.location === 'fridge' || r.location === 'freezer' || r.location === 'pantry' ? r.location : null,
+    stockStatus: r.stock_status === 'low' || r.stock_status === 'out' ? r.stock_status : 'in_stock',
+    numericQty: toNumOrNull(r.numeric_qty),
+    unit: r.unit ?? null,
+    minQty: toNumOrNull(r.min_qty),
+    catalogFoodId: r.catalog_food_id ?? null,
+    category: r.category ?? null,
 });
 
 export async function loadWeek(weekStart: string) {
@@ -312,67 +354,216 @@ export async function setGroceryChecked(weekStart: string, itemKey: string, chec
     if (error) throw error;
 }
 
+function emitPantryChanged() {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(PANTRY_CHANGED_EVENT));
+}
+
+const PANTRY_COLS_EXTENDED = 'id, name, expires_at, quantity, location, stock_status, numeric_qty, unit, min_qty, catalog_food_id, category';
+const PANTRY_COLS_LEGACY = 'id, name, expires_at, quantity';
+
+function buildPantryDbPayload(patch: PantryItemPatch): Record<string, any> {
+    const payload: Record<string, any> = {};
+    if (patch.name !== undefined) payload.name = patch.name.trim().slice(0, 60);
+    if (patch.expiresAt !== undefined) payload.expires_at = patch.expiresAt || null;
+    if (patch.quantity !== undefined) payload.quantity = patch.quantity?.trim() || null;
+    if (patch.location !== undefined) payload.location = patch.location || null;
+    if (patch.stockStatus !== undefined) payload.stock_status = patch.stockStatus;
+    if (patch.numericQty !== undefined) payload.numeric_qty = patch.numericQty != null && Number.isFinite(patch.numericQty) ? Math.max(0, patch.numericQty) : null;
+    if (patch.unit !== undefined) payload.unit = patch.unit?.trim().slice(0, 24) || null;
+    if (patch.minQty !== undefined) payload.min_qty = patch.minQty != null && Number.isFinite(patch.minQty) ? Math.max(0, patch.minQty) : null;
+    if (patch.catalogFoodId !== undefined) payload.catalog_food_id = patch.catalogFoodId || null;
+    if (patch.category !== undefined) payload.category = patch.category || null;
+    return payload;
+}
+
 export async function listPantry(): Promise<PantryItem[]> {
     const userId = await currentUserId();
     let { data, error } = await supabase
         .from('pantry_items')
-        .select('id, name, expires_at, quantity')
+        .select(PANTRY_COLS_EXTENDED)
         .eq('user_id', userId)
         .order('expires_at', { ascending: true, nullsFirst: false })
         .order('name');
     if (error && isSchemaMissingError(error)) {
-        const retry = await supabase.from('pantry_items').select('id, name').eq('user_id', userId).order('name');
-        data = retry.data as any;
-        error = retry.error;
+        const retryLegacy = await supabase
+            .from('pantry_items')
+            .select(PANTRY_COLS_LEGACY)
+            .eq('user_id', userId)
+            .order('expires_at', { ascending: true, nullsFirst: false })
+            .order('name');
+        data = retryLegacy.data as any;
+        error = retryLegacy.error;
+    }
+    if (error && isSchemaMissingError(error)) {
+        const retryMin = await supabase.from('pantry_items').select('id, name').eq('user_id', userId).order('name');
+        data = retryMin.data as any;
+        error = retryMin.error;
     }
     if (error) throw error;
     return (data ?? []).map(toPantry);
 }
 
-export async function addPantryItem(
-    name: string,
-    extra?: { expiresAt?: string | null; quantity?: string | null },
+async function addPantryItemInternal(
+    userId: string,
+    rawName: string,
+    extra?: Omit<PantryItemPatch, 'name'>,
 ): Promise<PantryItem> {
-    const userId = await currentUserId();
-    const base = { user_id: userId, name: name.trim().slice(0, 60) };
-    const extended = {
+    const cleanName = rawName.trim().slice(0, 60);
+    // Avoid overwriting existing expiry date or quantity when re-adding an item without explicit changes.
+    let existingQuery = await supabase
+        .from('pantry_items')
+        .select(PANTRY_COLS_EXTENDED)
+        .eq('user_id', userId)
+        .eq('name', cleanName)
+        .maybeSingle();
+    if (existingQuery.error && isSchemaMissingError(existingQuery.error)) {
+        existingQuery = await supabase
+            .from('pantry_items')
+            .select(PANTRY_COLS_LEGACY)
+            .eq('user_id', userId)
+            .eq('name', cleanName)
+            .maybeSingle() as any;
+    }
+    if (existingQuery.data) {
+        const patch = extra ? buildPantryDbPayload(extra) : {};
+        if (Object.keys(patch).length > 0) {
+            await updatePantryItemRow(existingQuery.data.id, patch, true);
+            return toPantry({ ...existingQuery.data, ...patch });
+        }
+        return toPantry(existingQuery.data);
+    }
+
+    const parsed = extra?.quantity !== undefined && extra?.numericQty === undefined
+        ? parseQuantityText(extra.quantity)
+        : { numericQty: null, unit: null };
+    const catalogMatch = extra?.catalogFoodId ? null : findFoodCatalogMatch(cleanName);
+    const catalogFoodId = extra?.catalogFoodId !== undefined ? extra.catalogFoodId : (catalogMatch?.id ?? null);
+    const category = extra?.category !== undefined ? extra.category : inferPantryCategory(cleanName, catalogFoodId);
+
+    const base = { user_id: userId, name: cleanName };
+    const legacy = {
         ...base,
         ...(extra?.expiresAt !== undefined ? { expires_at: extra.expiresAt || null } : {}),
         ...(extra?.quantity !== undefined ? { quantity: extra.quantity?.trim() || null } : {}),
     };
+    const extended = {
+        ...legacy,
+        ...buildPantryDbPayload({
+            location: extra?.location,
+            stockStatus: extra?.stockStatus ?? 'in_stock',
+            numericQty: extra?.numericQty !== undefined ? extra.numericQty : parsed.numericQty,
+            unit: extra?.unit !== undefined ? extra.unit : parsed.unit,
+            minQty: extra?.minQty,
+            catalogFoodId,
+            category,
+        }),
+    };
+
     let { data, error } = await supabase
         .from('pantry_items')
-        .upsert(extended, { onConflict: 'user_id,name' })
-        .select('id, name, expires_at, quantity')
-        .single();
+        .upsert(extended, { onConflict: 'user_id,name', ignoreDuplicates: true })
+        .select(PANTRY_COLS_EXTENDED)
+        .maybeSingle();
     if (error && isSchemaMissingError(error)) {
-        const retry = await supabase
+        const retryLegacy = await supabase
             .from('pantry_items')
-            .upsert(base, { onConflict: 'user_id,name' })
+            .upsert(legacy, { onConflict: 'user_id,name', ignoreDuplicates: true })
+            .select(PANTRY_COLS_LEGACY)
+            .maybeSingle();
+        data = retryLegacy.data as any;
+        error = retryLegacy.error;
+    }
+    if (error && isSchemaMissingError(error)) {
+        const retryMin = await supabase
+            .from('pantry_items')
+            .upsert(base, { onConflict: 'user_id,name', ignoreDuplicates: true })
             .select('id, name')
-            .single();
-        data = retry.data as any;
-        error = retry.error;
+            .maybeSingle();
+        data = retryMin.data as any;
+        error = retryMin.error;
     }
     if (error) throw error;
+    if (!data) {
+        // Concurrent insert won the race: fetch the existing row without overwriting.
+        const { data: fetched, error: fetchErr } = await supabase
+            .from('pantry_items')
+            .select(PANTRY_COLS_LEGACY)
+            .eq('user_id', userId)
+            .eq('name', cleanName)
+            .single();
+        if (fetchErr) throw fetchErr;
+        return toPantry(fetched);
+    }
     return toPantry(data);
+}
+
+export async function addPantryItem(
+    name: string,
+    extra?: Omit<PantryItemPatch, 'name'>,
+): Promise<PantryItem> {
+    const userId = await currentUserId();
+    const item = await addPantryItemInternal(userId, name, extra);
+    emitPantryChanged();
+    return item;
+}
+
+export async function addPantryItemsBulk(
+    items: (string | ({ name: string } & Omit<PantryItemPatch, 'name'>))[],
+): Promise<PantryItem[]> {
+    if (items.length === 0) return [];
+    const userId = await currentUserId();
+    const added: PantryItem[] = [];
+    for (const entry of items) {
+        const name = typeof entry === 'string' ? entry : entry.name;
+        if (!name.trim()) continue;
+        const extra = typeof entry === 'string' ? undefined : entry;
+        const saved = await addPantryItemInternal(userId, name, extra);
+        added.push(saved);
+    }
+    emitPantryChanged();
+    return added;
+}
+
+async function updatePantryItemRow(id: string, payload: Record<string, any>, silent = false): Promise<void> {
+    if (Object.keys(payload).length === 0) return;
+    let { error } = await supabase.from('pantry_items').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error && isSchemaMissingError(error)) {
+        // Retry with legacy columns only so older DB schemas remain functional.
+        const legacyPayload: Record<string, any> = {};
+        if ('name' in payload) legacyPayload.name = payload.name;
+        if ('expires_at' in payload) legacyPayload.expires_at = payload.expires_at;
+        if ('quantity' in payload) legacyPayload.quantity = payload.quantity;
+        if (Object.keys(legacyPayload).length === 0) {
+            if (!silent) emitPantryChanged();
+            return;
+        }
+        const retry = await supabase.from('pantry_items').update(legacyPayload).eq('id', id);
+        error = retry.error;
+    }
+    if (error && !isSchemaMissingError(error)) throw error;
+    if (!silent) emitPantryChanged();
 }
 
 export async function updatePantryItem(
     id: string,
-    patch: { expiresAt?: string | null; quantity?: string | null },
+    patch: PantryItemPatch,
 ): Promise<void> {
-    const payload: Record<string, any> = {};
-    if (patch.expiresAt !== undefined) payload.expires_at = patch.expiresAt || null;
-    if (patch.quantity !== undefined) payload.quantity = patch.quantity?.trim() || null;
-    if (Object.keys(payload).length === 0) return;
-    const { error } = await supabase.from('pantry_items').update(payload).eq('id', id);
-    if (error && !isSchemaMissingError(error)) throw error;
+    const normalizedPatch: PantryItemPatch = { ...patch };
+    if (normalizedPatch.quantity !== undefined && normalizedPatch.numericQty === undefined) {
+        const parsed = parseQuantityText(normalizedPatch.quantity);
+        if (parsed.numericQty != null) {
+            normalizedPatch.numericQty = parsed.numericQty;
+            if (normalizedPatch.unit === undefined) normalizedPatch.unit = parsed.unit;
+        }
+    }
+    const payload = buildPantryDbPayload(normalizedPatch);
+    await updatePantryItemRow(id, payload);
 }
 
 export async function removePantryItem(id: string) {
     const { error } = await supabase.from('pantry_items').delete().eq('id', id);
     if (error) throw error;
+    emitPantryChanged();
 }
 
 export async function requestPlan(body: {
@@ -544,12 +735,14 @@ export async function saveFrequentMeal(input: {
         if (isSchemaMissingError(error)) return null;
         throw error;
     }
+    emitPantryChanged();
     return toFrequentMeal(data);
 }
 
 export async function deleteFrequentMeal(id: string): Promise<void> {
     const { error } = await supabase.from('frequent_meals').delete().eq('id', id);
     if (error && !isSchemaMissingError(error)) throw error;
+    emitPantryChanged();
 }
 
 export async function logFrequentMealToPlan(meal: FrequentMeal, date: string, slot: MealSlot, servings = 1): Promise<MealEntry> {
@@ -565,7 +758,18 @@ export async function logFrequentMealToPlan(meal: FrequentMeal, date: string, sl
         .update({ use_count: meal.useCount + 1, last_used_at: new Date().toISOString() })
         .eq('id', meal.id);
     if (error && !isSchemaMissingError(error)) throw error;
+    emitPantryChanged();
     return saved;
+}
+
+/** Marks a frequent meal as used when logged directly as intake, WITHOUT overwriting any planned meal slot. */
+export async function markFrequentMealUsed(meal: FrequentMeal): Promise<void> {
+    const { error } = await supabase
+        .from('frequent_meals')
+        .update({ use_count: meal.useCount + 1, last_used_at: new Date().toISOString() })
+        .eq('id', meal.id);
+    if (error && !isSchemaMissingError(error)) throw error;
+    emitPantryChanged();
 }
 
 export async function shiftMealsInDatabase(moves: { meal: MealEntry; toDate: string }[]): Promise<void> {

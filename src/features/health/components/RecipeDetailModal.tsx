@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LibraryRecipe } from '@/types/recipes';
 import { recipeTitle, recipeDescription, recipeIngredients, recipeSteps } from '@/lib/recipes/normalize';
@@ -10,7 +10,8 @@ import { PmosImpactPills } from './PmosImpactPills';
 import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
 import { GlycemicScoreBadge } from './GlycemicScoreBadge';
 import { glycemicScore, ingredientSwaps } from '@/lib/nutrition/glycemicImpact';
-import { findIngredientSubstitutions, scaleIngredientText } from '@/lib/nutrition/realLife';
+import { findIngredientSubstitutions, scaleIngredientText, type PantryEntryInput } from '@/lib/nutrition/realLife';
+import { evaluateRecipeAvailability, formatIngredientQty, type IngredientAvailability } from '@/lib/planner/availability';
 import { TagEditor } from './TagEditor';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { useLanguage } from '@/i18n/LanguageContext';
@@ -31,6 +32,12 @@ interface RecipeDetailModalProps {
   /** User preferences to filter per-ingredient substitutions safely. */
   avoid?: string[];
   allergies?: string[];
+  /** Pantry items for live per-ingredient coverage and deficit calculation. */
+  pantryItems?: PantryEntryInput[];
+  /** Current local YYYY-MM-DD date to separate expired vs use-soon pantry items. */
+  todayIso?: string;
+  /** Optional callback to send missing/insufficient ingredients to the shopping list. */
+  onAddMissingToShopping?: (items: IngredientAvailability[]) => Promise<void> | void;
   /** Optional callback to save this recipe as a frequent meal. */
   onSaveFrequent?: (recipe: LibraryRecipe) => Promise<void> | void;
 }
@@ -55,6 +62,9 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
   actions,
   avoid = [],
   allergies = [],
+  pantryItems = [],
+  todayIso,
+  onAddMissingToShopping,
   onSaveFrequent,
 }) => {
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -63,6 +73,8 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
   const [chosenSwaps, setChosenSwaps] = useState<Record<number, string>>({});
   const [activeSwapIndex, setActiveSwapIndex] = useState<number | null>(null);
   const [frequentSaved, setFrequentSaved] = useState(false);
+  const [checkedBasicKeys, setCheckedBasicKeys] = useState<string[]>([]);
+  const [missingNotice, setMissingNotice] = useState<string | null>(null);
   const showPmos = usePmosToolsVisible();
   const { hideNumbers } = useDisplayPrefs();
   const { language } = useLanguage();
@@ -74,6 +86,51 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
   const displayIngredients = recipeIngredients(recipe, isEs ? 'es' : 'en');
   const displaySteps = recipeSteps(recipe, isEs ? 'es' : 'en');
   const budget = resolveRecipeBudget(recipe);
+
+  const availability = useMemo(
+    () =>
+      pantryItems.length > 0
+        ? evaluateRecipeAvailability(displayIngredients, pantryItems, {
+            today: todayIso,
+            baseServings,
+            desiredServings,
+            includeBasicKeys: checkedBasicKeys,
+          })
+        : null,
+    [displayIngredients, pantryItems, todayIso, baseServings, desiredServings, checkedBasicKeys],
+  );
+
+  const statusByRaw = useMemo(() => {
+    const map = new Map<string, IngredientAvailability>();
+    if (!availability) return map;
+    for (const item of availability.items) {
+      if (!map.has(item.raw)) map.set(item.raw, item);
+    }
+    return map;
+  }, [availability]);
+
+  const missingToBuy = availability ? [...availability.missing, ...availability.insufficient] : [];
+
+  const handleAddMissing = async () => {
+    if (missingToBuy.length === 0) return;
+    if (onAddMissingToShopping) {
+      await onAddMissingToShopping(missingToBuy);
+      setMissingNotice(isEs ? 'Faltantes enviados a tu lista de compras.' : 'Missing items sent to your shopping list.');
+    } else {
+      const lines = missingToBuy.map((item) =>
+        item.deficitQty != null && item.unit
+          ? `${item.label} (${formatIngredientQty(item.deficitQty, item.unit, isEs)})`
+          : item.label,
+      );
+      navigator.clipboard?.writeText(lines.join('\n')).catch(() => undefined);
+      setMissingNotice(
+        isEs
+          ? `Faltantes copiados (${lines.length}). La lista unificada se conecta en el siguiente paso.`
+          : `Missing items copied (${lines.length}). Unified list connects in the next step.`,
+      );
+    }
+    setTimeout(() => setMissingNotice(null), 4000);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -273,6 +330,59 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                           </button>
                         </div>
                       </div>
+                      {ingredientsOpen && availability && availability.hasEvaluableIngredients && (
+                        <div className="mb-3 rounded-2xl bg-secondary/70 p-3 flex flex-col gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-foreground">
+                              {availability.canCookNow
+                                ? (isEs ? 'Puedes preparar esta receta ahora' : 'You can cook this now')
+                                : availability.hasAllNeedsReview
+                                  ? (isEs ? 'Tienes los ingredientes · revisar cantidades' : 'You have ingredients · check quantities')
+                                  : isEs
+                                    ? `${availability.available.length} disponibles · ${availability.missing.length} faltan${availability.insufficient.length > 0 ? ` · ${availability.insufficient.length} insuficientes` : ''}${availability.toConfirm.length > 0 ? ` · ${availability.toConfirm.length} por confirmar` : ''}`
+                                    : `${availability.available.length} ready · ${availability.missing.length} missing${availability.insufficient.length > 0 ? ` · ${availability.insufficient.length} short` : ''}${availability.toConfirm.length > 0 ? ` · ${availability.toConfirm.length} to confirm` : ''}`}
+                            </span>
+                            {missingToBuy.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => void handleAddMissing()}
+                                className="inline-flex items-center gap-1 min-h-8 px-3 rounded-full bg-primary text-primary-foreground font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
+                              >
+                                <Icon name="add_shopping_cart" className="text-[15px]" />
+                                {isEs ? `Añadir faltantes (${missingToBuy.length})` : `Add missing (${missingToBuy.length})`}
+                              </button>
+                            )}
+                          </div>
+                          {missingNotice && (
+                            <p role="status" className="text-xs text-vino font-medium">{missingNotice}</p>
+                          )}
+                          {availability.assumedBasics.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                              <span>{isEs ? 'Básicos asumidos:' : 'Assumed basics:'}</span>
+                              {availability.assumedBasics.map((basic) => (
+                                <button
+                                  key={basic.key}
+                                  type="button"
+                                  onClick={() => setCheckedBasicKeys((prev) => (prev.includes(basic.key) ? prev : [...prev, basic.key]))}
+                                  className="px-2 py-0.5 rounded-full bg-card border border-border-separator text-foreground hover:bg-rosa-soft cursor-pointer"
+                                  title={isEs ? 'Toca para comprobar si lo tienes en casa' : 'Tap to verify whether you have it'}
+                                >
+                                  {basic.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          {checkedBasicKeys.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setCheckedBasicKeys([])}
+                              className="self-start text-[11px] font-medium text-vino hover:underline cursor-pointer"
+                            >
+                              {isEs ? 'Volver a asumir básicos' : 'Assume basics again'}
+                            </button>
+                          )}
+                        </div>
+                      )}
                       {ingredientsOpen && (
                         <ul id="recipe-ingredients-list" className="divide-y divide-border border-y border-border text-base text-foreground">
                           {displayIngredients.map((ing, i) => {
@@ -280,11 +390,44 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                             const options = findIngredientSubstitutions(ing, { avoid, allergies });
                             const replacement = chosenSwaps[i];
                             const open = activeSwapIndex === i;
+                            const ingStatus = statusByRaw.get(ing.trim());
+                            const statusLabel = ingStatus
+                              ? ingStatus.status === 'available'
+                                ? (isEs ? 'Disponible' : 'Available')
+                                : ingStatus.status === 'insufficient'
+                                  ? ingStatus.deficitQty != null && ingStatus.unit
+                                    ? (isEs
+                                      ? `Faltan ${formatIngredientQty(ingStatus.deficitQty, ingStatus.unit, true)}`
+                                      : `Short ${formatIngredientQty(ingStatus.deficitQty, ingStatus.unit, false)}`)
+                                    : (isEs ? 'Cantidad insuficiente' : 'Not enough')
+                                  : ingStatus.status === 'to_confirm'
+                                    ? (isEs ? 'Por confirmar' : 'To confirm')
+                                    : ingStatus.expired
+                                      ? (isEs ? 'Caducado · revisar' : 'Expired · review')
+                                      : (isEs ? 'Falta' : 'Missing')
+                              : null;
+                            const statusCls = ingStatus
+                              ? ingStatus.status === 'available'
+                                ? 'bg-verde-soft text-verde-ink'
+                                : ingStatus.status === 'insufficient'
+                                  ? 'bg-durazno-soft text-durazno-ink'
+                                  : ingStatus.status === 'to_confirm'
+                                    ? 'bg-agua-soft text-agua-ink'
+                                    : 'bg-secondary text-muted-foreground'
+                              : '';
                             return (
                               <li key={i} className="py-2.5 flex flex-col gap-2">
                                 <div className="flex items-start justify-between gap-3">
                                   <div className="min-w-0 flex-1">
                                     <span className={replacement ? 'line-through text-muted-foreground text-sm block' : ''}>{scaled}</span>
+                                    {statusLabel && (
+                                      <span className={`inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusCls}`}>
+                                        {statusLabel}
+                                        {ingStatus?.expiring && (
+                                          <span>· {isEs ? 'Usar pronto' : 'Use soon'}</span>
+                                        )}
+                                      </span>
+                                    )}
                                     {replacement && (
                                       <span className="text-vino font-medium text-sm inline-flex items-center gap-1 mt-0.5">
                                         <Icon name="swap_horiz" className="text-[16px]" />

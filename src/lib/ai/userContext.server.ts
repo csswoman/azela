@@ -15,6 +15,7 @@ import { resolveSleepSeconds, weightSeries } from '@/lib/health/dailyMeasurement
 import { scoresFromEntry, SKIN_AREAS, symptomLabel, legacySymptomKey } from '@/lib/pmos/symptomCatalog';
 import type { SkinZone } from '@/lib/skincare/skincare';
 import { entriesToNames, parseFoodPreferences } from '@/lib/nutrition/foodPreferences';
+import { availablePantryNames } from '@/lib/planner/pantry';
 
 // Server-only: reads the signed-in user's own rows (RLS applies) to give the chat assistant context.
 
@@ -454,7 +455,11 @@ export async function loadUserContext(
     logCols ? soft(own('daily_logs', `date, ${logCols}`).order('date', { ascending: false }).limit(5)) : Promise.resolve(null),
     when('symptoms', () => own('pcos_symptoms', 'date, acne, fatigue, hirsutism, hair_loss, mood_swings, bloating, symptom_scores, skin_areas, skin_notes').order('date', { ascending: false }).limit(5)),
     when('medications', () => own('medications', 'id, name, dose, times, days_of_week, start_date, created_at, pack_active_days, pack_break_days, pack_start_date').eq('active', true).limit(20)),
-    when('nutrition', () => own('pantry_items', 'name').order('name').limit(60)),
+    when('nutrition', async () => {
+      const extended = await own('pantry_items', 'name, stock_status, expires_at').order('name').limit(100);
+      if (!extended.error) return extended;
+      return own('pantry_items', 'name').order('name').limit(100);
+    }),
     today ? when('nutrition', () => own('meal_plan_entries', 'slot, title, done').eq('plan_date', today)) : Promise.resolve(null),
     today ? when('nutrition', () => own('workout_plan_entries', 'title, kind, done').eq('plan_date', today).maybeSingle()) : Promise.resolve(null),
     when('cycle', () => own('periods', 'start_date, end_date').order('start_date', { ascending: false }).limit(13)),
@@ -543,7 +548,14 @@ export async function loadUserContext(
     pcos: pcosEntries[0] ?? null,
     pcosRecent: pcosEntries.length ? pcosEntries : undefined,
     medications: rows(medRows).map((m) => ({ name: m.name, dose: m.dose, times: (m.times ?? []) as string[] })),
-    pantry: rows(pantry).map((p) => p.name as string),
+    pantry: availablePantryNames(
+      rows(pantry).map((p) => ({
+        name: p.name as string,
+        stockStatus: p.stock_status === 'out' || p.stock_status === 'low' ? p.stock_status : 'in_stock',
+        expiresAt: p.expires_at ? String(p.expires_at).slice(0, 10) : null,
+      })),
+      clinicalToday,
+    ),
     plannedMeals: rows(meals).map((m) => ({ slot: m.slot, title: m.title, done: !!m.done })),
     plannedWorkout: workout ? { title: (workout as any).title, kind: (workout as any).kind, done: !!(workout as any).done } : null,
   };

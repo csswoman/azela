@@ -5,9 +5,9 @@ import { Icon } from '@/components/ui/Icon';
 import {
     computeWeeklyBudgetSummary,
     groupBatchCooking,
-    isExpiringSoon,
     planShiftRemainingDays,
 } from '@/lib/nutrition/realLife';
+import { isExpiredDate, isExpiringInWindow } from '@/lib/planner/pantry';
 import type { GroceryItem } from '@/lib/planner/grocery';
 import {
     saveGroceryPrice,
@@ -69,7 +69,11 @@ export const RealLifePlannerTools: React.FC<Props> = ({
 
     const batchGroups = useMemo(() => groupBatchCooking(meals), [meals]);
     const expiringCount = useMemo(
-        () => pantry.filter((p) => isExpiringSoon(p.expiresAt, today)).length,
+        () => pantry.filter((p) => p.stockStatus !== 'out' && isExpiringInWindow(p.expiresAt, today)).length,
+        [pantry, today],
+    );
+    const expiredCount = useMemo(
+        () => pantry.filter((p) => p.stockStatus !== 'out' && isExpiredDate(p.expiresAt, today)).length,
         [pantry, today],
     );
     const budgetSummary = useMemo(
@@ -268,7 +272,9 @@ export const RealLifePlannerTools: React.FC<Props> = ({
                     >
                         <Icon name="schedule" size={16} />
                         {t('Caducidades', 'Expiry dates')}
-                        {expiringCount > 0 && <span className="tabular-nums text-durazno-ink">({expiringCount})</span>}
+                        {(expiringCount + expiredCount) > 0 && (
+                            <span className="tabular-nums text-durazno-ink">({expiringCount + expiredCount})</span>
+                        )}
                     </button>
 
                     {/* Weekly budget */}
@@ -402,12 +408,18 @@ export const RealLifePlannerTools: React.FC<Props> = ({
                     ) : (
                         <ul className="divide-y divide-border-separator/50">
                             {pantry.map((item) => {
-                                const soon = isExpiringSoon(item.expiresAt, today);
+                                const expired = item.stockStatus !== 'out' && isExpiredDate(item.expiresAt, today);
+                                const soon = item.stockStatus !== 'out' && isExpiringInWindow(item.expiresAt, today);
                                 return (
                                     <li key={item.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
                                         <span className="text-sm text-foreground flex items-center gap-2">
                                             {item.name}
-                                            {soon && (
+                                            {expired && (
+                                                <span className="px-2 py-0.5 rounded-full bg-rosa-soft text-vino text-xs font-semibold">
+                                                    {t('Vencido', 'Expired')}
+                                                </span>
+                                            )}
+                                            {soon && !expired && (
                                                 <span className="px-2 py-0.5 rounded-full bg-durazno-soft text-durazno-ink text-xs font-semibold">
                                                     {t('Caduca pronto', 'Expiring soon')}
                                                 </span>

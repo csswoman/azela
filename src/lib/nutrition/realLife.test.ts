@@ -31,7 +31,9 @@ const baseRecipe = (overrides: Partial<LibraryRecipe> = {}): LibraryRecipe => ({
 });
 
 describe('realLife nutrition helpers', () => {
-  it('detects expiring soon pantry items', () => {
+  it('detects expiring soon pantry items and excludes past dates', () => {
+    expect(isExpiringSoon('2026-12-20', '2026-12-21', 3)).toBe(false);
+    expect(isExpiringSoon('2026-12-21', '2026-12-21', 3)).toBe(true);
     expect(isExpiringSoon('2026-12-22', '2026-12-21', 3)).toBe(true);
     expect(isExpiringSoon('2026-12-24', '2026-12-21', 3)).toBe(true);
     expect(isExpiringSoon('2026-12-26', '2026-12-21', 3)).toBe(false);

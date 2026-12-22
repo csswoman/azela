@@ -271,10 +271,115 @@ export const groceryKey = (label: string): string =>
     .join(' ');
 
 /**
+ * Verified regional / bilingual ingredient equivalences ONLY.
+ * Image lookup aliases must never be added here.
+ */
+const VERIFIED_EQUIVALENCE_GROUPS: readonly (readonly string[])[] = [
+  ['aguacate', 'palta', 'avocado'],
+  ['tomate', 'tomato'],
+  ['lechuga', 'lettuce'],
+  ['huevo', 'egg'],
+  ['pollo', 'chicken'],
+  ['leche', 'milk'],
+  ['arroz', 'rice'],
+  ['papa', 'patata', 'potato'],
+  ['camote', 'boniato', 'batata', 'sweet potato'],
+  ['banana', 'banano'],
+  ['mani', 'cacahuete', 'cacahuate', 'peanut'],
+  ['calabacin', 'zucchini'],
+  ['arandano', 'blueberry'],
+  ['fresa', 'frutilla', 'strawberry'],
+  ['arveja', 'guisante', 'pea'],
+  ['quinoa', 'quinua'],
+  ['soya', 'soja', 'soy'],
+  ['frijol', 'poroto', 'bean'],
+  ['choclo', 'elote'],
+  ['espinaca', 'spinach'],
+  ['cebolla', 'onion'],
+  ['ajo', 'garlic'],
+  ['limon', 'lemon'],
+  ['zanahoria', 'carrot'],
+  ['pepino', 'cucumber'],
+  ['brocoli', 'broccoli'],
+  ['avena', 'oat'],
+  ['yogur', 'yogurt'],
+  ['queso', 'cheese'],
+  ['lenteja', 'lentil'],
+  ['garbanzo', 'chickpea'],
+  ['almendra', 'almond'],
+  ['nuez', 'walnut'],
+  ['aceite', 'oil'],
+  ['sal', 'salt'],
+  ['pimienta', 'pepper'],
+  ['agua', 'water'],
+];
+
+const EQUIVALENCE_MAP = new Map<string, string>();
+for (const group of VERIFIED_EQUIVALENCE_GROUPS) {
+  const canonical = group[0];
+  for (const alias of group) {
+    EQUIVALENCE_MAP.set(groceryKey(alias), canonical);
+  }
+}
+
+/**
+ * Canonical exact key for matching an ingredient against pantry items.
+ * Reuses `groceryLabel` and `groceryKey` (accent-free, singularized) plus verified
+ * equivalences. Never uses substring matching.
+ */
+export function canonicalIngredientKey(raw: string): string {
+  const cleaned = raw.replace(/\(.*?\)/g, ' ').trim();
+  if (!cleaned) return '';
+  const label = groceryLabel(cleaned) || cleaned;
+  const key = groceryKey(label);
+  if (!key) return '';
+  return EQUIVALENCE_MAP.get(key) ?? key;
+}
+
+export interface GroceryPantryInput {
+  name: string;
+  expiresAt?: string | null;
+  stockStatus?: 'in_stock' | 'low' | 'out' | null;
+  numericQty?: number | null;
+  unit?: string | null;
+  quantity?: string | null;
+}
+
+function normalizeGroceryPantryUnit(raw: string | null | undefined): string | null {
+  const u = normalizeItem(raw ?? '').replace(/\.$/, '');
+  if (!u) return null;
+  if (['kg', 'kilo', 'kilos', 'kilogram', 'kilograms'].includes(u)) return 'kg';
+  if (['g', 'gr', 'grs', 'gramo', 'gramos', 'gram', 'grams'].includes(u)) return 'g';
+  if (['l', 'lt', 'litro', 'litros', 'liter', 'liters'].includes(u)) return 'l';
+  if (['ml', 'mililitro', 'mililitros'].includes(u)) return 'ml';
+  if (['u', 'ud', 'uds', 'unidad', 'unidades', 'unit', 'units', 'pieza', 'piezas'].includes(u)) return 'unit';
+  if (['taza', 'tazas', 'cup', 'cups'].includes(u)) return 'cup';
+  if (['cda', 'cdas', 'cucharada', 'cucharadas', 'tbsp'].includes(u)) return 'tbsp';
+  if (['cdta', 'cdtas', 'cucharadita', 'cucharaditas', 'tsp'].includes(u)) return 'tsp';
+  return u;
+}
+
+function toBaseUnitQty(unit: string, amount: number): [string, number] {
+  if (unit === 'kg') return ['g', Math.round(amount * 1000 * 1000) / 1000];
+  if (unit === 'l') return ['ml', Math.round(amount * 1000 * 1000) / 1000];
+  return [unit, Math.round(amount * 1000) / 1000];
+}
+
+function pantryItemQty(entry: GroceryPantryInput): [string, number] | null {
+  if (typeof entry.numericQty === 'number' && Number.isFinite(entry.numericQty) && entry.numericQty >= 0) {
+    const u = normalizeGroceryPantryUnit(entry.unit ?? 'u') ?? 'unit';
+    return toBaseUnitQty(u, entry.numericQty);
+  }
+  const text = (entry.quantity ?? '').trim();
+  if (!text) return null;
+  return parseGroceryQuantity(text);
+}
+
+/**
  * Builds the shopping list from the ingredients of the planned meals.
  * Items repeated across meals are merged; items already in the pantry are left out.
  */
-export function buildGroceryList(mealIngredients: string[][], pantry: string[]): GroceryItem[] {
+export function buildGroceryList(mealIngredients: string[][], pantry: (string | GroceryPantryInput)[]): GroceryItem[] {
   return buildGroceryListScaled(
     mealIngredients.map((ingredients) => ({ ingredients, servings: 1 })),
     pantry,
@@ -282,14 +387,17 @@ export function buildGroceryList(mealIngredients: string[][], pantry: string[]):
 }
 
 /**
- * Same as buildGroceryList, but scales each meal's numeric quantities by its `servings`
- * and skips meals marked as reusing leftovers (`isLeftovers: true`).
+ * Same as buildGroceryList, but scales each meal's numeric quantities by its `servings`,
+ * skips meals marked as reusing leftovers (`isLeftovers: true`), and matches pantry items
+ * using exact canonical keys (never substring matching). When pantry items carry compatible
+ * numeric quantities, deducts only what is actually on hand.
  */
 export function buildGroceryListScaled(
   meals: { ingredients: string[]; servings?: number; isLeftovers?: boolean }[],
-  pantry: string[],
+  pantry: (string | GroceryPantryInput)[],
+  today?: string,
 ): GroceryItem[] {
-  const have = pantry.map(normalizeItem).filter(Boolean);
+  // 1. Consolidate all planned needs first
   const items = new Map<string, GroceryItem>();
 
   for (const meal of meals) {
@@ -299,11 +407,8 @@ export function buildGroceryListScaled(
     for (const raw of meal.ingredients) {
       const label = groceryLabel(raw);
       if (!label) continue;
-      const key = groceryKey(label);
+      const key = canonicalIngredientKey(raw);
       if (!key) continue;
-
-      // Skip if covered by pantry item
-      if (have.some((p) => key.includes(p) || p.includes(key))) continue;
 
       const quantity = parseGroceryQuantity(raw);
       const existing = items.get(key);
@@ -320,13 +425,63 @@ export function buildGroceryListScaled(
       if (quantity) {
         const [unit, amount] = quantity;
         item.quantities ??= {};
-        item.quantities[unit] = (item.quantities[unit] ?? 0) + amount * factor;
+        item.quantities[unit] = Math.round(((item.quantities[unit] ?? 0) + amount * factor) * 1000) / 1000;
       }
       seenInMeal.add(key);
     }
   }
 
-  return Array.from(items.values()).sort((a, b) => a.label.localeCompare(b.label));
+  // 2. Index active pantry items by exact canonical key
+  const pantryByKey = new Map<string, { unquantified: boolean; quantities: Record<string, number> }>();
+  for (const rawEntry of pantry) {
+    const entry: GroceryPantryInput = typeof rawEntry === 'string' ? { name: rawEntry } : rawEntry;
+    if (entry.stockStatus === 'out') continue;
+    if (today && entry.expiresAt) {
+      const d = entry.expiresAt.slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < today) continue;
+    }
+    const key = canonicalIngredientKey(entry.name);
+    if (!key) continue;
+    const bucket = pantryByKey.get(key) ?? { unquantified: false, quantities: {} };
+    const qty = pantryItemQty(entry);
+    if (qty) {
+      const [unit, amount] = qty;
+      bucket.quantities[unit] = Math.round(((bucket.quantities[unit] ?? 0) + amount) * 1000) / 1000;
+    } else {
+      bucket.unquantified = true;
+    }
+    pantryByKey.set(key, bucket);
+  }
+
+  // 3. Deduct pantry stock once per canonical key
+  const result: GroceryItem[] = [];
+  for (const item of items.values()) {
+    const stock = pantryByKey.get(item.key);
+    if (!stock) {
+      result.push(item);
+      continue;
+    }
+    const reqUnits = Object.entries(item.quantities ?? {});
+    if (reqUnits.length === 0) {
+      // Unquantified need covered by active pantry entry
+      continue;
+    }
+    // If pantry has no quantities at all for this item (e.g. string[] input), skip as covered
+    if (Object.keys(stock.quantities).length === 0 && stock.unquantified) {
+      continue;
+    }
+    const remaining: Record<string, number> = {};
+    for (const [unit, needed] of reqUnits) {
+      const have = stock.quantities[unit] ?? 0;
+      const diff = Math.round((needed - have) * 1000) / 1000;
+      if (diff > 0) remaining[unit] = diff;
+    }
+    if (Object.keys(remaining).length > 0) {
+      result.push({ ...item, quantities: remaining });
+    }
+  }
+
+  return result.sort((a, b) => a.label.localeCompare(b.label));
 }
 
 const unitAliases = {
@@ -343,7 +498,7 @@ const unitAliases = {
 };
 const UNIT_ALIAS_WORDS = new Set(Object.values(unitAliases).flat());
 
-function parseGroceryQuantity(raw: string): [string, number] | null {
+export function parseGroceryQuantity(raw: string): [string, number] | null {
   const text = normalizeItem(raw.replace(/^(?:jugo|zumo) de\s+/i, '')).replace(/[½¼¾⅓⅔]/g, (symbol) => ' ' + ({ '½': '1/2', '¼': '1/4', '¾': '3/4', '⅓': '1/3', '⅔': '2/3' }[symbol])).trim();
   const match = text.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?)(?![\d.,/])\s*(?![-–])/);
   if (!match || /^\s*(?:[-–]|a\s+\d)/.test(text.slice(match[0].length))) return null;

@@ -17,6 +17,8 @@ interface Props {
     /** Pre-filled from today's check-in when available (1-10). */
     initialEnergyBefore?: number | null;
     phase?: string | null;
+    /** When provided, delegates saving to the caller (e.g. RoutinePlayer) instead of inserting a duplicate log. */
+    onSubmitFeel?: (payload: { feeling: number; energyBefore: number | null; energyAfter: number | null }) => Promise<void>;
     onClose: () => void;
     onSaved?: () => void;
 }
@@ -61,6 +63,7 @@ export const PostWorkoutFeelModal: React.FC<Props> = ({
     workout,
     initialEnergyBefore = null,
     phase = null,
+    onSubmitFeel,
     onClose,
     onSaved,
 }) => {
@@ -88,6 +91,12 @@ export const PostWorkoutFeelModal: React.FC<Props> = ({
         setBusy(true);
         setError(null);
         try {
+            if (onSubmitFeel) {
+                await onSubmitFeel({ feeling, energyBefore, energyAfter });
+                onSaved?.();
+                onClose();
+                return;
+            }
             const { data: { session } } = await supabase.auth.getSession();
             const userId = session?.user?.id;
             if (!userId) {

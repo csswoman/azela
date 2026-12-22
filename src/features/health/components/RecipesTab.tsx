@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import type { LibraryRecipe } from '@/types/recipes';
 import { EMPTY_RECIPE_FILTERS, type PmosAxisFilter, type RecipeFilters, type RecipeSortOption, type useRecipes } from '@/hooks/useRecipes';
 import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
@@ -9,11 +10,18 @@ import { tagKey } from '@/lib/nutrition/recipeTags';
 import { recipeTitle } from '@/lib/recipes/normalize';
 import { countryLabel } from '@/lib/nutrition/countryNames';
 import { BUDGET_LABELS, RECIPE_BUDGETS } from '@/lib/nutrition/recipeBudget';
-import { isLowEnergyRecipe, scorePantryMatch, type PantryEntryInput } from '@/lib/nutrition/realLife';
+import {
+  canonicalIngredientKey,
+  isLowEnergyRecipe,
+  scorePantryMatch,
+  type PantryEntryInput,
+} from '@/lib/nutrition/realLife';
+import { formatIngredientQty, type RecipeAvailabilityResult } from '@/lib/planner/availability';
 import { todayLocal } from '@/features/health/pmos/shared';
 import type { FrequentMeal } from '@/services/plannerService';
+import type { PantryLoadStatus } from '@/hooks/usePantryData';
 import { Icon } from '@/components/ui/Icon';
-import { RecipeCard, thumbOf } from './RecipeCard';
+import { RecipeCard, thumbOf, type RecipeAvailabilityBadge } from './RecipeCard';
 
 type Library = ReturnType<typeof useRecipes>;
 
@@ -33,6 +41,17 @@ interface Props {
   phaseSection?: React.ReactNode;
   /** Pantry items (with optional expiry dates) for "cook with what you have". */
   pantryItems?: PantryEntryInput[];
+  /** Loading status for the pantry items so empty and loading states never collide. */
+  pantryStatus?: PantryLoadStatus;
+  onRetryPantry?: () => void;
+  /** Opens the catalog pre-filtered by the user's pantry (without opening AI). */
+  initialPantryOnly?: boolean;
+  /** Opens the catalog pre-filtered by specific ingredients (e.g. from Kitchen). */
+  initialIngredients?: string[];
+  /** Match mode for `initialIngredients` ('all' by default, or 'any'). */
+  initialMatchMode?: 'all' | 'any';
+  /** Reactive local YYYY-MM-DD date (updates at midnight). */
+  todayIso?: string;
   /** True when today's daily check-in reports low energy. */
   lowEnergySuggested?: boolean;
   /** Saved frequent meals for one-tap logging. */
@@ -43,6 +62,8 @@ interface Props {
   onGenerate: () => void;
   onNewRecipe: () => void;
 }
+
+type PantryFilterMode = 'none' | 'cookable' | 'review' | 'missing_one' | 'use_soon' | 'any_match';
 
 const PAGE = 12;
 const TAGS_COLLAPSED = 6;
@@ -119,6 +140,12 @@ export const RecipesTab: React.FC<Props> = ({
   today,
   phaseSection,
   pantryItems = [],
+  pantryStatus = 'idle',
+  onRetryPantry,
+  initialPantryOnly = false,
+  initialIngredients = [],
+  initialMatchMode = 'all',
+  todayIso: todayIsoProp,
   lowEnergySuggested = false,
   frequentMeals = [],
   onUseFrequentMeal,
@@ -139,10 +166,26 @@ export const RecipesTab: React.FC<Props> = ({
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [lowEnergyMode, setLowEnergyMode] = useState(false);
-  const [pantryOnlyMode, setPantryOnlyMode] = useState(false);
+  const [pantryFilterMode, setPantryFilterMode] = useState<PantryFilterMode>(initialPantryOnly ? 'any_match' : 'none');
+  const [selectedIngredients, setSelectedIngredients] = useState<string[]>(initialIngredients);
+  const [ingredientMatchMode, setIngredientMatchMode] = useState<'all' | 'any'>(initialMatchMode);
   const [slot, setSlot] = useState<MealSlot>('desayuno');
-  const todayIso = useMemo(() => todayLocal(), []);
+  const todayIso = todayIsoProp ?? todayLocal();
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const pantryOnlyMode = pantryFilterMode !== 'none';
+
+  useEffect(() => {
+    if (initialPantryOnly) setPantryFilterMode((m) => (m === 'none' ? 'any_match' : m));
+  }, [initialPantryOnly]);
+
+  useEffect(() => {
+    if (initialIngredients.length > 0) setSelectedIngredients(initialIngredients);
+  }, [initialIngredients]);
+
+  useEffect(() => {
+    setIngredientMatchMode(initialMatchMode);
+  }, [initialMatchMode]);
 
   useEffect(() => {
     setSlot(slotForNow());
@@ -163,7 +206,7 @@ export const RecipesTab: React.FC<Props> = ({
   const pmosAxes = filters.pmosAxes ?? [];
   const activeFilterCount =
     Number(filters.favoritesOnly) + Number(filters.mineOnly) + Number(filters.skipAvoided) + Number(filters.withLiked)
-    + Number(lowEnergyMode) + Number(pantryOnlyMode)
+    + Number(lowEnergyMode) + Number(pantryOnlyMode) + Number(selectedIngredients.length > 0)
     + filters.tags.length + pmosAxes.length + Number(!!filters.category) + Number(!!filters.country)
     + Number(!!filters.maxMinutes) + Number(!!filters.budget);
   const filtersActive = activeFilterCount > 0 || !!filters.text;
@@ -204,36 +247,164 @@ export const RecipesTab: React.FC<Props> = ({
     const map = new Map<string, ReturnType<typeof scorePantryMatch>>();
     if (pantryItems.length === 0) return map;
     for (const r of library.recipes) {
-      map.set(r.id, scorePantryMatch(r.ingredients, pantryItems, todayIso));
+      map.set(r.id, scorePantryMatch(r.ingredients, pantryItems, todayIso, { baseServings: r.servings || 1 }));
     }
     return map;
   }, [library.recipes, pantryItems, todayIso]);
+
+  const pantryModeCounts = useMemo(() => {
+    let cookable = 0;
+    let review = 0;
+    let missingOne = 0;
+    let useSoon = 0;
+    for (const r of library.filtered) {
+      const av = pantryMatchById.get(r.id)?.availability;
+      if (!av || !av.hasEvaluableIngredients) continue;
+      if (av.canCookNow) cookable += 1;
+      if (av.hasAllNeedsReview) review += 1;
+      if (av.missingOne) missingOne += 1;
+      if (av.expiringMatches.length > 0) useSoon += 1;
+    }
+    return { cookable, review, missingOne, useSoon };
+  }, [library.filtered, pantryMatchById]);
+
+  const recipeMatchesSelectedIngredients = (r: LibraryRecipe): boolean => {
+    if (selectedIngredients.length === 0) return true;
+    const needed = selectedIngredients.map((s) => canonicalIngredientKey(s)).filter(Boolean);
+    if (needed.length === 0) return true;
+    const recipeKeys = new Set(r.ingredients.map((i) => canonicalIngredientKey(i)).filter(Boolean));
+    return ingredientMatchMode === 'all'
+      ? needed.every((k) => recipeKeys.has(k))
+      : needed.some((k) => recipeKeys.has(k));
+  };
 
   const effectiveFiltered = useMemo(() => {
     let list = library.filtered;
     if (lowEnergyMode) {
       list = list.filter((r) => isLowEnergyRecipe(r, { avoid, allergies, maxMinutes: 15, maxIngredients: 8 }));
     }
+    if (selectedIngredients.length > 0) {
+      list = list.filter(recipeMatchesSelectedIngredients);
+    }
     if (pantryOnlyMode && pantryItems.length > 0) {
-      list = list.filter((r) => (pantryMatchById.get(r.id)?.matched.length ?? 0) > 0);
+      list = list.filter((r) => {
+        const av = pantryMatchById.get(r.id)?.availability;
+        if (!av || !av.hasEvaluableIngredients) return false;
+        if (pantryFilterMode === 'cookable') return av.canCookNow;
+        if (pantryFilterMode === 'review') return av.hasAllNeedsReview;
+        if (pantryFilterMode === 'missing_one') return av.missingOne;
+        if (pantryFilterMode === 'use_soon') return av.expiringMatches.length > 0;
+        return av.available.length > 0 || av.toConfirm.length > 0 || av.insufficient.length > 0;
+      });
     }
     if (lowEnergyMode || pantryOnlyMode) {
       return [...list].sort((a, b) => {
-        const sa = pantryMatchById.get(a.id)?.score ?? 0;
-        const sb = pantryMatchById.get(b.id)?.score ?? 0;
+        const avA = pantryMatchById.get(a.id)?.availability;
+        const avB = pantryMatchById.get(b.id)?.availability;
+        if (pantryFilterMode === 'use_soon') {
+          const missDiff = (avA?.pendingPurchaseCount ?? 99) - (avB?.pendingPurchaseCount ?? 99);
+          if (missDiff !== 0) return missDiff;
+          const expDiff = (avB?.expiringMatches.length ?? 0) - (avA?.expiringMatches.length ?? 0);
+          if (expDiff !== 0) return expDiff;
+        }
+        const sa = avA?.score ?? 0;
+        const sb = avB?.score ?? 0;
         if (sb !== sa) return sb - sa;
         return (a.readyInMinutes ?? 99) - (b.readyInMinutes ?? 99);
       });
     }
     return list;
-  }, [library.filtered, lowEnergyMode, pantryOnlyMode, pantryItems.length, pantryMatchById, avoid, allergies]);
+  }, [library.filtered, lowEnergyMode, selectedIngredients, ingredientMatchMode, pantryOnlyMode, pantryFilterMode, pantryItems.length, pantryMatchById, avoid, allergies]);
+
+  const badgeForRecipe = (av: RecipeAvailabilityResult | undefined): RecipeAvailabilityBadge | null => {
+    if (!av || !av.hasEvaluableIngredients) return null;
+    if (av.canCookNow) {
+      return { label: t('Puedo preparar ahora', 'Ready to cook'), tone: 'ready' };
+    }
+    if (av.hasAllNeedsReview) {
+      return { label: t('Revisar cantidades', 'Check quantities'), tone: 'review' };
+    }
+    if (av.missingOne) {
+      const only = av.missing[0] ?? av.insufficient[0];
+      const deficit = only?.deficitQty != null && only.unit ? ` (${formatIngredientQty(only.deficitQty, only.unit, isEs)})` : '';
+      return { label: t(`Te falta 1: ${only?.label ?? ''}${deficit}`, `Missing 1: ${only?.label ?? ''}${deficit}`), tone: 'almost' };
+    }
+    if (av.expiringMatches.length > 0 && pantryFilterMode === 'use_soon') {
+      return {
+        label: t(`Usa pronto · ${av.pendingPurchaseCount} falta(n)`, `Use soon · ${av.pendingPurchaseCount} missing`),
+        tone: 'soon',
+      };
+    }
+    if (av.available.length > 0 || av.toConfirm.length > 0) {
+      const covered = av.available.length + av.toConfirm.length;
+      return {
+        label: t(`${covered}/${av.items.length} en tu cocina`, `${covered}/${av.items.length} in kitchen`),
+        tone: 'partial',
+      };
+    }
+    return null;
+  };
 
   const shown = effectiveFiltered.slice(0, limit);
 
   const secondaryActiveCount = Number(!!filters.country) + Number(!!filters.budget) + filters.tags.length;
   const moreFiltersOpen = showMoreFilters || secondaryActiveCount > 0;
 
+  const PANTRY_MODE_LABEL: Record<Exclude<PantryFilterMode, 'none'>, { es: string; en: string; descEs: string; descEn: string }> = {
+    cookable: {
+      es: 'Puedo preparar ahora',
+      en: 'Ready to cook',
+      descEs: 'Todos los ingredientes evaluables están cubiertos en tu cocina.',
+      descEn: 'All evaluable ingredients are covered in your kitchen.',
+    },
+    review: {
+      es: 'Tengo los ingredientes · revisar cantidades',
+      en: 'Have ingredients · check quantities',
+      descEs: 'Tienes todos los ingredientes, pero alguno no tiene cantidad exacta confirmada.',
+      descEn: 'You have every ingredient, but at least one needs its quantity confirmed.',
+    },
+    missing_one: {
+      es: 'Me falta uno',
+      en: 'Missing one',
+      descEs: 'Exactamente un ingrediente pendiente de compra y ninguna cantidad dudosa.',
+      descEn: 'Exactly one item pending purchase with no ambiguous quantities.',
+    },
+    use_soon: {
+      es: 'Usar pronto',
+      en: 'Use soon',
+      descEs: 'Incluye ingredientes que caducan entre hoy y los próximos 3 días (excluye vencidos).',
+      descEn: 'Uses items expiring from today through the next 3 days (excludes expired).',
+    },
+    any_match: {
+      es: 'Con mi despensa',
+      en: 'With my pantry',
+      descEs: 'Recetas que aprovechan al menos un ingrediente disponible en tu cocina.',
+      descEn: 'Recipes using at least one available item from your kitchen.',
+    },
+  };
+
+  const clearAllFilters = () => {
+    setFilters({ ...EMPTY_RECIPE_FILTERS, sortBy: filters.sortBy });
+    setLowEnergyMode(false);
+    setPantryFilterMode('none');
+    setSelectedIngredients([]);
+  };
+
   const activeChips: { key: string; label: string; onClear: () => void }[] = [
+    ...(lowEnergyMode ? [{ key: 'low-energy', label: t('Poca energía (≤ 15 min)', 'Low energy (≤ 15 min)'), onClear: () => setLowEnergyMode(false) }] : []),
+    ...(pantryFilterMode !== 'none'
+      ? [{ key: 'pantry-mode', label: PANTRY_MODE_LABEL[pantryFilterMode][language], onClear: () => setPantryFilterMode('none') }]
+      : []),
+    ...(selectedIngredients.length > 0
+      ? [{
+          key: 'selected-ingredients',
+          label: t(
+            `Con: ${selectedIngredients.join(', ')} (${ingredientMatchMode === 'all' ? 'todos' : 'cualquiera'})`,
+            `With: ${selectedIngredients.join(', ')} (${ingredientMatchMode === 'all' ? 'all' : 'any'})`,
+          ),
+          onClear: () => setSelectedIngredients([]),
+        }]
+      : []),
     ...(filters.text ? [{ key: 'text', label: `"${filters.text}"`, onClear: () => set({ text: '' }) }] : []),
     ...(filters.category
       ? [{ key: 'cat', label: MEALS.find((m) => m.id === filters.category)?.[language] ?? filters.category, onClear: () => set({ category: undefined }) }]
@@ -263,7 +434,7 @@ export const RecipesTab: React.FC<Props> = ({
         <h3 className="text-lg font-semibold text-foreground">{t('Filtros', 'Filters')}</h3>
         <button
           type="button"
-          onClick={() => setFilters({ ...EMPTY_RECIPE_FILTERS, sortBy: filters.sortBy })}
+          onClick={clearAllFilters}
           disabled={!filtersActive}
           className="min-h-10 px-4 rounded-full bg-secondary text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50 transition-[color,background-color,transform,opacity] duration-200 motion-safe:active:scale-95 cursor-pointer disabled:cursor-default"
         >
@@ -560,22 +731,147 @@ export const RecipesTab: React.FC<Props> = ({
 
             <button
               type="button"
-              onClick={() => setPantryOnlyMode((v) => !v)}
-              aria-pressed={pantryOnlyMode}
-              disabled={pantryItems.length === 0}
+              onClick={() => setPantryFilterMode((m) => (m === 'any_match' ? 'none' : 'any_match'))}
+              aria-pressed={pantryFilterMode === 'any_match'}
+              disabled={pantryStatus === 'loading' || pantryStatus === 'idle' || pantryStatus === 'error' || pantryItems.length === 0}
               className={`inline-flex items-center gap-2 min-h-10 px-4 rounded-full border text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default ${
-                pantryOnlyMode
+                pantryFilterMode === 'any_match'
                   ? 'bg-verde-soft border-[1.5px] border-verde text-verde-ink font-semibold'
                   : 'bg-secondary border-transparent text-foreground hover:bg-accent'
               }`}
             >
-              <Icon name="kitchen" size={18} />
-              {t('Cocina con lo que tienes', 'Cook with what you have')}
-              {pantryItems.length > 0 && (
+              <Icon
+                name={pantryStatus === 'loading' || pantryStatus === 'idle' ? 'progress_activity' : 'kitchen'}
+                size={18}
+                className={pantryStatus === 'loading' || pantryStatus === 'idle' ? 'animate-spin' : undefined}
+              />
+              {pantryStatus === 'loading' || pantryStatus === 'idle'
+                ? t('Cargando despensa…', 'Loading pantry…')
+                : t('Cocina con lo que tienes', 'Cook with what you have')}
+              {pantryStatus === 'ready' && pantryItems.length > 0 && (
                 <span className="text-xs opacity-80 tabular-nums">({pantryItems.length})</span>
               )}
             </button>
+
+            {pantryStatus === 'ready' && pantryItems.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setPantryFilterMode((m) => (m === 'cookable' ? 'none' : 'cookable'))}
+                  aria-pressed={pantryFilterMode === 'cookable'}
+                  className={`inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+                    pantryFilterMode === 'cookable'
+                      ? 'bg-verde-soft border-[1.5px] border-verde text-verde-ink font-semibold'
+                      : 'bg-secondary border-transparent text-foreground hover:bg-accent'
+                  }`}
+                >
+                  <Icon name="check_circle" size={16} />
+                  {t('Puedo preparar ahora', 'Ready to cook')}
+                  <span className="text-xs opacity-75 tabular-nums">({pantryModeCounts.cookable})</span>
+                </button>
+
+                {pantryModeCounts.review > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPantryFilterMode((m) => (m === 'review' ? 'none' : 'review'))}
+                    aria-pressed={pantryFilterMode === 'review'}
+                    className={`inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+                      pantryFilterMode === 'review'
+                        ? 'bg-agua-soft border-[1.5px] border-agua text-agua-ink font-semibold'
+                        : 'bg-secondary border-transparent text-foreground hover:bg-accent'
+                    }`}
+                  >
+                    {t('Tengo los ingredientes · revisar', 'Have ingredients · check')}
+                    <span className="text-xs opacity-75 tabular-nums">({pantryModeCounts.review})</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setPantryFilterMode((m) => (m === 'missing_one' ? 'none' : 'missing_one'))}
+                  aria-pressed={pantryFilterMode === 'missing_one'}
+                  className={`inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+                    pantryFilterMode === 'missing_one'
+                      ? 'bg-durazno-soft border-[1.5px] border-durazno text-durazno-ink font-semibold'
+                      : 'bg-secondary border-transparent text-foreground hover:bg-accent'
+                  }`}
+                >
+                  {t('Me falta uno', 'Missing one')}
+                  <span className="text-xs opacity-75 tabular-nums">({pantryModeCounts.missingOne})</span>
+                </button>
+
+                {pantryModeCounts.useSoon > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPantryFilterMode((m) => (m === 'use_soon' ? 'none' : 'use_soon'))}
+                    aria-pressed={pantryFilterMode === 'use_soon'}
+                    className={`inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+                      pantryFilterMode === 'use_soon'
+                        ? 'bg-durazno-soft border-[1.5px] border-durazno text-durazno-ink font-semibold'
+                        : 'bg-secondary border-transparent text-foreground hover:bg-accent'
+                    }`}
+                  >
+                    <Icon name="schedule" size={16} />
+                    {t('Usar pronto', 'Use soon')}
+                    <span className="text-xs opacity-75 tabular-nums">({pantryModeCounts.useSoon})</span>
+                  </button>
+                )}
+              </>
+            )}
           </div>
+
+          {selectedIngredients.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+              <span className="font-semibold text-muted-foreground">
+                {t('Con estos ingredientes:', 'With these ingredients:')}
+              </span>
+              {selectedIngredients.map((ing) => (
+                <button
+                  key={ing}
+                  type="button"
+                  onClick={() => setSelectedIngredients((prev) => prev.filter((x) => x !== ing))}
+                  className="inline-flex items-center gap-1 min-h-8 px-2.5 rounded-full bg-rosa-soft text-vino font-semibold cursor-pointer"
+                >
+                  <span>{ing}</span>
+                  <Icon name="close" size={13} />
+                </button>
+              ))}
+              {selectedIngredients.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setIngredientMatchMode((m) => (m === 'all' ? 'any' : 'all'))}
+                  className="min-h-8 px-2.5 rounded-full border border-border-separator bg-card text-foreground font-semibold hover:bg-secondary cursor-pointer"
+                >
+                  {ingredientMatchMode === 'all' ? t('Modo: todos', 'Mode: all') : t('Modo: cualquiera', 'Mode: any')}
+                </button>
+              )}
+            </div>
+          )}
+
+          {pantryStatus === 'error' && (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>{t('No se pudo cargar tu despensa.', 'Could not load your pantry.')}</span>
+              {onRetryPantry && (
+                <button
+                  type="button"
+                  onClick={onRetryPantry}
+                  className="min-h-9 px-3 rounded-full bg-secondary text-foreground font-semibold hover:bg-accent cursor-pointer"
+                >
+                  {t('Reintentar', 'Retry')}
+                </button>
+              )}
+            </div>
+          )}
+
+          {pantryStatus === 'ready' && pantryItems.length === 0 && (
+            <p className="text-xs text-muted-foreground">
+              {t('Tu despensa está vacía. ', 'Your pantry is empty. ')}
+              <Link href="/planner" className="font-semibold text-vino hover:underline underline-offset-4">
+                {t('Añade lo que tienes en tu plan semanal', 'Add what you have in your weekly plan')}
+              </Link>
+              .
+            </p>
+          )}
 
           {lowEnergySuggested && !lowEnergyMode && (
             <p className="text-xs text-muted-foreground">
@@ -585,11 +881,14 @@ export const RecipesTab: React.FC<Props> = ({
               )}
             </p>
           )}
-          {(lowEnergyMode || pantryOnlyMode) && (
+          {(lowEnergyMode || pantryFilterMode !== 'none') && (
             <p className="text-xs text-muted-foreground">
+              {pantryFilterMode !== 'none'
+                ? `${PANTRY_MODE_LABEL[pantryFilterMode][isEs ? 'descEs' : 'descEn']} `
+                : ''}
               {t(
-                `Mostrando ${effectiveFiltered.length} ${effectiveFiltered.length === 1 ? 'opción' : 'opciones'} priorizando tu despensa, productos próximos a caducar y tus preferencias.`,
-                `Showing ${effectiveFiltered.length} ${effectiveFiltered.length === 1 ? 'option' : 'options'} prioritizing your pantry, expiring items, and preferences.`,
+                `Mostrando ${effectiveFiltered.length} ${effectiveFiltered.length === 1 ? 'opción' : 'opciones'}${allergies.length > 0 ? ' (respetando tus alergias).' : '.'}`,
+                `Showing ${effectiveFiltered.length} ${effectiveFiltered.length === 1 ? 'option' : 'options'}${allergies.length > 0 ? ' (respecting your allergies).' : '.'}`,
               )}
             </p>
           )}
@@ -798,6 +1097,7 @@ export const RecipesTab: React.FC<Props> = ({
                     key={r.id}
                     recipe={r}
                     eagerImage={index < 3}
+                    availabilityBadge={badgeForRecipe(pantryMatchById.get(r.id)?.availability)}
                     onToggleFavorite={isGuest ? undefined : library.toggleFavorite}
                     onOpen={onOpen}
                   />
@@ -830,12 +1130,37 @@ export const RecipesTab: React.FC<Props> = ({
               <p className="text-muted-foreground max-w-prose text-pretty">
                 {library.recipes.length === 0
                   ? t('Aún no tienes recetas guardadas. Las recetas que busques se guardan aquí, y puedes añadir las tuyas.', 'No saved recipes yet. Recipes you search for are saved here, and you can add your own.')
-                  : t('Ninguna receta coincide con tus filtros.', 'No recipes match your filters.')}
+                  : pantryOnlyMode && (pantryStatus === 'loading' || pantryStatus === 'idle')
+                    ? t('Cargando tu despensa para buscar coincidencias…', 'Loading your pantry to find matches…')
+                    : pantryOnlyMode && pantryStatus === 'error'
+                      ? t('No se pudo cargar tu despensa para filtrar recetas.', 'Could not load your pantry to filter recipes.')
+                      : pantryOnlyMode && pantryStatus === 'ready' && pantryItems.length === 0
+                        ? t('Tu despensa está vacía. Añade ingredientes en tu plan semanal para filtrar recetas.', 'Your pantry is empty. Add ingredients in your weekly plan to filter recipes.')
+                        : pantryOnlyMode && pantryItems.length > 0
+                          ? t(
+                              `Ninguna receta cumple "${PANTRY_MODE_LABEL[pantryFilterMode][language]}" con los filtros activos${allergies.length > 0 ? ' (las alergias no se relajan)' : ''}.`,
+                              `No recipes match "${PANTRY_MODE_LABEL[pantryFilterMode][language]}" with the active filters${allergies.length > 0 ? ' (allergies are always enforced)' : ''}.`,
+                            )
+                          : activeChips.length > 0
+                            ? t(
+                                `Ninguna receta coincide con ${activeChips.map((c) => c.label).join(', ')}${allergies.length > 0 ? ' (respetando tus alergias).' : '.'}`,
+                                `No recipes match ${activeChips.map((c) => c.label).join(', ')}${allergies.length > 0 ? ' (respecting your allergies).' : '.'}`,
+                              )
+                            : t('Ninguna receta coincide con tus filtros.', 'No recipes match your filters.')}
               </p>
+              {pantryOnlyMode && pantryStatus === 'error' && onRetryPantry && (
+                <button
+                  type="button"
+                  onClick={onRetryPantry}
+                  className="min-h-10 px-5 rounded-full bg-rosa-soft text-vino text-sm font-semibold hover:brightness-95 cursor-pointer"
+                >
+                  {t('Reintentar', 'Retry')}
+                </button>
+              )}
               {filtersActive && (
                 <button
                   type="button"
-                  onClick={() => setFilters({ ...EMPTY_RECIPE_FILTERS, sortBy: filters.sortBy })}
+                  onClick={clearAllFilters}
                   className="min-h-10 px-5 rounded-full bg-secondary text-sm font-semibold text-foreground hover:bg-accent"
                 >
                   {t('Limpiar filtros', 'Clear filters')}
