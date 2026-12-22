@@ -13,17 +13,19 @@ import HealthWebhookSettings from './HealthWebhookSettings';
 import PrivacySettings from './PrivacySettings';
 import PartnerSharing from './PartnerSharing';
 import GoalSettings, { GOAL_META } from './GoalSettings';
+import CustomizeSettings from './CustomizeSettings';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
 import { SyncNotice } from '@/components/ui/SyncNotice';
 import { SyncStateBadge } from '@/components/ui/SyncStateBadge';
 import { useSyncSummary } from '@/hooks/useSyncSummary';
 
-type TabId = 'profile' | 'goal' | 'display' | 'watch' | 'partner' | 'security' | 'privacy';
+type TabId = 'profile' | 'goal' | 'customize' | 'display' | 'watch' | 'partner' | 'security' | 'privacy';
 
 const TABS: { id: TabId; icon: string; es: string; en: string }[] = [
     { id: 'profile', icon: 'person', es: 'Perfil', en: 'Profile' },
     { id: 'goal', icon: 'flag', es: 'Objetivo', en: 'Goal' },
+    { id: 'customize', icon: 'tune', es: 'Personalizar', en: 'Customize' },
     { id: 'display', icon: 'visibility', es: 'Visualización', en: 'Display' },
     { id: 'watch', icon: 'watch', es: 'Reloj y apps', en: 'Watch and apps' },
     { id: 'partner', icon: 'heart', es: 'Pareja', en: 'Partner' },
@@ -409,6 +411,19 @@ const Settings: React.FC = () => {
                             <SettingsPanel icon="flag" title={es ? 'Tu objetivo y perfil' : 'Your goal and profile'} description={es ? 'Ajusta lo que te mostramos primero' : 'Adjust what we show you first'}>
                                 <SyncNotice name="onboarding_answers" language={language} />
                                 <GoalSettings language={language} />
+                            </SettingsPanel>
+                        </div>
+
+                        <div {...panelProps('customize')}>
+                            <SettingsPanel
+                                icon="tune"
+                                title={es ? 'Azela a mi manera' : 'Azela my way'}
+                                description={es ? 'Elige qué cuidar, en qué orden y con qué horarios' : 'Choose what to care for, in what order and on what schedule'}
+                            >
+                                <CustomizeSettings
+                                    language={es ? 'es' : 'en'}
+                                    onOpenDisplayTab={() => selectTab('display')}
+                                />
                             </SettingsPanel>
                         </div>
 

@@ -151,7 +151,9 @@ export const DailyGuide: React.FC<{ state: TodayCheckinState; overview: CycleOve
                 await setDone('workout', planned.id, true);
                 setPlanned({ ...planned, done: true });
             }
-            await state.logMovement(copy.logLabel[plan.mode], plan.minutes, info?.phase ?? null);
+            if (plan.mode !== 'rest') {
+                await state.logMovement(copy.logLabel[plan.mode], plan.minutes, info?.phase ?? null);
+            }
         } catch (err) {
             console.error('Log movement error:', err);
         } finally {

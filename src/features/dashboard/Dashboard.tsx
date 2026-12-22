@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useCycleOverview } from '@/hooks/useCycleOverview';
 import { CycleHero, type PhaseName } from './components/CycleHero';
 import { TodayNumbers } from './components/TodayNumbers';
+import { TodayAgendaCard } from './components/TodayAgendaCard';
 import { PhaseRecommendations } from './components/PhaseRecommendations';
 import { AppointmentBanner } from './components/AppointmentBanner';
 import { ProfileNudge } from './components/ProfileNudge';
@@ -39,6 +40,8 @@ import { readHormonalHistory, shouldSuppressPhaseEstimates } from '@/lib/medicat
 import { toISODate } from '@/lib/cycle/cycleEngine';
 import { DifficultDayBanner } from './components/DifficultDayBanner';
 import { dashboardText } from './dashboardText';
+import { useCarePrefs } from '@/hooks/useCarePrefs';
+import { resolveSuggestionMode } from '@/lib/carePrefs';
 
 
 interface DashboardProps {
@@ -72,6 +75,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
     const overview = useCycleOverview();
     const { isGuest, promptSignup } = useGuest();
     const checkin = useTodayCheckin();
+    const care = useCarePrefs();
     const userId = useAppStore((s) => s.user?.id);
     const authReady = useAppStore((s) => s.authReady);
     const [previewPhase, setPreviewPhase] = useState<PhaseName | null>(null);
@@ -104,10 +108,20 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
         hormonal: usesHormonalContraception(overview.answers) || hormonalSuppressed,
     });
     const phase = overview.info?.phase ?? (isGuest ? CyclePhase.LUTEAL : null);
-    const activePhase = previewPhase ?? (phaseReliable || isGuest ? phase : null);
+    const suggestionMode = resolveSuggestionMode({
+        carePrefs: care.prefs,
+        phaseReliable,
+        predictionsDisabled: overview.predictionsDisabled,
+        paused: overview.paused,
+        hormonalSuppressed,
+    });
+    const activePhase = previewPhase ?? (suggestionMode === 'phase' || (isGuest && care.prefs.cycleSuggestions) ? phase : null);
     // Formatted after mount: server and client timezones differ, which caused hydration error #418.
     const [now, setNow] = useState<Date | null>(null);
     useEffect(() => setNow(new Date()), []);
+    const todayISO = toISODate(now ?? new Date());
+    const showMovementRecs = care.isModuleActive('movement', todayISO);
+    const showNutritionRecs = care.isModuleActive('nutrition', todayISO);
     useEffect(() => {
         const refresh = () => {
             setOnline(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -136,7 +150,14 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
             : null;
 
     const customFocus = hasCustomFocus(overview.answers);
-    const activeFocusAreas = customFocus ? getEffectiveFocusAreas(overview.answers) : [];
+    const focusToCareModule = (area: FocusArea) =>
+        area === 'nutrition' ? 'nutrition' : area === 'activity' ? 'movement' : area === 'skin' ? 'skin' : null;
+    const activeFocusAreas = customFocus
+        ? getEffectiveFocusAreas(overview.answers).filter((area) => {
+            const mod = focusToCareModule(area);
+            return !mod || care.getModule(mod).enabled;
+        })
+        : [];
     const homeMode: HomeSummaryMode = resolveHomeSummaryMode(overview.answers, {
         hasCycleData: overview.hasHistory,
         isIrregular: overview.info?.irregular,
@@ -254,7 +275,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                             );
                         })}
                         <Link
-                            href="/settings#goal"
+                            href="/settings#customize"
                             className="shrink-0 inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                         >
                             <Icon name="tune" size={16} />
@@ -277,6 +298,13 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                                 <span className="whitespace-nowrap">{item[lang]}</span>
                             </Link>
                         ))}
+                        <Link
+                            href="/settings#customize"
+                            className="shrink-0 inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                        >
+                            <Icon name="tune" size={16} />
+                            <span className="whitespace-nowrap">{lang === 'es' ? 'Personalizar' : 'Customize'}</span>
+                        </Link>
                     </nav>
                 )}
                 {showTodaySummary && (
@@ -290,6 +318,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                         onPromptSignup={promptSignup}
                     />
                 )}
+                <TodayAgendaCard difficultDay={difficultDay.active} />
                 {!difficultDay.active && (
                     <>
                         <div className="grid gap-6 lg:grid-cols-2">
@@ -305,9 +334,17 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                                 phase={activePhase}
                             />
                         </div>
-                        {!overview.paused && (
+                        {!overview.paused && (showMovementRecs || showNutritionRecs) && (
                             <div className="grid gap-6 lg:grid-cols-2">
-                                <PhaseRecommendations phase={activePhase} answers={overview.answers} todayEnergy={isGuest ? guestCheckin.energy : checkin.log.energyLevel} />
+                                <PhaseRecommendations
+                                    phase={activePhase}
+                                    answers={overview.answers}
+                                    todayEnergy={isGuest ? guestCheckin.energy : checkin.log.energyLevel}
+                                    showMovement={showMovementRecs}
+                                    showFood={showNutritionRecs}
+                                    suggestionMode={suggestionMode}
+                                    order={care.moduleOrder}
+                                />
                             </div>
                         )}
                     </>
