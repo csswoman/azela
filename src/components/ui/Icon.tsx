@@ -60,6 +60,7 @@ import {
   Lightning,
   Drop,
   Heartbeat,
+  ShoppingCart,
   Smiley,
   SmileySad,
   SmileyMeh,
@@ -210,6 +211,8 @@ const ICON_MAP: Record<string, IconComponent> = {
   // Actions & Controls
   search: MagnifyingGlass,
   search_off: MagnifyingGlass,
+  shopping_cart: ShoppingCart,
+  kitchen: CookingPot,
   chevron_left: CaretLeft,
   expand_more: CaretDown,
   expand_less: CaretUp,

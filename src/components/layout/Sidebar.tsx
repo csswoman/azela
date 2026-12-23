@@ -9,8 +9,9 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { useTheme } from '@/lib/theme';
 import { useAppStore } from '@/stores/appStore';
 import { isGuestRoute } from '@/lib/guestAccess';
-import { useOnboardingAnswers, usePmosToolsVisible, useProfileLoaded } from '@/hooks/useOnboardingAnswers';
-import { isModuleVisible, type AppModuleId } from '@/features/setup/onboarding';
+import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
+import { useNavGroups } from '@/hooks/useNavGroups';
+import { activeNav, type NavGroup, type NavGroupId, type NavSection } from '@/lib/navigation';
 import { Icon } from '@/components/ui/Icon';
 import { Logo } from '@/components/ui/Logo';
 import { SyncStateBadge } from '@/components/ui/SyncStateBadge';
@@ -44,15 +45,14 @@ interface NavItemProps {
   label: string;
   icon: string;
   badge?: number;
+  active: boolean;
   locked?: boolean;
   onClose?: () => void;
   collapsed?: boolean;
 }
 
-const NavItem: React.FC<NavItemProps> = ({ href, label, icon, badge, locked, onClose, collapsed }) => {
-  const pathname = usePathname();
+const NavItem: React.FC<NavItemProps> = ({ href, label, icon, badge, active: isActive, locked, onClose, collapsed }) => {
   const setSignupPromptOpen = useAppStore((s) => s.setSignupPromptOpen);
-  const isActive = pathname === href || pathname.startsWith(href + '/');
   const className = `nav-item relative flex items-center gap-3 rounded-full cursor-pointer group transition-colors ${
     collapsed ? 'justify-center size-10 mx-auto' : 'w-full text-left px-4 py-2'
   } ${isActive ? '' : 'text-muted-foreground hover:text-foreground'}`;
@@ -105,10 +105,6 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
   const answers = useOnboardingAnswers();
   const goal = answers.goal;
   const isGuest = authReady && !user;
-  // Wait for the stored profile so the PMOS link does not flash in and out.
-  const profileLoaded = useProfileLoaded();
-  const pmosVisible = usePmosToolsVisible();
-  const showPmos = profileLoaded && pmosVisible;
   const isCollapsed = !onClose && sidebarCollapsed;
 
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -184,45 +180,84 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
     ? (language === 'es' ? 'Modo invitada' : 'Guest mode')
     : `${language === 'es' ? 'Enfoque' : 'Focus'}: ${goal ? GOAL_SHORT_LABEL[langKey][goal] : GOAL_SHORT_LABEL[langKey].wellness} · ${language.toUpperCase()}`;
 
-  const visible = (id: AppModuleId) => !profileLoaded || isModuleVisible(answers, id);
+  const groups = useNavGroups();
+  const { group: activeGroup, section: activeSection } = activeNav(groups, pathname);
+  const hiddenSections = groups.flatMap((g) => g.sections.filter((s) => !s.prioritized));
+  const activeIsHidden = !!activeSection && !activeSection.prioritized;
 
-  const candidatePrimary: Array<NavItemProps & { moduleId?: AppModuleId }> = [
-    { href: '/dashboard', label: t.overview, icon: 'dashboard' },
-    { href: '/log', label: t.dailyLog, icon: 'edit_calendar' },
-    { href: '/trends', label: t.trends, icon: 'trending_up', moduleId: 'trends' },
-    { href: '/routines', label: t.routines, icon: 'fitness_center', moduleId: 'routines' },
-    { href: '/nutrition', label: t.mealIdeas, icon: 'restaurant', moduleId: 'nutrition' },
-    showPmos
-      ? { href: '/pmos', label: t.pmosToolkit, icon: 'spa', moduleId: 'pmos' as AppModuleId }
-      : { href: '/visit', label: language === 'es' ? 'Mi consulta' : 'My visit', icon: 'event', badge: visitBadge, moduleId: 'visit' },
-  ];
-
-  const primaryItems = candidatePrimary.filter((item) => !item.moduleId || visible(item.moduleId));
-  const demotedFromPrimary = candidatePrimary.filter((item) => item.moduleId && !visible(item.moduleId));
-
-  const candidateSecondary: Array<NavItemProps & { moduleId?: AppModuleId }> = [
-    ...(showPmos ? [{ href: '/visit', label: language === 'es' ? 'Mi consulta' : 'My visit', icon: 'event', badge: visitBadge, moduleId: 'visit' as AppModuleId }] : []),
-    { href: '/tracking', label: language === 'es' ? 'Mis seguimientos' : 'My tracking', icon: 'track_changes', moduleId: 'tracking' },
-    { href: '/garden', label: language === 'es' ? 'Mi jardín' : 'My garden', icon: 'local_florist' },
-    { href: '/planner', label: t.weeklyPlanner, icon: 'calendar_month', moduleId: 'planner' },
-    { href: '/period-history', label: t.periodHistory, icon: 'history', moduleId: 'period-history' },
-    { href: '/export', label: t.exportReport, icon: 'download', moduleId: 'export' },
-    { href: '/progress', label: t.myProgress, icon: 'show_chart', moduleId: 'progress' },
-    { href: '/skincare', label: t.skincare, icon: 'skincare', moduleId: 'skincare' },
-    { href: '/articles', label: t.articles, icon: 'menu_book', moduleId: 'articles' },
-  ];
-
-  const secondaryItems = [
-    ...candidateSecondary.filter((item) => !item.moduleId || visible(item.moduleId)),
-    ...demotedFromPrimary,
-    ...candidateSecondary.filter((item) => item.moduleId && !visible(item.moduleId)),
-  ];
-
-  const inSecondary = secondaryItems.some((item) => pathname === item.href || pathname.startsWith(item.href + '/'));
-  const [moreOpen, setMoreOpen] = useState(inSecondary);
+  // The group you are in opens by itself; the others stay as you left them.
+  const [openGroups, setOpenGroups] = useState<Partial<Record<NavGroupId | 'more', boolean>>>({});
+  const activeKey = activeIsHidden ? 'more' : activeGroup?.id;
   useEffect(() => {
-    if (inSecondary) setMoreOpen(true);
-  }, [inSecondary]);
+    if (activeKey) setOpenGroups((prev) => ({ ...prev, [activeKey]: true }));
+  }, [activeKey]);
+  const toggleGroup = (id: NavGroupId | 'more') => setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+
+  const renderSection = (item: NavSection) => (
+    <NavItem
+      key={item.href}
+      href={item.href}
+      label={item.label}
+      icon={item.icon}
+      badge={item.href === '/visit' ? visitBadge : undefined}
+      active={activeSection?.href === item.href}
+      locked={isGuest && !isGuestRoute(item.href)}
+      onClose={onClose}
+      collapsed={isCollapsed}
+    />
+  );
+
+  const renderExpandable = (id: NavGroupId | 'more', label: string, icon: string, sections: NavSection[]) => {
+    const open = !!openGroups[id];
+    const isCurrent = activeKey === id;
+    const badge = !open && sections.some((s) => s.href === '/visit') ? visitBadge : 0;
+    return (
+      <div key={id} className={`flex flex-col gap-0.5 ${isCollapsed ? 'w-full items-center' : ''}`}>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={isCollapsed ? label : undefined}
+          title={isCollapsed ? label : undefined}
+          onClick={() => toggleGroup(id)}
+          className={`relative flex items-center gap-3 rounded-full transition-colors cursor-pointer hover:bg-muted/70 hover:text-foreground ${
+            isCollapsed ? 'justify-center size-10' : 'w-full text-left px-4 min-h-10'
+          } ${isCurrent ? 'text-foreground' : 'text-muted-foreground'}`}
+        >
+          <Icon name={icon} size={20} weight={isCurrent ? 'bold' : 'regular'} />
+          {!isCollapsed && (
+            <>
+              <span className={`text-sm flex-1 ${isCurrent ? 'font-bold' : 'font-medium'}`}>{label}</span>
+              {badge > 0 && (
+                <span className="min-w-5 h-5 px-1.5 rounded-full text-xs font-semibold grid place-items-center tabular-nums bg-rosa-soft text-vino">
+                  {badge > 99 ? '99+' : badge}
+                </span>
+              )}
+              <Icon name="expand_more" size={18} className={`motion-safe:transition-transform ${open ? 'rotate-180' : ''}`} />
+            </>
+          )}
+        </button>
+        {open && (
+          <div className={`flex flex-col gap-0.5 ${isCollapsed ? 'w-full items-center' : 'pl-3'}`}>{sections.map(renderSection)}</div>
+        )}
+      </div>
+    );
+  };
+
+  const renderGroup = (g: NavGroup) =>
+    g.sections.length > 0 ? (
+      renderExpandable(g.id, g.label, g.icon, g.sections.filter((s) => s.prioritized))
+    ) : (
+      <NavItem
+        key={g.id}
+        href={g.href}
+        label={g.label}
+        icon={g.icon}
+        active={activeGroup?.id === g.id}
+        locked={isGuest && !isGuestRoute(g.href)}
+        onClose={onClose}
+        collapsed={isCollapsed}
+      />
+    );
 
   return (
     <aside
@@ -290,54 +325,9 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
           isCollapsed ? 'px-0 items-center' : 'pr-1'
         }`}
       >
-        <div className={`flex flex-col gap-0.5 mb-1 ${isCollapsed ? 'w-full items-center' : ''}`}>
-          {primaryItems.map((item) => (
-            <NavItem
-              key={item.href}
-              {...item}
-              locked={isGuest && !isGuestRoute(item.href)}
-              onClose={onClose}
-              collapsed={isCollapsed}
-            />
-          ))}
-        </div>
-
-        <div className={`flex flex-col gap-0.5 pt-1 ${isCollapsed ? 'w-full items-center' : ''}`}>
-          <button
-            type="button"
-            aria-expanded={moreOpen}
-            onClick={() => setMoreOpen((v) => !v)}
-            aria-label={language === 'es' ? 'Más herramientas' : 'More tools'}
-            title={isCollapsed ? (language === 'es' ? 'Más herramientas' : 'More tools') : undefined}
-            className={
-              isCollapsed
-                ? 'flex items-center justify-center size-11 rounded-2xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer'
-                : 'flex items-center justify-between gap-2 px-4 min-h-10 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer'
-            }
-          >
-            {isCollapsed ? (
-              <Icon name={moreOpen ? 'expand_less' : 'more_horiz'} size={20} />
-            ) : (
-              <>
-                <span>{language === 'es' ? 'Más herramientas' : 'More tools'}</span>
-                <Icon name="expand_more" size={18} className={`motion-safe:transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
-              </>
-            )}
-          </button>
-          {moreOpen && (
-            <div className={`flex flex-col gap-0.5 ${isCollapsed ? 'w-full items-center' : ''}`}>
-              {secondaryItems.map((item) => (
-                <NavItem
-                  key={item.href}
-                  {...item}
-                  locked={isGuest && !isGuestRoute(item.href)}
-                  onClose={onClose}
-                  collapsed={isCollapsed}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+        {groups.map(renderGroup)}
+        {hiddenSections.length > 0 &&
+          renderExpandable('more', language === 'es' ? 'Más herramientas' : 'More tools', 'more_horiz', hiddenSections)}
       </nav>
 
       {/* Bottom Pinned Profile & Account Popover */}
