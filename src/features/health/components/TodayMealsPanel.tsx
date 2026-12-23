@@ -452,7 +452,7 @@ export const TodayMealsPanel: React.FC<TodayMealsPanelProps> = ({
                     type="button"
                     disabled={busyKey === `repeat:${row.id}`}
                     onClick={() => void handleRepeatYesterday(row)}
-                    className="shrink-0 min-h-10 px-3.5 rounded-full bg-primary text-on-primary text-xs font-semibold hover:bg-primary/90 cursor-pointer disabled:opacity-60"
+                    className="shrink-0 min-h-10 px-3.5 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 cursor-pointer disabled:opacity-60"
                   >
                     {t('Repetir hoy', 'Repeat today')}
                   </button>
@@ -493,7 +493,7 @@ export const TodayMealsPanel: React.FC<TodayMealsPanelProps> = ({
                       type="button"
                       disabled={busyKey === `freq:${fm.id}`}
                       onClick={() => void handleQuickFrequent(fm)}
-                      className="min-h-10 px-3.5 rounded-full bg-primary text-on-primary text-xs font-semibold hover:bg-primary/90 cursor-pointer disabled:opacity-60"
+                      className="min-h-10 px-3.5 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 cursor-pointer disabled:opacity-60"
                     >
                       {t('Ya lo comí', 'I ate this')}
                     </button>
@@ -533,7 +533,7 @@ export const TodayMealsPanel: React.FC<TodayMealsPanelProps> = ({
                       disabled={busyKey === `plan:${entry.id}`}
                       onClick={() => void handleLogPlanned(entry)}
                       className={`shrink-0 min-h-10 px-3.5 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-60 ${
-                        logged ? 'bg-verde-soft text-verde-ink' : 'bg-primary text-on-primary hover:bg-primary/90'
+                        logged ? 'bg-verde-soft text-verde-ink' : 'bg-primary text-primary-foreground hover:bg-primary/90'
                       }`}
                     >
                       {logged ? t('Otra porción', 'Add serving') : t('Ya lo comí', 'I ate this')}
@@ -618,7 +618,7 @@ export const TodayMealsPanel: React.FC<TodayMealsPanelProps> = ({
             className="min-h-10 rounded-xl bg-card border border-border px-3 text-xs sm:text-sm text-foreground"
           />
           <div className="flex items-center justify-end gap-2">
-            <button type="submit" disabled={!manualTitle.trim() || busyKey === 'manual'} className="min-h-10 px-5 rounded-full bg-primary text-on-primary text-sm font-semibold hover:bg-primary/90 cursor-pointer disabled:opacity-60">
+            <button type="submit" disabled={!manualTitle.trim() || busyKey === 'manual'} className="min-h-10 px-5 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 cursor-pointer disabled:opacity-60">
               {t('Guardar comida', 'Save meal')}
             </button>
           </div>
@@ -651,7 +651,7 @@ export const TodayMealsPanel: React.FC<TodayMealsPanelProps> = ({
                     type="button"
                     disabled={busyKey === `confirm:${row.id}`}
                     onClick={() => void handleConfirmPreliminary(row)}
-                    className="min-h-10 px-3.5 rounded-full bg-primary text-on-primary text-xs font-semibold hover:bg-primary/90 cursor-pointer disabled:opacity-60"
+                    className="min-h-10 px-3.5 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 cursor-pointer disabled:opacity-60"
                   >
                     {t('Confirmar ingesta', 'Confirm meal')}
                   </button>
@@ -772,7 +772,7 @@ export const TodayMealsPanel: React.FC<TodayMealsPanelProps> = ({
                             type="button"
                             disabled={busyKey === `edit:${item.id}`}
                             onClick={() => void handleSaveEdit(item.id)}
-                            className="min-h-10 px-4 rounded-full bg-primary text-on-primary text-xs font-semibold cursor-pointer disabled:opacity-60"
+                            className="min-h-10 px-4 rounded-full bg-primary text-primary-foreground text-xs font-semibold cursor-pointer disabled:opacity-60"
                           >
                             {t('Guardar', 'Save')}
                           </button>

@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import programsData from '@/data/programsDataset.json';
 import type { Exercise } from '@/types/exercises';
 import type { AddToRoutineRequest } from './AddToRoutineDialog';
+import { Dialog } from '@/components/ui/Dialog';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { programExerciseDisplayName } from '@/data/exerciseNamesEs';
 import {
@@ -439,12 +440,11 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
   const [finishNote, setFinishNote] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [playerOpen, setPlayerOpen] = useState(false);
-  // Close exercise video modal or level menu with Escape, outside click, or focus leaving the menu.
+  // Close level menu with Escape, outside click, or focus leaving the menu.
   React.useEffect(() => {
-    if (!videoModalExercise && !levelMenuOpen) return;
+    if (!levelMenuOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setVideoModalExercise(null);
         setLevelMenuOpen(false);
       }
     };
@@ -1115,86 +1115,66 @@ const ProgramsExplorerInner: React.FC<ProgramsExplorerProps & { userId: string |
 
       {/* ── VIDEO MODAL ── */}
       {videoModalExercise && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setVideoModalExercise(null)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="program-video-modal-title"
-        >
-          <div
-            className="bg-card border border-border rounded-card overflow-hidden max-w-2xl w-full flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-4 flex items-center justify-between gap-3 border-b border-border">
-              <div className="min-w-0">
-                <h3 id="program-video-modal-title" className="font-bold text-foreground text-base truncate">
-                  {programExerciseDisplayName(videoModalExercise, language)}
-                </h3>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {videoModalExercise.sets} {isEn ? 'sets' : 'series'} × {videoModalExercise.reps} · {videoModalExercise.restSeconds}s {isEn ? 'rest' : 'descanso'}
-                </span>
-              </div>
+        <Dialog
+          title={programExerciseDisplayName(videoModalExercise, language)}
+          description={
+            <span className="tabular-nums">
+              {videoModalExercise.sets} {isEn ? 'sets' : 'series'} × {videoModalExercise.reps} · {videoModalExercise.restSeconds}s {isEn ? 'rest' : 'descanso'}
+            </span>
+          }
+          onClose={() => setVideoModalExercise(null)}
+          size="lg"
+          bodyClassName="!p-0"
+          footer={onAddToRoutine && (
+            <div className="flex justify-end">
               <button
                 type="button"
-                aria-label={isEn ? 'Close' : 'Cerrar'}
-                onClick={() => setVideoModalExercise(null)}
-                className="size-11 rounded-full bg-secondary text-foreground hover:bg-muted flex items-center justify-center shrink-0 cursor-pointer"
+                onClick={() => {
+                  const ex = videoModalExercise;
+                  setVideoModalExercise(null);
+                  onAddToRoutine({
+                    label: programExerciseDisplayName(ex, language),
+                    suggestedName: isEn ? 'My routine' : 'Mi rutina',
+                    exercises: [toSavedExercise(ex, language)],
+                  });
+                }}
+                className="min-h-11 px-4 rounded-full border border-border bg-card text-sm font-semibold flex items-center gap-2 hover:border-primary/50 cursor-pointer"
               >
-                <span aria-hidden="true" className="material-symbols-outlined !text-[20px]">close</span>
+                <span aria-hidden="true" className="material-symbols-outlined !text-lg">event_upcoming</span>
+                {isEn ? 'Assign to a day' : 'Asignar a un día'}
               </button>
             </div>
-
-            <div className="aspect-video bg-secondary/60 flex items-center justify-center">
-              {videoModalExercise.videoUrl ? (
-                videoModalExercise.videoUrl.endsWith('.gif') || videoModalExercise.videoUrl.includes('.gif') ? (
-                  <img
-                    src={videoModalExercise.videoUrl}
-                    alt={programExerciseDisplayName(videoModalExercise, language)}
-                    className="w-full h-full object-contain"
-                  />
-                ) : (
-                  <video
-                    src={videoModalExercise.videoUrl}
-                    autoPlay
-                    loop
-                    controls
-                    playsInline
-                    className="w-full h-full object-contain"
-                  />
-                )
+          )}
+        >
+          <div className="aspect-video bg-secondary/60 flex items-center justify-center">
+            {videoModalExercise.videoUrl ? (
+              videoModalExercise.videoUrl.endsWith('.gif') || videoModalExercise.videoUrl.includes('.gif') ? (
+                <img
+                  src={videoModalExercise.videoUrl}
+                  alt={programExerciseDisplayName(videoModalExercise, language)}
+                  className="w-full h-full object-contain"
+                />
               ) : (
-                <p className="text-muted-foreground text-sm">{isEn ? 'Video not available' : 'Video no disponible'}</p>
-              )}
-            </div>
-
-            {videoModalExercise.formTip && (
-              <div className="p-4 bg-secondary/50 border-t border-border text-xs text-muted-foreground">
-                <span aria-hidden="true" className="material-symbols-outlined !text-base align-text-bottom mr-1">lightbulb</span><strong>{isEn ? 'Form tip:' : 'Consejo de postura:'}</strong> {videoModalExercise.formTip}
-              </div>
-            )}
-            {onAddToRoutine && (
-              <div className="p-3 border-t border-border flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ex = videoModalExercise;
-                    setVideoModalExercise(null);
-                    onAddToRoutine({
-                      label: programExerciseDisplayName(ex, language),
-                      suggestedName: isEn ? 'My routine' : 'Mi rutina',
-                      exercises: [toSavedExercise(ex, language)],
-                    });
-                  }}
-                  className="min-h-11 px-4 rounded-full border border-border bg-card text-sm font-semibold flex items-center gap-2 hover:border-primary/50 cursor-pointer"
-                >
-                  <span aria-hidden="true" className="material-symbols-outlined !text-lg">event_upcoming</span>
-                  {isEn ? 'Assign to a day' : 'Asignar a un día'}
-                </button>
-              </div>
+                <video
+                  src={videoModalExercise.videoUrl}
+                  autoPlay
+                  loop
+                  controls
+                  playsInline
+                  className="w-full h-full object-contain"
+                />
+              )
+            ) : (
+              <p className="text-muted-foreground text-sm">{isEn ? 'Video not available' : 'Video no disponible'}</p>
             )}
           </div>
-        </div>
+
+          {videoModalExercise.formTip && (
+            <div className="p-4 bg-secondary/50 border-t border-border text-xs text-muted-foreground">
+              <span aria-hidden="true" className="material-symbols-outlined !text-base align-text-bottom mr-1">lightbulb</span><strong>{isEn ? 'Form tip:' : 'Consejo de postura:'}</strong> {videoModalExercise.formTip}
+            </div>
+          )}
+        </Dialog>
       )}
     </div>
   );

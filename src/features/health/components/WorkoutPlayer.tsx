@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import { Dialog } from '@/components/ui/Dialog';
+import { useDialogBehavior } from '@/components/ui/useDialogBehavior';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { programExerciseDisplayName } from '@/data/exerciseNamesEs';
 import type { ExerciseItem } from './ProgramsExplorer';
@@ -92,19 +94,11 @@ export const WorkoutPlayer: React.FC<Props> = (p) => {
   const circle = 'size-11 rounded-full bg-card text-foreground flex items-center justify-center shrink-0 cursor-pointer hover:bg-secondary';
   const eyebrow = p.eyebrowPrefix === null ? p.programName : `${p.eyebrowPrefix ?? (isEn ? 'Program' : 'Programa')} · ${p.programName}`;
 
-  React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (p.confirm) p.onKeepTraining();
-        else p.onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [p.confirm, p.onKeepTraining, p.onClose]);
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  useDialogBehavior(panelRef, p.onClose);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`${p.programName}: ${p.routineName}`} className="fixed inset-0 z-50 bg-background overflow-y-auto">
+    <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${p.programName}: ${p.routineName}`} className="fixed inset-0 z-50 bg-background overflow-y-auto outline-none">
       <div className="sticky top-0 z-10 bg-background">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 sm:py-3 flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1.5">
           <button type="button" onClick={p.onClose} aria-label={isEn ? 'Back to catalog (session stays in progress)' : 'Volver al catálogo (la sesión sigue en curso)'} className={circle}>
@@ -227,24 +221,12 @@ export const WorkoutPlayer: React.FC<Props> = (p) => {
       </div>
 
       {p.confirm && (
-        <div role="alertdialog" aria-modal="true" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-card rounded-card p-6 max-w-md w-full flex flex-col gap-4">
-            <p className="text-sm text-foreground text-pretty">
-              {p.confirm === 'empty'
-                ? (isEn ? 'You haven’t completed any set. If you exit now, this session won’t count toward your streak or minutes.' : 'No has completado ninguna serie. Si sales ahora, la sesión no suma a tu racha ni a tus minutos.')
-                : p.confirm === 'partial'
-                  ? (isEn ? `You completed sets in ${p.loggedCount} of ${p.exercises.length} exercises. The session will be recorded with those.` : `Completaste series en ${p.loggedCount} de ${p.exercises.length} ejercicios. Se registrará la sesión con esos.`)
-                  : (isEn ? 'Confirm how long the session lasted before saving.' : 'Confirma cuánto duró la sesión antes de guardarla.')}
-            </p>
-            {p.confirm !== 'empty' && (
-              <div className="flex flex-col gap-1.5">
-                <label className="flex items-center gap-3 text-sm font-semibold">
-                  {isEn ? 'Minutes' : 'Minutos'}
-                  <input inputMode="numeric" value={p.finishMinutes} onChange={(e) => p.onFinishMinutes(e.target.value)} className="w-24 min-h-11 rounded-full border border-border bg-secondary px-4 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-primary" />
-                </label>
-                {p.finishNote && <p className="text-xs text-muted-foreground">{p.finishNote}</p>}
-              </div>
-            )}
+        <Dialog
+          role="alertdialog"
+          title={p.confirm === 'empty' ? (isEn ? 'Exit workout?' : '¿Salir del entrenamiento?') : (isEn ? 'Finish workout' : 'Terminar entrenamiento')}
+          onClose={p.onKeepTraining}
+          size="sm"
+          footer={
             <div className="flex flex-wrap justify-end gap-2">
               {p.confirm !== 'empty' && p.onDiscard && (
                 <button type="button" onClick={p.onDiscard} className="min-h-11 px-4 rounded-full text-sm font-semibold text-muted-foreground hover:text-foreground cursor-pointer mr-auto">
@@ -256,8 +238,25 @@ export const WorkoutPlayer: React.FC<Props> = (p) => {
                 {p.confirm === 'empty' ? (isEn ? 'Exit without saving' : 'Salir sin registrar') : p.saving ? (isEn ? 'Saving…' : 'Guardando…') : (isEn ? 'Save session' : 'Guardar sesión')}
               </button>
             </div>
-          </div>
-        </div>
+          }
+        >
+          <p className="text-sm text-foreground text-pretty">
+            {p.confirm === 'empty'
+              ? (isEn ? 'You haven’t completed any set. If you exit now, this session won’t count toward your streak or minutes.' : 'No has completado ninguna serie. Si sales ahora, la sesión no suma a tu racha ni a tus minutos.')
+              : p.confirm === 'partial'
+                ? (isEn ? `You completed sets in ${p.loggedCount} of ${p.exercises.length} exercises. The session will be recorded with those.` : `Completaste series en ${p.loggedCount} de ${p.exercises.length} ejercicios. Se registrará la sesión con esos.`)
+                : (isEn ? 'Confirm how long the session lasted before saving.' : 'Confirma cuánto duró la sesión antes de guardarla.')}
+          </p>
+          {p.confirm !== 'empty' && (
+            <div className="flex flex-col gap-1.5">
+              <label className="flex items-center gap-3 text-sm font-semibold">
+                {isEn ? 'Minutes' : 'Minutos'}
+                <input inputMode="numeric" value={p.finishMinutes} onChange={(e) => p.onFinishMinutes(e.target.value)} className="w-24 min-h-11 rounded-full border border-border bg-secondary px-4 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-primary" />
+              </label>
+              {p.finishNote && <p className="text-xs text-muted-foreground">{p.finishNote}</p>}
+            </div>
+          )}
+        </Dialog>
       )}
     </div>
   );

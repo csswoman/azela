@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState } from 'react';
+import { Dialog } from '@/components/ui/Dialog';
 import { Icon } from '@/components/ui/Icon';
 import { formatNotesWithEnergy } from '@/lib/exercise/adaptiveMovement';
 import { saveWorkoutLogOffline } from '@/lib/offlineHelpers';
@@ -35,7 +35,6 @@ const COPY = {
     es: {
         title: '¿Cómo te sentiste?',
         subtitle: 'Opcional. Ayuda a ver qué actividades suelen sentarte mejor.',
-        close: 'Cerrar',
         skip: 'Omitir',
         save: 'Guardar',
         saving: 'Guardando…',
@@ -47,7 +46,6 @@ const COPY = {
     en: {
         title: 'How did you feel?',
         subtitle: 'Optional. Helps notice which activities tend to feel best for you.',
-        close: 'Close',
         skip: 'Skip',
         save: 'Save',
         saving: 'Saving…',
@@ -74,17 +72,6 @@ export const PostWorkoutFeelModal: React.FC<Props> = ({
     const [energyAfter, setEnergyAfter] = useState<number | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', onKey);
-        const prev = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => {
-            window.removeEventListener('keydown', onKey);
-            document.body.style.overflow = prev;
-        };
-    }, [onClose]);
 
     const save = async () => {
         if (busy) return;
@@ -159,86 +146,61 @@ export const PostWorkoutFeelModal: React.FC<Props> = ({
         </div>
     );
 
-    return createPortal(
-        <div
-            className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4"
-            onClick={onClose}
-        >
-            <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="post-workout-feel-title"
-                onClick={(e) => e.stopPropagation()}
-                className="w-full sm:max-w-lg max-h-[90dvh] bg-card border border-border rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden"
-            >
-                <header className="flex items-start justify-between gap-3 p-4 sm:p-6 border-b border-border">
-                    <div className="min-w-0 flex flex-col gap-1">
-                        <h2 id="post-workout-feel-title" className="text-lg sm:text-xl font-semibold text-foreground leading-tight">
-                            {tx.title}
-                        </h2>
-                        <p className="text-sm text-muted-foreground text-pretty">{workout.title}</p>
-                    </div>
+    return (
+        <Dialog
+            title={tx.title}
+            description={workout.title}
+            onClose={onClose}
+            bodyClassName="flex flex-col gap-5"
+            footer={
+                <div className="flex items-center justify-end gap-2">
                     <button
                         type="button"
                         onClick={onClose}
-                        aria-label={tx.close}
-                        className="size-10 -mr-2 grid place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0"
+                        className="min-h-10 px-4 rounded-full text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
                     >
-                        <Icon name="close" size={20} />
+                        {tx.skip}
                     </button>
-                </header>
-
-                <div className="flex-1 overflow-y-auto p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col gap-5">
-                    <p className="text-sm text-muted-foreground text-pretty">{tx.subtitle}</p>
-
-                    <div className="grid grid-cols-5 gap-1.5" role="group" aria-label={tx.title}>
-                        {FEELINGS.map((f) => {
-                            const active = feeling === f.value;
-                            return (
-                                <button
-                                    key={f.value}
-                                    type="button"
-                                    aria-pressed={active}
-                                    onClick={() => setFeeling(f.value)}
-                                    className={`flex flex-col items-center justify-center gap-1 min-h-16 px-1 py-2 rounded-2xl transition-colors cursor-pointer ${
-                                        active
-                                            ? 'bg-rosa-soft text-vino border-[1.5px] border-rosa'
-                                            : 'bg-muted text-muted-foreground border border-transparent hover:text-foreground'
-                                    }`}
-                                >
-                                    <Icon name={f.icon} size={24} />
-                                    <span className="text-xs font-medium leading-tight text-center">{isEs ? f.es : f.en}</span>
-                                </button>
-                            );
-                        })}
-                    </div>
-
-                    {renderScale(energyBefore, setEnergyBefore, tx.energyBefore)}
-                    {renderScale(energyAfter, setEnergyAfter, tx.energyAfter)}
-
-                    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-
-                    <div className="flex items-center justify-end gap-2 pt-1">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="min-h-10 px-4 rounded-full text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
-                        >
-                            {tx.skip}
-                        </button>
-                        <button
-                            type="button"
-                            disabled={busy}
-                            onClick={save}
-                            className="min-h-10 px-5 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary-hover transition-colors cursor-pointer disabled:opacity-50"
-                        >
-                            {busy ? tx.saving : tx.save}
-                        </button>
-                    </div>
+                    <button
+                        type="button"
+                        disabled={busy}
+                        onClick={save}
+                        className="min-h-10 px-5 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary-hover transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                        {busy ? tx.saving : tx.save}
+                    </button>
                 </div>
+            }
+        >
+            <p className="text-sm text-muted-foreground text-pretty">{tx.subtitle}</p>
+
+            <div className="grid grid-cols-5 gap-1.5" role="group" aria-label={tx.title}>
+                {FEELINGS.map((f) => {
+                    const active = feeling === f.value;
+                    return (
+                        <button
+                            key={f.value}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setFeeling(f.value)}
+                            className={`flex flex-col items-center justify-center gap-1 min-h-16 px-1 py-2 rounded-2xl transition-colors cursor-pointer ${
+                                active
+                                    ? 'bg-rosa-soft text-vino border-[1.5px] border-rosa'
+                                    : 'bg-muted text-muted-foreground border border-transparent hover:text-foreground'
+                            }`}
+                        >
+                            <Icon name={f.icon} size={24} />
+                            <span className="text-xs font-medium leading-tight text-center">{isEs ? f.es : f.en}</span>
+                        </button>
+                    );
+                })}
             </div>
-        </div>,
-        document.body,
+
+            {renderScale(energyBefore, setEnergyBefore, tx.energyBefore)}
+            {renderScale(energyAfter, setEnergyAfter, tx.energyAfter)}
+
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        </Dialog>
     );
 };
 

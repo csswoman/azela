@@ -51,17 +51,22 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, class
 
     useEffect(() => {
         if (!open) return;
-        const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+        // Capture + preventDefault: Escape closes the tooltip first, not the dialog around it.
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            e.preventDefault();
+            setOpen(false);
+        };
         const onDown = (e: MouseEvent) => {
             const t = e.target as Node;
             if (!btnRef.current?.contains(t) && !tipRef.current?.contains(t)) setOpen(false);
         };
-        window.addEventListener('keydown', onKey);
+        window.addEventListener('keydown', onKey, true);
         document.addEventListener('mousedown', onDown);
         window.addEventListener('scroll', place, true);
         window.addEventListener('resize', place);
         return () => {
-            window.removeEventListener('keydown', onKey);
+            window.removeEventListener('keydown', onKey, true);
             document.removeEventListener('mousedown', onDown);
             window.removeEventListener('scroll', place, true);
             window.removeEventListener('resize', place);
@@ -116,7 +121,7 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({ label, children, class
                         width: `min(${WIDTH}px, calc(100vw - ${MARGIN * 2}px))`,
                         transformOrigin: pos?.above ? 'bottom center' : 'top center',
                     }}
-                    className={`fixed z-50 max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-border bg-card p-4 text-sm leading-relaxed text-foreground text-pretty flex flex-col gap-2 ${pos ? 'motion-safe:animate-tooltip-in' : 'opacity-0'}`}
+                    className={`fixed z-[57] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-border bg-card p-4 text-sm leading-relaxed text-foreground text-pretty flex flex-col gap-2 ${pos ? 'motion-safe:animate-tooltip-in' : 'opacity-0'}`}
                 >
                     {children}
                 </div>,
