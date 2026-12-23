@@ -5,6 +5,7 @@ import { addDays } from '@/lib/exercise/trainingStats';
 import { WEEKLY_MINUTES_GOAL, STRENGTH_DAYS_GOAL, isStrengthLog, type WeeklyActivity } from '@/lib/exercise/weeklyActivity';
 import { formatNotesWithDistance, isDistanceCompatibleActivity, parseDistanceFromNotes } from '@/lib/exercise/adaptiveMovement';
 import { FEELINGS } from './journal/shared';
+import { Dialog } from '@/components/ui/Dialog';
 import { useLanguage } from '@/i18n/LanguageContext';
 
 const ACTIVITIES = [
@@ -86,10 +87,7 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
       if (inten) setIntensity(inten.id);
       if (act === 'strength' && parts[0] && parts[0] !== inten?.es && parts[0] !== inten?.en) setExercises(parts[0].split(', '));
     }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const date = when === 'today' ? today : when === 'yesterday' ? yesterday : otherDate;
   const recents = useMemo(() => {
@@ -146,169 +144,23 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
   const pill = (on: boolean) => `min-h-9 px-3 rounded-full text-sm font-semibold border transition-colors cursor-pointer ${on ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-foreground border-border hover:border-primary/50'}`;
 
   return (
-    <div className="fixed inset-0 z-[55] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="log-workout-title"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-3xl max-h-[92vh] bg-card rounded-t-3xl sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden"
-      >
-        <div className="overflow-y-auto flex flex-col gap-5 p-5 sm:p-7">
-          <header className="flex items-center justify-between gap-3">
-            <h2 id="log-workout-title" className="text-xl sm:text-2xl font-bold text-foreground">{editing ? (isEn ? 'Edit workout' : 'Editar entrenamiento') : (isEn ? 'Log workout' : 'Registrar entrenamiento')}</h2>
-            <div className="flex items-center gap-2 shrink-0">
-              <div role="radiogroup" aria-label={isEn ? 'Day' : 'Día'} className="flex rounded-full bg-secondary p-1">
-                {([['today', 'Hoy', 'Today'], ['yesterday', 'Ayer', 'Yesterday'], ['other', 'Otro día', 'Other day']] as const).map(([id, es, en]) => (
-                  <button key={id} type="button" role="radio" aria-checked={when === id} onClick={() => setWhen(id)}
-                    className={`min-h-8 px-3 rounded-full text-xs sm:text-sm font-semibold cursor-pointer ${when === id ? 'bg-foreground text-background' : 'text-muted-foreground'}`}>
-                    {isEn ? en : es}
-                  </button>
-                ))}
-              </div>
-              <button type="button" onClick={onClose} aria-label={isEn ? 'Close' : 'Cerrar'} className="size-10 rounded-full bg-secondary flex items-center justify-center cursor-pointer">
-                <span aria-hidden className="material-symbols-outlined">close</span>
-              </button>
-            </div>
-          </header>
-          {when === 'other' && (
-            <input type="date" aria-label={isEn ? 'Date' : 'Fecha'} value={otherDate} max={today} onChange={(e) => setOtherDate(e.target.value || yesterday)}
-              className="self-start min-h-11 rounded-xl border border-border bg-background px-3 text-sm" />
-          )}
-
-          <section className="flex flex-col gap-2.5">
-            <h3 className="text-sm font-semibold text-foreground">{isEn ? 'What did you do?' : '¿Qué hiciste?'}</h3>
-            <div role="radiogroup" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {ACTIVITIES.map((a) => {
-                const on = activity === a.id;
-                return (
-                  <button key={a.id} type="button" role="radio" aria-checked={on} onClick={() => setActivity(a.id)}
-                    className={`min-h-20 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-sm font-semibold cursor-pointer transition-shadow ${a.tint} ${on ? 'ring-2 ring-primary shadow-md' : ''}`}>
-                    <span aria-hidden className="material-symbols-outlined text-2xl">{a.icon}</span>
-                    {l(a)}
-                  </button>
-                );
-              })}
-            </div>
-            {recents.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span>{isEn ? 'Repeat' : 'O repite'}:</span>
-                {recents.map((r) => (
-                  <button key={r.id} type="button" onClick={() => repeat(r)} className="min-h-9 px-3 rounded-full border border-border bg-card text-sm font-semibold text-foreground inline-flex items-center gap-1.5 cursor-pointer hover:border-primary/50">
-                    <span aria-hidden className="material-symbols-outlined text-base">replay</span>
-                    {r.refName ?? r.exercise}
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {strength && (
-            <section className="rounded-2xl bg-secondary/60 p-4 flex flex-col gap-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold text-foreground">{isEn ? 'Exercises' : 'Ejercicios'} <span className="font-normal text-muted-foreground">· {isEn ? 'optional' : 'opcional'}</span></h3>
-                {exercises.length > 0 && <span className="text-xs text-muted-foreground">{exercises.length} {isEn ? 'added' : 'añadidos'}</span>}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {exerciseOptions.map((name) => {
-                  const on = exercises.includes(name);
-                  return (
-                    <button key={name} type="button" aria-pressed={on} onClick={() => toggleExercise(name)} className={pill(on)}>
-                      <span aria-hidden>{on ? '✓' : '+'}</span> {name}
-                    </button>
-                  );
-                })}
-                {search === null ? (
-                  <button type="button" onClick={() => setSearch('')} className="min-h-9 px-3 rounded-full text-sm font-semibold border border-dashed border-border text-muted-foreground inline-flex items-center gap-1 cursor-pointer">
-                    <span aria-hidden className="material-symbols-outlined text-base">search</span>{isEn ? 'Search' : 'Buscar'}
-                  </button>
-                ) : (
-                  <input autoFocus value={search} maxLength={60} onChange={(e) => setSearch(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSearch(); } }} onBlur={addSearch}
-                    placeholder={isEn ? 'Type and press Enter' : 'Escribe y pulsa Enter'} aria-label={isEn ? 'Add exercise' : 'Añadir ejercicio'}
-                    className="min-h-9 rounded-full border border-border bg-card px-3 text-sm" />
-                )}
-              </div>
-            </section>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <section className="flex flex-col gap-2.5">
-              <h3 className="text-sm font-semibold text-foreground">{isEn ? 'Duration' : 'Duración'}</h3>
-              <div className="flex items-center justify-between rounded-full bg-secondary p-1.5">
-                <button type="button" aria-label={isEn ? 'Fewer minutes' : 'Menos minutos'} onClick={() => setMinutes((m) => Math.max(5, m - 5))} className="size-11 rounded-full bg-card flex items-center justify-center cursor-pointer"><span aria-hidden className="material-symbols-outlined">remove</span></button>
-                <span className="text-3xl font-bold tabular-nums">{minutes}<span className="text-sm font-medium text-muted-foreground"> min</span></span>
-                <button type="button" aria-label={isEn ? 'More minutes' : 'Más minutos'} onClick={() => setMinutes((m) => Math.min(300, m + 5))} className="size-11 rounded-full bg-card flex items-center justify-center cursor-pointer"><span aria-hidden className="material-symbols-outlined">add</span></button>
-              </div>
-              <div className="grid grid-cols-4 gap-2">
-                {[15, 30, 45, 60].map((m) => (
-                  <button key={m} type="button" aria-pressed={minutes === m} onClick={() => setMinutes(m)}
-                    className={`min-h-10 rounded-full text-sm font-semibold cursor-pointer ${minutes === m ? 'bg-foreground text-background' : 'bg-secondary text-muted-foreground'}`}>{m}</button>
-                ))}
-              </div>
-              {isDistanceCompatibleActivity(activity) && (
-                <label className="mt-1 flex items-center justify-between gap-3 rounded-2xl bg-secondary/70 px-3.5 py-2 text-sm">
-                  <span className="font-semibold text-foreground">{isEn ? 'Distance (optional)' : 'Distancia (opcional)'}</span>
-                  <span className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={distanceKm}
-                      onChange={(e) => setDistanceKm(e.target.value)}
-                      placeholder="—"
-                      aria-label={isEn ? 'Distance in kilometers' : 'Distancia en kilómetros'}
-                      className="w-20 min-h-9 rounded-full border border-border bg-card px-3 text-right text-sm tabular-nums"
-                    />
-                    <span className="text-xs font-medium text-muted-foreground">km</span>
-                  </span>
-                </label>
-              )}
-            </section>
-            <section className="flex flex-col gap-2.5">
-              <h3 className="text-sm font-semibold text-foreground">{isEn ? 'Intensity' : 'Intensidad'}</h3>
-              <div role="radiogroup" className="flex flex-col gap-2">
-                {INTENSITIES.map((i) => {
-                  const on = intensity === i.id;
-                  return (
-                    <button key={i.id} type="button" role="radio" aria-checked={on} onClick={() => setIntensity(i.id)}
-                      className={`min-h-11 px-3 rounded-xl flex items-center gap-2.5 text-sm cursor-pointer ${on ? 'bg-foreground text-background' : 'bg-secondary/70 text-foreground'}`}>
-                      <span aria-hidden className="flex items-end gap-0.5 h-4">
-                        {[1, 2, 3].map((b) => <span key={b} className={`w-1 rounded-sm ${b <= i.bars ? 'bg-primary' : 'bg-current opacity-25'}`} style={{ height: `${b * 33}%` }} />)}
-                      </span>
-                      <span className="font-semibold">{l(i)}</span>
-                      <span className={`ml-auto text-xs ${on ? 'opacity-70' : 'text-muted-foreground'}`}>{isEn ? i.hintEn : i.hintEs}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          </div>
-
-          <section className="flex flex-col gap-2.5">
-            <h3 className="text-sm font-semibold text-foreground">{isEn ? 'How did you feel?' : '¿Cómo te sentiste?'}</h3>
-            <div role="radiogroup" className="grid grid-cols-5 gap-2">
-              {FEELINGS.map((f) => {
-                const label = isEn ? ['Very bad', 'Bad', 'Neutral', 'Good', 'Great'][f.value - 1] : f.label;
-                const on = feeling === f.value;
-                return (
-                  <button key={f.value} type="button" role="radio" aria-checked={on} onClick={() => setFeeling(f.value)}
-                    className={`min-h-16 rounded-2xl border flex flex-col items-center justify-center gap-1 text-xs font-semibold cursor-pointer ${on ? 'bg-primary/10 border-primary text-primary' : 'bg-secondary/60 border-transparent text-muted-foreground'}`}>
-                    <span aria-hidden className="material-symbols-outlined text-2xl">{f.icon}</span>{label}
-                  </button>
-                );
-              })}
-            </div>
-            {note === null ? (
-              <button type="button" onClick={() => setNote('')} className="self-start min-h-9 text-sm font-semibold text-primary cursor-pointer">+ {isEn ? 'Add a note' : 'Añadir una nota'}</button>
-            ) : (
-              <textarea autoFocus rows={2} maxLength={150} value={note} onChange={(e) => setNote(e.target.value)} aria-label={isEn ? 'Note' : 'Nota'}
-                placeholder={isEn ? 'Discomfort, sensations…' : 'Molestias, sensaciones…'} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
-            )}
-          </section>
-          {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
+    <Dialog
+      title={editing ? (isEn ? 'Edit workout' : 'Editar entrenamiento') : (isEn ? 'Log workout' : 'Registrar entrenamiento')}
+      onClose={onClose}
+      size="lg"
+      bodyClassName="flex flex-col gap-5"
+      toolbar={
+        <div role="radiogroup" aria-label={isEn ? 'Day' : 'Día'} className="self-start flex rounded-full bg-secondary p-1">
+          {([['today', 'Hoy', 'Today'], ['yesterday', 'Ayer', 'Yesterday'], ['other', 'Otro día', 'Other day']] as const).map(([id, es, en]) => (
+            <button key={id} type="button" role="radio" aria-checked={when === id} onClick={() => setWhen(id)}
+              className={`min-h-8 px-3 rounded-full text-xs sm:text-sm font-semibold cursor-pointer ${when === id ? 'bg-foreground text-background' : 'text-muted-foreground'}`}>
+              {isEn ? en : es}
+            </button>
+          ))}
         </div>
-
-        <footer className="bg-rosa-soft/60 border-t border-border p-4 sm:px-7 flex flex-col gap-3">
+      }
+      footer={
+        <div className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-4 text-xs text-muted-foreground">
             <div className="flex flex-col gap-1">
               <span className="flex justify-between"><span>{isEn ? 'Active minutes' : 'Minutos activos'}</span><b className="text-foreground tabular-nums">{minutesAfter} / {WEEKLY_MINUTES_GOAL}</b></span>
@@ -335,9 +187,145 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
               <span aria-hidden className="material-symbols-outlined text-lg">check</span>{saving ? (isEn ? 'Saving…' : 'Guardando…') : (isEn ? 'Save' : 'Guardar')}
             </button>
           </div>
-        </footer>
+        </div>
+      }
+    >
+      {when === 'other' && (
+        <input type="date" aria-label={isEn ? 'Date' : 'Fecha'} value={otherDate} max={today} onChange={(e) => setOtherDate(e.target.value || yesterday)}
+          className="self-start min-h-11 rounded-xl border border-border bg-background px-3 text-sm" />
+      )}
+
+      <section className="flex flex-col gap-2.5">
+        <h3 className="text-sm font-semibold text-foreground">{isEn ? 'What did you do?' : '¿Qué hiciste?'}</h3>
+        <div role="radiogroup" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {ACTIVITIES.map((a) => {
+            const on = activity === a.id;
+            return (
+              <button key={a.id} type="button" role="radio" aria-checked={on} onClick={() => setActivity(a.id)}
+                className={`min-h-20 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-sm font-semibold cursor-pointer transition-shadow ${a.tint} ${on ? 'ring-2 ring-primary shadow-md' : ''}`}>
+                <span aria-hidden className="material-symbols-outlined text-2xl">{a.icon}</span>
+                {l(a)}
+              </button>
+            );
+          })}
+        </div>
+        {recents.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>{isEn ? 'Repeat' : 'O repite'}:</span>
+            {recents.map((r) => (
+              <button key={r.id} type="button" onClick={() => repeat(r)} className="min-h-9 px-3 rounded-full border border-border bg-card text-sm font-semibold text-foreground inline-flex items-center gap-1.5 cursor-pointer hover:border-primary/50">
+                <span aria-hidden className="material-symbols-outlined text-base">replay</span>
+                {r.refName ?? r.exercise}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {strength && (
+        <section className="rounded-2xl bg-secondary/60 p-4 flex flex-col gap-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-sm font-semibold text-foreground">{isEn ? 'Exercises' : 'Ejercicios'} <span className="font-normal text-muted-foreground">· {isEn ? 'optional' : 'opcional'}</span></h3>
+            {exercises.length > 0 && <span className="text-xs text-muted-foreground">{exercises.length} {isEn ? 'added' : 'añadidos'}</span>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {exerciseOptions.map((name) => {
+              const on = exercises.includes(name);
+              return (
+                <button key={name} type="button" aria-pressed={on} onClick={() => toggleExercise(name)} className={pill(on)}>
+                  <span aria-hidden>{on ? '✓' : '+'}</span> {name}
+                </button>
+              );
+            })}
+            {search === null ? (
+              <button type="button" onClick={() => setSearch('')} className="min-h-9 px-3 rounded-full text-sm font-semibold border border-dashed border-border text-muted-foreground inline-flex items-center gap-1 cursor-pointer">
+                <span aria-hidden className="material-symbols-outlined text-base">search</span>{isEn ? 'Search' : 'Buscar'}
+              </button>
+            ) : (
+              <input autoFocus value={search} maxLength={60} onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSearch(); } }} onBlur={addSearch}
+                placeholder={isEn ? 'Type and press Enter' : 'Escribe y pulsa Enter'} aria-label={isEn ? 'Add exercise' : 'Añadir ejercicio'}
+                className="min-h-9 rounded-full border border-border bg-card px-3 text-sm" />
+            )}
+          </div>
+        </section>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <section className="flex flex-col gap-2.5">
+          <h3 className="text-sm font-semibold text-foreground">{isEn ? 'Duration' : 'Duración'}</h3>
+          <div className="flex items-center justify-between rounded-full bg-secondary p-1.5">
+            <button type="button" aria-label={isEn ? 'Fewer minutes' : 'Menos minutos'} onClick={() => setMinutes((m) => Math.max(5, m - 5))} className="size-11 rounded-full bg-card flex items-center justify-center cursor-pointer"><span aria-hidden className="material-symbols-outlined">remove</span></button>
+            <span className="text-3xl font-bold tabular-nums">{minutes}<span className="text-sm font-medium text-muted-foreground"> min</span></span>
+            <button type="button" aria-label={isEn ? 'More minutes' : 'Más minutos'} onClick={() => setMinutes((m) => Math.min(300, m + 5))} className="size-11 rounded-full bg-card flex items-center justify-center cursor-pointer"><span aria-hidden className="material-symbols-outlined">add</span></button>
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {[15, 30, 45, 60].map((m) => (
+              <button key={m} type="button" aria-pressed={minutes === m} onClick={() => setMinutes(m)}
+                className={`min-h-10 rounded-full text-sm font-semibold cursor-pointer ${minutes === m ? 'bg-foreground text-background' : 'bg-secondary text-muted-foreground'}`}>{m}</button>
+            ))}
+          </div>
+          {isDistanceCompatibleActivity(activity) && (
+            <label className="mt-1 flex items-center justify-between gap-3 rounded-2xl bg-secondary/70 px-3.5 py-2 text-sm">
+              <span className="font-semibold text-foreground">{isEn ? 'Distance (optional)' : 'Distancia (opcional)'}</span>
+              <span className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={distanceKm}
+                  onChange={(e) => setDistanceKm(e.target.value)}
+                  placeholder="—"
+                  aria-label={isEn ? 'Distance in kilometers' : 'Distancia en kilómetros'}
+                  className="w-20 min-h-9 rounded-full border border-border bg-card px-3 text-right text-sm tabular-nums"
+                />
+                <span className="text-xs font-medium text-muted-foreground">km</span>
+              </span>
+            </label>
+          )}
+        </section>
+        <section className="flex flex-col gap-2.5">
+          <h3 className="text-sm font-semibold text-foreground">{isEn ? 'Intensity' : 'Intensidad'}</h3>
+          <div role="radiogroup" className="flex flex-col gap-2">
+            {INTENSITIES.map((i) => {
+              const on = intensity === i.id;
+              return (
+                <button key={i.id} type="button" role="radio" aria-checked={on} onClick={() => setIntensity(i.id)}
+                  className={`min-h-11 px-3 rounded-xl flex items-center gap-2.5 text-sm cursor-pointer ${on ? 'bg-foreground text-background' : 'bg-secondary/70 text-foreground'}`}>
+                  <span aria-hidden className="flex items-end gap-0.5 h-4">
+                    {[1, 2, 3].map((b) => <span key={b} className={`w-1 rounded-sm ${b <= i.bars ? 'bg-primary' : 'bg-current opacity-25'}`} style={{ height: `${b * 33}%` }} />)}
+                  </span>
+                  <span className="font-semibold">{l(i)}</span>
+                  <span className={`ml-auto text-xs ${on ? 'opacity-70' : 'text-muted-foreground'}`}>{isEn ? i.hintEn : i.hintEs}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
       </div>
-    </div>
+
+      <section className="flex flex-col gap-2.5">
+        <h3 className="text-sm font-semibold text-foreground">{isEn ? 'How did you feel?' : '¿Cómo te sentiste?'}</h3>
+        <div role="radiogroup" className="grid grid-cols-5 gap-2">
+          {FEELINGS.map((f) => {
+            const label = isEn ? ['Very bad', 'Bad', 'Neutral', 'Good', 'Great'][f.value - 1] : f.label;
+            const on = feeling === f.value;
+            return (
+              <button key={f.value} type="button" role="radio" aria-checked={on} onClick={() => setFeeling(f.value)}
+                className={`min-h-16 rounded-2xl border flex flex-col items-center justify-center gap-1 text-xs font-semibold cursor-pointer ${on ? 'bg-primary/10 border-primary text-primary' : 'bg-secondary/60 border-transparent text-muted-foreground'}`}>
+                <span aria-hidden className="material-symbols-outlined text-2xl">{f.icon}</span>{label}
+              </button>
+            );
+          })}
+        </div>
+        {note === null ? (
+          <button type="button" onClick={() => setNote('')} className="self-start min-h-9 text-sm font-semibold text-primary cursor-pointer">+ {isEn ? 'Add a note' : 'Añadir una nota'}</button>
+        ) : (
+          <textarea autoFocus rows={2} maxLength={150} value={note} onChange={(e) => setNote(e.target.value)} aria-label={isEn ? 'Note' : 'Nota'}
+            placeholder={isEn ? 'Discomfort, sensations…' : 'Molestias, sensaciones…'} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+        )}
+      </section>
+      {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
+    </Dialog>
   );
 };
 export default LogWorkoutModal;

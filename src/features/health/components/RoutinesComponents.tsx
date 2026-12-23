@@ -10,6 +10,7 @@ import {
     formatBodyPartLocalized,
     formatEquipmentLocalized,
 } from '@/services/exercisesService';
+import { Dialog } from '@/components/ui/Dialog';
 import { useLanguage } from '@/i18n/LanguageContext';
 
 export const TARGET_LABELS_ES: Record<string, string> = {
@@ -353,61 +354,17 @@ export const VideoModal: React.FC<{
     const intensityMap = isEn ? INTENSITY_LABEL_EN : INTENSITY_LABEL_ES;
     const categoryMap = isEn ? CATEGORY_LABEL_EN : CATEGORY_LABEL_ES;
 
-    React.useEffect(() => {
-        if (!video) return;
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [video, onClose]);
-
     if (!video) return null;
 
     return (
-        <div 
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
-            onClick={onClose}
-        >
-            <div 
-                className="bg-card border border-border rounded-card w-full max-w-4xl overflow-hidden flex flex-col max-h-[94vh] animate-in zoom-in-95 duration-200"
-                onClick={(e) => e.stopPropagation()}
-            >
-                {/* Header */}
-                <div className="flex items-center justify-between px-5 py-3.5 border-b border-border bg-card">
-                    <div className="flex items-center gap-3 pr-4 min-w-0">
-                        <div className="size-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                            <span className="material-symbols-outlined !text-lg">play_circle</span>
-                        </div>
-                        <div className="min-w-0">
-                            <h3 className="text-foreground font-bold text-sm sm:text-base truncate">{video.title}</h3>
-                            <p className="text-muted-foreground text-xs">{video.channelName} • {categoryMap[video.category] || video.category}</p>
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="size-10 rounded-full bg-secondary hover:bg-secondary/80 text-foreground flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-                        aria-label={isEn ? 'Close video' : 'Cerrar video'}
-                    >
-                        <span className="material-symbols-outlined !text-lg">close</span>
-                    </button>
-                </div>
-
-                {/* Video Player */}
-                <div className="relative aspect-video w-full bg-black">
-                    <iframe
-                        src={youtubeEmbedUrl(video.videoId, true)}
-                        title={video.title}
-                        className="absolute inset-0 w-full h-full"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                        referrerPolicy="strict-origin-when-cross-origin"
-                    />
-                </div>
-
-                {/* Footer info & action */}
-                <div className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 bg-card border-t border-border">
+        <Dialog
+            title={video.title}
+            description={`${video.channelName} · ${categoryMap[video.category] || video.category}`}
+            onClose={onClose}
+            size="xl"
+            bodyClassName="!p-0"
+            footer={
+                <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-secondary text-xs font-semibold text-muted-foreground">
                             <span className="material-symbols-outlined !text-sm">schedule</span>
@@ -437,7 +394,18 @@ export const VideoModal: React.FC<{
                         </button>
                     )}
                 </div>
+            }
+        >
+            <div className="relative aspect-video w-full bg-black">
+                <iframe
+                    src={youtubeEmbedUrl(video.videoId, true)}
+                    title={video.title}
+                    className="absolute inset-0 w-full h-full"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    referrerPolicy="strict-origin-when-cross-origin"
+                />
             </div>
-        </div>
+        </Dialog>
     );
 };

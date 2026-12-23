@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useMemo, useState } from 'react';
 import type { LibraryRecipe } from '@/types/recipes';
 import { recipeTitle, recipeDescription, recipeIngredients, recipeSteps } from '@/lib/recipes/normalize';
 import { countryLabel } from '@/lib/nutrition/countryNames';
@@ -14,6 +13,7 @@ import { findIngredientSubstitutions, scaleIngredientText, type PantryEntryInput
 import { evaluateRecipeAvailability, formatIngredientQty, type IngredientAvailability } from '@/lib/planner/availability';
 import { TagEditor } from './TagEditor';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
+import { Dialog } from '@/components/ui/Dialog';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { tagKey, tagLabel } from '@/lib/nutrition/recipeTags';
 import { BUDGET_LABELS, resolveRecipeBudget } from '@/lib/nutrition/recipeBudget';
@@ -132,12 +132,6 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
     setTimeout(() => setMissingNotice(null), 4000);
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const tags = Array.from(new Map(recipe.tags.map((t) => [tagKey(t), tagLabel(t, isEs ? 'es' : 'en')])).values());
   const n = recipe.nutrition;
   const grade = glycemicScore(n?.carbohydrates, n?.fiber, n?.protein, n?.fat);
@@ -153,19 +147,9 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
 
   const iconBtn = 'size-11 inline-flex items-center justify-center rounded-full border border-border transition-colors';
 
-  // Portal to body so the bottom nav and chat button cannot sit on top of the sheet.
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center sm:p-6"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={displayTitle}
-    >
-      <div
-        className="bg-card border border-border sm:rounded-3xl rounded-t-3xl shadow-xl w-full max-w-4xl max-h-[92dvh] overflow-y-auto overscroll-contain scroll-hover"
-        onClick={(e) => e.stopPropagation()}
-      >
+  return (
+    <Dialog label={displayTitle} onClose={onClose} size="xl">
+      <div className="overflow-y-auto overscroll-contain scroll-hover">
         {recipe.imageUrl && <img src={recipe.imageUrl} alt="" className="w-full h-36 sm:h-48 object-cover" />}
 
         <div className="p-5 sm:p-7 pb-[calc(1.25rem+env(safe-area-inset-bottom))] flex flex-col gap-5">
@@ -553,7 +537,6 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
           )}
         </div>
       </div>
-    </div>,
-    document.body,
+    </Dialog>
   );
 };

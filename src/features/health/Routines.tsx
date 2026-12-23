@@ -11,6 +11,7 @@ import { useCycleInfo } from '@/hooks/useCycleInfo';
 import { toISODate } from '@/lib/cycle/cycleEngine';
 import { useWorkoutLogs } from '@/hooks/useWorkoutLogs';
 import { effortPhaseFallback, suggestEffort, summarizeWeek, weekStartOf, type Effort } from '@/lib/exercise/weeklyActivity';
+import { Dialog } from '@/components/ui/Dialog';
 import LogWorkoutModal from './components/LogWorkoutModal';
 import EditSessionModal from './components/EditSessionModal';
 import TrainingLogView from './components/TrainingLogView';
@@ -221,10 +222,9 @@ const Routines: React.FC = () => {
   const intensityMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!calculadoraOpen && !intensityMenuOpen) return;
+    if (!intensityMenuOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setCalculadoraOpen(false);
         setIntensityMenuOpen(false);
       }
     };
@@ -1236,11 +1236,11 @@ const Routines: React.FC = () => {
               <RoutineBuilder phaseKey={phaseReliable ? phaseKey : ''} effort={effortId} hasEnergy={energyToday != null} editing={editingRoutine} onCancelEdit={() => setEditingRoutine(null)} onSaved={() => { void fetchUserRoutines(); setEditingRoutine(null); }} onOpenCalculator={() => setCalculadoraOpen(true)} />
             </section>
             {calculadoraOpen && (
-              <div role="dialog" aria-modal="true" aria-labelledby="rm-calc-heading" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm" onClick={() => setCalculadoraOpen(false)}>
-                <div className="relative w-full max-w-6xl max-h-[90vh] overflow-y-auto bg-card border border-border rounded-3xl" onClick={(e) => e.stopPropagation()}>
+              <Dialog labelledBy="rm-calc-heading" onClose={() => setCalculadoraOpen(false)} size="full">
+                <div className="overflow-y-auto overscroll-contain">
                   <OneRepMaxCalculator currentPhaseKey={phaseReliable ? phaseKey : ''} onClose={() => setCalculadoraOpen(false)} />
                 </div>
-              </div>
+              </Dialog>
             )}
           </div>
         )}

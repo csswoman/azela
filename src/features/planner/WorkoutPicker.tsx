@@ -5,6 +5,7 @@ import { youtubeThumbnailUrl } from '@/lib/youtube';
 import type { Routine, VideoCategory, VideoIntensity, VideoPhase, WorkoutVideo } from '@/types/exercises';
 import type { WorkoutEntry } from '@/services/plannerService';
 import { PROGRAMS, programEntryTitle } from '@/lib/planner/programs';
+import { Dialog } from '@/components/ui/Dialog';
 import { Icon } from '@/components/ui/Icon';
 
 /** Icon for a planned workout, from its video category or, failing that, its title. */
@@ -34,7 +35,6 @@ const T = {
         changeLabel: (title: string) => `Cambiar entrenamiento: ${title}`,
         chooseLabel: 'Elegir entrenamiento',
         modalTitle: 'Elegir entrenamiento',
-        close: 'Cerrar',
         searchLabel: 'Buscar entrenamiento',
         searchPlaceholder: 'Buscar por nombre o canal',
         durationLabel: 'Duración',
@@ -79,7 +79,6 @@ const T = {
         changeLabel: (title: string) => `Change workout: ${title}`,
         chooseLabel: 'Choose workout',
         modalTitle: 'Choose workout',
-        close: 'Close',
         searchLabel: 'Search workout',
         searchPlaceholder: 'Search by name or channel',
         durationLabel: 'Duration',
@@ -190,7 +189,6 @@ const WorkoutPicker: React.FC<PickerProps> = ({ isEs = true, videos, routines = 
     const [duration, setDuration] = useState<Duration>('all');
     const [visible, setVisible] = useState(PAGE);
     const searchRef = useRef<HTMLInputElement>(null);
-    const triggerRef = useRef<HTMLButtonElement>(null);
 
     const selectedVideo = entry?.kind === 'video' ? videos.find((v) => v.id === entry.videoId) : undefined;
 
@@ -218,24 +216,7 @@ const WorkoutPicker: React.FC<PickerProps> = ({ isEs = true, videos, routines = 
 
     useEffect(() => setVisible(PAGE), [query, category, duration]);
 
-    const close = () => {
-        setOpen(false);
-        triggerRef.current?.focus();
-    };
-
-    useEffect(() => {
-        if (!open) return;
-        searchRef.current?.focus();
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-        window.addEventListener('keydown', onKey);
-        const prev = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => {
-            window.removeEventListener('keydown', onKey);
-            document.body.style.overflow = prev;
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [open]);
+    const close = () => setOpen(false);
 
     const choose = (value: string) => {
         onChange(value);
@@ -266,7 +247,6 @@ const WorkoutPicker: React.FC<PickerProps> = ({ isEs = true, videos, routines = 
     return (
         <>
             <button
-                ref={triggerRef}
                 type="button"
                 disabled={disabled}
                 onClick={() => setOpen(true)}
@@ -282,32 +262,14 @@ const WorkoutPicker: React.FC<PickerProps> = ({ isEs = true, videos, routines = 
             </button>
 
             {open && (
-                <div
-                    className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4"
-                    onClick={close}
-                >
-                    <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="workout-picker-title"
-                        onClick={(e) => e.stopPropagation()}
-                        className="w-full sm:max-w-4xl h-[92vh] sm:h-auto sm:max-h-[88vh] bg-card border border-border rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden"
-                    >
-                        <header className="flex flex-col gap-3 p-4 sm:p-5 border-b border-border">
-                            <div className="flex items-center justify-between gap-3">
-                                <h2 id="workout-picker-title" className="text-lg font-semibold text-foreground text-balance">
-                                    {tx.modalTitle}
-                                </h2>
-                                <button
-                                    type="button"
-                                    onClick={close}
-                                    aria-label={tx.close}
-                                    className="size-10 -mr-2 flex items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
-                                >
-                                    <Glyph name="close" className="text-xl" />
-                                </button>
-                            </div>
-
+                <Dialog
+                    title={tx.modalTitle}
+                    onClose={close}
+                    size="xl"
+                    tall
+                    initialFocusRef={searchRef}
+                    toolbar={
+                        <>
                             <div className="flex flex-col sm:flex-row gap-2">
                                 <label className="relative block flex-1">
                                     <span className="sr-only">{tx.searchLabel}</span>
@@ -346,198 +308,140 @@ const WorkoutPicker: React.FC<PickerProps> = ({ isEs = true, videos, routines = 
                                     </Chip>
                                 ))}
                             </div>
-                        </header>
+                        </>
+                    }
+                >
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm text-muted-foreground mr-1">{tx.noVideo}</span>
+                        <button
+                            type="button"
+                            onClick={() => choose('rest')}
+                            className={`inline-flex items-center gap-1.5 min-h-10 px-3 rounded-xl border text-sm font-medium cursor-pointer transition-colors ${
+                                entry?.kind === 'rest' ? 'border-rosa bg-rosa-soft text-vino' : 'border-border text-foreground hover:border-primary/40'
+                            }`}
+                        >
+                            <Glyph name="bedtime" className="text-lg" />
+                            {tx.restDay}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => choose('gym')}
+                            className={`inline-flex items-center gap-1.5 min-h-10 px-3 rounded-xl border text-sm font-medium cursor-pointer transition-colors ${
+                                entry?.kind === 'gym' ? 'border-rosa bg-rosa-soft text-vino' : 'border-border text-foreground hover:border-primary/40'
+                            }`}
+                        >
+                            <Glyph name="fitness_center" className="text-lg" />
+                            {tx.gymStrength}
+                        </button>
+                        {entry && (
+                            <button
+                                type="button"
+                                onClick={() => choose('')}
+                                className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-xl text-sm font-medium text-muted-foreground hover:text-destructive cursor-pointer transition-colors"
+                            >
+                                <Glyph name="delete" className="text-lg" />
+                                {tx.removeWorkout}
+                            </button>
+                        )}
+                    </div>
 
-                        <div className="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col gap-4">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-sm text-muted-foreground mr-1">{tx.noVideo}</span>
-                                <button
-                                    type="button"
-                                    onClick={() => choose('rest')}
-                                    className={`inline-flex items-center gap-1.5 min-h-10 px-3 rounded-xl border text-sm font-medium cursor-pointer transition-colors ${
-                                        entry?.kind === 'rest' ? 'border-rosa bg-rosa-soft text-vino' : 'border-border text-foreground hover:border-primary/40'
-                                    }`}
-                                >
-                                    <Glyph name="bedtime" className="text-lg" />
-                                    {tx.restDay}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => choose('gym')}
-                                    className={`inline-flex items-center gap-1.5 min-h-10 px-3 rounded-xl border text-sm font-medium cursor-pointer transition-colors ${
-                                        entry?.kind === 'gym' ? 'border-rosa bg-rosa-soft text-vino' : 'border-border text-foreground hover:border-primary/40'
-                                    }`}
-                                >
-                                    <Glyph name="fitness_center" className="text-lg" />
-                                    {tx.gymStrength}
-                                </button>
-                                {entry && (
-                                    <button
-                                        type="button"
-                                        onClick={() => choose('')}
-                                        className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-xl text-sm font-medium text-muted-foreground hover:text-destructive cursor-pointer transition-colors"
-                                    >
-                                        <Glyph name="delete" className="text-lg" />
-                                        {tx.removeWorkout}
-                                    </button>
-                                )}
-                            </div>
-
-                            {showPrograms && (
-                                <section className="flex flex-col gap-4" aria-label={tx.programsAria}>
-                                    {programResults.length === 0 && (
-                                        <p className="text-sm text-muted-foreground">{tx.noProgramsMatch}</p>
-                                    )}
-                                    {(['home', 'gym'] as const).map((cat) => {
-                                        const list = programResults.filter((p) => p.category === cat);
-                                        if (list.length === 0) return null;
-                                        return (
-                                            <div key={cat} className="flex flex-col gap-2">
-                                                <h3 className="text-sm font-semibold text-foreground">{cat === 'home' ? tx.home : tx.gym}</h3>
-                                                <ul className="flex flex-col gap-2">
-                                                    {list.map((p) => {
-                                                        const expanded = openProgram === p.id || !!query.trim();
-                                                        return (
-                                                            <li key={p.id} className="rounded-2xl border border-border">
-                                                                <button
-                                                                    type="button"
-                                                                    aria-expanded={expanded}
-                                                                    onClick={() => setOpenProgram(openProgram === p.id ? null : p.id)}
-                                                                    className="w-full min-h-14 px-3 py-2 flex items-center gap-3 text-left cursor-pointer rounded-2xl hover:bg-muted/40 transition-colors"
-                                                                >
-                                                                    <span className="size-10 rounded-xl bg-rosa-soft text-vino flex items-center justify-center shrink-0">
-                                                                        <Glyph name="fitness_center" className="text-xl" />
-                                                                    </span>
-                                                                    <span className="min-w-0 flex-1 flex flex-col">
-                                                                        <span className="text-sm font-medium text-foreground leading-snug">{p.name}</span>
-                                                                        <span className="text-xs text-muted-foreground capitalize">
-                                                                            {p.difficulty} · {tx.weeks(p.durationWeeks)} · {tx.routinesCount(p.routines.length)}
-                                                                        </span>
-                                                                    </span>
-                                                                    <Glyph name={expanded ? 'expand_less' : 'expand_more'} className="text-xl text-muted-foreground" />
-                                                                </button>
-                                                                {expanded && (
-                                                                    <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 p-3 pt-0">
-                                                                        {p.routines.map((r) => {
-                                                                            const title = programEntryTitle(p, r);
-                                                                            const selected = entry?.kind === 'gym' && entry.title === title;
-                                                                            return (
-                                                                                <li key={r.id}>
-                                                                                    <button
-                                                                                        type="button"
-                                                                                        aria-pressed={selected}
-                                                                                        onClick={() => choose(`program:${r.id}`)}
-                                                                                        className={`w-full min-h-12 px-3 py-2 rounded-xl border text-left flex flex-col cursor-pointer transition-colors ${
-                                                                                            selected ? 'border-primary ring-2 ring-primary/40' : 'border-border hover:border-primary/40'
-                                                                                        }`}
-                                                                                    >
-                                                                                        <span className="text-sm font-medium text-foreground leading-snug">{r.label}</span>
-                                                                                        <span className="text-xs text-muted-foreground tabular-nums">
-                                                                                            {r.minutes ? `${r.minutes} min · ` : ''}{tx.exercisesCount(r.exerciseCount)}
-                                                                                        </span>
-                                                                                    </button>
-                                                                                </li>
-                                                                            );
-                                                                        })}
-                                                                    </ul>
-                                                                )}
-                                                            </li>
-                                                        );
-                                                    })}
-                                                </ul>
-                                            </div>
-                                        );
-                                    })}
-                                </section>
+                    {showPrograms && (
+                        <section className="flex flex-col gap-4" aria-label={tx.programsAria}>
+                            {programResults.length === 0 && (
+                                <p className="text-sm text-muted-foreground">{tx.noProgramsMatch}</p>
                             )}
-                            {noRoutinesYet && (
-                                <p className="text-sm text-muted-foreground text-pretty">{tx.noRoutinesYet}</p>
-                            )}
-                            {showRoutines && (
-                                <section className="flex flex-col gap-2" aria-label={tx.myRoutines}>
-                                    <h3 className="text-sm font-semibold text-foreground">{tx.myRoutines}</h3>
-                                    {routineResults.length === 0 ? (
-                                        <p className="text-sm text-muted-foreground">{tx.noRoutinesMatch}</p>
-                                    ) : (
-                                        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                                            {routineResults.map((r) => {
-                                                const selected = entry?.kind === 'gym' && entry.title === r.name;
-                                                const count = r.exercises?.length ?? 0;
+                            {(['home', 'gym'] as const).map((cat) => {
+                                const list = programResults.filter((p) => p.category === cat);
+                                if (list.length === 0) return null;
+                                return (
+                                    <div key={cat} className="flex flex-col gap-2">
+                                        <h3 className="text-sm font-semibold text-foreground">{cat === 'home' ? tx.home : tx.gym}</h3>
+                                        <ul className="flex flex-col gap-2">
+                                            {list.map((p) => {
+                                                const expanded = openProgram === p.id || !!query.trim();
                                                 return (
-                                                    <li key={r.id}>
+                                                    <li key={p.id} className="rounded-2xl border border-border">
                                                         <button
                                                             type="button"
-                                                            onClick={() => choose(`routine:${r.id}`)}
-                                                            aria-pressed={selected}
-                                                            className={`w-full min-h-16 text-left flex items-center gap-3 rounded-2xl border p-3 transition-colors cursor-pointer ${
-                                                                selected ? 'border-primary ring-2 ring-primary/40' : 'border-border hover:border-primary/40'
-                                                            }`}
+                                                            aria-expanded={expanded}
+                                                            onClick={() => setOpenProgram(openProgram === p.id ? null : p.id)}
+                                                            className="w-full min-h-14 px-3 py-2 flex items-center gap-3 text-left cursor-pointer rounded-2xl hover:bg-muted/40 transition-colors"
                                                         >
-                                                            <span className="size-11 rounded-xl bg-rosa-soft text-vino flex items-center justify-center shrink-0">
-                                                                <Glyph name="fitness_center" className="text-2xl" />
+                                                            <span className="size-10 rounded-xl bg-rosa-soft text-vino flex items-center justify-center shrink-0">
+                                                                <Glyph name="fitness_center" className="text-xl" />
                                                             </span>
-                                                            <span className="min-w-0 flex flex-col gap-0.5">
-                                                                <span className="text-sm font-medium text-foreground leading-snug line-clamp-2">{r.name}</span>
-                                                                <span className="text-xs text-muted-foreground">
-                                                                    {tx.exercisesCount(count)}
+                                                            <span className="min-w-0 flex-1 flex flex-col">
+                                                                <span className="text-sm font-medium text-foreground leading-snug">{p.name}</span>
+                                                                <span className="text-xs text-muted-foreground capitalize">
+                                                                    {p.difficulty} · {tx.weeks(p.durationWeeks)} · {tx.routinesCount(p.routines.length)}
                                                                 </span>
                                                             </span>
+                                                            <Glyph name={expanded ? 'expand_less' : 'expand_more'} className="text-xl text-muted-foreground" />
                                                         </button>
+                                                        {expanded && (
+                                                            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 p-3 pt-0">
+                                                                {p.routines.map((r) => {
+                                                                    const title = programEntryTitle(p, r);
+                                                                    const selected = entry?.kind === 'gym' && entry.title === title;
+                                                                    return (
+                                                                        <li key={r.id}>
+                                                                            <button
+                                                                                type="button"
+                                                                                aria-pressed={selected}
+                                                                                onClick={() => choose(`program:${r.id}`)}
+                                                                                className={`w-full min-h-12 px-3 py-2 rounded-xl border text-left flex flex-col cursor-pointer transition-colors ${
+                                                                                    selected ? 'border-primary ring-2 ring-primary/40' : 'border-border hover:border-primary/40'
+                                                                                }`}
+                                                                            >
+                                                                                <span className="text-sm font-medium text-foreground leading-snug">{r.label}</span>
+                                                                                <span className="text-xs text-muted-foreground tabular-nums">
+                                                                                    {r.minutes ? `${r.minutes} min · ` : ''}{tx.exercisesCount(r.exerciseCount)}
+                                                                                </span>
+                                                                            </button>
+                                                                        </li>
+                                                                    );
+                                                                })}
+                                                            </ul>
+                                                        )}
                                                     </li>
                                                 );
                                             })}
                                         </ul>
-                                    )}
-                                </section>
-                            )}
-                            {showVideos && (
-                                <>
-                            <p className="text-sm text-muted-foreground" aria-live="polite">
-                                {tx.videosCount(results.length)}
-                            </p>
-
-                            {results.length === 0 ? (
-                                <div className="flex flex-col items-center gap-2 py-12 text-center">
-                                    <Glyph name="search_off" className="text-4xl text-muted-foreground/60" />
-                                    <p className="text-sm text-muted-foreground text-pretty max-w-xs">
-                                        {tx.noVideosMatch}
-                                    </p>
-                                </div>
+                                    </div>
+                                );
+                            })}
+                        </section>
+                    )}
+                    {noRoutinesYet && (
+                        <p className="text-sm text-muted-foreground text-pretty">{tx.noRoutinesYet}</p>
+                    )}
+                    {showRoutines && (
+                        <section className="flex flex-col gap-2" aria-label={tx.myRoutines}>
+                            <h3 className="text-sm font-semibold text-foreground">{tx.myRoutines}</h3>
+                            {routineResults.length === 0 ? (
+                                <p className="text-sm text-muted-foreground">{tx.noRoutinesMatch}</p>
                             ) : (
                                 <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                                    {results.slice(0, visible).map((v) => {
-                                        const selected = entry?.kind === 'video' && entry.videoId === v.id;
+                                    {routineResults.map((r) => {
+                                        const selected = entry?.kind === 'gym' && entry.title === r.name;
+                                        const count = r.exercises?.length ?? 0;
                                         return (
-                                            <li key={v.id}>
+                                            <li key={r.id}>
                                                 <button
                                                     type="button"
-                                                    onClick={() => choose(v.id)}
+                                                    onClick={() => choose(`routine:${r.id}`)}
                                                     aria-pressed={selected}
-                                                    className={`group w-full text-left flex flex-col gap-2 rounded-2xl border p-2 transition-colors cursor-pointer ${
+                                                    className={`w-full min-h-16 text-left flex items-center gap-3 rounded-2xl border p-3 transition-colors cursor-pointer ${
                                                         selected ? 'border-primary ring-2 ring-primary/40' : 'border-border hover:border-primary/40'
                                                     }`}
                                                 >
-                                                    <span className="relative block aspect-video rounded-xl overflow-hidden bg-muted">
-                                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                        <img
-                                                            src={youtubeThumbnailUrl(v.videoId)}
-                                                            alt=""
-                                                            loading="lazy"
-                                                            className="absolute inset-0 size-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                                        />
-                                                        <span className={`absolute top-2 left-2 px-2 py-0.5 rounded-md text-xs font-semibold text-white ${INTENSITY_CLS[v.intensity]}`}>
-                                                            {tx.intensity[v.intensity]}
-                                                        </span>
-                                                        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/75 text-white text-xs font-medium tabular-nums">
-                                                            <Glyph name="schedule" className="text-sm" />
-                                                            {v.durationMinutes} min
-                                                        </span>
+                                                    <span className="size-11 rounded-xl bg-rosa-soft text-vino flex items-center justify-center shrink-0">
+                                                        <Glyph name="fitness_center" className="text-2xl" />
                                                     </span>
-                                                    <span className="px-1 pb-1 flex flex-col gap-0.5">
-                                                        <span className="text-sm font-medium text-foreground leading-snug line-clamp-2">{v.title}</span>
-                                                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                                                            <Glyph name={CATEGORY_ICON[v.category]} className="text-sm" />
-                                                            <span className="truncate">{v.channelName}</span>
+                                                    <span className="min-w-0 flex flex-col gap-0.5">
+                                                        <span className="text-sm font-medium text-foreground leading-snug line-clamp-2">{r.name}</span>
+                                                        <span className="text-xs text-muted-foreground">
+                                                            {tx.exercisesCount(count)}
                                                         </span>
                                                     </span>
                                                 </button>
@@ -546,21 +450,77 @@ const WorkoutPicker: React.FC<PickerProps> = ({ isEs = true, videos, routines = 
                                     })}
                                 </ul>
                             )}
+                        </section>
+                    )}
+                    {showVideos && (
+                        <>
+                    <p className="text-sm text-muted-foreground" aria-live="polite">
+                        {tx.videosCount(results.length)}
+                    </p>
 
-                            {results.length > visible && (
-                                <button
-                                    type="button"
-                                    onClick={() => setVisible((n) => n + PAGE)}
-                                    className="self-center min-h-10 px-4 rounded-xl border border-border text-sm font-medium text-foreground hover:border-primary/40 cursor-pointer transition-colors"
-                                >
-                                    {tx.showMore}
-                                </button>
-                            )}
-                                </>
-                            )}
+                    {results.length === 0 ? (
+                        <div className="flex flex-col items-center gap-2 py-12 text-center">
+                            <Glyph name="search_off" className="text-4xl text-muted-foreground/60" />
+                            <p className="text-sm text-muted-foreground text-pretty max-w-xs">
+                                {tx.noVideosMatch}
+                            </p>
                         </div>
-                    </div>
-                </div>
+                    ) : (
+                        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            {results.slice(0, visible).map((v) => {
+                                const selected = entry?.kind === 'video' && entry.videoId === v.id;
+                                return (
+                                    <li key={v.id}>
+                                        <button
+                                            type="button"
+                                            onClick={() => choose(v.id)}
+                                            aria-pressed={selected}
+                                            className={`group w-full text-left flex flex-col gap-2 rounded-2xl border p-2 transition-colors cursor-pointer ${
+                                                selected ? 'border-primary ring-2 ring-primary/40' : 'border-border hover:border-primary/40'
+                                            }`}
+                                        >
+                                            <span className="relative block aspect-video rounded-xl overflow-hidden bg-muted">
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img
+                                                    src={youtubeThumbnailUrl(v.videoId)}
+                                                    alt=""
+                                                    loading="lazy"
+                                                    className="absolute inset-0 size-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                                />
+                                                <span className={`absolute top-2 left-2 px-2 py-0.5 rounded-md text-xs font-semibold text-white ${INTENSITY_CLS[v.intensity]}`}>
+                                                    {tx.intensity[v.intensity]}
+                                                </span>
+                                                <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/75 text-white text-xs font-medium tabular-nums">
+                                                    <Glyph name="schedule" className="text-sm" />
+                                                    {v.durationMinutes} min
+                                                </span>
+                                            </span>
+                                            <span className="px-1 pb-1 flex flex-col gap-0.5">
+                                                <span className="text-sm font-medium text-foreground leading-snug line-clamp-2">{v.title}</span>
+                                                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                                                    <Glyph name={CATEGORY_ICON[v.category]} className="text-sm" />
+                                                    <span className="truncate">{v.channelName}</span>
+                                                </span>
+                                            </span>
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+
+                    {results.length > visible && (
+                        <button
+                            type="button"
+                            onClick={() => setVisible((n) => n + PAGE)}
+                            className="self-center min-h-10 px-4 rounded-xl border border-border text-sm font-medium text-foreground hover:border-primary/40 cursor-pointer transition-colors"
+                        >
+                            {tx.showMore}
+                        </button>
+                    )}
+                        </>
+                    )}
+                </Dialog>
             )}
         </>
     );
