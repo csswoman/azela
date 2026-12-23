@@ -47,10 +47,10 @@ export function SaveVisitObservation({ userId, lang, symptom, from, to, hideNumb
       {status === 'saved' || status === 'exists' ? (
         <div className="flex flex-wrap items-center gap-x-4">
           <p role="status" className="text-sm">{status === 'exists'
-            ? (es ? 'Ya guardaste este síntoma para estas fechas. Puedes editar la pregunta en Mi consulta.' : 'You already saved this symptom for these dates. You can edit the question in My visit.')
-            : (es ? 'Guardada en Mi consulta.' : 'Saved in My visit.')}</p>
+            ? (es ? 'Ya guardaste este síntoma para estas fechas. Puedes editar la pregunta en Consulta.' : 'You already saved this symptom for these dates. You can edit the question in Visit.')
+            : (es ? 'Guardada en Consulta.' : 'Saved in Visit.')}</p>
           <Link href="/visit#visit-observations" className="inline-flex min-h-10 items-center text-sm font-semibold text-primary underline underline-offset-4">
-            {es ? 'Ir a Mi consulta' : 'Go to My visit'}
+            {es ? 'Ir a Consulta' : 'Go to Visit'}
           </Link>
           <button type="button" onClick={onCancel} className="min-h-10 text-sm font-semibold">{es ? 'Cerrar' : 'Close'}</button>
         </div>

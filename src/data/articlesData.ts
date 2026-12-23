@@ -615,7 +615,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'PMOS is not just about ovarian cysts: it is an overarching endocrine, metabolic, and low-grade inflammatory condition.',
       regularCycleTips: 'Understanding PMOS expands health literacy and helps you support friends or spot early metabolic shifts in your own body.',
       pmosTips: 'Log hair shedding, acne flare-ups, waist circumference, sugar cravings, and post-meal energy alongside menstrual bleeding.',
-      appAction: 'Explore the "PMOS Toolkit" in Azela for metabolic risk assessments, lab result tracking, and specialized tools.',
+      appAction: 'Explore the PMOS section in Azela for metabolic risk assessments, lab result tracking, and specialized tools.',
       fullText: [
         'The older "polycystic ovary" label is frequently misleading: the "cysts" are actually small, arrested follicles paused in development.',
         'This is why modern clinicians increasingly favor PMOS (Polyendocrine Metabolic Ovarian Syndrome), reflecting its roots in insulin resistance, adrenal hyperresponsiveness, and systemic low-grade inflammation.',
@@ -1006,7 +1006,7 @@ export const IN_APP_ARTICLES: InAppArticle[] = [
       keyTakeaway: 'Your transformation can show up in strength, body measurements, sleep, or clothing fit. The scale is merely one tool among many.',
       regularCycleTips: 'Take body measurements during the same cycle phase (preferably follicular) to avoid premenstrual fluid distortion.',
       pmosTips: 'In PMOS, reductions in waist circumference represent the gold standard marker of improved insulin sensitivity and lowered visceral fat.',
-      appAction: 'Use the Body Metrics section in the PMOS Toolkit to track waist, hip, and monthly vitality metrics.',
+      appAction: 'Use Labs & measurements in the PMOS section to track waist, hip, and monthly vitality metrics.',
       fullText: [
         'You do not need to measure everything every day. Pick two or three practical indicators that empower rather than stress you:',
         '1) Measuring tape: Checking waist circumference (at navel height) and hips every 3-4 weeks delivers direct insights into visceral fat reduction, vital for PMOS.',

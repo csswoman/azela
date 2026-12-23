@@ -333,8 +333,8 @@ export const VerifiedModePanel: React.FC<VerifiedModePanelProps> = ({
         });
         setActionNotice(
           es
-            ? 'Tarea creada en este dispositivo (Mi consulta → Seguimiento).'
-            : 'Task created on this device (My visit → Follow-up).',
+            ? 'Tarea creada en este dispositivo (Consulta → Seguimiento).'
+            : 'Task created on this device (Visit → Follow-up).',
         );
       }
       setActiveAction(null);

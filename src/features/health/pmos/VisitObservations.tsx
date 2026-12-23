@@ -449,7 +449,7 @@ export function VisitObservations({
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             <p>{es ? 'Aún no tienes observaciones registradas.' : 'No observations recorded yet.'}</p>
             <Link href="/trends" className="inline-flex min-h-10 items-center font-semibold text-vino underline underline-offset-4">
-              {es ? 'Elige qué guardar desde Mis patrones' : 'Choose what to save from My patterns'}
+              {es ? 'Elige qué guardar desde Patrones' : 'Choose what to save from Patterns'}
             </Link>
           </div>
         )}

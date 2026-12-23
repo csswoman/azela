@@ -354,7 +354,7 @@ export default function TrackingView({ userId }: { userId: string }) {
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1 max-w-2xl">
             <h1 className="text-foreground text-2xl sm:text-[32px] font-semibold leading-tight tracking-[-0.025em]">
-              {lang === 'es' ? 'Mis seguimientos' : 'My tracking'}
+              {lang === 'es' ? 'Seguimientos' : 'Tracking'}
             </h1>
             <p className="text-sm text-muted-foreground">
               {lang === 'es'

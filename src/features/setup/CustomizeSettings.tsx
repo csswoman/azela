@@ -69,12 +69,12 @@ const QUICK_ACCESS_META: Record<QuickAccessId, { icon: string; es: string; en: s
   kitchen: { icon: 'kitchen', es: 'Mi cocina', en: 'My kitchen', href: '/nutrition?tab=kitchen' },
   recipes: { icon: 'menu_book', es: 'Recetas', en: 'Recipes', href: '/nutrition?tab=recipes' },
   planner: { icon: 'calendar_month', es: 'Plan semanal', en: 'Weekly plan', href: '/planner' },
-  shopping: { icon: 'shopping_cart', es: 'Compras', en: 'Shopping', href: '/planner?tab=shopping' },
+  shopping: { icon: 'shopping_cart', es: 'Compras', en: 'Shopping', href: '/nutrition?tab=shopping' },
   movement: { icon: 'fitness_center', es: 'Movimiento', en: 'Movement', href: '/routines' },
   skin: { icon: 'spa', es: 'Mi piel', en: 'My skin', href: '/skincare' },
   habits: { icon: 'check_circle', es: 'Hábitos', en: 'Habits', href: '/skincare#habits' },
   progress: { icon: 'insights', es: 'Mi progreso', en: 'My progress', href: '/progress' },
-  trends: { icon: 'monitoring', es: 'Tendencias', en: 'Trends', href: '/trends' },
+  trends: { icon: 'monitoring', es: 'Patrones', en: 'Patterns', href: '/trends' },
   log: { icon: 'edit_calendar', es: 'Registrar hoy', en: 'Log today', href: '/log' },
 };
 

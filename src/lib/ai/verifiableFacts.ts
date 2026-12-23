@@ -1526,7 +1526,7 @@ export function computeVerifiedFacts(raw: RawVerifiedData, req: VerifiedRequest)
           kind: 'start_tracking',
           label: es ? 'Iniciar un seguimiento' : 'Start a tracking',
           destination: '/tracking',
-          draft: { title: es ? 'Ir a Mis seguimientos' : 'Open My trackings', body: '' },
+          draft: { title: es ? 'Ir a Seguimientos' : 'Open Tracking', body: '' },
         });
       } else {
         const tw = computeTrackingWindow(target, raw.today);

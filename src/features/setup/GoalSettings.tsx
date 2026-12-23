@@ -32,7 +32,7 @@ export const GOAL_META: Record<Goal, { icon: string; tile: string; focus: { es: 
 const COPY = {
     es: {
         goal: 'Tu objetivo', diagnosis: '¿Te diagnosticaron SOMP?', tools: 'Herramientas de SOMP',
-        toolsHint: 'El Kit de SOMP en el menú y los consejos sobre resistencia a la insulina',
+        toolsHint: 'La sección SOMP en Mi salud y los consejos sobre resistencia a la insulina',
         focusTitle: '¿Qué te gustaría conseguir con Azela?',
         focusHint: 'Elige tus prioridades para personalizar el inicio, los accesos rápidos y los módulos visibles.',
         focusDefault: 'Mostrando todas las herramientas. Toca una o más para simplificar tu menú.',
@@ -67,7 +67,7 @@ const COPY = {
     },
     en: {
         goal: 'Your goal', diagnosis: 'Have you been diagnosed with PMOS?', tools: 'PMOS tools',
-        toolsHint: 'The PMOS kit in the menu and the insulin resistance tips',
+        toolsHint: 'The PMOS section in My health and the insulin resistance tips',
         focusTitle: 'What would you like to achieve with Azela?',
         focusHint: 'Choose your priorities to personalize your dashboard, quick actions and visible modules.',
         focusDefault: 'Showing all tools. Tap one or more to simplify your menu.',

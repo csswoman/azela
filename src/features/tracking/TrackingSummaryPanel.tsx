@@ -284,7 +284,7 @@ export default function TrackingSummaryPanel({
             </h3>
           </div>
           <Link href="/visit" className="text-xs font-semibold text-vino hover:underline">
-            {lang === 'es' ? 'Ir a Mi consulta' : 'Go to My visit'}
+            {lang === 'es' ? 'Ir a Consulta' : 'Go to Visit'}
           </Link>
         </div>
         {saveError && (

@@ -1,5 +1,5 @@
 /**
- * Pure helpers for the "Mis patrones" page: which phase each day fell in, averages per phase,
+ * Pure helpers for the "Patrones" page: which phase each day fell in, averages per phase,
  * symptom frequency by severity and short observations drawn from the user's own entries.
  * Nothing here is a medical conclusion; the page labels them as observations.
  */

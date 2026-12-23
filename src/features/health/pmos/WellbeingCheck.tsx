@@ -55,7 +55,7 @@ const T = {
     } as Record<ScoffKey, string>,
     scoffFlag: 'Algunas respuestas sugieren que puede ayudarte hablar de tu alimentación con una profesional. No es un diagnóstico y no hay prisa. Si quieres, puedes ocultar calorías, peso y medidas en la app.',
     scoffHide: 'Activar modo sin números', scoffHidden: 'Modo sin números activado.',
-    privacy: 'Tu bienestar no se incluye en el PDF para tu médica salvo que tú lo actives en Mi consulta.',
+    privacy: 'Tu bienestar no se incluye en el PDF para tu médica salvo que tú lo actives en Consulta.',
   },
   en: {
     check: (m: string) => `${m} check-in`, sub: 'About 2 minutes. You can skip anything you prefer not to answer.',
@@ -94,7 +94,7 @@ const T = {
     } as Record<ScoffKey, string>,
     scoffFlag: 'Some answers suggest it may help to talk about your eating with a professional. This is not a diagnosis and there is no rush. If you like, you can hide calories, weight and measurements in the app.',
     scoffHide: 'Turn on no-numbers mode', scoffHidden: 'No-numbers mode is on.',
-    privacy: 'Your wellbeing is not included in the PDF for your doctor unless you turn it on in My visit.',
+    privacy: 'Your wellbeing is not included in the PDF for your doctor unless you turn it on in Visit.',
   },
 };
 

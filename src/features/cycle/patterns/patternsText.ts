@@ -3,7 +3,7 @@ import type { Metric, PhaseKey } from '@/lib/cycle/patterns';
 export type Lang = 'es' | 'en';
 
 const es = {
-  title: 'Mis patrones',
+  title: 'Patrones',
   subtitle: 'Cómo cambian tu energía, sueño, ánimo y síntomas con tu ciclo',
   rangeLabel: 'Periodo',
   rangeOption: (d: number) => `${d} días`,
@@ -105,7 +105,7 @@ const es = {
 export type PatternsText = typeof es;
 
 const en: PatternsText = {
-  title: 'My patterns',
+  title: 'Patterns',
   subtitle: 'How your energy, sleep, mood and symptoms change with your cycle',
   rangeLabel: 'Period',
   rangeOption: (d) => `${d} days`,

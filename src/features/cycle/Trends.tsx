@@ -42,7 +42,7 @@ const SPARK_DAYS = 8;
 
 interface PeriodRow { start_date: string; end_date: string | null }
 
-/** "Mis patrones": how energy, sleep, mood and symptoms change across the cycle. */
+/** "Patrones": how energy, sleep, mood and symptoms change across the cycle. */
 const Trends: React.FC<{ userId: string }> = ({ userId }) => {
   const recordsRevision = useRecordsRevision();
   const { cycleInfo, loading: cycleLoading } = useCycleInfo();
@@ -339,7 +339,7 @@ const Trends: React.FC<{ userId: string }> = ({ userId }) => {
                   </p>
                 </div>
                 <Link href="/visit" className="px-5 h-10 inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-semibold shrink-0">
-                  {lang === 'es' ? 'Ir a Mi consulta' : 'Go to My visit'}
+                  {lang === 'es' ? 'Ir a Consulta' : 'Go to Visit'}
                 </Link>
               </section>
             </div>

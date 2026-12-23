@@ -1,6 +1,7 @@
 'use client';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/stores/appStore';
 import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
 import { useLanguage } from '@/i18n/LanguageContext';
@@ -14,7 +15,6 @@ import { CycleStatusCard, InsightsCard, MealGlucoseCard, ScreeningCard, type Lab
 import Evolution90Card from './Evolution90Card';
 import WellbeingCheck from './WellbeingCheck';
 import HirsutismTracker from './HirsutismTracker';
-import DoctorQuestions from './DoctorQuestions';
 import DiagnosisCard from './DiagnosisCard';
 import SymptomSignals from './SymptomSignals';
 import TreatmentComparison from './TreatmentComparison';
@@ -88,7 +88,7 @@ function useSummarySectionPrefs() {
   return { disclosureFor, setAll, allOpen };
 }
 
-type Tab = 'summary' | 'labs' | 'skin' | 'wellbeing' | 'visit';
+type Tab = 'summary' | 'labs' | 'skin' | 'wellbeing';
 const TABS: { id: Tab; icon: string; es: string; en: string; subEs: string; subEn: string }[] = [
   { id: 'summary', icon: 'analytics', es: 'Resumen', en: 'Summary',
     subEs: 'Tu diagnóstico, ciclos, controles y lecturas en un lugar', subEn: 'Your diagnosis, cycles, check-ups and reading in one place' },
@@ -98,8 +98,6 @@ const TABS: { id: Tab; icon: string; es: string; en: string; subEs: string; subE
     subEs: 'Escala de vello, señales de tu registro y cambios de tratamiento', subEn: 'Hair scale, signs from your log and treatment changes' },
   { id: 'wellbeing', icon: 'favorite', es: 'Bienestar', en: 'Wellbeing',
     subEs: 'Un chequeo corto cada mes para tu ánimo, ansiedad y sueño', subEn: 'A short monthly check-in for your mood, anxiety and sleep' },
-  { id: 'visit', icon: 'stethoscope', es: 'Mi consulta', en: 'My visit',
-    subEs: 'Tu próxima cita, qué llevar y tus preguntas', subEn: 'Your next appointment, what to bring and your questions' },
 ];
 
 /** Today's symptom load from the configured symptoms (0-3 each). */
@@ -125,6 +123,7 @@ function useTodaySymptoms(lang: Lang) {
 
 const MemberContent: React.FC<{ lang: Lang }> = ({ lang }) => {
   const es = lang === 'es';
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>('summary');
   const [labsFocus, setLabsFocus] = useState<{ marker: LabMarker } | null>(null);
   const [bpForm, setBpForm] = useState<object | null>(null);
@@ -135,12 +134,14 @@ const MemberContent: React.FC<{ lang: Lang }> = ({ lang }) => {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requested = params.get('tab');
+    // The visit has its own screen; old links to the kit's tab still arrive here.
+    if (requested === 'visit') { router.replace(`/visit${window.location.hash}`); return; }
     if (TABS.some((t) => t.id === requested)) setTab(requested as Tab);
     const requestedMarker = params.get('marker');
     if (requestedMarker && LAB_MARKERS.some((m) => m.key === requestedMarker)) {
       setLabsFocus({ marker: requestedMarker as LabMarker });
     }
-  }, []);
+  }, [router]);
 
   const go = (next: Tab, scroll = false) => {
     setTab(next);
@@ -208,7 +209,7 @@ const MemberContent: React.FC<{ lang: Lang }> = ({ lang }) => {
                   </div>
                 </div>
               )}
-              <SummaryStats lang={lang} data={data} paused={paused} today={today} onOpenVisit={() => go('visit', true)} />
+              <SummaryStats lang={lang} data={data} paused={paused} today={today} onOpenVisit={() => router.push('/visit')} />
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs sm:text-sm text-muted-foreground">
                   {es ? 'Toca cualquier sección para expandirla o contraerla.' : 'Tap any section to expand or collapse it.'}
@@ -275,7 +276,6 @@ const MemberContent: React.FC<{ lang: Lang }> = ({ lang }) => {
           </>
         )}
         {tab === 'wellbeing' && <WellbeingCheck lang={lang} />}
-        {tab === 'visit' && <DoctorQuestions lang={lang} data={data} onOpenLabs={() => openLabs()} />}
       </div>
     </div>
   );

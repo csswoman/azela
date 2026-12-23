@@ -76,7 +76,7 @@ El [plan de ciclo y SOMP](docs/plans/azela-ciclo-y-somp.md) detalla las entregas
 | Fase | Prioridad | Compromiso de producto |
 | --- | --- | --- |
 | 1 | P0 | Distinguir ausencia, omisión y falta de registro en todas las vistas. Revisar lenguaje clínico, estimaciones, privacidad y calidad de los datos. |
-| 2 | P0 | Adaptar inicio y diario a preferencias combinables. Probar navegación móvil por Inicio, Calendario, Registrar, Mi salud y Descubrir. |
+| 2 | P0 | Adaptar inicio y diario a preferencias combinables. Navegación en móvil y escritorio por Inicio, Ciclo, Registrar, Mi salud y Cuidarme. |
 | 3 | P1 | Reunir descubrimientos, evolución con SOMP, objetivos, ciclos largos, marcadores comprensibles y controles acordados en consulta. |
 | 4 | P1 | Cerrar cada ciclo con un resumen personal y recordar qué medidas coincidieron con alivio del dolor. |
 | 5 | P2 | Anticipar síntomas y menstruación con respaldo suficiente. Incorporar acontecimientos, anticoncepción, bienestar emocional, imagen corporal y modo de días difíciles. |

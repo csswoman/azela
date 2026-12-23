@@ -547,7 +547,7 @@ const Routines: React.FC = () => {
 
         <header className="grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[1fr_auto_1fr] items-center gap-3 xl:gap-6">
           <div className="min-w-0">
-            <h1 className="text-foreground text-2xl sm:text-3xl font-semibold tracking-tight">{isEs ? 'Rutinas' : 'Routines'}</h1>
+            <h1 className="text-foreground text-2xl sm:text-3xl font-semibold tracking-tight">{isEs ? 'Movimiento' : 'Movement'}</h1>
             <p className="text-sm text-muted-foreground">{dateLabel}</p>
           </div>
           <div role="tablist" aria-label={isEs ? 'Secciones de entrenamiento' : 'Training sections'} className="flex gap-1 p-1.5 rounded-full bg-card col-span-2 row-start-2 xl:col-span-1 xl:col-start-2 xl:row-start-1 sm:justify-self-start xl:justify-self-center max-w-full overflow-x-auto scrollbar-hide">

@@ -291,7 +291,7 @@ const QuestionsCard: React.FC<{
   );
 };
 
-/** "Mi consulta" continuous follow-up: prepare, during visit, after visit, and history. */
+/** "Consulta" continuous follow-up: prepare, during visit, after visit, and history. */
 export const DoctorQuestions: React.FC<{ lang: Lang; data?: PMOSOverviewData | null; onOpenLabs?: () => void; showPmos?: boolean }> = ({ lang, data = null, onOpenLabs, showPmos = true }) => {
   const t = T[lang];
   const { hideNumbers } = useDisplayPrefs();

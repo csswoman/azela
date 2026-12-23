@@ -54,7 +54,7 @@ export function HealthTimeline({ userId, lang, from, to, hideWhenEmpty = false }
     })),
     ...appointments.items.map((appointment) => ({
       id: `visit:${appointment.id}`, date: appointment.date, detail: appointment.specialty,
-      icon: 'event', iconClass: 'bg-rosa-soft text-primary', href: '/visit', hrefLabel: es ? 'Mi consulta' : 'My visit', title: es ? 'Consulta' : 'Visit',
+      icon: 'event', iconClass: 'bg-rosa-soft text-primary', href: '/visit', hrefLabel: es ? 'Consulta' : 'Visit', title: es ? 'Consulta' : 'Visit',
     })),
     ...Array.from(labDays, (date) => ({
       id: `labs:${date}`, date, icon: 'science', iconClass: 'bg-durazno-soft text-durazno-ink', href: '/pmos?tab=labs', hrefLabel: es ? 'Ver análisis' : 'View labs', title: es ? 'Análisis registrados' : 'Lab results recorded',
