@@ -71,7 +71,7 @@ const COPY = {
         glucoseView: 'Ver lecturas',
         glucoseLog: 'Registrar glucosa',
         viewKit: 'SOMP',
-        checkinTitle: 'Cómo te sientes hoy',
+        checkinTitle: '¿Cómo te sientes hoy?',
         moodLabel: 'Ánimo',
         moods: ['Tranquila', 'Con energía', 'Cansada', 'Sensible'],
         energyLabel: 'Energía hoy',
@@ -119,7 +119,7 @@ const COPY = {
         glucoseView: 'View readings',
         glucoseLog: 'Log glucose',
         viewKit: 'PMOS',
-        checkinTitle: 'How you feel today',
+        checkinTitle: 'How are you feeling today?',
         moodLabel: 'Mood',
         moods: ['Calm', 'Energized', 'Tired', 'Sensitive'],
         energyLabel: 'Energy today',
@@ -137,8 +137,24 @@ const COPY = {
     },
 } as const;
 
+/** One line of the summary: what it is, today's value and its single action. */
+const SummaryRow: React.FC<{ icon: string; iconClass: string; label: string; value: string; sub?: string | null; error?: string | null; children: React.ReactNode }> = ({ icon, iconClass, label, value, sub, error, children }) => (
+    <li className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 py-2">
+        <span className={`size-8 rounded-full flex items-center justify-center shrink-0 ${iconClass}`} aria-hidden="true">
+            <Icon name={icon} size={16} />
+        </span>
+        <div className="min-w-[7.5rem] flex-1">
+            <p className="text-xs font-medium text-muted-foreground truncate">{label}</p>
+            <p className="text-sm font-semibold text-foreground leading-snug tabular-nums">{value}</p>
+            {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
+            {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2 max-w-full sm:max-w-[60%]">{children}</div>
+    </li>
+);
+
 const PILL_BTN =
-    'self-start xl:self-center shrink-0 inline-flex items-center min-h-10 px-4 rounded-full bg-muted border border-border/70 text-foreground text-xs font-semibold hover:bg-segmented transition-colors cursor-pointer';
+    'shrink-0 inline-flex items-center min-h-10 px-4 rounded-full bg-muted border border-border/70 text-foreground text-xs font-semibold hover:bg-segmented transition-colors cursor-pointer';
 
 const CHIP_BASE =
     'inline-flex items-center min-h-10 px-3 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer';
@@ -156,13 +172,12 @@ export interface GuestCheckinDraft {
 
 export const PmosDailySummaryCard: React.FC<{
     heightCm?: number | null;
-    userName?: string;
     isPmos?: boolean;
     checkin: TodayCheckinState;
     guestCheckin?: GuestCheckinDraft;
     onGuestCheckinChange?: (next: GuestCheckinDraft) => void;
     onPromptSignup?: () => void;
-}> = ({ heightCm = null, userName, isPmos = true, checkin, guestCheckin, onGuestCheckinChange, onPromptSignup }) => {
+}> = ({ heightCm = null, isPmos = true, checkin, guestCheckin, onGuestCheckinChange, onPromptSignup }) => {
     const { language } = useLanguage();
     const lang = language === 'es' ? 'es' : 'en';
     const c = COPY[lang];
@@ -424,7 +439,6 @@ export const PmosDailySummaryCard: React.FC<{
     };
 
     const collapsedItems = [
-        activeMood,
         symptomValue !== '…' ? symptomValue : null,
         medsValue !== '…' ? medsValue : null,
         glucoseValue !== '…' ? glucoseValue : null,
@@ -433,7 +447,7 @@ export const PmosDailySummaryCard: React.FC<{
     return (
         <section
             aria-labelledby={headingId}
-            className="bg-card rounded-[28px] p-4 sm:p-5 flex flex-col gap-3"
+            className={`bg-card rounded-[28px] p-4 sm:px-6 sm:py-4 flex flex-col gap-2 ${open ? '' : 'self-start'}`}
         >
             <h2 id={headingId} className="text-[17px] sm:text-[18px] font-semibold tracking-tight text-foreground">
                 <button
@@ -464,14 +478,12 @@ export const PmosDailySummaryCard: React.FC<{
                 </button>
             </h2>
 
-            <div id={bodyId} hidden={!open} className={open ? 'flex flex-col gap-3' : undefined}>
-                <div className="rounded-2xl bg-background/55 dark:bg-background/40 border border-border/80 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col gap-2">
+            {/* The check-in stays in reach when the summary is collapsed: it is the only one on this screen. */}
+            <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between gap-2 min-w-0">
-                        <div className="flex items-center gap-2 min-w-0">
-                            <p className="text-xs font-semibold text-foreground truncate">
-                                {userName
-                                    ? (lang === 'es' ? `¿Cómo te sientes hoy, ${userName}?` : `How are you feeling today, ${userName}?`)
-                                    : c.checkinTitle}
+                        <div className="flex flex-wrap items-center gap-x-2 min-w-0">
+                            <p className="text-sm font-semibold text-foreground">
+                                {c.checkinTitle}
                             </p>
                             {savingCheckin ? (
                                 <span role="status" className="text-xs font-medium text-muted-foreground shrink-0">{c.saving}</span>
@@ -546,152 +558,117 @@ export const PmosDailySummaryCard: React.FC<{
                     {checkinErr && (
                         <p role="alert" className="text-xs text-destructive">{c.checkinError}</p>
                     )}
+            </div>
 
-                    {!isGuest && yesterdaySymptoms.length > 0 && (
-                        <div className="border-t border-border/70 pt-2.5 mt-0.5 flex flex-col gap-2.5">
-                            <p className="text-xs text-muted-foreground">
-                                {lang === 'es'
-                                    ? `Ayer registraste ${formatSymptomList(yesterdaySymptoms.map((s) => s.label), lang)}.`
-                                    : `Yesterday you logged ${formatSymptomList(yesterdaySymptoms.map((s) => s.label), lang)}.`}
-                            </p>
-                            <div className="flex flex-col gap-2">
-                                {yesterdaySymptoms.map((item) => {
-                                    const currentScore = scores[item.key];
-                                    const effectiveStatus =
-                                        todayDetails[item.key]?.status ?? (currentScore === 0 ? 'resolved' : undefined);
-                                    return (
-                                        <div key={item.key} className="flex flex-col gap-1.5">
-                                            <span className="text-xs font-semibold text-foreground">{item.label}</span>
-                                            <div className="flex flex-wrap gap-1.5" role="group" aria-label={item.label}>
-                                                {SYMPTOM_STATUS_OPTIONS.map((opt) => {
-                                                    const selected = effectiveStatus === opt.value;
-                                                    return (
-                                                        <button
-                                                            key={opt.value}
-                                                            type="button"
-                                                            aria-pressed={selected}
-                                                            disabled={savingFollowUp}
-                                                            onClick={() => handleFollowUp(item, opt.value)}
-                                                            className={`${CHIP_BASE} ${
-                                                                selected
-                                                                    ? opt.value === 'resolved'
-                                                                        ? 'bg-verde-soft border border-verde text-verde-ink'
-                                                                        : 'bg-rosa-soft border-[1.5px] border-primary text-vino'
-                                                                    : 'bg-muted border border-border/70 text-foreground hover:bg-segmented'
-                                                            }`}
-                                                        >
-                                                            {opt[lang]}
-                                                        </button>
-                                                    );
-                                                })}
-                                            </div>
+            <div id={bodyId} hidden={!open} className={open ? 'flex flex-col gap-2.5' : undefined}>
+                {!isGuest && yesterdaySymptoms.length > 0 && (
+                    <div className="border-t border-border/70 pt-2.5 flex flex-col gap-2.5">
+                        <p className="text-xs text-muted-foreground">
+                            {lang === 'es'
+                                ? `Ayer registraste ${formatSymptomList(yesterdaySymptoms.map((s) => s.label), lang)}.`
+                                : `Yesterday you logged ${formatSymptomList(yesterdaySymptoms.map((s) => s.label), lang)}.`}
+                        </p>
+                        <div className="flex flex-col gap-2">
+                            {yesterdaySymptoms.map((item) => {
+                                const currentScore = scores[item.key];
+                                const effectiveStatus =
+                                    todayDetails[item.key]?.status ?? (currentScore === 0 ? 'resolved' : undefined);
+                                return (
+                                    <div key={item.key} className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
+                                        <span className="text-xs font-semibold text-foreground sm:w-24 sm:shrink-0">{item.label}</span>
+                                        <div className="flex flex-wrap gap-1.5" role="group" aria-label={item.label}>
+                                            {SYMPTOM_STATUS_OPTIONS.map((opt) => {
+                                                const selected = effectiveStatus === opt.value;
+                                                return (
+                                                    <button
+                                                        key={opt.value}
+                                                        type="button"
+                                                        aria-pressed={selected}
+                                                        disabled={savingFollowUp}
+                                                        onClick={() => handleFollowUp(item, opt.value)}
+                                                        className={`${CHIP_BASE} ${
+                                                            selected
+                                                                ? opt.value === 'resolved'
+                                                                    ? 'bg-verde-soft border border-verde text-verde-ink'
+                                                                    : 'bg-rosa-soft border-[1.5px] border-primary text-vino'
+                                                                : 'bg-muted border border-border/70 text-foreground hover:bg-segmented'
+                                                        }`}
+                                                    >
+                                                        {opt[lang]}
+                                                    </button>
+                                                );
+                                            })}
                                         </div>
-                                    );
-                                })}
-                            </div>
-                            <Link
-                                href="/log#log-card-symptoms"
-                                className="self-start inline-flex items-center gap-1 min-h-8 text-xs font-semibold text-vino hover:underline"
-                            >
-                                <Icon name="add" size={14} />
-                                {lang === 'es' ? 'Registrar otro síntoma' : 'Log another symptom'}
-                            </Link>
-                        </div>
-                    )}
-                </div>
-
-                <div className="flex md:grid md:grid-cols-3 xl:grid-cols-1 gap-2.5 md:gap-3 xl:gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide">
-                    <div className="min-w-[235px] sm:min-w-[255px] md:min-w-0 shrink-0 snap-start rounded-2xl bg-background/55 dark:bg-background/40 border border-border/80 p-3.5 sm:p-4 flex flex-col justify-between gap-3 xl:flex-row xl:items-center xl:py-3">
-                        <div className="flex flex-col gap-2 min-w-0 xl:flex-1 xl:gap-1">
-                            <div className="flex items-center gap-2 min-w-0">
-                                <span className="size-8 rounded-full bg-rosa-soft text-vino flex items-center justify-center shrink-0" aria-hidden="true">
-                                    <Icon name="monitor_heart" size={16} />
-                                </span>
-                                <p className="text-xs font-medium text-muted-foreground truncate">{c.symptomsTitle}</p>
-                            </div>
-                            <div className="min-w-0 flex flex-col gap-0.5">
-                                <p className="text-sm sm:text-base font-semibold text-foreground leading-snug truncate">{symptomValue}</p>
-                                {symptomSub && (
-                                    <p className="text-xs text-muted-foreground truncate">{symptomSub}</p>
-                                )}
-                            </div>
+                                    </div>
+                                );
+                            })}
                         </div>
                         <Link
                             href="/log#log-card-symptoms"
-                            className={PILL_BTN}
+                            className="self-start inline-flex items-center gap-1 min-h-8 text-xs font-semibold text-vino hover:underline"
                         >
-                            {!isGuest && hasRatings ? c.edit : c.rate}
+                            <Icon name="add" size={14} />
+                            {lang === 'es' ? 'Registrar otro síntoma' : 'Log another symptom'}
                         </Link>
                     </div>
-
-                    <div className="min-w-[235px] sm:min-w-[255px] md:min-w-0 shrink-0 snap-start rounded-2xl bg-background/55 dark:bg-background/40 border border-border/80 p-3.5 sm:p-4 flex flex-col justify-between gap-3 xl:flex-row xl:items-center xl:py-3">
-                        <div className="flex flex-col gap-2 min-w-0 xl:flex-1 xl:gap-1">
-                            <div className="flex items-center gap-2 min-w-0">
-                                <span className="size-8 rounded-full bg-verde-soft text-verde-ink flex items-center justify-center shrink-0" aria-hidden="true">
-                                    <Icon name="medication" size={16} />
-                                </span>
-                                <p className="text-xs font-medium text-muted-foreground truncate">{c.medsTitle}</p>
-                            </div>
-                            <div className="min-w-0 flex flex-col gap-0.5">
-                                <p className="text-sm sm:text-base font-semibold text-foreground leading-snug tabular-nums truncate">{medsValue}</p>
-                                {medsSub && (
-                                    <p className="text-xs text-muted-foreground truncate">{medsSub}</p>
-                                )}
-                                {doseErr && <p role="alert" className="text-xs text-destructive">{c.medError}</p>}
-                            </div>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 xl:justify-end xl:max-w-[60%]">
-                            {isGuest ? (
-                                <Link href={isPmos ? '/pmos' : '/log'} className={PILL_BTN}>
-                                    {isPmos ? c.viewKit : c.fullLog}
+                )}
+                <ul className="border-t border-border/70 divide-y divide-border/70">
+                    <SummaryRow
+                        icon="monitor_heart"
+                        iconClass="bg-rosa-soft text-vino"
+                        label={c.symptomsTitle}
+                        value={symptomValue}
+                        sub={isGuest || activeSymptoms.length > 0 ? symptomSub : null}
+                    >
+                        <Link href="/log#log-card-symptoms" className={PILL_BTN}>
+                            {!isGuest && hasRatings ? c.edit : c.rate}
+                        </Link>
+                    </SummaryRow>
+                    <SummaryRow
+                        icon="medication"
+                        iconClass="bg-verde-soft text-verde-ink"
+                        label={c.medsTitle}
+                        value={medsValue}
+                        sub={isGuest || meds.todayDoses.length > 0 ? medsSub : null}
+                        error={doseErr ? c.medError : null}
+                    >
+                        {isGuest ? (
+                            <Link href={isPmos ? '/pmos' : '/log'} className={PILL_BTN}>
+                                {isPmos ? c.viewKit : c.fullLog}
+                            </Link>
+                        ) : nextDose ? (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={handleMarkNext}
+                                    disabled={busyDose}
+                                    className="inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full bg-verde-soft text-verde-ink text-xs font-semibold hover:opacity-90 disabled:opacity-60 cursor-pointer transition-opacity max-w-full"
+                                >
+                                    <Icon name="check" size={15} />
+                                    <span className="truncate">{c.markDose(nextDose.med.name, nextDose.time)}</span>
+                                </button>
+                                <Link href="/log?tab=meds" aria-label={c.medChecklistAria} className={PILL_BTN}>
+                                    {c.medChecklist}
                                 </Link>
-                            ) : nextDose ? (
-                                <>
-                                    <button
-                                        type="button"
-                                        onClick={handleMarkNext}
-                                        disabled={busyDose}
-                                        className="inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full bg-verde-soft text-verde-ink text-xs font-semibold hover:opacity-90 disabled:opacity-60 cursor-pointer transition-opacity max-w-full"
-                                    >
-                                        <Icon name="check" size={15} />
-                                        <span className="truncate">{c.markDose(nextDose.med.name, nextDose.time)}</span>
-                                    </button>
-                                    <Link
-                                        href="/log?tab=meds"
-                                        aria-label={c.medChecklistAria}
-                                        className={PILL_BTN}
-                                    >
-                                        {c.medChecklist}
-                                    </Link>
-                                </>
-                            ) : (
-                                <Link href="/log?tab=meds" className={PILL_BTN}>
-                                    {meds.todayDoses.length === 0 ? c.addMed : c.medChecklist}
-                                </Link>
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="min-w-[235px] sm:min-w-[255px] md:min-w-0 shrink-0 snap-start rounded-2xl bg-background/55 dark:bg-background/40 border border-border/80 p-3.5 sm:p-4 flex flex-col justify-between gap-3 xl:flex-row xl:items-center xl:py-3">
-                        <div className="flex flex-col gap-2 min-w-0 xl:flex-1 xl:gap-1">
-                            <div className="flex items-center gap-2 min-w-0">
-                                <span className="size-8 rounded-full bg-durazno-soft text-durazno-ink flex items-center justify-center shrink-0" aria-hidden="true">
-                                    <Icon name="glucose" size={16} />
-                                </span>
-                                <p className="text-xs font-medium text-muted-foreground truncate">{c.glucoseTitle}</p>
-                            </div>
-                            <div className="min-w-0 flex flex-col gap-0.5">
-                                <p className="text-sm sm:text-base font-semibold text-foreground leading-snug tabular-nums truncate">{glucoseValue}</p>
-                                {glucoseSub && (
-                                    <p className="text-xs text-muted-foreground truncate">{glucoseSub}</p>
-                                )}
-                            </div>
-                        </div>
+                            </>
+                        ) : (
+                            <Link href="/log?tab=meds" className={PILL_BTN}>
+                                {meds.todayDoses.length === 0 ? c.addMed : c.medChecklist}
+                            </Link>
+                        )}
+                    </SummaryRow>
+                    <SummaryRow
+                        icon="glucose"
+                        iconClass="bg-durazno-soft text-durazno-ink"
+                        label={c.glucoseTitle}
+                        value={glucoseValue}
+                        sub={isGuest || glucose.hasReading ? glucoseSub : null}
+                    >
                         <Link href="/pmos?tab=labs" className={PILL_BTN}>
                             {isGuest || glucose.hasReading ? c.glucoseView : c.glucoseLog}
                         </Link>
-                    </div>
-                </div>
+                    </SummaryRow>
+                </ul>
 
                 {isPmos && pendingGlucose && (
                     <Link

@@ -20,8 +20,8 @@ import { WeekActivity } from './HabitsProgress';
 import { qualitativeEnergyLabel, qualitativeHabitStatus, todayNumbersDisplayConfig } from '../todaySummary';
 
 const COPY = {
-    es: { title: 'Hoy en números', weekTitle: 'Semana en números', hiddenTitle: 'Energía y hábitos', today: 'Hoy', week: 'Semana', steps: 'Pasos', sleep: 'Sueño', water: 'Agua', mind: 'Calma', glasses: 'vasos', min: 'min', energy: 'Energía · últimos 7 días', low: 'Baja', mid: 'Media', high: 'Alta', energyAsk: 'Energía hoy', energyLevel: (n: number) => `Energía ${n} de 5`, sampleNote: 'Tu curva aparecerá después de 3 registros', progress: (n: number) => `${n} de 3 para ver tu tendencia`, progressHidden: 'Tu curva aparecerá con más registros', undo: 'Deshacer', startHint: 'Toca + para empezar', neutralHint: 'Registra tu energía de hoy para adaptar tus sugerencias.', phaseHint: { menstrual: 'En la fase menstrual la energía suele ser más baja. ¿Te pasa a ti?', follicular: 'En folicular la energía suele subir. ¿Te pasa a ti?', ovulation: 'En la ovulación la energía suele estar en su punto más alto. ¿Te pasa a ti?', luteal: 'En lútea la energía suele bajar poco a poco. ¿Te pasa a ti?' }, connect: 'Conectar', typeSteps: 'Pasos de hoy', typeSleep: 'Ej. 7:30', save: 'Guardar', cancel: 'Cancelar', invalidSteps: 'Escribe un número entero de pasos (ej. 6500).', invalidSleep: 'Usa horas y minutos (ej. 7:30).', edit: (n: string) => `${n}: escribir`, add: (n: string) => `${n}: sumar`, loadError: 'No pudimos cargar tus datos de hoy.', retry: 'Reintentar' },
-    en: { title: 'Today in numbers', weekTitle: 'Week in numbers', hiddenTitle: 'Energy & habits', today: 'Today', week: 'Week', steps: 'Steps', sleep: 'Sleep', water: 'Water', mind: 'Calm', glasses: 'glasses', min: 'min', energy: 'Energy · last 7 days', low: 'Low', mid: 'Medium', high: 'High', energyAsk: 'Energy today', energyLevel: (n: number) => `Energy ${n} of 5`, sampleNote: 'Your curve will appear after 3 logs', progress: (n: number) => `${n} of 3 to see your trend`, progressHidden: 'Your trend will appear with more logs', undo: 'Undo', startHint: 'Tap + to start', neutralHint: 'Log today’s energy to tailor your suggestions.', phaseHint: { menstrual: 'In the menstrual phase energy tends to be lower. Is that true for you?', follicular: 'In the follicular phase energy tends to rise. Is that true for you?', ovulation: 'Around ovulation energy tends to peak. Is that true for you?', luteal: 'In the luteal phase energy tends to dip gradually. Is that true for you?' }, connect: 'Connect', typeSteps: 'Steps today', typeSleep: 'e.g. 7:30', save: 'Save', cancel: 'Cancel', invalidSteps: 'Enter a whole number of steps (e.g. 6500).', invalidSleep: 'Use hours and minutes (e.g. 7:30).', edit: (n: string) => `${n}: enter`, add: (n: string) => `${n}: add`, loadError: 'Could not load today’s data.', retry: 'Retry' },
+    es: { title: 'Hoy en números', weekTitle: 'Semana en números', hiddenTitle: 'Energía y hábitos', today: 'Hoy', week: 'Semana', steps: 'Pasos', sleep: 'Sueño', water: 'Agua', mind: 'Calma', glasses: 'vasos', min: 'min', energy: 'Energía · últimos 7 días', low: 'Baja', mid: 'Media', high: 'Alta', energyAsk: 'Energía hoy', energyLevel: (n: number) => `Energía ${n} de 5`, sampleNote: 'Tu curva aparecerá después de 3 registros', progress: (n: number) => `${n} de 3 para ver tu tendencia`, progressHidden: 'Tu curva aparecerá con más registros', undo: 'Deshacer', neutralHint: 'Registra tu energía de hoy para adaptar tus sugerencias.', phaseHint: { menstrual: 'En la fase menstrual la energía suele ser más baja. ¿Te pasa a ti?', follicular: 'En folicular la energía suele subir. ¿Te pasa a ti?', ovulation: 'En la ovulación la energía suele estar en su punto más alto. ¿Te pasa a ti?', luteal: 'En lútea la energía suele bajar poco a poco. ¿Te pasa a ti?' }, connect: 'Conectar reloj', typeSteps: 'Pasos de hoy', typeSleep: 'Ej. 7:30', save: 'Guardar', cancel: 'Cancelar', invalidSteps: 'Escribe un número entero de pasos (ej. 6500).', invalidSleep: 'Usa horas y minutos (ej. 7:30).', edit: (n: string) => `${n}: escribir`, add: (n: string) => `${n}: sumar`, loadError: 'No pudimos cargar tus datos de hoy.', retry: 'Reintentar' },
+    en: { title: 'Today in numbers', weekTitle: 'Week in numbers', hiddenTitle: 'Energy & habits', today: 'Today', week: 'Week', steps: 'Steps', sleep: 'Sleep', water: 'Water', mind: 'Calm', glasses: 'glasses', min: 'min', energy: 'Energy · last 7 days', low: 'Low', mid: 'Medium', high: 'High', energyAsk: 'Energy today', energyLevel: (n: number) => `Energy ${n} of 5`, sampleNote: 'Your curve will appear after 3 logs', progress: (n: number) => `${n} of 3 to see your trend`, progressHidden: 'Your trend will appear with more logs', undo: 'Undo', neutralHint: 'Log today’s energy to tailor your suggestions.', phaseHint: { menstrual: 'In the menstrual phase energy tends to be lower. Is that true for you?', follicular: 'In the follicular phase energy tends to rise. Is that true for you?', ovulation: 'Around ovulation energy tends to peak. Is that true for you?', luteal: 'In the luteal phase energy tends to dip gradually. Is that true for you?' }, connect: 'Connect watch', typeSteps: 'Steps today', typeSleep: 'e.g. 7:30', save: 'Save', cancel: 'Cancel', invalidSteps: 'Enter a whole number of steps (e.g. 6500).', invalidSleep: 'Use hours and minutes (e.g. 7:30).', edit: (n: string) => `${n}: enter`, add: (n: string) => `${n}: add`, loadError: 'Could not load today’s data.', retry: 'Retry' },
 };
 const STEP: Record<string, number> = { water: 1, mindfulness: 5 };
 const STEPS_GOAL = 8000;
@@ -82,30 +82,24 @@ function useWeekEnergy(userId: string | null, todayEnergy: number | null) {
 
 const GUEST_ENERGY = [5, 4, 5, 3, 6, 5, 8];
 
-const Tile: React.FC<{ icon: string; color: string; value: number | null; label: string; main: React.ReactNode; sub?: string; hint?: React.ReactNode; action?: React.ReactNode; editor?: React.ReactNode }> = ({ icon, color, value, label, main, sub, hint, action, editor }) => (
-    <div className={`flex flex-col justify-between gap-2.5 rounded-xl bg-muted px-3.5 py-3 min-w-0 ${editor ? 'col-span-2 sm:col-span-1' : ''}`}>
-        <div className="flex items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <div className="size-10 shrink-0">
-                    <Rings rings={[{ value, color }]} size={40} stroke={4.5}>
-                        <Icon name={icon} size={17} style={{ color }} />
-                    </Rings>
-                </div>
-                <p className="hidden sm:block text-xs font-medium text-muted-foreground truncate">{label}</p>
-            </div>
-            {action}
+/** Ring, value and action in one line; phones move the value to a second line. */
+const Tile: React.FC<{ icon: string; color: string; value: number | null; label: string; main: React.ReactNode; sub?: React.ReactNode; action?: React.ReactNode; editor?: React.ReactNode }> = ({ icon, color, value, label, main, sub, action, editor }) => (
+    <div className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-xl bg-muted px-2.5 py-2.5 min-w-0 ${editor ? 'col-span-2 sm:col-span-1' : ''}`}>
+        <div className="size-10">
+            <Rings rings={[{ value, color }]} size={40} stroke={4.5}>
+                <Icon name={icon} size={17} style={{ color }} />
+            </Rings>
         </div>
-        <div className="min-w-0">
-            {/* Two narrow columns on phones: the label gets its own line there. */}
-            <p className="sm:hidden text-xs font-medium text-muted-foreground truncate mb-0.5">{label}</p>
+        <div className={`min-w-0 row-start-2 col-span-3 ${editor ? '' : 'sm:row-start-1 sm:col-start-2 sm:col-span-1'}`}>
+            <p className="text-xs font-medium text-muted-foreground truncate">{label}</p>
             {editor ?? (
-                <p className="text-foreground font-semibold text-xl leading-tight tracking-tight tabular-nums truncate">
+                <p className="text-foreground font-semibold text-lg leading-tight tracking-tight tabular-nums truncate">
                     {main}
                     {sub && <span className="ml-1 text-xs font-normal text-muted-foreground">{sub}</span>}
                 </p>
             )}
-            {hint && !editor && <p className="text-xs text-muted-foreground truncate mt-0.5">{hint}</p>}
         </div>
+        <div className="row-start-1 col-start-3">{action}</div>
     </div>
 );
 
@@ -142,7 +136,7 @@ const EnergyChart: React.FC<{ points: (number | null)[]; c: typeof COPY.es; lang
                     ? <p className="text-base text-foreground font-semibold">{avg <= 3.5 ? c.low : avg <= 6.5 ? c.mid : c.high}</p>
                     : <p className="text-xs text-muted-foreground tabular-nums">{hideNumbers ? c.progressHidden : c.progress(known.length)}</p>}
             </div>
-            <div className="flex-1 flex gap-2.5 min-h-36">
+            <div className={`flex-1 flex gap-2.5 ${hasTrend ? 'min-h-32' : 'min-h-24'}`}>
                 <div className="flex flex-col justify-between pb-5 text-xs text-muted-foreground select-none shrink-0" aria-hidden>
                     <span>{c.high}</span>
                     <span>{c.mid}</span>
@@ -209,7 +203,7 @@ const EnergyChart: React.FC<{ points: (number | null)[]; c: typeof COPY.es; lang
     );
 };
 /** "Hoy en números": steps, sleep, water and mindfulness plus the 7-day energy line; "Semana" swaps in the weekly bars. */
-export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; onGuestEnergyPick?: (value: number) => void; phase?: string | null }> = ({ guestTodayEnergy, onGuestEnergyPick, phase = null }) => {
+export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; onGuestEnergyPick?: (value: number) => void; phase?: string | null; showEnergyPicker?: boolean }> = ({ guestTodayEnergy, onGuestEnergyPick, phase = null, showEnergyPicker = true }) => {
     const { language } = useLanguage();
     const lang = language === 'es' ? 'es' : 'en';
     const c = COPY[lang];
@@ -252,7 +246,7 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; onGuestE
         const main = vis.showNumericHabits ? done : qualitativeHabitStatus(done, goal, lang);
         const sub = vis.showNumericHabits ? `/ ${goal} ${unit}` : undefined;
         return (
-            <Tile icon={icon} color={color} value={goal ? done / goal : 0} label={label} main={main} sub={sub} hint={undoBtn ?? (done === 0 ? c.startHint : undefined)}
+            <Tile icon={icon} color={color} value={goal ? done / goal : 0} label={label} main={main} sub={undoBtn ?? sub}
                 action={<button type="button" onClick={add} aria-label={c.add(label)} className="grid place-items-center size-11 sm:size-10 shrink-0 rounded-full bg-card text-foreground border border-border hover:bg-segmented cursor-pointer transition-colors"><Icon name="add" size={18} /></button>} />
         );
     };
@@ -275,12 +269,12 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; onGuestE
         setEditing(null); setDraft(''); setErr(false);
     };
     const openEdit = (k: 'steps' | 'sleep') => { if (isGuest) return promptSignup(); setEditing(k); setDraft(''); setErr(false); };
-    const manualTile = (k: 'steps' | 'sleep', icon: string, color: string, label: string, value: number, main: React.ReactNode, sub: string, empty: boolean) => {
+    const manualTile = (k: 'steps' | 'sleep', icon: string, color: string, label: string, value: number, main: React.ReactNode, sub: string) => {
         const on = editing === k;
         const ph = k === 'steps' ? c.typeSteps : c.typeSleep;
         const btn = 'grid place-items-center size-11 sm:size-10 shrink-0 rounded-full border cursor-pointer transition-colors ';
         return (
-            <Tile icon={icon} color={color} value={value} label={label} main={main} sub={sub} hint={empty ? c.startHint : undefined}
+            <Tile icon={icon} color={color} value={value} label={label} main={main} sub={sub}
                 editor={on ? <input autoFocus value={draft} onChange={(e) => { setDraft(e.target.value); setErr(false); }} onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
                     inputMode={k === 'steps' ? 'numeric' : 'text'} placeholder={ph} aria-label={ph} aria-invalid={err} aria-describedby={err ? 'manual-entry-error' : undefined}
                     className={`mt-0.5 h-11 sm:h-9 w-full min-w-0 px-3 rounded-lg bg-card border text-base sm:text-sm text-foreground ${err ? 'border-destructive' : 'border-border'}`} /> : undefined}
@@ -294,11 +288,13 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; onGuestE
                     : <button type="button" onClick={() => openEdit(k)} aria-label={c.edit(label)} className={btn + 'bg-card text-foreground border-border hover:bg-segmented'}><Icon name="edit" size={17} /></button>} />
         );
     };
+    const canConnect = !isGuest && vis.showWatchConnect && !health;
     const cardTitle = hideNumbers ? c.hiddenTitle : tab === 'week' ? c.weekTitle : c.title;
     return (
-        <section aria-labelledby="today-numbers-title" className="bg-card rounded-[28px] p-5 sm:p-6 flex flex-col gap-4">
+        <section aria-labelledby="today-numbers-title" className="bg-card rounded-[28px] p-4 sm:px-6 sm:py-5 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2 min-w-0">
                 <h2 id="today-numbers-title" className="text-foreground text-[16px] sm:text-[18px] font-semibold tracking-tight truncate min-w-0">{cardTitle}</h2>
+                {canConnect && tab === 'today' && <Link href="/settings#watch" className="max-sm:hidden ml-auto shrink-0 inline-flex items-center min-h-10 px-2 text-xs font-semibold text-vino-light hover:underline">{c.connect}</Link>}
                 <div role="tablist" aria-label={cardTitle} className="inline-flex shrink-0 rounded-full bg-segmented p-1">
                     {(['today', 'week'] as const).map((id) => (
                         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
@@ -310,9 +306,9 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; onGuestE
             </div>
             {tab === 'today' ? (
                 <>
-                    <form onSubmit={saveManual} className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                        {vis.showStepsAndSleep && manualTile('steps', 'directions_walk', 'var(--verde)', c.steps, steps / STEPS_GOAL, steps ? steps.toLocaleString(lang) : '—', `/ ${STEPS_GOAL.toLocaleString(lang)}`, steps === 0)}
-                        {vis.showStepsAndSleep && manualTile('sleep', 'bedtime', 'var(--lila)', c.sleep, sleep / SLEEP_GOAL_S, sleep ? fmtSleep(sleep) : '—', `/ ${fmtSleepGoal}`, sleep === 0)}
+                    <form onSubmit={saveManual} className="grid grid-cols-2 gap-2.5">
+                        {vis.showStepsAndSleep && manualTile('steps', 'directions_walk', 'var(--verde)', c.steps, steps / STEPS_GOAL, steps ? steps.toLocaleString(lang) : '—', `/ ${STEPS_GOAL.toLocaleString(lang)}`)}
+                        {vis.showStepsAndSleep && manualTile('sleep', 'bedtime', 'var(--lila)', c.sleep, sleep / SLEEP_GOAL_S, sleep ? fmtSleep(sleep) : '—', `/ ${fmtSleepGoal}`)}
                         {habitTile('water', 'water_drop', 'var(--agua)', c.water, c.glasses)}
                         {habitTile('mindfulness', 'spa', 'var(--rosa)', c.mind, c.min)}
                         {vis.showStepsAndSleep && err && editing && (
@@ -329,14 +325,14 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; onGuestE
                             </button>
                         </div>
                     )}
-                    {!isGuest && vis.showWatchConnect && !health && <Link href="/settings#watch" className="self-start inline-flex items-center min-h-11 sm:min-h-10 text-xs font-semibold text-vino-light hover:underline">{c.connect}</Link>}
-                    <div className="rounded-xl bg-muted p-4 sm:p-5 flex flex-col flex-1">
+                    {canConnect && <Link href="/settings#watch" className="sm:hidden self-start -my-1.5 inline-flex items-center min-h-10 text-xs font-semibold text-vino-light hover:underline">{c.connect}</Link>}
+                    <div className="rounded-xl bg-muted p-4 flex flex-col flex-1">
                         <EnergyChart
                             points={energy}
                             c={c}
                             lang={lang}
                             phase={phase}
-                            canLog={isGuest ? !!onGuestEnergyPick : !!checkin.userId}
+                            canLog={showEnergyPicker && (isGuest ? !!onGuestEnergyPick : !!checkin.userId)}
                             hideNumbers={hideNumbers}
                             onPick={(value) => (isGuest ? onGuestEnergyPick?.(value) : void checkin.save({ energyLevel: value }))}
                         />

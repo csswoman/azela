@@ -34,7 +34,6 @@ const COPY = {
     progress: 'Mi progreso',
     customize: 'Personalizar',
     addActivity: 'Añadir actividad',
-    nextUp: 'Lo siguiente',
     showDone: (n: number) => `Ver ${n} ${n === 1 ? 'hecha' : 'hechas'}`,
     hideDone: (n: number) => `Ocultar ${n} ${n === 1 ? 'hecha' : 'hechas'}`,
     allDone: 'Todo al día',
@@ -53,7 +52,6 @@ const COPY = {
     planDay: 'Planear mi día',
     guestHint: 'Crea tu cuenta para organizar tu día por mañana, tarde y noche.',
     difficultNote: 'Modo día difícil activo: solo lo esencial. Descansar también cuenta.',
-    openDetail: 'Abrir detalle',
     slots: {
       morning: 'Mañana',
       afternoon: 'Tarde',
@@ -68,7 +66,6 @@ const COPY = {
     progress: 'My progress',
     customize: 'Customize',
     addActivity: 'Add activity',
-    nextUp: 'Up next',
     showDone: (n: number) => `Show ${n} done`,
     hideDone: (n: number) => `Hide ${n} done`,
     allDone: 'All caught up',
@@ -87,7 +84,6 @@ const COPY = {
     planDay: 'Plan my day',
     guestHint: 'Create an account to organize your day into morning, afternoon, and evening.',
     difficultNote: 'Tough day mode active: essentials only. Rest counts too.',
-    openDetail: 'Open details',
     slots: {
       morning: 'Morning',
       afternoon: 'Afternoon',
@@ -103,7 +99,8 @@ type UndoAction = {
   run: () => Promise<void>;
 };
 
-export const TodayAgendaCard: React.FC<{ difficultDay?: boolean }> = ({ difficultDay = false }) => {
+/** `hideCheckin`: leaves out the check-in row when the same screen already asks how you feel. */
+export const TodayAgendaCard: React.FC<{ difficultDay?: boolean; hideCheckin?: boolean }> = ({ difficultDay = false, hideCheckin = false }) => {
   const { language } = useLanguage();
   const lang = language === 'es' ? 'es' : 'en';
   const c = COPY[lang];
@@ -214,12 +211,12 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean }> = ({ difficul
         difficultDay,
         hideTodayNumbersDuplicates: true,
         hideNumbers,
-      }),
-    [today, lang, meals, workout, habitsApi.habits, habitsApi.todayLogs, derivedSources, medications, checkinLogged, checkin.log.energyLevel, checkin.log.mood, care.prefs, difficultDay, hideNumbers],
+      }).filter((item) => !hideCheckin || item.source !== 'checkin'),
+    [today, lang, meals, workout, habitsApi.habits, habitsApi.todayLogs, derivedSources, medications, checkinLogged, checkin.log.energyLevel, checkin.log.mood, care.prefs, difficultDay, hideNumbers, hideCheckin],
   );
 
   const slotNow = currentDaySlot();
-  const { groups, nextItem, completedCount, totalCount } = useMemo(
+  const { groups, completedCount, totalCount } = useMemo(
     () => groupAgendaBySlot(items, slotNow),
     [items, slotNow],
   );
@@ -417,7 +414,7 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean }> = ({ difficul
   return (
     <section
       aria-labelledby="today-agenda-title"
-      className="bg-card rounded-[28px] border border-border p-5 sm:p-6 flex flex-col gap-4"
+      className="bg-card rounded-[28px] p-4 sm:px-6 sm:py-5 flex flex-col gap-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -436,38 +433,38 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean }> = ({ difficul
           )}
         </div>
 
-        <nav aria-label={c.title} className="flex flex-wrap items-center gap-1.5">
+        {!difficultDay && (
+          <button
+            type="button"
+            onClick={() => (isGuest ? promptSignup() : setAddOpen(true))}
+            className="lg:order-last inline-flex items-center gap-1 min-h-9 px-3 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
+          >
+            <Icon name="add" size={15} />
+            {c.addActivity}
+          </button>
+        )}
+        <nav aria-label={c.title} className="w-full lg:w-auto lg:ml-auto flex flex-wrap items-center gap-1.5">
           <Link
             href={`/planner?week=${weekStart}&layers=habits`}
             className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full bg-muted text-foreground text-xs font-semibold hover:bg-segmented transition-colors"
           >
-            <Icon name="calendar_month" size={15} />
+            <Icon name="calendar_month" size={15} className="max-sm:hidden" />
             {c.week}
           </Link>
           <Link
             href="/progress"
             className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full bg-muted text-foreground text-xs font-semibold hover:bg-segmented transition-colors"
           >
-            <Icon name="trending_up" size={15} />
+            <Icon name="trending_up" size={15} className="max-sm:hidden" />
             {c.progress}
           </Link>
           <Link
             href="/settings#customize"
             className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full text-muted-foreground text-xs font-semibold hover:text-foreground hover:bg-muted transition-colors"
           >
-            <Icon name="tune" size={15} />
+            <Icon name="tune" size={15} className="max-sm:hidden" />
             {c.customize}
           </Link>
-          {!difficultDay && (
-            <button
-              type="button"
-              onClick={() => (isGuest ? promptSignup() : setAddOpen(true))}
-              className="inline-flex items-center gap-1 min-h-9 px-3 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
-            >
-              <Icon name="add" size={15} />
-              {c.addActivity}
-            </button>
-          )}
         </nav>
       </div>
 
@@ -582,44 +579,14 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean }> = ({ difficul
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-4">
-          {nextItem && (
-            <div className="flex items-center justify-between gap-3 rounded-2xl bg-rosa-soft/45 border border-border/60 px-3.5 py-2.5">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="size-8 rounded-full bg-card flex items-center justify-center shrink-0 text-primary">
-                  <Icon name={nextItem.icon} size={17} />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">{c.nextUp}</p>
-                  <p className="text-sm font-semibold text-foreground truncate">{nextItem.title}</p>
-                </div>
-              </div>
-              {nextItem.source === 'checkin' ? (
-                <Link
-                  href={nextItem.href}
-                  className="shrink-0 inline-flex items-center min-h-9 px-3 rounded-full bg-primary text-primary-foreground text-xs font-semibold"
-                >
-                  {c.openDetail}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void runToggle(nextItem)}
-                  className="shrink-0 inline-flex items-center gap-1 min-h-9 px-3 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 cursor-pointer"
-                >
-                  <Icon name="check" size={14} />
-                  {c.saved}
-                </button>
-              )}
-            </div>
-          )}
-
+        // Several times of day sit side by side; a single one spreads its own items instead.
+        <div className={`grid grid-cols-1 gap-3 ${groups.length > 1 ? 'md:grid-cols-2' : ''} ${groups.length === 3 ? 'xl:grid-cols-3' : groups.length > 3 ? '2xl:grid-cols-4' : ''}`}>
           {groups.map((group) => {
             const showCompleted = Boolean(expandedDone[group.slot]);
             return (
-              <div key={group.slot} className="flex flex-col gap-1.5">
+              <div key={group.slot} className="min-w-0 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <h3 className="text-xs font-semibold text-muted-foreground">
                     {c.slots[group.slot]}
                     {group.slot === slotNow && (
                       <span className="ml-2 inline-block size-1.5 rounded-full bg-primary align-middle" aria-hidden="true" />
@@ -636,13 +603,13 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean }> = ({ difficul
                   )}
                 </div>
 
-                <ul className="flex flex-col gap-1.5">
+                <ul className={`grid grid-cols-1 gap-1.5 ${groups.length === 1 && group.pending.length + (showCompleted ? group.completed.length : 0) > 1 ? 'md:grid-cols-2 xl:grid-cols-3' : ''}`}>
                   {[...group.pending, ...(showCompleted ? group.completed : [])].map((item) => {
                     const isOfflineBlocked = item.requiresOnline && !online;
                     return (
                       <li
                         key={item.key}
-                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 transition-colors ${
+                        className={`flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 min-h-12 transition-colors ${
                           item.done ? 'bg-leaf-soft/45' : 'bg-muted/70'
                         }`}
                       >

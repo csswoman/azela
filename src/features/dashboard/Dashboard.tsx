@@ -47,9 +47,11 @@ interface DashboardProps {
 }
 
 /** Title of one of the three blocks of the home screen. */
-const BlockTitle: React.FC<{ id: string; children: React.ReactNode }> = ({ id, children }) => (
-    <h2 id={id} className="text-foreground text-lg sm:text-xl font-semibold tracking-tight">{children}</h2>
+const BlockTitle: React.FC<{ id: string; hidden?: boolean; children: React.ReactNode }> = ({ id, hidden = false, children }) => (
+    <h2 id={id} className={hidden ? 'sr-only' : 'text-foreground text-lg sm:text-xl font-semibold tracking-tight'}>{children}</h2>
 );
+
+const HEADER_LINK = 'min-h-11 inline-flex items-center gap-2 px-2 text-[13px] sm:text-sm font-semibold text-foreground hover:underline';
 
 /**
  * Three blocks: Today (everything you log daily: how you feel, your day and your numbers),
@@ -150,21 +152,22 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
             hasFocusArea(overview.answers, 'symptoms') ||
             hasFocusArea(overview.answers, 'medications') ||
             hasFocusArea(overview.answers, 'wellbeing'));
-    // Leads the page only when it matters today; otherwise it waits below the check-in.
+    // Takes page space only when it matters today; otherwise the mode is one button in the header.
     const difficultDayBanner = !isGuest && (
         <DifficultDayBanner
             active={difficultDay.active}
-            suggested={suggestDifficultDay}
             lang={lang}
-            onEnter={(source) => setDifficultDay(setDifficultDayMode(userId, true, source))}
+            onEnter={() => setDifficultDay(setDifficultDayMode(userId, true, 'suggested'))}
             onExit={() => setDifficultDay(setDifficultDayMode(userId, false, 'manual'))}
         />
     );
+    // No phase to lean on: say once, above both cards, what the suggestions are based on.
+    const followsSymptoms = !activePhase && suggestionMode !== 'schedule' && suggestionMode !== 'manual';
     const recommendationCards = overview.paused ? 0 : Number(showMovementRecs) + Number(showNutritionRecs);
 
     return (
         <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
-            <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6 pb-[calc(9rem+env(safe-area-inset-bottom))] sm:pb-36">
+            <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 flex flex-col gap-4 sm:gap-6 pb-[calc(9rem+env(safe-area-inset-bottom))] sm:pb-36">
                 <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="flex flex-col gap-0.5">
                         <div className="flex flex-wrap items-center gap-2.5">
@@ -197,13 +200,23 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                             </Link>
                         ) : null
                     ) : (
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                            <Link href="/trends#weekly-summary" className="min-h-11 inline-flex items-center gap-2 px-2 text-sm font-semibold text-foreground hover:underline">
-                                <Icon name="insights" size={18} /> {lang === 'es' ? 'Resumen semanal' : 'Weekly summary'}
+                        <div className="flex flex-wrap items-center gap-x-1 sm:gap-x-3 -mx-2 sm:mx-0">
+                            <Link href="/trends#weekly-summary" className={HEADER_LINK}>
+                                <Icon name="insights" size={18} className="max-sm:hidden" /> {lang === 'es' ? 'Resumen semanal' : 'Weekly summary'}
                             </Link>
-                            <Link href="/garden" prefetch={false} className="min-h-11 inline-flex items-center gap-2 px-2 text-sm font-semibold text-foreground hover:underline">
-                                <Icon name="local_florist" size={18} /> {lang === 'es' ? 'Mi jardín' : 'My garden'}
+                            <Link href="/garden" prefetch={false} className={HEADER_LINK}>
+                                <Icon name="local_florist" size={18} className="max-sm:hidden" /> {lang === 'es' ? 'Mi jardín' : 'My garden'}
                             </Link>
+                            {!difficultDay.active && !suggestDifficultDay && (
+                                <button
+                                    type="button"
+                                    onClick={() => setDifficultDay(setDifficultDayMode(userId, true, 'manual'))}
+                                    title={lang === 'es' ? 'Si hoy cuesta más de lo normal, puedes simplificar la pantalla.' : 'If today feels heavier than usual, you can simplify this view.'}
+                                    className={`${HEADER_LINK} cursor-pointer`}
+                                >
+                                    <Icon name="bedtime" size={18} className="max-sm:hidden" /> {lang === 'es' ? 'Modo días difíciles' : 'Difficult day mode'}
+                                </button>
+                            )}
                             {overview.paused && (
                                 <Link href="/log" className="order-first sm:order-last w-full sm:w-auto justify-center inline-flex items-center gap-2 min-h-11 px-4 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90">
                                     <Icon name="edit_calendar" size={18} /> {logLabel}
@@ -213,41 +226,36 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                     )}
                 </header>
                 <section aria-labelledby="home-today" className="flex flex-col gap-4 sm:gap-6">
-                    <BlockTitle id="home-today">{lang === 'es' ? 'Hoy' : 'Today'}</BlockTitle>
+                    <BlockTitle id="home-today" hidden>{lang === 'es' ? 'Hoy' : 'Today'}</BlockTitle>
                     <AppointmentBanner />
                     {(difficultDay.active || suggestDifficultDay) && difficultDayBanner}
-                    <div className={difficultDay.active ? 'flex flex-col gap-4 sm:gap-6' : 'grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6 items-start'}>
-                        <div className="xl:col-span-7 min-w-0 flex flex-col gap-4 sm:gap-6">
-                            {showTodaySummary && (
-                                <PmosDailySummaryCard
-                                    heightCm={overview.heightCm}
-                                    userName={firstName}
-                                    isPmos={isPmosMode}
-                                    checkin={checkin}
-                                    guestCheckin={guestCheckin}
-                                    onGuestCheckinChange={setGuestCheckin}
-                                    onPromptSignup={promptSignup}
-                                />
-                            )}
-                            <TodayAgendaCard difficultDay={difficultDay.active} />
-                            {!difficultDay.active && <ProfileNudge overview={overview} lang={lang} />}
-                        </div>
+                    <div className={`grid grid-cols-1 gap-4 sm:gap-6 ${!difficultDay.active && showTodaySummary ? 'xl:grid-cols-2' : ''}`}>
+                        {showTodaySummary && (
+                            <PmosDailySummaryCard
+                                heightCm={overview.heightCm}
+                                isPmos={isPmosMode}
+                                checkin={checkin}
+                                guestCheckin={guestCheckin}
+                                onGuestCheckinChange={setGuestCheckin}
+                                onPromptSignup={promptSignup}
+                            />
+                        )}
                         {!difficultDay.active && (
-                            <div className="xl:col-span-5 min-w-0 flex flex-col gap-4 sm:gap-6">
-                                <TodayNumbers
-                                    guestTodayEnergy={guestCheckin.energy}
-                                    onGuestEnergyPick={(value) => setGuestCheckin((prev) => ({ ...prev, energy: value }))}
-                                    phase={activePhase}
-                                />
-                                {!suggestDifficultDay && difficultDayBanner}
-                            </div>
+                            <TodayNumbers
+                                guestTodayEnergy={guestCheckin.energy}
+                                onGuestEnergyPick={(value) => setGuestCheckin((prev) => ({ ...prev, energy: value }))}
+                                phase={activePhase}
+                                showEnergyPicker={!showTodaySummary}
+                            />
                         )}
                     </div>
+                    <TodayAgendaCard difficultDay={difficultDay.active} hideCheckin={showTodaySummary && !difficultDay.active} />
+                    {!difficultDay.active && <ProfileNudge overview={overview} lang={lang} />}
                 </section>
                 {!difficultDay.active && (
                     <>
                         <section aria-labelledby="home-cycle" className="flex flex-col gap-4 sm:gap-6">
-                            <BlockTitle id="home-cycle">
+                            <BlockTitle id="home-cycle" hidden>
                                 {overview.paused ? (lang === 'es' ? 'Tu embarazo' : 'Your pregnancy') : (lang === 'es' ? 'Tu ciclo' : 'Your cycle')}
                             </BlockTitle>
                             {overview.paused
@@ -256,8 +264,15 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                             <FertilityWindowCard overview={overview} lang={lang} />
                         </section>
                         {recommendationCards > 0 && (
-                            <section aria-labelledby="home-for-you" className="flex flex-col gap-4 sm:gap-6">
-                                <BlockTitle id="home-for-you">{lang === 'es' ? 'Para ti' : 'For you'}</BlockTitle>
+                            <section aria-labelledby="home-for-you" className="flex flex-col gap-3 sm:gap-4">
+                                <div className="flex flex-col gap-0.5">
+                                    <BlockTitle id="home-for-you">{lang === 'es' ? 'Para ti' : 'For you'}</BlockTitle>
+                                    {followsSymptoms && (
+                                        <p className="text-sm text-muted-foreground text-pretty">
+                                            {lang === 'es' ? 'Según tus síntomas y tu energía de hoy.' : 'Based on your symptoms and energy today.'}
+                                        </p>
+                                    )}
+                                </div>
                                 <div className={`grid gap-4 sm:gap-6 items-start ${recommendationCards > 1 ? 'lg:grid-cols-2' : ''}`}>
                                     <PhaseRecommendations
                                         phase={activePhase}

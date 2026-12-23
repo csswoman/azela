@@ -143,8 +143,8 @@ export const PhaseVideoPicks: React.FC<{ phase?: PhaseKey | null; effort?: Effor
                                     background: `linear-gradient(160deg, color-mix(in srgb, ${TILE_BG[i % TILE_BG.length]} 26%, transparent) 0%, color-mix(in srgb, var(--foreground) 32%, transparent) 100%)`,
                                 }}
                             />
-                            <span className="absolute top-2 left-2 z-10 text-xs font-semibold bg-card text-foreground px-2.5 py-0.5 rounded-full tabular-nums">{v.duration_minutes} min</span>
-                            <span aria-hidden className="relative z-10 grid place-items-center size-10 rounded-full bg-card text-foreground group-hover:scale-110 transition-transform"><Icon name="play_arrow" size={20} weight="fill" /></span>
+                            <span className="absolute top-1.5 left-1.5 z-10 text-xs font-semibold bg-card text-foreground px-2 py-0.5 rounded-full tabular-nums">{v.duration_minutes} min</span>
+                            <span aria-hidden className="relative z-10 grid place-items-center size-8 rounded-full bg-card text-foreground group-hover:scale-110 transition-transform"><Icon name="play_arrow" size={16} weight="fill" /></span>
                         </div>
                         <p className="text-sm font-semibold text-foreground leading-snug line-clamp-2 text-pretty">{displayVideoTitle(v.title, lang)}</p>
                         <p className="text-xs text-muted-foreground truncate -mt-1">

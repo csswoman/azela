@@ -5,9 +5,8 @@ import { Icon } from '@/components/ui/Icon';
 
 interface DifficultDayBannerProps {
   active: boolean;
-  suggested: boolean;
   lang: 'es' | 'en';
-  onEnter: (source: 'manual' | 'suggested') => void;
+  onEnter: () => void;
   onExit: () => void;
 }
 
@@ -17,7 +16,6 @@ interface DifficultDayBannerProps {
  */
 export const DifficultDayBanner: React.FC<DifficultDayBannerProps> = ({
   active,
-  suggested,
   lang,
   onEnter,
   onExit,
@@ -81,22 +79,14 @@ export const DifficultDayBanner: React.FC<DifficultDayBannerProps> = ({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-card border border-border px-4 py-3">
       <p className="text-xs sm:text-sm text-muted-foreground">
-        {suggested
-          ? (es
-              ? 'Hoy parece un día intenso. ¿Quieres activar el modo de días difíciles?'
-              : 'Today looks intense. Want to switch to difficult day mode?')
-          : (es
-              ? 'Si hoy cuesta más de lo normal, puedes simplificar la pantalla.'
-              : 'If today feels heavier than usual, you can simplify this view.')}
+        {es
+          ? 'Hoy parece un día intenso. ¿Quieres activar el modo de días difíciles?'
+          : 'Today looks intense. Want to switch to difficult day mode?'}
       </p>
       <button
         type="button"
-        onClick={() => onEnter(suggested ? 'suggested' : 'manual')}
-        className={`min-h-10 px-4 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer shrink-0 ${
-          suggested
-            ? 'bg-durazno-soft text-durazno-ink border border-durazno/40'
-            : 'bg-secondary text-foreground hover:bg-segmented'
-        }`}
+        onClick={onEnter}
+        className="min-h-10 px-4 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer shrink-0 bg-durazno-soft text-durazno-ink border border-durazno/40"
       >
         {es ? 'Modo días difíciles' : 'Difficult day mode'}
       </button>

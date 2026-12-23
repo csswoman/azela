@@ -1,6 +1,5 @@
 'use client';
 import React, { useMemo } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
@@ -42,7 +41,6 @@ const COPY = {
     noPhaseMove: 'Para tu bienestar hoy',
     bySymptoms: 'Según tus síntomas',
     noPhaseFood: 'Para equilibrar tu energía',
-    logSymptoms: 'Registrar síntomas',
     weekMin: 'Actividad moderada',
     weekStrength: 'Fuerza',
     days: 'días',
@@ -64,7 +62,6 @@ const COPY = {
     noPhaseMove: 'For your wellbeing today',
     bySymptoms: 'Based on your symptoms',
     noPhaseFood: 'To steady your energy',
-    logSymptoms: 'Log symptoms',
     weekMin: 'Moderate activity',
     weekStrength: 'Strength',
     days: 'days',
@@ -101,8 +98,8 @@ const WeekGoals: React.FC<{ lang: 'es' | 'en'; note?: string }> = ({ lang, note 
     const week = useMemo(() => summarizeWeek(logs), [logs]);
     const c = COPY[lang];
     return (
-        <div className="rounded-2xl bg-muted px-4 py-3.5 flex flex-col gap-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="rounded-2xl bg-muted px-4 py-2.5 flex flex-col gap-2">
+            <div className="grid grid-cols-2 gap-3">
                 <GoalRing icon="schedule" label={c.weekMin} value={week.minutes} goal={WEEKLY_MINUTES_GOAL} unit="min" color="var(--verde)" />
                 <GoalRing icon="fitness_center" label={c.weekStrength} value={week.strengthDays} goal={STRENGTH_DAYS_GOAL} unit={c.days} color="var(--verde)" />
             </div>
@@ -165,7 +162,8 @@ export const PhaseRecommendations: React.FC<Props> = ({
     // One tip at most: PMOS (weekly consistency) wins, since it sits with the weekly goals.
     const pmosGoal = answers.goal === 'pmos' || pmos;
     const showGoals = pmosGoal && !isGuest;
-    const note = pmosGoal ? text.pmosNote : answers.activity === 'low' ? text.lowActivityNote : null;
+    const saysConsistency = !copy && energy == null; // the card's intro already makes the same point
+    const note = pmosGoal ? (saysConsistency ? null : text.pmosNote) : answers.activity === 'low' ? text.lowActivityNote : null;
 
     const fallbackEyebrow = suggestionMode === 'schedule'
         ? extra.bySchedule
@@ -184,28 +182,23 @@ export const PhaseRecommendations: React.FC<Props> = ({
                 : symptomFocus.hasSymptoms ? extra.bySymptoms : extra.noPhaseFood;
     const foodTitle = copy ? copy.food.title : symptomFocus.cardTitle;
     const foodDesc = focus ? focus.why[lang] : symptomFocus.why;
-    const uncertaintyHint = !copy && suggestionMode !== 'schedule' && suggestionMode !== 'manual'
-        ? (lang === 'es'
-            ? 'Sin una fase estimada confiable, estas ideas se organizan según tus síntomas y energía.'
-            : 'Without a reliable estimated phase, these ideas follow your symptoms and energy.')
-        : null;
-
     // Two cards (movement, food). Phase name and hormones already sit in the explorer/hero, so they are not repeated here.
-    const card = 'relative isolate overflow-hidden bg-card rounded-[28px] p-5 sm:p-6 flex flex-col gap-4 min-w-0 lg:self-stretch';
-    const eyebrow = 'text-xs font-semibold uppercase tracking-wider text-verde-ink min-w-0 truncate';
+    const card = 'relative isolate overflow-hidden bg-card rounded-[28px] p-4 sm:px-6 sm:py-5 flex flex-col gap-3 min-w-0 lg:self-stretch';
+    const eyebrow = 'text-xs font-semibold text-verde-ink truncate';
     const cta = 'shrink-0 text-xs sm:text-sm font-semibold text-vino-light flex items-center gap-1 min-h-11 sm:min-h-10 cursor-pointer hover:underline whitespace-nowrap';
     const movementCard = showMovement ? (
         <section key="movement" data-phase={key ?? undefined} aria-label={copy ? `${text.recommendTitle} · ${copy.name}` : moveEyebrow} className={card}>
             <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between gap-2">
-                    <p className={eyebrow}>{moveEyebrow}</p>
+                <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                        <p className={eyebrow}>{moveEyebrow}</p>
+                        <h3 className="text-foreground text-[17px] sm:text-[18px] font-semibold tracking-tight text-balance">{moveTitle}</h3>
+                    </div>
                     <button onClick={() => router.push('/routines?tab=phase')} className={cta}>{text.workoutCta}<Icon name="arrow_forward" size={14} /></button>
                 </div>
-                <h3 className="text-foreground text-[17px] sm:text-[18px] font-semibold tracking-tight text-balance">{moveTitle}</h3>
                 <p className="text-xs text-muted-foreground leading-snug text-pretty">{moveDesc}</p>
-                {uncertaintyHint && <p className="text-xs text-durazno-ink leading-snug text-pretty">{uncertaintyHint}</p>}
             </div>
-            <PhaseVideoPicks phase={key} effort={key ? null : fallbackEffort} lang={lang} lowActivity={answers.activity === 'low'} count={3} carousel />
+            <PhaseVideoPicks phase={key} effort={key ? null : fallbackEffort} lang={lang} lowActivity={answers.activity === 'low'} count={3} showPrograms={false} />
             {showGoals
                 ? <div className="mt-auto"><WeekGoals lang={lang} note={note ?? undefined} /></div>
                 : note && <div className="mt-auto rounded-2xl bg-muted px-4 py-3"><Tip text={note} /></div>}
@@ -214,21 +207,17 @@ export const PhaseRecommendations: React.FC<Props> = ({
     const foodCard = showFood ? (
         <section key="nutrition" data-phase={key ?? undefined} aria-label={copy ? `${extra.meals} · ${copy.name}` : foodEyebrow} className={card}>
             <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between gap-2">
-                    <p className={eyebrow}>{foodEyebrow}</p>
+                <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                        <p className={eyebrow}>{foodEyebrow}</p>
+                        <h3 className="text-foreground text-[17px] sm:text-[18px] font-semibold tracking-tight text-balance">{foodTitle}</h3>
+                    </div>
                     <button onClick={() => router.push('/nutrition?tab=recipes')} className={cta}>{text.foodCta}<Icon name="arrow_forward" size={14} /></button>
                 </div>
-                <h3 className="text-foreground text-[17px] sm:text-[18px] font-semibold tracking-tight text-balance">{foodTitle}</h3>
                 <p className="text-xs text-muted-foreground leading-snug text-pretty">{foodDesc}</p>
-                {!key && !symptomFocus.hasSymptoms && !isGuest && (
-                    <Link href="/log#log-card-symptoms" className="self-start inline-flex items-center gap-1 min-h-10 text-xs font-semibold text-vino-light hover:underline">
-                        <Icon name="monitor_heart" size={14} />
-                        {extra.logSymptoms}
-                    </Link>
-                )}
             </div>
             {picks.length > 0
-                ? <PhaseRecipePicks compact carousel matches={picks.slice(0, 3)} onOpen={() => router.push('/nutrition?tab=recipes')} />
+                ? <PhaseRecipePicks compact matches={picks.slice(0, 3)} onOpen={() => router.push('/nutrition?tab=recipes')} />
                 : <p className="text-muted-foreground text-sm">{copy?.food.desc ?? symptomFocus.why}</p>}
         </section>
     ) : null;

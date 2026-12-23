@@ -206,7 +206,7 @@ const CycleArc: React.FC<{
     const currentColor = colorAt(stops, currentDeg);
 
     return (
-        <div className={`relative mx-auto w-full select-none ${compact ? 'max-w-[190px]' : 'max-w-[240px] sm:max-w-[270px]'}`}>
+        <div className={`relative mx-auto w-full select-none ${compact ? 'max-w-[190px]' : 'max-w-[210px] lg:max-w-none'}`}>
             {/* viewBox hugs the arc (radius + track half-width) so the gauge fills its column. */}
             <svg viewBox="23 11 214 170" className="w-full h-auto overflow-visible" aria-hidden="true">
                 <path
@@ -236,7 +236,7 @@ const CycleArc: React.FC<{
             </svg>
             <div className="absolute inset-x-0 top-[62%] -translate-y-1/2 flex flex-col items-center justify-center text-center pointer-events-none">
                 <span className={`text-muted-foreground font-medium ${compact ? 'text-xs' : 'text-xs sm:text-sm'}`}>{dayLabel}</span>
-                <span className={`font-bold leading-none tracking-[-0.03em] text-foreground tabular-nums mt-0.5 ${compact ? 'text-[36px]' : 'text-[44px] sm:text-[54px]'}`}>
+                <span className={`font-bold leading-none tracking-[-0.03em] text-foreground tabular-nums mt-0.5 ${compact ? 'text-[36px]' : 'text-[42px] lg:text-[46px]'}`}>
                     {day}
                 </span>
                 <span className={`text-muted-foreground tabular-nums mt-1 ${compact ? 'text-xs' : 'text-xs sm:text-sm'}`}>{ofLabel}</span>
@@ -245,7 +245,7 @@ const CycleArc: React.FC<{
     );
 };
 
-/** Four interactive phase cards below the arc (2x2 on mobile, 4-column row on wider screens). */
+/** Four interactive phase cards (2x2 on narrow screens, one row on wider ones). */
 const PhaseList: React.FC<{
     segments: PhaseSegment[];
     names: string[];
@@ -256,7 +256,7 @@ const PhaseList: React.FC<{
     onSelect: (phase: PhaseName) => void;
     stacked?: boolean;
 }> = ({ segments, names, current, selected, todayBadge, daysRange, onSelect, stacked }) => (
-    <div className={stacked ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 @md:grid-cols-4 gap-2 sm:gap-2.5'}>
+    <div className={stacked ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 md:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2'}>
         {segments.map((sg, i) => {
             const active = sg.phase === selected;
             const isCurrent = sg.phase === current;
@@ -311,7 +311,7 @@ interface SummaryProps {
     /** Arc above a 2x2 phase grid at every width, for narrow containers such as the landing demo. */
     stacked?: boolean;
 }
-/** The home hero: phase header, next period badge, cycle arc, phase selector, and today's focus bar. */
+/** The home hero: cycle arc beside the phase header, next period badge, phase selector and today's focus bar. */
 export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLength, periodLength, ovulationDay, phase, tone, possible, periodText, confidence, children, previewPhase, onPreviewPhase, stacked }) => {
     const c = COPY[lang];
     const text = dashboardText[lang];
@@ -330,15 +330,14 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
     );
 
     return (
-        <section data-phase={tone} className={`@container bg-card rounded-[28px] flex flex-col ${stacked ? 'p-4 gap-3' : 'p-4 sm:p-6 gap-4 sm:gap-5'}`}>
-            <div className="flex items-start justify-between gap-3 sm:gap-4">
-                <div className="min-w-0 flex-1 flex flex-col gap-1">
-                    <span className="text-xs sm:text-sm font-medium text-muted-foreground">{c.yourCycle}</span>
-                    <h2 className={`text-foreground font-semibold tracking-tight leading-tight text-balance ${stacked ? 'text-[19px]' : 'text-[20px] sm:text-[26px]'}`}>
+        <section data-phase={tone} className={`bg-card rounded-[28px] flex flex-col gap-3 p-4 ${stacked ? '' : 'sm:px-6 sm:py-5 lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-x-8 lg:items-center'}`}>
+            <div className={`flex flex-wrap items-start justify-between gap-x-3 ${stacked ? '' : 'lg:col-start-2'}`}>
+                <div className="min-w-0 flex-1 flex flex-col">
+                    <span className="text-xs font-medium text-muted-foreground">{c.yourCycle}</span>
+                    <h2 className={`text-foreground font-semibold tracking-tight leading-tight text-balance ${stacked ? 'text-[19px]' : 'text-[20px] sm:text-[24px]'}`}>
                         {possible ? c.possible : c.phase}:{' '}
                         <span style={{ color: PHASE_META[phase].textColor }}>{todayCopy.name.toLowerCase()}</span>
                     </h2>
-                    <p className="inline-flex items-center gap-1.5 rounded-md bg-muted px-3 py-1 text-xs text-muted-foreground w-fit text-pretty mt-1">{confidence}</p>
                 </div>
                 <div className="shrink-0 rounded-lg bg-rosa-soft px-3 py-2 sm:px-3.5 sm:py-2.5 text-center">
                     <p className="text-xs font-medium text-muted-foreground whitespace-nowrap">{c.nextPeriod}</p>
@@ -346,9 +345,10 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
                         {periodText}
                     </p>
                 </div>
+                <p className="w-full sm:-mt-5 inline-flex items-center gap-1.5 text-xs text-muted-foreground text-pretty">{confidence}</p>
             </div>
 
-            <div className={`flex-1 flex flex-col justify-center gap-4 sm:gap-5 ${stacked ? '' : 'lg:grid lg:grid-cols-2 lg:items-center lg:gap-8'}`}>
+            <div className={stacked ? undefined : 'lg:col-start-1 lg:row-start-1 lg:row-span-4'}>
                 <CycleArc
                     day={cycleDay}
                     length={cycleLength}
@@ -357,6 +357,8 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
                     ofLabel={c.ofTotal(cycleLength)}
                     compact={stacked}
                 />
+            </div>
+            <div className={stacked ? undefined : 'lg:col-start-2'}>
                 <PhaseList
                     segments={segments}
                     names={PHASES.map((k) => text.phases[k].name)}
@@ -369,7 +371,7 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
                 />
             </div>
 
-            <div data-phase={activeMeta.tone} className="rounded-lg bg-muted px-3 py-2.5 sm:px-4 sm:py-3 flex flex-col gap-2 transition-colors duration-200 ease-out">
+            <div data-phase={activeMeta.tone} className={`rounded-lg bg-muted px-3 py-2 sm:px-4 flex flex-col gap-2 transition-colors duration-200 ease-out ${stacked ? '' : 'lg:col-start-2'}`}>
                 {previewing && (
                     <div key={`preview-${activePhase}`} className="flex items-center justify-between gap-2 text-xs tab-panel-in">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-phase">
@@ -434,7 +436,7 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
                     </div>
                 </div>
             </div>
-            {children}
+            {children && <div className={stacked ? undefined : 'lg:col-start-2'}>{children}</div>}
         </section>
     );
 };
@@ -582,7 +584,7 @@ export const CycleHero: React.FC<{
             {(conf.lowInfo || late || flags.includes('noPeriod90') || (inFertile && !hormonal && answers.goal === 'fertility')) && (
                 <div className="flex flex-col gap-2 text-sm">
                     {conf.lowInfo && !late && (
-                        <p className="rounded-xl bg-durazno-soft/60 px-3.5 py-2.5 text-xs text-foreground/90 leading-relaxed text-pretty">
+                        <p className="text-xs text-muted-foreground leading-relaxed text-pretty">
                             {conf.reasons.includes('high_variability')
                                 ? (lang === 'es'
                                     ? 'Tus ciclos han tenido duraciones variables. Por eso organizamos tus sugerencias según tus síntomas y energía de hoy.'
