@@ -57,6 +57,7 @@ import { TodayTargetsCard, type DayIntake } from './components/TodayTargetsCard'
 import { WeightCard } from './components/WeightCard';
 import { TargetsWhyCard } from './components/TargetsWhyCard';
 import { useHabits } from '@/hooks/useHabits';
+import { ShoppingTab } from '@/features/planner/ShoppingTab';
 import { FoodPreferencesPanel } from './components/FoodPreferencesPanel';
 import { FoodSyncNotice } from './components/FoodSyncNotice';
 import { Icon } from '@/components/ui/Icon';
@@ -71,7 +72,7 @@ import { usePMOSSymptoms } from '@/hooks/usePMOSSymptoms';
 import { usesHormonalContraception } from '@/features/setup/onboarding';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
 
-type ActiveTab = 'plate' | 'kitchen' | 'calculator' | 'tastes' | 'recipes' | 'analyze';
+type ActiveTab = 'plate' | 'kitchen' | 'shopping' | 'calculator' | 'tastes' | 'recipes' | 'analyze';
 
 // Guests can browse recipes and try the calculators; tabs that save data or call the AI are locked.
 const GUEST_TABS: ActiveTab[] = ['recipes', 'plate', 'kitchen'];
@@ -138,7 +139,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     else if (requested === 'recipes' && ingParam) { setActiveTab('recipes'); }
     // Progress moved to its own page.
     else if (requested === 'progress') router.replace('/progress');
-    else if (requested && ['plate', 'kitchen', 'calculator', 'tastes', 'recipes', 'analyze'].includes(requested)) setActiveTab(requested as ActiveTab);
+    else if (requested && ['plate', 'kitchen', 'shopping', 'calculator', 'tastes', 'recipes', 'analyze'].includes(requested)) setActiveTab(requested as ActiveTab);
   }, [router]);
   // Guests land on the recipe catalog, the part of this page they can fully use.
   useEffect(() => {
@@ -481,6 +482,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const visibleTabs: { id: ActiveTab; label: string; icon: string }[] = [
     { id: 'plate', label: isEs ? 'Hoy' : 'Today', icon: 'calendar_today' },
     { id: 'kitchen', label: isEs ? 'Mi cocina' : 'Kitchen', icon: 'kitchen' },
+    { id: 'shopping', label: isEs ? 'Compras' : 'Shopping', icon: 'shopping_cart' },
     { id: 'recipes', label: isEs ? 'Recetas' : 'Recipes', icon: 'menu_book' },
     { id: 'tastes', label: isEs ? 'Mis gustos' : 'My tastes', icon: 'favorite' },
     { id: 'analyze', label: isEs ? 'Analizar plato' : 'Analyze plate', icon: 'photo_camera' },
@@ -573,24 +575,6 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
             </p>
           )}
         </header>
-
-        {/* Quick links to Weekly Planner and Shopping list (single row, no stacked tab bar) */}
-        <div className="w-full flex flex-wrap items-center gap-2 -mt-1 sm:-mt-3">
-          <Link
-            href="/planner"
-            className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full bg-card border border-border-separator text-xs font-semibold text-foreground hover:bg-rosa-soft hover:text-vino transition-colors"
-          >
-            <Icon name="calendar_month" size={15} />
-            {isEs ? 'Plan semanal' : 'Weekly plan'}
-          </Link>
-          <Link
-            href="/planner#grocery-title"
-            className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full bg-card border border-border-separator text-xs font-semibold text-foreground hover:bg-rosa-soft hover:text-vino transition-colors"
-          >
-            <Icon name="shopping_cart" size={15} />
-            {isEs ? 'Compras' : 'Shopping'}
-          </Link>
-        </div>
 
         {/* Tab Switcher */}
         <div role="tablist" aria-label={isEs ? 'Secciones de nutrición' : 'Nutrition sections'} className="w-full flex items-center gap-1 bg-card p-1 sm:p-1.5 rounded-3xl sm:rounded-full overflow-x-auto scrollbar-hide">
@@ -822,6 +806,13 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               isGuest={isGuest}
               onPromptSignup={promptSignup}
             />
+          </section>
+        )}
+
+        {/* === SHOPPING TAB === */}
+        {shownTab === 'shopping' && (
+          <section role="tabpanel" id="nutrition-panel-shopping" aria-labelledby="nutrition-tab-shopping" className="w-full">
+            <ShoppingTab isEs={isEs} />
           </section>
         )}
 

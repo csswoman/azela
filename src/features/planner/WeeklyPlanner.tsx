@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { useBodyData } from '@/hooks/useBodyData';
@@ -17,31 +18,20 @@ import { listLibrary } from '@/services/recipesService';
 import { samples as CATALOG_RECIPES, photos as CATALOG_ORIGINAL_TITLES } from '@/data/catalogPreview.generated.json';
 import { foodImageFor } from '@/lib/planner/foodImage';
 import { availablePantryNames } from '@/lib/planner/pantry';
-import { KitchenPanel } from './KitchenPanel';
-import { KitchenImportModal } from './KitchenImportModal';
-import { ShoppingListPanel } from './ShoppingListPanel';
 import { CookRecipeModal } from './CookRecipeModal';
 import { WeekHabitsLayer } from './WeekHabitsLayer';
 import {
     applyMovementEntriesLocally,
     estimateAppliedEntries,
     consolidateShoppingList,
-    type InventoryMovementRecord,
     type ManualShoppingItem,
 } from '@/lib/planner/shopping';
 import {
-    addManualShoppingItem,
     addMissingRecipeItemsToShopping,
     applyInventoryOperation,
-    listInventoryMovements,
     listManualShoppingItems,
     mergeOfflineShoppingChecks,
-    removeManualShoppingItem,
-    revertInventoryMovement,
-    setShoppingCheckedSafe,
-    type SyncState,
 } from '@/services/shoppingService';
-import { syncAll } from '@/hooks/useOfflineSync';
 import WorkoutPicker from './WorkoutPicker';
 import MealPicker from './MealPicker';
 import DayDetailDialog from './DayDetailDialog';
@@ -63,7 +53,6 @@ import type { Routine, WorkoutVideo } from '@/types/exercises';
 import { supabase } from '@/lib/supabase';
 import { findProgramRoutine, programEntryTitle } from '@/lib/planner/programs';
 import { MEAL_SLOTS, addDays, parseISODate, toISODate, weekDays, weekStartOf, type MealSlot } from '@/lib/planner/week';
-import { buildGroceryListScaled, formatGroceryQuantity, groceryDepartment, groceryDepartments } from '@/lib/planner/grocery';
 import { buildMealColumns, canAddGlucoseFromMeal } from '@/lib/pmos/mealGlucoseEntry';
 import { insertMetric, mealColumnsAvailable } from '@/services/mealGlucoseService';
 import { parseNum } from '@/features/health/pmos/shared';
@@ -362,16 +351,6 @@ const menuItemClass =
     'min-h-10 px-3 rounded-xl text-sm text-left flex items-center gap-2 hover:bg-muted dark:hover:bg-rosa-soft transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none';
 
 /** Items per page in each shopping-list department. */
-const GROCERY_PAGE_SIZE = 5;
-
-const DEPT_STYLE: Record<(typeof groceryDepartments)[number], { icon: string; tone: string }> = {
-    protein: { icon: 'restaurant', tone: 'text-vino' },
-    produce: { icon: 'eco', tone: 'text-verde-dark' },
-    grains: { icon: 'grain', tone: 'text-durazno-ink' },
-    dairy: { icon: 'water_drop', tone: 'text-lila-ink' },
-    pantry: { icon: 'soup_kitchen', tone: 'text-agua-ink' },
-    other: { icon: 'more_horiz', tone: 'text-muted-foreground' },
-};
 
 /** Round "done" toggle used by every planned meal and workout. */
 const CheckDot: React.FC<{ done: boolean; label: string; onToggle: () => void }> = ({ done, label, onToggle }) => (
@@ -441,15 +420,19 @@ const WeeklyPlanner: React.FC = () => {
         }
         return false;
     });
+    const router = useRouter();
+    // The shopping list moved to Nutrition; older links to it still arrive here.
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('tab') !== 'shopping' && window.location.hash !== '#grocery-title') return;
+        router.replace(`/nutrition?tab=shopping&week=${weekStart}`);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
     const recordsRevision = useRecordsRevision();
     const [meals, setMeals] = useState<MealEntry[]>([]);
     const [workouts, setWorkouts] = useState<WorkoutEntry[]>([]);
     const [checked, setChecked] = useState<Set<string>>(new Set());
     const [manualShopping, setManualShopping] = useState<ManualShoppingItem[]>([]);
-    const [receiptImportOpen, setReceiptImportOpen] = useState(false);
-    const [movements, setMovements] = useState<InventoryMovementRecord[]>([]);
-    const [syncState, setSyncState] = useState<SyncState>('saved');
-    const [pendingSyncCount, setPendingSyncCount] = useState(0);
     const [cookModal, setCookModal] = useState<{ title: string; ingredients: string[]; factor: number } | null>(null);
     const [pantry, setPantry] = useState<PantryItem[]>([]);
     const [householdSettings, setHouseholdSettings] = useState<HouseholdSettings>({ defaultServings: 1, weeklyBudget: null, currency: 'USD' });
@@ -474,9 +457,6 @@ const WeeklyPlanner: React.FC = () => {
     const { hideNumbers } = useDisplayPrefs();
     const bodyData = useBodyData();
 
-    const [hideBought, setHideBought] = useState(false);
-    const [deptPages, setDeptPages] = useState<Record<string, number>>({});
-    useEffect(() => setDeptPages({}), [weekStart, hideBought]);
     const [genMenuOpen, setGenMenuOpen] = useState(false);
     const [recipesBusy, setRecipesBusy] = useState(false);
     const [mealCols, setMealCols] = useState(false);
@@ -486,9 +466,6 @@ const WeeklyPlanner: React.FC = () => {
     const [glucoseFor, setGlucoseFor] = useState<string | null>(null);
     const [glucoseDraft, setGlucoseDraft] = useState<{ value: string; interval: 1 | 2 | null }>({ value: '', interval: null });
     const [glucoseError, setGlucoseError] = useState<string | null>(null);
-    const [copied, setCopied] = useState(false);
-    const [copyFailed, setCopyFailed] = useState(false);
-    const groceryDialog = useRef<HTMLDialogElement>(null);
     const [aiMenuOpen, setAiMenuOpen] = useState(false);
     const [aiBusy, setAiBusy] = useState(false);
     // Small screens only: which day blocks are open. Wide screens always show every day.
@@ -545,20 +522,15 @@ const WeeklyPlanner: React.FC = () => {
 
     const refresh = useCallback(async () => {
         try {
-            const [week, manualRes, movs] = await Promise.all([
+            const [week, manualRes] = await Promise.all([
                 loadWeek(weekStart),
                 listManualShoppingItems(weekStart).catch(() => ({ items: [] as ManualShoppingItem[], pendingCount: 0 })),
-                listInventoryMovements(15).catch(() => [] as InventoryMovementRecord[]),
             ]);
             const mergedChecks = await mergeOfflineShoppingChecks(weekStart, week.checked);
             setMeals(week.meals);
             setWorkouts(week.workouts);
             setChecked(mergedChecks.checked);
             setManualShopping(manualRes.items);
-            setMovements(movs);
-            const totalPending = mergedChecks.pendingCount + manualRes.pendingCount + movs.filter((m) => m.syncStatus === 'pending').length;
-            setPendingSyncCount(totalPending);
-            setSyncState(totalPending > 0 ? 'pending' : 'saved');
             setError(null);
         } catch (err) {
             fail(err);
@@ -728,42 +700,6 @@ const WeeklyPlanner: React.FC = () => {
         }),
         [groceryMeals, pantry, manualShopping, todayISO],
     );
-    const inPantryCount = useMemo(
-        () => buildGroceryListScaled(groceryMeals, []).length - buildGroceryListScaled(groceryMeals, pantry, todayISO).length,
-        [groceryMeals, pantry, todayISO],
-    );
-
-    const groceryCheckedCount = useMemo(
-        () => grocery.filter((g) => checked.has(g.key)).length,
-        [grocery, checked],
-    );
-
-    const departmentLabels = isEs
-        ? { produce: 'Verduras y frutas', protein: 'Proteínas', grains: 'Granos y legumbres', dairy: 'Lácteos', pantry: 'Despensa', other: 'Otros' }
-        : { produce: 'Produce', protein: 'Protein', grains: 'Grains & legumes', dairy: 'Dairy', pantry: 'Pantry', other: 'Other' };
-    const groceryGroups = groceryDepartments.map((department) => ({
-        department,
-        items: grocery.filter((item) => groceryDepartment(item.key) === department),
-    })).filter((group) => group.items.length > 0);
-    const groceryText = groceryGroups.map(({ department, items }) => [
-        departmentLabels[department],
-        ...items.map((item) => {
-            const quantity = formatGroceryQuantity(item, isEs);
-            return (checked.has(item.key) ? '✓ ' : '• ') + item.label + (quantity ? ' — ' + quantity : '');
-        }),
-    ].join('\n')).join('\n\n');
-
-    const copyGroceryList = async () => {
-        setCopyFailed(false);
-        try {
-            await navigator.clipboard.writeText(groceryText);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
-        } catch {
-            setCopyFailed(true);
-        }
-    };
-
     const planned = meals.length + workouts.filter((w) => w.kind !== 'rest').length;
     const completed = meals.filter((m) => m.done).length + workouts.filter((w) => w.kind !== 'rest' && w.done).length;
     const progressPercent = planned > 0 ? Math.round((completed / planned) * 100) : 0;
@@ -960,21 +896,6 @@ const WeeklyPlanner: React.FC = () => {
         });
     };
 
-    const toggleGrocery = (key: string) => {
-        const next = !checked.has(key);
-        setChecked((prev) => {
-            const s = new Set(prev);
-            if (next) s.add(key);
-            else s.delete(key);
-            return s;
-        });
-        setShoppingCheckedSafe(weekStart, key, next).then((state) => {
-            setSyncState(state);
-            if (state === 'pending') setPendingSyncCount((c) => c + 1);
-            else if (state === 'saved') setPendingSyncCount((c) => Math.max(0, c - 1));
-        }).catch(fail);
-    };
-
     const addPantry = async (suggestedName?: string) => {
         const name = (suggestedName || pantryInput).trim();
         if (!name) return;
@@ -1020,18 +941,6 @@ const WeeklyPlanner: React.FC = () => {
         { key: 'workout', label: tx.workout, icon: 'fitness_center', tone: 'text-lila-ink' },
         ...MEAL_SLOTS.map((slot) => ({ key: slot, label: tx.slots[slot], icon: tx.slotIcons[slot], tone: 'text-vino' })),
     ];
-    // Pending items first; each department is paginated so the list never grows past one page.
-    const visibleGroups = groceryGroups
-        .map((g) => {
-            const pending = g.items.filter((item) => !checked.has(item.key));
-            const list = hideBought ? pending : [...pending, ...g.items.filter((item) => checked.has(item.key))];
-            const pages = Math.max(1, Math.ceil(list.length / GROCERY_PAGE_SIZE));
-            const page = Math.min(deptPages[g.department] ?? 0, pages - 1);
-            const shown = list.slice(page * GROCERY_PAGE_SIZE, (page + 1) * GROCERY_PAGE_SIZE);
-            return { ...g, list, shown, page, pages, pending: pending.length };
-        })
-        .filter((g) => g.list.length > 0);
-    const goToPage = (department: string, page: number) => setDeptPages((prev) => ({ ...prev, [department]: page }));
     const showProtein = !hideNumbers;
 
     return (
@@ -1905,8 +1814,6 @@ const WeeklyPlanner: React.FC = () => {
                                 entries,
                                 localAppliedEntries: estimateAppliedEntries(pantry, entries),
                             });
-                            setMovements((prev) => [res.movement, ...prev]);
-                            setSyncState(res.syncState);
                             setNotice(isEs ? 'Uso registrado en tu cocina.' : 'Usage saved to your kitchen.');
                             if (res.syncState === 'saved') listPantry().then(setPantry).catch(() => undefined);
                         }}
@@ -1914,95 +1821,33 @@ const WeeklyPlanner: React.FC = () => {
                     />
                 )}
 
-                {/* BOTTOM SECTION: SHOPPING LIST + PANTRY */}
-                <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] gap-4 items-start">
-                    <ShoppingListPanel
-                        isEs={isEs}
-                        loading={loading}
-                        items={grocery}
-                        checked={checked}
-                        inPantryCount={inPantryCount}
-                        manualItems={manualShopping}
-                        movements={movements}
-                        syncState={syncState}
-                        pendingCount={pendingSyncCount}
-                        onToggleCheck={toggleGrocery}
-                        onAddManual={async (input) => {
-                            const { item, syncState: nextState } = await addManualShoppingItem({
-                                weekStart,
-                                label: input.label,
-                                source: 'manual',
-                                quantity: input.quantity,
-                                unit: input.unit,
-                                department: input.department,
-                                isPrivate: input.isPrivate,
-                                extraPurchase: input.extraPurchase,
-                            });
-                            setManualShopping((prev) => [...prev, item]);
-                            setSyncState(nextState);
-                            if (nextState === 'pending') setPendingSyncCount((c) => c + 1);
-                        }}
-                        onDeleteManual={async (item) => {
-                            setManualShopping((prev) => prev.filter((x) => x.id !== item.id));
-                            const nextState = await removeManualShoppingItem(weekStart, item);
-                            setSyncState(nextState);
-                        }}
-                        onConfirmPurchaseToKitchen={async (entries, opId, title) => {
-                            const res = await applyInventoryOperation({
-                                operationId: opId,
-                                kind: 'purchase_confirm',
-                                weekStart,
-                                title,
-                                entries,
-                                localAppliedEntries: estimateAppliedEntries(pantry, entries),
-                            });
-                            if (!res.replayed) {
-                                setPantry((prev) => applyMovementEntriesLocally(prev, entries));
-                                setMovements((prev) => [res.movement, ...prev]);
-                            }
-                            setSyncState(res.syncState);
-                            if (res.syncState === 'saved') listPantry().then(setPantry).catch(() => undefined);
-                            return { replayed: res.replayed, syncState: res.syncState };
-                        }}
-                        onUndoMovement={async (movement) => {
-                            const res = await revertInventoryMovement(movement);
-                            if (!res.replayed) {
-                                setPantry((prev) => applyMovementEntriesLocally(prev, res.movement.entries));
-                                setMovements((prev) => [res.movement, ...prev]);
-                            }
-                            setSyncState(res.syncState);
-                            if (res.syncState === 'saved') listPantry().then(setPantry).catch(() => undefined);
-                        }}
-                        onRepeatMovement={async (movement) => {
-                            for (const entry of movement.entries) {
-                                const { item } = await addManualShoppingItem({
-                                    weekStart,
-                                    label: entry.name,
-                                    source: 'manual',
-                                    quantity: Math.abs(entry.deltaQty) || null,
-                                    unit: entry.unit,
-                                    extraPurchase: true,
-                                });
-                                setManualShopping((prev) => [...prev, item]);
-                            }
-                            setNotice(isEs ? 'Productos añadidos de nuevo a la lista.' : 'Items added back to the list.');
-                        }}
-                        onRetrySync={async () => {
-                            await syncAll();
-                            await refresh();
-                        }}
-                        onOpenReceiptImport={() => setReceiptImportOpen(true)}
-                    />
-
-                    <div className="flex flex-col gap-4">
-                        {/* SHARED VISUAL KITCHEN */}
-                        <KitchenPanel
-                            items={pantry}
-                            onItemsChange={setPantry}
-                            today={todayISO}
-                            isEs={isEs}
-                            compact
-                        />
+                {/* Shopping and kitchen live in Nutrition; from here you only open them for this week. */}
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+                        <nav aria-label={isEs ? 'Compras y cocina' : 'Shopping and kitchen'} className="rounded-card bg-card border border-border p-2 flex flex-col">
+                            {[
+                                {
+                                    href: `/nutrition?tab=shopping&week=${weekStart}`,
+                                    icon: 'shopping_cart',
+                                    title: isEs ? 'Compras de esta semana' : 'Shopping for this week',
+                                    detail: loading ? '' : tx.groceryPending(grocery.filter((g) => !checked.has(g.key)).length),
+                                },
+                                {
+                                    href: '/nutrition?tab=kitchen',
+                                    icon: 'kitchen',
+                                    title: isEs ? 'Mi cocina' : 'My kitchen',
+                                    detail: isEs ? `${activePantryNames.length} disponibles` : `${activePantryNames.length} available`,
+                                },
+                            ].map((link) => (
+                                <Link key={link.href} href={link.href} className="flex items-center gap-3 min-h-14 px-3 rounded-2xl hover:bg-muted transition-colors">
+                                    <Icon name={link.icon} size={20} className="text-vino shrink-0" />
+                                    <span className="flex-1 min-w-0 flex flex-col">
+                                        <span className="text-sm font-semibold text-foreground">{link.title}</span>
+                                        <span className="text-xs text-muted-foreground tabular-nums">{link.detail}</span>
+                                    </span>
+                                    <Icon name="chevron_right" size={18} className="text-muted-foreground shrink-0" />
+                                </Link>
+                            ))}
+                        </nav>
 
                         {/* EMPTY SLOTS → AI */}
                         {!loading && emptyCount > 0 && (
@@ -2022,29 +1867,8 @@ const WeeklyPlanner: React.FC = () => {
                                 </button>
                             </section>
                         )}
-                    </div>
                 </div>
             </div>
-            <KitchenImportModal
-                open={receiptImportOpen}
-                onClose={() => setReceiptImportOpen(false)}
-                initialMode="receipt"
-                pantryItems={pantry}
-                checkedShoppingKeys={checked}
-                weekStart={weekStart}
-                isEs={isEs}
-                onConfirmed={({ addedCount, privateRestockCount, replayed }) => {
-                    if (replayed) {
-                        setNotice(isEs ? 'Este recibo ya había sido guardado (sin duplicados).' : 'This receipt was already saved (no duplicates).');
-                    } else {
-                        const parts: string[] = [];
-                        if (addedCount > 0) parts.push(isEs ? `${addedCount} añadidos a cocina` : `${addedCount} added to kitchen`);
-                        if (privateRestockCount > 0) parts.push(isEs ? `${privateRestockCount} enviados a Compras` : `${privateRestockCount} sent to Shopping`);
-                        if (parts.length) setNotice(parts.join(' · '));
-                    }
-                    void refresh();
-                }}
-            />
         </div>
     );
 };

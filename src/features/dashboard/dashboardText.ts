@@ -74,7 +74,7 @@ export interface DashboardText {
 }
 
 const en: DashboardText = {
-  title: 'Summary',
+  title: 'Home',
   sample: 'Sample data',
   greeting: (name) => (name ? `Hi, ${name}!` : 'Your day'),
   subtitle: 'What matters today, based on your cycle.',
@@ -155,7 +155,7 @@ const en: DashboardText = {
 };
 
 const es: DashboardText = {
-  title: 'Resumen',
+  title: 'Inicio',
   sample: 'Datos de ejemplo',
   greeting: (name) => (name ? `¡Hola, ${name}!` : 'Tu día'),
   subtitle: 'Lo que importa hoy, según tu ciclo.',

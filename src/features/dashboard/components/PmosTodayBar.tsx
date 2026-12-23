@@ -35,7 +35,7 @@ const COPY = {
         guestGlucose: 'Ejemplo: 112 mg/dL · Desayuno',
         glucoseView: 'Ver lecturas',
         glucoseLog: 'Registrar glucosa',
-        pmosKit: 'Kit SOMP',
+        pmosKit: 'SOMP',
     },
     en: {
         region: 'Daily PMOS summary',
@@ -56,7 +56,7 @@ const COPY = {
         guestGlucose: 'Sample: 112 mg/dL · Breakfast',
         glucoseView: 'View readings',
         glucoseLog: 'Log glucose',
-        pmosKit: 'PMOS kit',
+        pmosKit: 'PMOS',
     },
 } as const;
 

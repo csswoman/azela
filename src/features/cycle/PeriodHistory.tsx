@@ -45,6 +45,13 @@ const outOfRange = (days: number) => days < NORMAL_CYCLE_MIN || days > NORMAL_CY
 /** Inclusive bleeding days of a period (a single-day period is saved without an end date). */
 const periodLength = (p: Period) => (p.end_date ? daysBetween(parseLocalDate(p.start_date), parseLocalDate(p.end_date)) + 1 : 1);
 
+type CycleTab = 'calendar' | 'history' | 'relief';
+const CYCLE_TABS: { id: CycleTab; icon: string; es: string; en: string; shortEs: string; shortEn: string }[] = [
+    { id: 'calendar', icon: 'calendar_today', es: 'Calendario', en: 'Calendar', shortEs: 'Calendario', shortEn: 'Calendar' },
+    { id: 'history', icon: 'history', es: 'Mis ciclos', en: 'My cycles', shortEs: 'Mis ciclos', shortEn: 'My cycles' },
+    { id: 'relief', icon: 'favorite', es: 'Alivio y preparación', en: 'Relief & preparation', shortEs: 'Alivio', shortEn: 'Relief' },
+];
+
 const PeriodHistory: React.FC = () => {
     const { language, t } = useLanguage();
     const locale = language === 'es' ? 'es' : 'en';
@@ -73,7 +80,29 @@ const PeriodHistory: React.FC = () => {
         return () => clearTimeout(id);
     }, [doctorQuestionsToast]);
 
-    const [mobileTab, setMobileTab] = useState<'log' | 'history'>('log');
+    const [tab, setTab] = useState<CycleTab>('calendar');
+    // ?tab=history opens a tab directly; #pain-relief is the older link to the relief cards.
+    useEffect(() => {
+        const requested = new URLSearchParams(window.location.search).get('tab');
+        if (window.location.hash === '#pain-relief') setTab('relief');
+        else if (CYCLE_TABS.some((x) => x.id === requested)) setTab(requested as CycleTab);
+    }, []);
+    const selectTab = (next: CycleTab) => {
+        setTab(next);
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', next);
+        url.hash = '';
+        window.history.replaceState(window.history.state, '', url);
+    };
+    const onTabKey = (e: React.KeyboardEvent) => {
+        const i = CYCLE_TABS.findIndex((x) => x.id === tab);
+        const last = CYCLE_TABS.length - 1;
+        const to = { ArrowRight: i === last ? 0 : i + 1, ArrowLeft: i === 0 ? last : i - 1, Home: 0, End: last }[e.key];
+        if (to == null) return;
+        e.preventDefault();
+        selectTab(CYCLE_TABS[to].id);
+        document.getElementById(`cycle-tab-${CYCLE_TABS[to].id}`)?.focus();
+    };
     const [calendarMode, setCalendarMode] = useState<CalendarMode>('period');
     const { signs, signFor, saveSign, error: signsError } = useCycleSigns(SIGNS_FROM);
     const [flowDay, setFlowDay] = useState<string | null>(null);
@@ -112,13 +141,6 @@ const PeriodHistory: React.FC = () => {
         window.addEventListener(RECORDS_REFRESH_EVENT, refresh);
         return () => window.removeEventListener(RECORDS_REFRESH_EVENT, refresh);
     }, []);
-
-    useEffect(() => {
-        // If user already has periods, default mobile tab to history for quick viewing
-        if (periods.length > 0) {
-            setMobileTab('history');
-        }
-    }, [periods.length]);
 
     const fetchPeriods = async () => {
         try {
@@ -460,7 +482,7 @@ const PeriodHistory: React.FC = () => {
                 <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
                     <div className="flex flex-col gap-1">
                         <h1 className="text-foreground text-[28px] sm:text-[34px] leading-tight font-semibold tracking-[-0.025em]">
-                            {es ? 'Historial de periodos' : 'Period history'}
+                            {es ? 'Ciclo' : 'Cycle'}
                         </h1>
                         <p className="text-muted-foreground text-[15px]">
                             {periods.length > 0 && firstYear
@@ -492,165 +514,26 @@ const PeriodHistory: React.FC = () => {
                     </div>
                 </header>
 
-                {/* Estimates or predictions-off notice */}
-                {hidePredictions ? (
-                    <section className="bg-card rounded-card p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-                        <div className="flex items-start gap-3 min-w-0 max-w-2xl">
-                            <span className="size-10 rounded-full bg-secondary flex items-center justify-center shrink-0 text-foreground">
-                                <Icon name="visibility_off" size={20} />
-                            </span>
-                            <div className="flex flex-col gap-0.5 min-w-0">
-                                <h2 className="text-foreground font-semibold text-base">
-                                    {es ? 'Predicciones desactivadas' : 'Predictions turned off'}
-                                </h2>
-                                <p className="text-sm text-muted-foreground leading-relaxed">
-                                    {es
-                                        ? 'Ocultamos las fechas estimadas de próxima regla, ovulación y ventana fértil. Tu historial de periodos, síntomas y energía sigue intacto.'
-                                        : 'Estimated next period, ovulation and fertile window dates are hidden. Your period history, symptoms and energy logs stay intact.'}
-                                </p>
-                            </div>
-                        </div>
+                <div role="tablist" aria-label={es ? 'Secciones de ciclo' : 'Cycle sections'} onKeyDown={onTabKey} className="grid grid-cols-3 sm:self-start bg-segmented p-1 rounded-full">
+                    {CYCLE_TABS.map((item) => (
                         <button
+                            key={item.id}
+                            id={`cycle-tab-${item.id}`}
                             type="button"
-                            onClick={() => void updateDisplayPrefs({ hidePredictions: false })}
-                            className="min-h-10 shrink-0 rounded-full bg-secondary hover:bg-border-separator px-4 text-sm font-semibold text-foreground transition-colors cursor-pointer"
+                            role="tab"
+                            aria-selected={tab === item.id}
+                            aria-controls="cycle-panel"
+                            tabIndex={tab === item.id ? 0 : -1}
+                            onClick={() => selectTab(item.id)}
+                            className={`min-h-11 px-2 sm:px-5 rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${tab === item.id ? 'bg-card text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
                         >
-                            {es ? 'Activar predicciones' : 'Turn on predictions'}
+                            <Icon name={item.icon} size={18} className="hidden sm:block" />
+                            <span className="sm:hidden">{es ? item.shortEs : item.shortEn}</span>
+                            <span className="hidden sm:inline">{es ? item.es : item.en}</span>
+                            {item.id === 'calendar' && selectedDays.length > 0 && <span className="size-2 rounded-full bg-rosa" />}
                         </button>
-                    </section>
-                ) : next && (
-                    <section className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-5">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex items-center gap-1">
-                                <h2 className="text-foreground font-semibold text-xl tracking-tight">{es ? 'Tus estimaciones' : 'Your estimates'}</h2>
-                                <InfoTooltip label={es ? 'Cómo se calculan' : 'How these are calculated'}>
-                                    <p>{es
-                                        ? `Se calculan con la duración media de tus ciclos registrados (${estimate.cycleLength} días) y cuánto varían entre sí.`
-                                        : `Based on the average length of your logged cycles (${estimate.cycleLength} days) and how much they vary.`}</p>
-                                    <p>{es
-                                        ? 'La confianza sube cuantos más ciclos registras y más parecidos son entre sí. Con ciclos variables, el rango de fechas se amplía.'
-                                        : 'Confidence grows the more cycles you log and the more similar they are. With variable cycles the date range widens.'}</p>
-                                    {estimate.irregular && <p>{t.forecastIrregularNote}</p>}
-                                    <p className="text-xs text-muted-foreground">{t.forecastDisclaimer}</p>
-                                </InfoTooltip>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold ${estimate.confidence === 'high' && !estimate.irregular ? 'bg-verde-soft text-verde-ink' : 'bg-durazno-soft text-durazno-ink'}`}>
-                                    <Icon name="show_chart" size={16} />
-                                    {es ? 'Confianza' : 'Confidence'} {confidenceText}
-                                    {estimate.irregular && <> · {es ? 'ciclos variables' : 'variable cycles'}</>}
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={() => void updateDisplayPrefs({ hidePredictions: true })}
-                                    className="min-h-10 rounded-full bg-secondary hover:bg-border-separator px-3.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                                >
-                                    {es ? 'Desactivar predicciones' : 'Turn off predictions'}
-                                </button>
-                            </div>
-                        </div>
-
-                        {(confidenceInfo.lowInfo || estimate.lengths.length >= 2) && (
-                            <div className={`rounded-2xl px-4 py-3.5 flex flex-col gap-1.5 ${confidenceInfo.lowInfo ? 'bg-durazno-soft/70' : 'bg-secondary'}`}>
-                                {estimate.lengths.length >= 2 && (
-                                    <>
-                                        <p className="text-xs font-semibold text-text-tertiary">
-                                            {es
-                                                ? `Tus últimos ${estimate.lengths.length} ciclos`
-                                                : `Your last ${estimate.lengths.length} cycles`}
-                                        </p>
-                                        <p className="text-[15px] font-semibold tabular-nums text-foreground">
-                                            {formatCycleSequence(estimate.lengths, t.daysUnit)}
-                                        </p>
-                                    </>
-                                )}
-                                {confidenceInfo.lowInfo && (
-                                    <p className="text-sm text-foreground/90 leading-relaxed">
-                                        {confidenceInfo.reasons.includes('high_variability')
-                                            ? (es
-                                                ? `Tus ciclos han tenido duraciones variables${confidenceInfo.min != null && confidenceInfo.max != null ? ` (entre ${confidenceInfo.min} y ${confidenceInfo.max} días)` : ''}. Puedes seguir registrando tus síntomas aunque todavía no podamos estimar con suficiente confianza tu próxima menstruación.`
-                                                : `Your cycles have varied in length${confidenceInfo.min != null && confidenceInfo.max != null ? ` (between ${confidenceInfo.min} and ${confidenceInfo.max} days)` : ''}. You can keep logging your symptoms even when we cannot estimate your next period with enough confidence yet.`)
-                                            : confidenceInfo.reasons.includes('few_cycles')
-                                                ? (es
-                                                    ? `Hay poca información todavía (${confidenceInfo.cycleCount} ${confidenceInfo.cycleCount === 1 ? 'ciclo completo' : 'ciclos completos'}). Necesitamos al menos 3 ciclos registrados para ofrecer un rango más estable; mientras tanto, puedes seguir registrando tus síntomas.`
-                                                    : `There is limited data so far (${confidenceInfo.cycleCount} completed ${confidenceInfo.cycleCount === 1 ? 'cycle' : 'cycles'}). We need at least 3 logged cycles for a steadier range; meanwhile you can keep tracking your symptoms.`)
-                                                : confidenceInfo.reasons.includes('hormonal')
-                                                    ? (es
-                                                        ? 'Con anticoncepción hormonal las predicciones de ovulación y fase son solo orientativas.'
-                                                        : 'With hormonal contraception, ovulation and phase predictions are only a rough reference.')
-                                                    : (es
-                                                        ? 'Esta predicción tiene poca información disponible. Úsala solo como referencia general.'
-                                                        : 'This prediction has limited data available. Use it only as a general reference.')}
-                                    </p>
-                                )}
-                            </div>
-                        )}
-
-                        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-                            <div className="rounded-3xl bg-rosa-soft p-5 sm:p-6 flex flex-col gap-2">
-                                <dt className="flex items-center gap-2 text-[15px] font-semibold text-vino">
-                                    <Icon name="water_drop" size={20} />
-                                    {es ? 'Próxima regla' : 'Next period'}
-                                    <InfoTooltip label={es ? 'Sobre la próxima regla' : 'About the next period'} className="-my-1 size-6">
-                                        <p>{es
-                                            ? 'Rango de días en que es más probable que empiece tu próxima regla. Cuanto más variables son tus ciclos, más amplio es.'
-                                            : 'The days your next period is most likely to start. The more your cycles vary, the wider it gets.'}</p>
-                                    </InfoTooltip>
-                                </dt>
-                                <dd className="text-foreground text-[34px] lg:text-[44px] leading-tight font-semibold tracking-[-0.03em]">
-                                    {next.periodEarliest.getTime() === next.periodLatest.getTime()
-                                        ? fmt(next.periodStart)
-                                        : `${fmt(next.periodEarliest)} – ${fmt(next.periodLatest)}`}
-                                </dd>
-                                {nextPill && <dd className="self-start rounded-full bg-card px-3.5 py-1.5 text-sm font-semibold text-vino">{nextPill}</dd>}
-                            </div>
-                            <div className="rounded-3xl bg-durazno-soft p-5 sm:p-6 flex flex-col gap-2">
-                                <dt className="flex items-center gap-2 text-[15px] font-semibold text-durazno-ink">
-                                    <Icon name="egg" size={20} />
-                                    {t.ovulationLabel}
-                                    <InfoTooltip label={es ? 'Sobre la ovulación' : 'About ovulation'} className="-my-1 size-6">
-                                        <p>{es
-                                            ? 'Día pico estimado: suele ocurrir unos 14 días antes de la siguiente regla. Un cambio sostenido de temperatura basal es compatible con una posible ovulación, pero por sí solo no la confirma.'
-                                            : 'Estimated peak day: usually about 14 days before the next period. A sustained basal temperature shift is compatible with possible ovulation, but does not confirm it on its own.'}</p>
-                                        {estimate.irregular && <p>{es
-                                            ? 'Con ciclos largos o variables, algunos ciclos pueden no tener ovulación.'
-                                            : 'With long or variable cycles, some cycles may have no ovulation.'}</p>}
-                                    </InfoTooltip>
-                                </dt>
-                                <dd className="text-foreground text-[34px] lg:text-[44px] leading-tight font-semibold tracking-[-0.03em]">~{fmt(next.ovulation)}</dd>
-                                <dd className="self-start rounded-full bg-card px-3.5 py-1.5 text-sm font-semibold text-durazno-ink">
-                                    {estimate.irregular ? (es ? 'puede no ocurrir' : 'may not happen') : (es ? 'día pico estimado' : 'estimated peak day')}
-                                </dd>
-                            </div>
-                            <div className="rounded-3xl bg-verde-soft p-5 sm:p-6 flex flex-col gap-2">
-                                <dt className="flex items-center gap-2 text-[15px] font-semibold text-verde-ink">
-                                    <Icon name="eco" size={20} />
-                                    {t.fertileWindowLabel}
-                                    <InfoTooltip label={es ? 'Sobre la ventana fértil' : 'About the fertile window'} className="-my-1 size-6">
-                                        <p>{es
-                                            ? 'Los ~5 días antes de la ovulación y el propio día. Es cuando hay más probabilidad de embarazo.'
-                                            : 'The ~5 days before ovulation plus the day itself, when pregnancy is most likely.'}</p>
-                                        {answers.goal === 'fertility' && <p className="text-xs">{t.forecastFertilityTip}</p>}
-                                        {showSompFertileNote && (
-                                            <p className="text-xs text-muted-foreground">{es
-                                                ? 'Con SOMP, la ovulación puede ser irregular o no producirse en todos los ciclos. Esta ventana es una estimación; un cambio de temperatura basal es compatible con una posible ovulación, pero por sí solo no la confirma.'
-                                                : 'With PMOS, ovulation can be irregular or skip some cycles. This window is an estimate; a basal temperature shift is compatible with possible ovulation, but does not confirm it on its own.'}</p>
-                                        )}
-                                    </InfoTooltip>
-                                </dt>
-                                <dd className="text-foreground text-[34px] lg:text-[44px] leading-tight font-semibold tracking-[-0.03em]">{fmt(next.fertileStart)} – {fmt(next.fertileEnd)}</dd>
-                                {fertilePill && <dd className="self-start rounded-full bg-card px-3.5 py-1.5 text-sm font-semibold text-verde-ink">{fertilePill}</dd>}
-                            </div>
-                        </dl>
-
-                        {usesHormonalContraception(answers) && (
-                            <p className="text-sm text-durazno-ink flex items-start gap-1.5">
-                                <Icon name="info" size={16} className="mt-0.5" />
-                                {t.forecastHormonalNote}
-                            </p>
-                        )}
-                    </section>
-                )}
+                    ))}
+                </div>
 
                 {errorMsg && (
                     <div role="alert" className="flex items-start justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-foreground">
@@ -659,30 +542,11 @@ const PeriodHistory: React.FC = () => {
                     </div>
                 )}
 
-                {/* Mobile view switcher */}
-                <div role="tablist" className="grid grid-cols-2 lg:hidden bg-segmented p-1 rounded-full">
-                    {([
-                        { id: 'log', icon: 'calendar_today', label: es ? 'Registrar' : 'Log' },
-                        { id: 'history', icon: 'history', label: es ? 'Mis ciclos' : 'My cycles' },
-                    ] as const).map((tab) => (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={mobileTab === tab.id}
-                            onClick={() => setMobileTab(tab.id)}
-                            className={`min-h-11 rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors ${mobileTab === tab.id ? 'bg-card text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-                        >
-                            <Icon name={tab.icon} size={18} />
-                            {tab.label}
-                            {tab.id === 'log' && selectedDays.length > 0 && <span className="size-2 rounded-full bg-rosa" />}
-                        </button>
-                    ))}
-                </div>
-
+                <div id="cycle-panel" role="tabpanel" aria-labelledby={`cycle-tab-${tab}`} className="flex flex-col gap-5 sm:gap-6">
+                {tab === 'calendar' && (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
                     {/* Logger */}
-                    <aside className={`lg:col-span-5 ${mobileTab === 'log' ? 'block' : 'hidden lg:block'}`}>
+                    <aside className="lg:col-span-5">
                         <div className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-4">
                             <div className="flex items-center gap-1">
                                 <h2 className="text-foreground font-semibold text-xl tracking-tight">{es ? 'Registrar' : 'Log'}</h2>
@@ -699,7 +563,7 @@ const PeriodHistory: React.FC = () => {
                                 </InfoTooltip>
                             </div>
 
-                            <div role="radiogroup" aria-label={es ? 'Qué marcar' : 'What to mark'} className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-2xl sm:rounded-full bg-segmented">
+                            <div role="radiogroup" aria-label={es ? 'Qué marcar' : 'What to mark'} className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 2xl:grid-cols-4 gap-1 p-1 rounded-2xl sm:rounded-full lg:rounded-2xl 2xl:rounded-full bg-segmented">
                                 {([
                                     { id: 'period', icon: 'water_drop', es: 'Regla', en: 'Period' },
                                     { id: 'spotting', icon: 'grain', es: 'Manchado', en: 'Spotting' },
@@ -809,9 +673,173 @@ const PeriodHistory: React.FC = () => {
                             </p>
                         )}
                     </aside>
+                <div className="lg:col-span-7 empty:hidden">
+                {/* Estimates or predictions-off notice */}
+                {hidePredictions ? (
+                    <section className="bg-card rounded-card p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+                        <div className="flex items-start gap-3 min-w-0 max-w-2xl">
+                            <span className="size-10 rounded-full bg-secondary flex items-center justify-center shrink-0 text-foreground">
+                                <Icon name="visibility_off" size={20} />
+                            </span>
+                            <div className="flex flex-col gap-0.5 min-w-0">
+                                <h2 className="text-foreground font-semibold text-base">
+                                    {es ? 'Predicciones desactivadas' : 'Predictions turned off'}
+                                </h2>
+                                <p className="text-sm text-muted-foreground leading-relaxed">
+                                    {es
+                                        ? 'Ocultamos las fechas estimadas de próxima regla, ovulación y ventana fértil. Tu historial de periodos, síntomas y energía sigue intacto.'
+                                        : 'Estimated next period, ovulation and fertile window dates are hidden. Your period history, symptoms and energy logs stay intact.'}
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => void updateDisplayPrefs({ hidePredictions: false })}
+                            className="min-h-10 shrink-0 rounded-full bg-secondary hover:bg-border-separator px-4 text-sm font-semibold text-foreground transition-colors cursor-pointer"
+                        >
+                            {es ? 'Activar predicciones' : 'Turn on predictions'}
+                        </button>
+                    </section>
+                ) : next && (
+                    <section className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-5">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-1">
+                                <h2 className="text-foreground font-semibold text-xl tracking-tight">{es ? 'Tus estimaciones' : 'Your estimates'}</h2>
+                                <InfoTooltip label={es ? 'Cómo se calculan' : 'How these are calculated'}>
+                                    <p>{es
+                                        ? `Se calculan con la duración media de tus ciclos registrados (${estimate.cycleLength} días) y cuánto varían entre sí.`
+                                        : `Based on the average length of your logged cycles (${estimate.cycleLength} days) and how much they vary.`}</p>
+                                    <p>{es
+                                        ? 'La confianza sube cuantos más ciclos registras y más parecidos son entre sí. Con ciclos variables, el rango de fechas se amplía.'
+                                        : 'Confidence grows the more cycles you log and the more similar they are. With variable cycles the date range widens.'}</p>
+                                    {estimate.irregular && <p>{t.forecastIrregularNote}</p>}
+                                    <p className="text-xs text-muted-foreground">{t.forecastDisclaimer}</p>
+                                </InfoTooltip>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold ${estimate.confidence === 'high' && !estimate.irregular ? 'bg-verde-soft text-verde-ink' : 'bg-durazno-soft text-durazno-ink'}`}>
+                                    <Icon name="show_chart" size={16} />
+                                    {es ? 'Confianza' : 'Confidence'} {confidenceText}
+                                    {estimate.irregular && <> · {es ? 'ciclos variables' : 'variable cycles'}</>}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => void updateDisplayPrefs({ hidePredictions: true })}
+                                    className="min-h-10 rounded-full bg-secondary hover:bg-border-separator px-3.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                >
+                                    {es ? 'Desactivar predicciones' : 'Turn off predictions'}
+                                </button>
+                            </div>
+                        </div>
+
+                        {(confidenceInfo.lowInfo || estimate.lengths.length >= 2) && (
+                            <div className={`rounded-2xl px-4 py-3.5 flex flex-col gap-1.5 ${confidenceInfo.lowInfo ? 'bg-durazno-soft/70' : 'bg-secondary'}`}>
+                                {estimate.lengths.length >= 2 && (
+                                    <>
+                                        <p className="text-xs font-semibold text-text-tertiary">
+                                            {es
+                                                ? `Tus últimos ${estimate.lengths.length} ciclos`
+                                                : `Your last ${estimate.lengths.length} cycles`}
+                                        </p>
+                                        <p className="text-[15px] font-semibold tabular-nums text-foreground">
+                                            {formatCycleSequence(estimate.lengths, t.daysUnit)}
+                                        </p>
+                                    </>
+                                )}
+                                {confidenceInfo.lowInfo && (
+                                    <p className="text-sm text-foreground/90 leading-relaxed">
+                                        {confidenceInfo.reasons.includes('high_variability')
+                                            ? (es
+                                                ? `Tus ciclos han tenido duraciones variables${confidenceInfo.min != null && confidenceInfo.max != null ? ` (entre ${confidenceInfo.min} y ${confidenceInfo.max} días)` : ''}. Puedes seguir registrando tus síntomas aunque todavía no podamos estimar con suficiente confianza tu próxima menstruación.`
+                                                : `Your cycles have varied in length${confidenceInfo.min != null && confidenceInfo.max != null ? ` (between ${confidenceInfo.min} and ${confidenceInfo.max} days)` : ''}. You can keep logging your symptoms even when we cannot estimate your next period with enough confidence yet.`)
+                                            : confidenceInfo.reasons.includes('few_cycles')
+                                                ? (es
+                                                    ? `Hay poca información todavía (${confidenceInfo.cycleCount} ${confidenceInfo.cycleCount === 1 ? 'ciclo completo' : 'ciclos completos'}). Necesitamos al menos 3 ciclos registrados para ofrecer un rango más estable; mientras tanto, puedes seguir registrando tus síntomas.`
+                                                    : `There is limited data so far (${confidenceInfo.cycleCount} completed ${confidenceInfo.cycleCount === 1 ? 'cycle' : 'cycles'}). We need at least 3 logged cycles for a steadier range; meanwhile you can keep tracking your symptoms.`)
+                                                : confidenceInfo.reasons.includes('hormonal')
+                                                    ? (es
+                                                        ? 'Con anticoncepción hormonal las predicciones de ovulación y fase son solo orientativas.'
+                                                        : 'With hormonal contraception, ovulation and phase predictions are only a rough reference.')
+                                                    : (es
+                                                        ? 'Esta predicción tiene poca información disponible. Úsala solo como referencia general.'
+                                                        : 'This prediction has limited data available. Use it only as a general reference.')}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+
+                        <dl className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3 sm:gap-4">
+                            <div className="rounded-3xl bg-rosa-soft p-5 sm:p-6 flex flex-col gap-2">
+                                <dt className="flex items-center gap-2 text-[15px] font-semibold text-vino">
+                                    <Icon name="water_drop" size={20} />
+                                    {es ? 'Próxima regla' : 'Next period'}
+                                    <InfoTooltip label={es ? 'Sobre la próxima regla' : 'About the next period'} className="-my-1 size-6">
+                                        <p>{es
+                                            ? 'Rango de días en que es más probable que empiece tu próxima regla. Cuanto más variables son tus ciclos, más amplio es.'
+                                            : 'The days your next period is most likely to start. The more your cycles vary, the wider it gets.'}</p>
+                                    </InfoTooltip>
+                                </dt>
+                                <dd className="text-foreground text-[34px] lg:text-[44px] leading-tight font-semibold tracking-[-0.03em]">
+                                    {next.periodEarliest.getTime() === next.periodLatest.getTime()
+                                        ? fmt(next.periodStart)
+                                        : `${fmt(next.periodEarliest)} – ${fmt(next.periodLatest)}`}
+                                </dd>
+                                {nextPill && <dd className="self-start rounded-full bg-card px-3.5 py-1.5 text-sm font-semibold text-vino">{nextPill}</dd>}
+                            </div>
+                            <div className="rounded-3xl bg-durazno-soft p-5 sm:p-6 flex flex-col gap-2">
+                                <dt className="flex items-center gap-2 text-[15px] font-semibold text-durazno-ink">
+                                    <Icon name="egg" size={20} />
+                                    {t.ovulationLabel}
+                                    <InfoTooltip label={es ? 'Sobre la ovulación' : 'About ovulation'} className="-my-1 size-6">
+                                        <p>{es
+                                            ? 'Día pico estimado: suele ocurrir unos 14 días antes de la siguiente regla. Un cambio sostenido de temperatura basal es compatible con una posible ovulación, pero por sí solo no la confirma.'
+                                            : 'Estimated peak day: usually about 14 days before the next period. A sustained basal temperature shift is compatible with possible ovulation, but does not confirm it on its own.'}</p>
+                                        {estimate.irregular && <p>{es
+                                            ? 'Con ciclos largos o variables, algunos ciclos pueden no tener ovulación.'
+                                            : 'With long or variable cycles, some cycles may have no ovulation.'}</p>}
+                                    </InfoTooltip>
+                                </dt>
+                                <dd className="text-foreground text-[34px] lg:text-[44px] leading-tight font-semibold tracking-[-0.03em]">~{fmt(next.ovulation)}</dd>
+                                <dd className="self-start rounded-full bg-card px-3.5 py-1.5 text-sm font-semibold text-durazno-ink">
+                                    {estimate.irregular ? (es ? 'puede no ocurrir' : 'may not happen') : (es ? 'día pico estimado' : 'estimated peak day')}
+                                </dd>
+                            </div>
+                            <div className="rounded-3xl bg-verde-soft p-5 sm:p-6 flex flex-col gap-2">
+                                <dt className="flex items-center gap-2 text-[15px] font-semibold text-verde-ink">
+                                    <Icon name="eco" size={20} />
+                                    {t.fertileWindowLabel}
+                                    <InfoTooltip label={es ? 'Sobre la ventana fértil' : 'About the fertile window'} className="-my-1 size-6">
+                                        <p>{es
+                                            ? 'Los ~5 días antes de la ovulación y el propio día. Es cuando hay más probabilidad de embarazo.'
+                                            : 'The ~5 days before ovulation plus the day itself, when pregnancy is most likely.'}</p>
+                                        {answers.goal === 'fertility' && <p className="text-xs">{t.forecastFertilityTip}</p>}
+                                        {showSompFertileNote && (
+                                            <p className="text-xs text-muted-foreground">{es
+                                                ? 'Con SOMP, la ovulación puede ser irregular o no producirse en todos los ciclos. Esta ventana es una estimación; un cambio de temperatura basal es compatible con una posible ovulación, pero por sí solo no la confirma.'
+                                                : 'With PMOS, ovulation can be irregular or skip some cycles. This window is an estimate; a basal temperature shift is compatible with possible ovulation, but does not confirm it on its own.'}</p>
+                                        )}
+                                    </InfoTooltip>
+                                </dt>
+                                <dd className="text-foreground text-[34px] lg:text-[44px] leading-tight font-semibold tracking-[-0.03em]">{fmt(next.fertileStart)} – {fmt(next.fertileEnd)}</dd>
+                                {fertilePill && <dd className="self-start rounded-full bg-card px-3.5 py-1.5 text-sm font-semibold text-verde-ink">{fertilePill}</dd>}
+                            </div>
+                        </dl>
+
+                        {usesHormonalContraception(answers) && (
+                            <p className="text-sm text-durazno-ink flex items-start gap-1.5">
+                                <Icon name="info" size={16} className="mt-0.5" />
+                                {t.forecastHormonalNote}
+                            </p>
+                        )}
+                    </section>
+                )}
+                </div>
+                </div>
+                )}
+
 
                     {/* Cycles */}
-                    <section ref={listRef} className={`lg:col-span-7 scroll-mt-4 bg-card rounded-card p-5 sm:p-7 flex-col gap-5 ${mobileTab === 'history' ? 'flex' : 'hidden lg:flex'}`}>
+                    {tab === 'history' && <section ref={listRef} className="scroll-mt-4 bg-card rounded-card p-5 sm:p-7 flex flex-col gap-5">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-1">
                                 <h2 className="text-foreground font-semibold text-xl tracking-tight">{es ? 'Tus ciclos' : 'Your cycles'}</h2>
@@ -861,7 +889,7 @@ const PeriodHistory: React.FC = () => {
                                         ? 'Marca los días de sangrado en el calendario. Con 2 o más reglas calcularemos tu regularidad, duración media y fases.'
                                         : t.calendarHint}
                                 </p>
-                                <button type="button" onClick={() => setMobileTab('log')} className="lg:hidden mt-2 min-h-11 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground">
+                                <button type="button" onClick={() => selectTab('calendar')} className="mt-2 min-h-11 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground">
                                     {es ? 'Marcar en el calendario' : 'Mark on the calendar'}
                                 </button>
                             </div>
@@ -1065,11 +1093,10 @@ const PeriodHistory: React.FC = () => {
                                 </div>
                             </>
                         )}
-                    </section>
-                </div>
+                    </section>}
 
-                {periods.length > 0 && (
-                    <div className={mobileTab === 'history' ? 'block' : 'hidden lg:block'}>
+                {tab === 'history' && periods.length > 0 && (
+                    <div>
                         {openPeriodReminder && (
                             <p className="mb-3 flex items-start gap-2 rounded-2xl bg-rosa-soft px-4 py-3 text-sm text-vino">
                                 <span className="mt-0.5 shrink-0">💧</span>
@@ -1093,9 +1120,17 @@ const PeriodHistory: React.FC = () => {
                                 <CycleOverlayCard periods={periods} lang={locale} />
                             </div>
                         )}
-                        <div id="pain-relief" className="mt-4 grid grid-cols-1 gap-4">
+                        <div className="mt-4 grid grid-cols-1 gap-4">
                             <LastCycleSummaryCard periods={periods} signs={signs} lang={locale} />
-                            <ReliefLibraryCard lang={locale} />
+                            <LifeEventsCard lang={locale} />
+                            <PerimenopauseCard cycleLengthsDays={estimate.lengths} lang={locale} />
+                        </div>
+                    </div>
+                )}
+
+                {tab === 'relief' && (
+                    <div id="pain-relief" className="grid grid-cols-1 gap-4">
+                        {periods.length > 0 && (
                             <MenstrualPrepCard
                                 estimate={estimate}
                                 daysToPeriod={projections[0] ? daysBetween(new Date(), projections[0].periodStart) : null}
@@ -1104,13 +1139,13 @@ const PeriodHistory: React.FC = () => {
                                 predictionsDisabled={hidePredictions}
                                 lang={locale}
                             />
-                            <LifeEventsCard lang={locale} />
-                            <EmotionalWellbeingCard lang={locale} />
-                            <MenstrualProductsCard lang={locale} />
-                            <PerimenopauseCard cycleLengthsDays={estimate.lengths} lang={locale} />
-                        </div>
+                        )}
+                        <ReliefLibraryCard lang={locale} />
+                        <MenstrualProductsCard lang={locale} />
+                        <EmotionalWellbeingCard lang={locale} />
                     </div>
                 )}
+                </div>
             </div>
             {pendingDelete && typeof document !== 'undefined' && createPortal(
                 <div role="status" className="fixed bottom-24 md:bottom-6 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-4 rounded-full border border-border bg-card py-1 pl-5 pr-1 text-sm shadow-lg">

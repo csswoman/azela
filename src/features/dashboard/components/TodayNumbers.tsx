@@ -83,7 +83,7 @@ function useWeekEnergy(userId: string | null, todayEnergy: number | null) {
 const GUEST_ENERGY = [5, 4, 5, 3, 6, 5, 8];
 
 const Tile: React.FC<{ icon: string; color: string; value: number | null; label: string; main: React.ReactNode; sub?: string; hint?: React.ReactNode; action?: React.ReactNode; editor?: React.ReactNode }> = ({ icon, color, value, label, main, sub, hint, action, editor }) => (
-    <div className="flex flex-col justify-between gap-2.5 rounded-xl bg-muted px-3.5 py-3 min-w-0">
+    <div className={`flex flex-col justify-between gap-2.5 rounded-xl bg-muted px-3.5 py-3 min-w-0 ${editor ? 'col-span-2 sm:col-span-1' : ''}`}>
         <div className="flex items-center justify-between gap-2 min-w-0">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <div className="size-10 shrink-0">
@@ -91,11 +91,13 @@ const Tile: React.FC<{ icon: string; color: string; value: number | null; label:
                         <Icon name={icon} size={17} style={{ color }} />
                     </Rings>
                 </div>
-                <p className="text-xs font-medium text-muted-foreground truncate">{label}</p>
+                <p className="hidden sm:block text-xs font-medium text-muted-foreground truncate">{label}</p>
             </div>
             {action}
         </div>
         <div className="min-w-0">
+            {/* Two narrow columns on phones: the label gets its own line there. */}
+            <p className="sm:hidden text-xs font-medium text-muted-foreground truncate mb-0.5">{label}</p>
             {editor ?? (
                 <p className="text-foreground font-semibold text-xl leading-tight tracking-tight tabular-nums truncate">
                     {main}
@@ -308,13 +310,13 @@ export const TodayNumbers: React.FC<{ guestTodayEnergy?: number | null; onGuestE
             </div>
             {tab === 'today' ? (
                 <>
-                    <form onSubmit={saveManual} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <form onSubmit={saveManual} className="grid grid-cols-2 gap-2.5 sm:gap-3">
                         {vis.showStepsAndSleep && manualTile('steps', 'directions_walk', 'var(--verde)', c.steps, steps / STEPS_GOAL, steps ? steps.toLocaleString(lang) : '—', `/ ${STEPS_GOAL.toLocaleString(lang)}`, steps === 0)}
                         {vis.showStepsAndSleep && manualTile('sleep', 'bedtime', 'var(--lila)', c.sleep, sleep / SLEEP_GOAL_S, sleep ? fmtSleep(sleep) : '—', `/ ${fmtSleepGoal}`, sleep === 0)}
                         {habitTile('water', 'water_drop', 'var(--agua)', c.water, c.glasses)}
                         {habitTile('mindfulness', 'spa', 'var(--rosa)', c.mind, c.min)}
                         {vis.showStepsAndSleep && err && editing && (
-                            <p id="manual-entry-error" role="alert" className="sm:col-span-2 text-xs font-medium text-destructive">
+                            <p id="manual-entry-error" role="alert" className="col-span-2 text-xs font-medium text-destructive">
                                 {editing === 'steps' ? c.invalidSteps : c.invalidSleep}
                             </p>
                         )}

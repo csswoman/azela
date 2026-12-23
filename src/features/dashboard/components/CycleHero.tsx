@@ -348,7 +348,7 @@ export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLeng
                 </div>
             </div>
 
-            <div className="flex-1 flex flex-col justify-center gap-4 sm:gap-5">
+            <div className={`flex-1 flex flex-col justify-center gap-4 sm:gap-5 ${stacked ? '' : 'lg:grid lg:grid-cols-2 lg:items-center lg:gap-8'}`}>
                 <CycleArc
                     day={cycleDay}
                     length={cycleLength}

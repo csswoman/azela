@@ -19,13 +19,10 @@ import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
 import { TODAY_CHANGED_EVENT, useTodayCheckin } from '@/hooks/useTodayCheckin';
 import { useAppStore } from '@/stores/appStore';
 import {
-    FOCUS_AREA_ICONS,
-    getEffectiveFocusAreas,
     hasCustomFocus,
     hasFocusArea,
     resolveHomeSummaryMode,
     usesHormonalContraception,
-    type FocusArea,
     type HomeSummaryMode,
 } from '@/features/setup/onboarding';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
@@ -49,25 +46,15 @@ interface DashboardProps {
     userName?: string;
 }
 
-/**
- * Hierarchy: the cycle hero leads, then today's ritual, then a Tracking card (habits/body/week tabs), then phase
- * suggestions beside the cycle numbers and the weekly summary. Without data
- * (guests, new accounts) a phase explorer takes the place of the personal
- * sections so the page still teaches something. Catalog content
- * (articles, recipes, videos) lives on its own pages.
- */
-const QUICK_ACTION_META: Record<FocusArea, { href: string; es: string; en: string }> = {
-    cycle: { href: '/period-history', es: 'Historial de ciclo', en: 'Cycle history' },
-    pmos: { href: '/pmos', es: 'Kit SOMP', en: 'PMOS kit' },
-    symptoms: { href: '/log#log-card-symptoms', es: 'Síntomas', en: 'Symptoms' },
-    medications: { href: '/medications', es: 'Medicación', en: 'Medication' },
-    appointments: { href: '/visit', es: 'Mi consulta', en: 'My visit' },
-    nutrition: { href: '/nutrition', es: 'Alimentación', en: 'Nutrition' },
-    activity: { href: '/routines', es: 'Actividad física', en: 'Activity' },
-    skin: { href: '/skincare', es: 'Mi piel', en: 'My skin' },
-    wellbeing: { href: '/log', es: 'Bienestar hoy', en: 'Wellbeing' },
-};
+/** Title of one of the three blocks of the home screen. */
+const BlockTitle: React.FC<{ id: string; children: React.ReactNode }> = ({ id, children }) => (
+    <h2 id={id} className="text-foreground text-lg sm:text-xl font-semibold tracking-tight">{children}</h2>
+);
 
+/**
+ * Three blocks: Today (everything you log daily: how you feel, your day and your numbers),
+ * Your cycle, and For you (suggestions). Other screens are reached from the menu.
+ */
 const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
     const { language } = useLanguage();
     const lang = language === 'es' ? 'es' : 'en';
@@ -150,14 +137,6 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
             : null;
 
     const customFocus = hasCustomFocus(overview.answers);
-    const focusToCareModule = (area: FocusArea) =>
-        area === 'nutrition' ? 'nutrition' : area === 'activity' ? 'movement' : area === 'skin' ? 'skin' : null;
-    const activeFocusAreas = customFocus
-        ? getEffectiveFocusAreas(overview.answers).filter((area) => {
-            const mod = focusToCareModule(area);
-            return !mod || care.getModule(mod).enabled;
-        })
-        : [];
     const homeMode: HomeSummaryMode = resolveHomeSummaryMode(overview.answers, {
         hasCycleData: overview.hasHistory,
         isIrregular: overview.info?.irregular,
@@ -171,29 +150,17 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
             hasFocusArea(overview.answers, 'symptoms') ||
             hasFocusArea(overview.answers, 'medications') ||
             hasFocusArea(overview.answers, 'wellbeing'));
-    const modeLinks: Record<HomeSummaryMode, Array<{ href: string; icon: string; es: string; en: string }>> = {
-        pmos: [
-            { href: '/medications', icon: 'medication', es: 'Tratamientos', en: 'Treatments' },
-            { href: '/trends', icon: 'monitoring', es: 'Evolución', en: 'Trends' },
-            { href: '/pmos#screening', icon: 'event_available', es: 'Controles', en: 'Controls' },
-        ],
-        exploring: [
-            { href: '/visit', icon: 'help', es: 'Preguntas para consulta', en: 'Visit questions' },
-            { href: '/log#log-card-symptoms', icon: 'vital_signs', es: 'Registrar síntomas', en: 'Log symptoms' },
-        ],
-        variable: [
-            { href: '/period-history', icon: 'calendar_month', es: 'Fechas observadas', en: 'Observed dates' },
-            { href: '/log', icon: 'bolt', es: 'Energía y síntomas', en: 'Energy & symptoms' },
-        ],
-        predictable: [
-            { href: '/period-history', icon: 'event_available', es: 'Intervalo estimado', en: 'Estimated window' },
-            { href: '/trends', icon: 'insights', es: 'Síntomas habituales', en: 'Usual symptoms' },
-        ],
-        empty: [
-            { href: '/log', icon: 'edit_calendar', es: 'Primer registro', en: 'First check-in' },
-            { href: '/period-history', icon: 'history', es: 'Añadir historial', en: 'Add history' },
-        ],
-    };
+    // Leads the page only when it matters today; otherwise it waits below the check-in.
+    const difficultDayBanner = !isGuest && (
+        <DifficultDayBanner
+            active={difficultDay.active}
+            suggested={suggestDifficultDay}
+            lang={lang}
+            onEnter={(source) => setDifficultDay(setDifficultDayMode(userId, true, source))}
+            onExit={() => setDifficultDay(setDifficultDayMode(userId, false, 'manual'))}
+        />
+    );
+    const recommendationCards = overview.paused ? 0 : Number(showMovementRecs) + Number(showNutritionRecs);
 
     return (
         <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
@@ -245,107 +212,64 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                         </div>
                     )}
                 </header>
-                <AppointmentBanner />
-                {!isGuest && (
-                    <DifficultDayBanner
-                        active={difficultDay.active}
-                        suggested={suggestDifficultDay}
-                        lang={lang}
-                        onEnter={(source) => setDifficultDay(setDifficultDayMode(userId, true, source))}
-                        onExit={() => setDifficultDay(setDifficultDayMode(userId, false, 'manual'))}
-                    />
-                )}
-                {!difficultDay.active && <ProfileNudge overview={overview} lang={lang} />}
-                {!difficultDay.active && customFocus && activeFocusAreas.length > 0 && (
-                    <nav
-                        aria-label={lang === 'es' ? 'Accesos rápidos' : 'Quick actions'}
-                        className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-0.5"
-                    >
-                        {activeFocusAreas.map((area) => {
-                            const item = QUICK_ACTION_META[area];
-                            return (
-                                <Link
-                                    key={area}
-                                    href={item.href}
-                                    className="shrink-0 inline-flex items-center gap-2 min-h-10 px-4 rounded-full bg-card border border-border text-sm font-medium text-foreground hover:bg-segmented transition-colors"
-                                >
-                                    <Icon name={FOCUS_AREA_ICONS[area]} size={18} className="text-primary" />
-                                    <span className="whitespace-nowrap">{item[lang]}</span>
-                                </Link>
-                            );
-                        })}
-                        <Link
-                            href="/settings#customize"
-                            className="shrink-0 inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                        >
-                            <Icon name="tune" size={16} />
-                            <span className="whitespace-nowrap">{lang === 'es' ? 'Personalizar' : 'Customize'}</span>
-                        </Link>
-                    </nav>
-                )}
-                {!difficultDay.active && !customFocus && !overview.paused && (
-                    <nav
-                        aria-label={lang === 'es' ? 'Accesos según tu perfil' : 'Quick links for your profile'}
-                        className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-0.5"
-                    >
-                        {modeLinks[homeMode].map((item) => (
-                            <Link
-                                key={item.href}
-                                href={item.href}
-                                className="shrink-0 inline-flex items-center gap-2 min-h-10 px-4 rounded-full bg-card border border-border text-sm font-medium text-foreground hover:bg-segmented transition-colors"
-                            >
-                                <Icon name={item.icon} size={18} className="text-primary" />
-                                <span className="whitespace-nowrap">{item[lang]}</span>
-                            </Link>
-                        ))}
-                        <Link
-                            href="/settings#customize"
-                            className="shrink-0 inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                        >
-                            <Icon name="tune" size={16} />
-                            <span className="whitespace-nowrap">{lang === 'es' ? 'Personalizar' : 'Customize'}</span>
-                        </Link>
-                    </nav>
-                )}
-                {showTodaySummary && (
-                    <PmosDailySummaryCard
-                        heightCm={overview.heightCm}
-                        userName={firstName}
-                        isPmos={isPmosMode}
-                        checkin={checkin}
-                        guestCheckin={guestCheckin}
-                        onGuestCheckinChange={setGuestCheckin}
-                        onPromptSignup={promptSignup}
-                    />
-                )}
-                <TodayAgendaCard difficultDay={difficultDay.active} />
+                <section aria-labelledby="home-today" className="flex flex-col gap-4 sm:gap-6">
+                    <BlockTitle id="home-today">{lang === 'es' ? 'Hoy' : 'Today'}</BlockTitle>
+                    <AppointmentBanner />
+                    {(difficultDay.active || suggestDifficultDay) && difficultDayBanner}
+                    <div className={difficultDay.active ? 'flex flex-col gap-4 sm:gap-6' : 'grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6 items-start'}>
+                        <div className="xl:col-span-7 min-w-0 flex flex-col gap-4 sm:gap-6">
+                            {showTodaySummary && (
+                                <PmosDailySummaryCard
+                                    heightCm={overview.heightCm}
+                                    userName={firstName}
+                                    isPmos={isPmosMode}
+                                    checkin={checkin}
+                                    guestCheckin={guestCheckin}
+                                    onGuestCheckinChange={setGuestCheckin}
+                                    onPromptSignup={promptSignup}
+                                />
+                            )}
+                            <TodayAgendaCard difficultDay={difficultDay.active} />
+                            {!difficultDay.active && <ProfileNudge overview={overview} lang={lang} />}
+                        </div>
+                        {!difficultDay.active && (
+                            <div className="xl:col-span-5 min-w-0 flex flex-col gap-4 sm:gap-6">
+                                <TodayNumbers
+                                    guestTodayEnergy={guestCheckin.energy}
+                                    onGuestEnergyPick={(value) => setGuestCheckin((prev) => ({ ...prev, energy: value }))}
+                                    phase={activePhase}
+                                />
+                                {!suggestDifficultDay && difficultDayBanner}
+                            </div>
+                        )}
+                    </div>
+                </section>
                 {!difficultDay.active && (
                     <>
-                        <div className="grid gap-6 lg:grid-cols-2">
-                            <div className="flex flex-col gap-6 min-w-0 [&>*:first-child]:flex-1">
-                                {overview.paused
-                                    ? <PregnancyHero overview={overview} lang={lang} />
-                                    : <CycleHero overview={overview} previewPhase={previewPhase} onPreviewPhase={setPreviewPhase} />}
-                                <FertilityWindowCard overview={overview} lang={lang} />
-                            </div>
-                            <TodayNumbers
-                                guestTodayEnergy={guestCheckin.energy}
-                                onGuestEnergyPick={(value) => setGuestCheckin((prev) => ({ ...prev, energy: value }))}
-                                phase={activePhase}
-                            />
-                        </div>
-                        {!overview.paused && (showMovementRecs || showNutritionRecs) && (
-                            <div className="grid gap-6 lg:grid-cols-2">
-                                <PhaseRecommendations
-                                    phase={activePhase}
-                                    answers={overview.answers}
-                                    todayEnergy={isGuest ? guestCheckin.energy : checkin.log.energyLevel}
-                                    showMovement={showMovementRecs}
-                                    showFood={showNutritionRecs}
-                                    suggestionMode={suggestionMode}
-                                    order={care.moduleOrder}
-                                />
-                            </div>
+                        <section aria-labelledby="home-cycle" className="flex flex-col gap-4 sm:gap-6">
+                            <BlockTitle id="home-cycle">
+                                {overview.paused ? (lang === 'es' ? 'Tu embarazo' : 'Your pregnancy') : (lang === 'es' ? 'Tu ciclo' : 'Your cycle')}
+                            </BlockTitle>
+                            {overview.paused
+                                ? <PregnancyHero overview={overview} lang={lang} />
+                                : <CycleHero overview={overview} previewPhase={previewPhase} onPreviewPhase={setPreviewPhase} />}
+                            <FertilityWindowCard overview={overview} lang={lang} />
+                        </section>
+                        {recommendationCards > 0 && (
+                            <section aria-labelledby="home-for-you" className="flex flex-col gap-4 sm:gap-6">
+                                <BlockTitle id="home-for-you">{lang === 'es' ? 'Para ti' : 'For you'}</BlockTitle>
+                                <div className={`grid gap-4 sm:gap-6 items-start ${recommendationCards > 1 ? 'lg:grid-cols-2' : ''}`}>
+                                    <PhaseRecommendations
+                                        phase={activePhase}
+                                        answers={overview.answers}
+                                        todayEnergy={isGuest ? guestCheckin.energy : checkin.log.energyLevel}
+                                        showMovement={showMovementRecs}
+                                        showFood={showNutritionRecs}
+                                        suggestionMode={suggestionMode}
+                                        order={care.moduleOrder}
+                                    />
+                                </div>
+                            </section>
                         )}
                     </>
                 )}

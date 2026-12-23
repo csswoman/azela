@@ -70,7 +70,7 @@ const COPY = {
         glucoseHiddenEmpty: 'Sin lecturas recientes',
         glucoseView: 'Ver lecturas',
         glucoseLog: 'Registrar glucosa',
-        viewKit: 'Kit SOMP',
+        viewKit: 'SOMP',
         checkinTitle: 'Cómo te sientes hoy',
         moodLabel: 'Ánimo',
         moods: ['Tranquila', 'Con energía', 'Cansada', 'Sensible'],
@@ -118,7 +118,7 @@ const COPY = {
         glucoseHiddenEmpty: 'No recent readings',
         glucoseView: 'View readings',
         glucoseLog: 'Log glucose',
-        viewKit: 'PMOS kit',
+        viewKit: 'PMOS',
         checkinTitle: 'How you feel today',
         moodLabel: 'Mood',
         moods: ['Calm', 'Energized', 'Tired', 'Sensitive'],
@@ -138,7 +138,7 @@ const COPY = {
 } as const;
 
 const PILL_BTN =
-    'self-start inline-flex items-center min-h-10 px-4 rounded-full bg-muted border border-border/70 text-foreground text-xs font-semibold hover:bg-segmented transition-colors cursor-pointer';
+    'self-start xl:self-center shrink-0 inline-flex items-center min-h-10 px-4 rounded-full bg-muted border border-border/70 text-foreground text-xs font-semibold hover:bg-segmented transition-colors cursor-pointer';
 
 const CHIP_BASE =
     'inline-flex items-center min-h-10 px-3 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer';
@@ -501,10 +501,10 @@ export const PmosDailySummaryCard: React.FC<{
                             </Link>
                         )}
                     </div>
-                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-4">
+                    <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-between gap-2 lg:gap-x-4">
                         <div className="flex items-center gap-2 min-w-0">
                             <span className="text-xs font-medium text-muted-foreground shrink-0">{c.moodLabel}</span>
-                            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-0.5" role="group" aria-label={c.moodLabel}>
+                            <div className="flex flex-wrap items-center gap-1.5 py-0.5" role="group" aria-label={c.moodLabel}>
                                 {c.moods.map((m) => {
                                     const selected = activeMood === m;
                                     return (
@@ -524,7 +524,7 @@ export const PmosDailySummaryCard: React.FC<{
                         </div>
                         <div className="flex items-center gap-2 min-w-0">
                             <span className="text-xs font-medium text-muted-foreground shrink-0">{c.energyLabel}</span>
-                            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-0.5" role="group" aria-label={c.energyLabel}>
+                            <div className="flex flex-wrap items-center gap-1.5 py-0.5" role="group" aria-label={c.energyLabel}>
                                 {c.energies.map((e) => {
                                     const selected = activeEnergy === e.value;
                                     return (
@@ -600,9 +600,9 @@ export const PmosDailySummaryCard: React.FC<{
                     )}
                 </div>
 
-                <div className="flex md:grid md:grid-cols-3 gap-2.5 md:gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide">
-                    <div className="min-w-[235px] sm:min-w-[255px] md:min-w-0 shrink-0 snap-start rounded-2xl bg-background/55 dark:bg-background/40 border border-border/80 p-3.5 sm:p-4 flex flex-col justify-between gap-3">
-                        <div className="flex flex-col gap-2 min-w-0">
+                <div className="flex md:grid md:grid-cols-3 xl:grid-cols-1 gap-2.5 md:gap-3 xl:gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide">
+                    <div className="min-w-[235px] sm:min-w-[255px] md:min-w-0 shrink-0 snap-start rounded-2xl bg-background/55 dark:bg-background/40 border border-border/80 p-3.5 sm:p-4 flex flex-col justify-between gap-3 xl:flex-row xl:items-center xl:py-3">
+                        <div className="flex flex-col gap-2 min-w-0 xl:flex-1 xl:gap-1">
                             <div className="flex items-center gap-2 min-w-0">
                                 <span className="size-8 rounded-full bg-rosa-soft text-vino flex items-center justify-center shrink-0" aria-hidden="true">
                                     <Icon name="monitor_heart" size={16} />
@@ -624,8 +624,8 @@ export const PmosDailySummaryCard: React.FC<{
                         </Link>
                     </div>
 
-                    <div className="min-w-[235px] sm:min-w-[255px] md:min-w-0 shrink-0 snap-start rounded-2xl bg-background/55 dark:bg-background/40 border border-border/80 p-3.5 sm:p-4 flex flex-col justify-between gap-3">
-                        <div className="flex flex-col gap-2 min-w-0">
+                    <div className="min-w-[235px] sm:min-w-[255px] md:min-w-0 shrink-0 snap-start rounded-2xl bg-background/55 dark:bg-background/40 border border-border/80 p-3.5 sm:p-4 flex flex-col justify-between gap-3 xl:flex-row xl:items-center xl:py-3">
+                        <div className="flex flex-col gap-2 min-w-0 xl:flex-1 xl:gap-1">
                             <div className="flex items-center gap-2 min-w-0">
                                 <span className="size-8 rounded-full bg-verde-soft text-verde-ink flex items-center justify-center shrink-0" aria-hidden="true">
                                     <Icon name="medication" size={16} />
@@ -640,7 +640,7 @@ export const PmosDailySummaryCard: React.FC<{
                                 {doseErr && <p role="alert" className="text-xs text-destructive">{c.medError}</p>}
                             </div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2 xl:justify-end xl:max-w-[60%]">
                             {isGuest ? (
                                 <Link href={isPmos ? '/pmos' : '/log'} className={PILL_BTN}>
                                     {isPmos ? c.viewKit : c.fullLog}
@@ -672,8 +672,8 @@ export const PmosDailySummaryCard: React.FC<{
                         </div>
                     </div>
 
-                    <div className="min-w-[235px] sm:min-w-[255px] md:min-w-0 shrink-0 snap-start rounded-2xl bg-background/55 dark:bg-background/40 border border-border/80 p-3.5 sm:p-4 flex flex-col justify-between gap-3">
-                        <div className="flex flex-col gap-2 min-w-0">
+                    <div className="min-w-[235px] sm:min-w-[255px] md:min-w-0 shrink-0 snap-start rounded-2xl bg-background/55 dark:bg-background/40 border border-border/80 p-3.5 sm:p-4 flex flex-col justify-between gap-3 xl:flex-row xl:items-center xl:py-3">
+                        <div className="flex flex-col gap-2 min-w-0 xl:flex-1 xl:gap-1">
                             <div className="flex items-center gap-2 min-w-0">
                                 <span className="size-8 rounded-full bg-durazno-soft text-durazno-ink flex items-center justify-center shrink-0" aria-hidden="true">
                                     <Icon name="glucose" size={16} />
