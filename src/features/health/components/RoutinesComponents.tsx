@@ -1,15 +1,6 @@
 import React from 'react';
-import { Exercise, Routine, WorkoutVideo } from '@/types/exercises';
-import { youtubeEmbedUrl, youtubeThumbnailUrl } from '@/lib/youtube';
-import { exerciseDisplayName } from '@/data/exerciseNamesEs';
-import {
-    BODY_PART_LABELS_ES,
-    BODY_PART_LABELS_EN,
-    EQUIPMENT_LABELS_ES,
-    EQUIPMENT_LABELS_EN,
-    formatBodyPartLocalized,
-    formatEquipmentLocalized,
-} from '@/services/exercisesService';
+import { WorkoutVideo } from '@/types/exercises';
+import { youtubeEmbedUrl } from '@/lib/youtube';
 import { Dialog } from '@/components/ui/Dialog';
 import { useLanguage } from '@/i18n/LanguageContext';
 
@@ -92,119 +83,6 @@ export const formatPhaseLocalized = (phase: string, lang: 'es' | 'en' = 'es'): s
     return PHASE_DISPLAY_ES[phase] || phase;
 };
 
-interface ExerciseCardProps {
-    exercise: Exercise;
-    onSave?: () => void;
-    saving?: boolean;
-    variant?: 'default' | 'horizontal';
-    /** Already part of a saved routine: the + button shows a check. */
-    added?: boolean;
-    /** Short reason shown under the name. */
-    note?: string;
-}
-
-export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, onSave, saving, variant = 'default', added, note }) => {
-    const { language } = useLanguage();
-    const isEn = language === 'en';
-    const displayName = exerciseDisplayName(exercise, language);
-    const bodyPartLabel = formatBodyPartLocalized(exercise.bodyPart, language);
-    const equipmentLabel = formatEquipmentLocalized(exercise.equipment, language);
-    const targetLabel = formatTargetLocalized(exercise.target, language);
-
-    if (variant === 'horizontal') {
-        return (
-            <div className="flex flex-row items-stretch rounded-2xl bg-card overflow-hidden hover:border-primary/40 transition-colors border border-border group h-full">
-                <div className="w-28 sm:w-44 min-h-28 sm:min-h-44 self-stretch overflow-hidden bg-white dark:brightness-90 shrink-0">
-                    <img
-                        src={exercise.gifUrl || '/exercise-fallback.png'}
-                        alt={displayName}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
-                    />
-                </div>
-                <div className="flex flex-1 min-w-0 flex-col justify-between p-3 sm:p-4 gap-2 sm:gap-3">
-                    <div>
-                        <h3 className="text-foreground text-base font-bold leading-snug line-clamp-2 mb-1.5">{displayName}</h3>
-                        <p className="text-muted-foreground text-sm line-clamp-2">
-                            {note ?? (exercise.instructions[0] || (isEn ? `Focus on your ${targetLabel} using ${equipmentLabel}.` : `Enfócate en tu ${targetLabel} usando ${equipmentLabel}.`))}
-                        </p>
-                        <div className="mt-2.5 flex flex-wrap gap-2">
-                            <span className="px-2 py-1 rounded-lg bg-secondary text-xs text-muted-foreground font-bold">{targetLabel}</span>
-                            <span className="px-2 py-1 rounded-lg bg-secondary text-xs text-muted-foreground font-bold">{equipmentLabel}</span>
-                        </div>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-primary" aria-live="polite">{added ? (isEn ? 'Added' : 'Añadido') : ''}</span>
-                        {onSave && (
-                            <button
-                                type="button"
-                                disabled={saving}
-                                onClick={() => onSave()}
-                                aria-label={isEn ? 'Assign to a day' : 'Asignar a un día'}
-                                title={isEn ? 'Assign to a day' : 'Asignar a un día'}
-                                className={`cursor-pointer flex items-center justify-center rounded-full size-11 border transition-colors disabled:opacity-50 ${added ? 'bg-primary text-primary-foreground border-primary' : 'bg-secondary hover:bg-primary hover:text-primary-foreground text-foreground border-border'}`}
-                            >
-                                <span aria-hidden className="material-symbols-outlined !text-xl">{added ? 'check' : 'event_upcoming'}</span>
-                            </button>
-                        )}
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
-    return (
-        <div className="group bg-card border border-border rounded-2xl overflow-hidden transition-colors duration-300 h-full flex flex-col">
-            <div className="aspect-video relative overflow-hidden bg-muted">
-                <img
-                    src={exercise.gifUrl}
-                    alt={displayName}
-                    className="w-full h-full object-cover sepia-[.12] dark:brightness-90 group-hover:scale-105 transition-transform duration-500"
-                />
-                <div className="absolute top-3 right-3 flex gap-2">
-                    {onSave && (
-                        <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); onSave(); }}
-                            disabled={saving}
-                            aria-label={isEn ? 'Assign to a day' : 'Asignar a un día'}
-                            title={isEn ? 'Assign to a day' : 'Asignar a un día'}
-                            className="size-10 rounded-full bg-background/80 backdrop-blur-sm border border-border flex items-center justify-center text-foreground hover:bg-primary hover:text-white hover:border-primary transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
-                        >
-                            <span aria-hidden className="material-symbols-outlined !text-[20px]">{saving ? 'sync' : 'event_upcoming'}</span>
-                        </button>
-                    )}
-                    <div className="size-10 rounded-full bg-background/80 backdrop-blur-sm border border-border flex items-center justify-center text-foreground">
-                        <span aria-hidden className="material-symbols-outlined !text-[20px]">play_circle</span>
-                    </div>
-                </div>
-                <div className="absolute bottom-3 left-3 flex gap-1.5">
-                    <span className="px-2.5 py-1 rounded-full bg-primary/90 backdrop-blur-sm text-xs font-black text-white">
-                        {targetLabel}
-                    </span>
-                    <span className="px-2.5 py-1 rounded-full bg-background/90 backdrop-blur-sm text-xs font-black text-foreground">
-                        {equipmentLabel}
-                    </span>
-                </div>
-            </div>
-            <div className="p-5 flex flex-col flex-1 gap-2">
-                <h4 className="text-foreground font-black text-lg tracking-tight group-hover:text-primary transition-colors">
-                    {displayName}
-                </h4>
-                <p className="text-muted-foreground text-xs leading-relaxed line-clamp-2 flex-1">
-                    {exercise.instructions[0]}
-                </p>
-                <div className="mt-2 flex items-center gap-4">
-                    <div className="flex items-center gap-1.5 pt-2 border-t border-border w-full">
-                        <span className="material-symbols-outlined text-primary !text-[16px]">fitness_center</span>
-                        <span className="text-xs font-bold text-muted-foreground">{bodyPartLabel}</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
-};
-
 export const CATEGORY_LABEL_ES: Record<string, string> = {
     gym: 'Fuerza / Gym',
     dance: 'Danza',
@@ -219,8 +97,6 @@ export const CATEGORY_LABEL_EN: Record<string, string> = {
     pilates: 'Pilates'
 };
 
-export const CATEGORY_LABEL = CATEGORY_LABEL_ES;
-
 export const INTENSITY_LABEL_ES: Record<string, string> = {
     low: 'Baja',
     medium: 'Media',
@@ -231,115 +107,6 @@ export const INTENSITY_LABEL_EN: Record<string, string> = {
     low: 'Low',
     medium: 'Medium',
     high: 'High'
-};
-
-export const INTENSITY_LABEL = INTENSITY_LABEL_ES;
-
-interface VideoCardProps {
-    video: WorkoutVideo;
-    isPhaseRecommended?: boolean;
-    onPlay?: (video: WorkoutVideo) => void;
-}
-
-export const VideoCard: React.FC<VideoCardProps> = ({ video, isPhaseRecommended, onPlay }) => {
-    const { language } = useLanguage();
-    const isEn = language === 'en';
-    const intensityMap = isEn ? INTENSITY_LABEL_EN : INTENSITY_LABEL_ES;
-    const categoryMap = isEn ? CATEGORY_LABEL_EN : CATEGORY_LABEL_ES;
-    const [playingInline, setPlayingInline] = React.useState(false);
-
-    const handlePlayClick = () => {
-        if (onPlay) {
-            onPlay(video);
-        } else {
-            setPlayingInline(true);
-        }
-    };
-
-    return (
-        <div className="flex flex-row sm:flex-col gap-3 group bg-card rounded-2xl border border-border p-3 sm:p-3.5 hover:border-primary/40 transition-colors duration-300">
-            <div className="relative aspect-video w-32 sm:w-full shrink-0 self-start rounded-2xl overflow-hidden bg-black">
-                {playingInline ? (
-                    <iframe
-                        src={youtubeEmbedUrl(video.videoId, true)}
-                        title={video.title}
-                        className="absolute inset-0 w-full h-full"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                        referrerPolicy="strict-origin-when-cross-origin"
-                    />
-                ) : (
-                    <button
-                        type="button"
-                        onClick={handlePlayClick}
-                        aria-label={isEn ? `Play ${video.title}` : `Reproducir ${video.title}`}
-                        className="absolute inset-0 w-full h-full cursor-pointer text-left group/btn"
-                    >
-                        <img
-                            src={youtubeThumbnailUrl(video.videoId)}
-                            alt={video.title}
-                            loading="lazy"
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                        {/* Overlay gradient */}
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-
-                        {/* Phase recommendation badge */}
-                        {isPhaseRecommended && (
-                            <div className="absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 z-10">
-                                <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-primary/90 text-primary-foreground backdrop-blur-md border border-white/20">
-                                    <span aria-hidden className="material-symbols-outlined !text-[13px] max-sm:!hidden">auto_awesome</span>
-                                    {isEn ? 'Your phase' : 'Tu fase'}
-                                </span>
-                            </div>
-                        )}
-
-                        {/* Play button */}
-                        <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="size-8 sm:size-12 rounded-full bg-white/95 text-primary flex items-center justify-center transition-all duration-300 group-hover/btn:scale-110 group-hover/btn:bg-primary group-hover/btn:text-primary-foreground">
-                                <span className="material-symbols-outlined !text-2xl ml-0.5">play_arrow</span>
-                            </div>
-                        </div>
-
-                        {/* Duration and intensity pill */}
-                        <div className="absolute bottom-1.5 sm:bottom-2.5 left-1.5 sm:left-2.5 right-1.5 sm:right-2.5 flex items-center justify-between max-sm:justify-end text-white text-xs">
-                            <span className={`max-sm:hidden px-2 py-0.5 rounded-md font-semibold backdrop-blur-sm ${
-                                video.intensity === 'low'
-                                    ? 'bg-leaf/90'
-                                    : video.intensity === 'medium'
-                                    ? 'bg-sun/90'
-                                    : 'bg-bud/90'
-                            }`}>
-                                {intensityMap[video.intensity]}
-                            </span>
-                            <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-black/75 backdrop-blur-sm font-medium">
-                                <span aria-hidden className="material-symbols-outlined !text-[12px] max-sm:!hidden">schedule</span>
-                                {video.durationMinutes} min
-                            </span>
-                        </div>
-                    </button>
-                )}
-            </div>
-
-            <div className="flex flex-col max-sm:justify-center min-w-0 flex-1 gap-1.5 px-0.5">
-                <button
-                    type="button"
-                    onClick={handlePlayClick}
-                    className="text-left text-foreground font-semibold text-sm line-clamp-3 sm:line-clamp-2 leading-snug cursor-pointer group-hover:text-primary transition-colors"
-                    title={video.title}
-                >
-                    {video.title}
-                </button>
-                <div className="flex items-center justify-between max-sm:flex-wrap max-sm:gap-y-1 gap-x-2 text-xs text-muted-foreground mt-0.5">
-                    <span className="truncate max-w-[65%] max-sm:max-w-full" title={video.channelName}>{video.channelName}</span>
-                    <span className="sm:px-2 sm:py-0.5 sm:rounded-md sm:bg-secondary text-xs font-medium text-foreground/80">
-                        {categoryMap[video.category] || video.category}
-                        <span className="sm:hidden"> · {isEn ? `${intensityMap[video.intensity].toLowerCase()} intensity` : `intensidad ${intensityMap[video.intensity].toLowerCase()}`}</span>
-                    </span>
-                </div>
-            </div>
-        </div>
-    );
 };
 
 export const VideoModal: React.FC<{

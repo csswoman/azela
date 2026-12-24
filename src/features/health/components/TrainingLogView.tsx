@@ -4,7 +4,8 @@ import React, { useMemo, useState } from 'react';
 import { groupHistory, monthGrid, type HistoryItem, type JournalLog } from '@/lib/exercise/trainingStats';
 import { activityCategory } from '@/lib/exercise/activityCategory';
 import { WEEKLY_MINUTES_GOAL } from '@/lib/exercise/weeklyActivity';
-import { FEELINGS, SOURCE_META, formatSets } from './journal/shared';
+import { FEELINGS, SOURCE_META, feelingLabel, formatSets } from './journal/shared';
+import { Glyph, TINT, TintIcon, card, historyStyle, linkBtn, onSolid, primaryBtn, roundBtn, softBtn, softPill, type Tint } from './movement/ui';
 import { useLanguage } from '@/i18n/LanguageContext';
 
 type Category = 'all' | 'strength' | 'cardio' | 'yoga';
@@ -19,14 +20,16 @@ interface Props {
 }
 
 const INTENSITY_WORDS = ['Suave', 'Moderada', 'Intensa', 'Light', 'Moderate', 'Hard'];
+const SOURCE_EN: Record<HistoryItem['source'], string> = { routine: 'My routine', program: 'Program', free: 'Free', video: 'Video', quick: 'Quick log', session: 'Session' };
+const INTENSITY_ICON: Record<string, string> = { Suave: 'eco', Light: 'eco', Moderada: 'bolt', Moderate: 'bolt', Intensa: 'local_fire_department', Hard: 'local_fire_department' };
+/** Circle size (% of the day cell) that grows with the minutes, up to about an hour. */
+const circleSize = (min: number) => Math.min(100, 50 + min * 0.8);
 const categoryOf = (item: HistoryItem): Exclude<Category, 'all'> =>
   activityCategory([...(item.session ? [item.session] : []), ...item.exercises], item.title);
 const intensityOf = (item: HistoryItem) => {
   const notes = [item.session?.notes, ...item.exercises.map((e) => e.notes)].filter(Boolean).join(' · ');
   return INTENSITY_WORDS.find((w) => notes.split(' · ').includes(w)) ?? null;
 };
-const shade = (min: number) => (min >= 60 ? 'bg-rosa text-white' : min >= 30 ? 'bg-rosa/30 text-foreground' : 'bg-rosa-soft text-foreground');
-
 /** Month calendar of trained minutes with the selected day's sessions beside it. */
 const TrainingLogView: React.FC<Props> = ({ logs, today, loading, onAdd, onEdit, onDelete }) => {
   const { language } = useLanguage();
@@ -75,7 +78,14 @@ const TrainingLogView: React.FC<Props> = ({ logs, today, loading, onAdd, onEdit,
     { id: 'cardio', es: 'Cardio y clases', en: 'Cardio & classes', icon: 'directions_run' },
     { id: 'yoga', es: 'Yoga o pilates', en: 'Yoga or pilates', icon: 'self_improvement' },
   ];
-  const nav = 'size-10 rounded-full bg-secondary flex items-center justify-center cursor-pointer hover:bg-segmented';
+  const latest = useMemo(() => logs.reduce<string | null>((max, x) => (x.date <= today && (!max || x.date > max) ? x.date : max), null), [logs, today]);
+  const showLatest = () => {
+    if (!latest) return;
+    setCategory('all');
+    setYear(+latest.slice(0, 4));
+    setMonth(+latest.slice(5, 7) - 1);
+    setSelected(latest);
+  };
   const remove = async (item: HistoryItem) => {
     setBusyId(item.id);
     await onDelete(item.ids);
@@ -83,137 +93,139 @@ const TrainingLogView: React.FC<Props> = ({ logs, today, loading, onAdd, onEdit,
     setConfirmId(null);
   };
 
+  const stats: { icon: string; tint: Tint; value: number; label: string }[] = [
+    { icon: 'event_available', tint: 'rosa', value: trained.length, label: isEn ? `days of ${daysInMonth}` : `días de ${daysInMonth}` },
+    { icon: 'schedule', tint: 'agua', value: minutes, label: isEn ? 'minutes' : 'minutos' },
+    { icon: 'fitness_center', tint: 'lila', value: strengthDays, label: isEn ? 'strength days' : 'días de fuerza' },
+    { icon: 'check_circle', tint: 'verde', value: goalWeeks, label: isEn ? `weeks on goal of ${grid.length}` : `semanas con meta de ${grid.length}` },
+  ];
+
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-4 sm:gap-6 items-start">
-      <section className="bg-card rounded-card p-5 sm:p-6 flex flex-col gap-4">
-        <div className="flex items-center gap-2">
-          <button type="button" aria-label={isEn ? 'Previous month' : 'Mes anterior'} onClick={() => shift(-1)} className={nav}><span aria-hidden className="material-symbols-outlined">chevron_left</span></button>
-          <h2 className="text-lg font-semibold capitalize">{monthLabel}</h2>
-          <button type="button" aria-label={isEn ? 'Next month' : 'Mes siguiente'} onClick={() => shift(1)} className={nav}><span aria-hidden className="material-symbols-outlined">chevron_right</span></button>
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-4 items-start">
+      <section aria-labelledby="log-month" className={`${card} flex flex-col gap-5 min-w-0`}>
+        <div className="flex items-center justify-between gap-2">
+          <button type="button" aria-label={isEn ? 'Previous month' : 'Mes anterior'} onClick={() => shift(-1)} className={roundBtn}><Glyph name="chevron_left" /></button>
+          <h2 id="log-month" aria-live="polite" className="text-xl font-semibold tracking-tight text-foreground first-letter:uppercase">{monthLabel}</h2>
+          <button type="button" aria-label={isEn ? 'Next month' : 'Mes siguiente'} onClick={() => shift(1)} className={roundBtn}><Glyph name="chevron_right" /></button>
         </div>
 
         <div role="group" aria-label={isEn ? 'Filter by type' : 'Filtrar por tipo'} className="flex flex-wrap gap-2">
           {filters.map((f) => (
-            <button key={f.id} type="button" aria-pressed={category === f.id} onClick={() => setCategory(f.id)} className={`inline-flex items-center gap-1.5 min-h-9 px-4 rounded-full text-sm font-semibold cursor-pointer ${category === f.id ? 'bg-foreground text-background' : 'bg-secondary text-foreground hover:bg-segmented'}`}>
-              <span aria-hidden className="material-symbols-outlined text-base">{f.icon}</span>{isEn ? f.en : f.es}
+            <button key={f.id} type="button" aria-pressed={category === f.id} onClick={() => setCategory(f.id)} className={softPill(category === f.id)}>
+              <Glyph name={f.icon} className="!text-lg" />{isEn ? f.en : f.es}
             </button>
           ))}
         </div>
 
-        <dl className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-          {([
-            [isEn ? 'Days trained' : 'Días entrenados', trained.length, `${isEn ? 'of' : 'de'} ${daysInMonth}`],
-            [isEn ? 'Minutes' : 'Minutos', minutes, 'min'],
-            [isEn ? 'Strength days' : 'Días de fuerza', strengthDays, isEn ? 'days' : 'días'],
-            [isEn ? 'Weeks on goal' : 'Semanas con meta', goalWeeks, `${isEn ? 'of' : 'de'} ${grid.length}`],
-          ] as const).map(([label, value, unit]) => (
-            <div key={label} className="rounded-2xl bg-secondary p-3">
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="text-2xl font-semibold tabular-nums leading-tight">{value} <span className="text-xs font-medium text-muted-foreground">{unit}</span></dd>
-            </div>
+        <ul className="grid grid-cols-2 md:grid-cols-4 gap-x-3 gap-y-4">
+          {stats.map((st) => (
+            <li key={st.icon} className="flex items-center gap-2.5">
+              <TintIcon icon={st.icon} tint={st.tint} className="size-11" />
+              <span className="text-sm text-muted-foreground leading-tight"><span className="block text-2xl font-semibold tracking-tight tabular-nums text-foreground leading-none">{st.value}</span>{st.label}</span>
+            </li>
           ))}
-        </dl>
+        </ul>
 
-        <div className="grid grid-cols-[repeat(7,minmax(0,1fr))_4.5rem] gap-1.5 sm:gap-2">
-          {letters.map((l, i) => <span key={i} className="text-xs text-center font-semibold text-muted-foreground">{l}</span>)}
-          <span className="text-xs text-center font-semibold text-muted-foreground">{isEn ? 'Week' : 'Semana'}</span>
+        <div className="grid grid-cols-[repeat(7,minmax(0,1fr))_2.75rem] sm:grid-cols-[repeat(7,minmax(0,1fr))_3.75rem] gap-1 items-center text-center">
+          {letters.map((l, i) => <span key={i} className="text-xs font-semibold text-muted-foreground">{l}</span>)}
+          <span className="text-xs font-semibold text-muted-foreground">Total</span>
           {grid.map((row, w) => (
             <React.Fragment key={w}>
               {row.map((c) => {
                 if (!c.inMonth) return <span key={c.date} aria-hidden />;
+                const items = byDate.get(c.date) ?? [];
                 const min = total(c.date);
-                const strength = (byDate.get(c.date) ?? []).some((it) => it.strength);
+                const strength = items.some((it) => it.strength);
                 const isSel = c.date === selected;
+                const size = `${circleSize(min)}%`;
                 return (
                   <button
                     key={c.date}
                     type="button"
                     aria-pressed={isSel}
-                    aria-label={`${+c.date.slice(8)}${min ? `, ${min} min` : ''}`}
+                    aria-current={c.date === today ? 'date' : undefined}
+                    aria-label={`${new Date(`${c.date}T12:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' })}${items.length ? `, ${min} min${strength ? (isEn ? ', strength' : ', fuerza') : ''}` : ''}`}
                     onClick={() => setSelected(c.date)}
-                    className={`aspect-square min-h-12 rounded-2xl border flex flex-col items-center justify-center leading-tight cursor-pointer transition-colors ${min ? shade(min) : 'bg-card'} ${isSel ? 'border-foreground border-2' : c.date === today ? 'border-dashed border-rosa' : 'border-border'}`}
+                    className={`relative grid place-items-center justify-self-center w-full max-w-16 aspect-square min-h-10 rounded-full cursor-pointer ${isSel ? 'ring-2 ring-inset ring-foreground' : c.date === today ? 'bg-secondary' : ''}`}
                   >
-                    <span className="text-sm font-semibold tabular-nums">{+c.date.slice(8)}</span>
-                    {strength && <span aria-hidden className="material-symbols-outlined text-sm">fitness_center</span>}
-                    {min > 0 && <span className="text-[11px] tabular-nums max-sm:hidden">{min} min</span>}
+                    {items.length > 0 && <span aria-hidden className={`absolute rounded-full ${strength ? 'bg-lila' : 'bg-rosa'}`} style={{ width: size, height: size }} />}
+                    <span className={`relative text-sm font-semibold tabular-nums ${items.length ? onSolid : c.date > today ? 'text-muted-foreground' : 'text-foreground'}`}>{+c.date.slice(8)}</span>
                   </button>
                 );
               })}
-              <div className="flex flex-col justify-center gap-1 px-1">
-                <span className={`text-[11px] font-semibold tabular-nums text-center ${weekMinutes[w] >= WEEKLY_MINUTES_GOAL ? 'text-verde-ink' : 'text-muted-foreground'}`}>{weekMinutes[w]} min</span>
-                <span className="h-1.5 rounded-full bg-secondary overflow-hidden"><span className={`block h-full rounded-full ${weekMinutes[w] >= WEEKLY_MINUTES_GOAL ? 'bg-verde' : 'bg-rosa'}`} style={{ width: `${Math.min(100, (weekMinutes[w] / WEEKLY_MINUTES_GOAL) * 100)}%` }} /></span>
-              </div>
+              <span className={`text-xs font-semibold tabular-nums ${weekMinutes[w] >= WEEKLY_MINUTES_GOAL ? 'text-verde-ink' : 'text-muted-foreground'}`}>{weekMinutes[w] ? `${weekMinutes[w]} min` : ''}</span>
             </React.Fragment>
           ))}
         </div>
-
-        <div className="border-t border-border-separator pt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          {([['bg-rosa-soft', isEn ? 'Under 30 min' : 'Menos de 30 min'], ['bg-rosa/30', isEn ? '30 to 59 min' : '30 a 59 min'], ['bg-rosa', isEn ? '60 min or more' : '60 min o más']] as const).map(([c, l]) => (
-            <span key={l} className="inline-flex items-center gap-1.5"><span aria-hidden className={`size-3 rounded ${c}`} />{l}</span>
-          ))}
-          <span className="inline-flex items-center gap-1.5"><span aria-hidden className="material-symbols-outlined text-sm">fitness_center</span>{isEn ? 'Strength' : 'Fuerza'}</span>
-          <span className="w-full">{isEn ? `The Week column adds your minutes toward ${WEEKLY_MINUTES_GOAL}` : `La columna Semana suma tus minutos hacia ${WEEKLY_MINUTES_GOAL}`}</span>
-        </div>
+        <p className="text-sm text-muted-foreground">{isEn ? `The circle grows with the minutes. Lilac days include strength. A week turns green when it reaches ${WEEKLY_MINUTES_GOAL} minutes.` : `El círculo crece con los minutos. En lila, los días con fuerza. El total de la semana se pone verde al llegar a ${WEEKLY_MINUTES_GOAL} minutos.`}</p>
       </section>
 
-      <aside className="bg-card rounded-card p-5 sm:p-6 flex flex-col gap-4">
+      <section aria-labelledby="log-day" className={`${card} flex flex-col gap-4 min-w-0`}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] font-bold tracking-wider uppercase text-muted-foreground">{dayDate.toLocaleDateString(locale, { weekday: 'long' })}</p>
-            <h2 className="text-2xl font-semibold tracking-tight">{dayDate.toLocaleDateString(locale, { day: 'numeric', month: 'long' })}</h2>
-            <p className="text-xs text-muted-foreground tabular-nums">{dayMinutes} min · {dayItems.length} {isEn ? (dayItems.length === 1 ? 'session' : 'sessions') : (dayItems.length === 1 ? 'sesión' : 'sesiones')}</p>
+            <h2 id="log-day" className="text-xl font-semibold tracking-tight text-foreground first-letter:uppercase">{dayDate.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+            <p aria-live="polite" className="text-sm text-muted-foreground tabular-nums mt-0.5">
+              {dayItems.length
+                ? `${dayMinutes} min ${isEn ? 'in' : 'en'} ${dayItems.length} ${isEn ? (dayItems.length === 1 ? 'session' : 'sessions') : (dayItems.length === 1 ? 'sesión' : 'sesiones')}`
+                : selected > today ? (isEn ? 'This day has not come yet.' : 'Este día aún no llega.') : (isEn ? 'No workouts this day.' : 'Sin entrenamientos este día.')}
+            </p>
           </div>
-          {selected <= today && (
-            <button type="button" onClick={() => onAdd(selected)} className="inline-flex items-center gap-1 min-h-10 px-4 rounded-full bg-rosa-soft text-vino text-sm font-semibold cursor-pointer hover:bg-rosa/30">
-              <span aria-hidden className="material-symbols-outlined text-lg">add</span>{isEn ? 'Add' : 'Añadir'}
-            </button>
-          )}
+          {selected <= today && <button type="button" onClick={() => onAdd(selected)} className={softBtn}><Glyph name="add" className="!text-lg" />{isEn ? 'Add' : 'Añadir'}</button>}
         </div>
 
         {loading ? (
-          <div className="h-24 rounded-2xl bg-secondary animate-pulse" />
+          <div aria-hidden className="h-24 rounded-3xl bg-secondary animate-pulse" />
         ) : dayItems.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{isEn ? 'No workouts this day.' : 'Sin entrenamientos este día.'}</p>
+          <div className="flex flex-col items-center gap-2 py-6 text-center text-sm text-muted-foreground">
+            <Glyph name="bedtime" className="!text-3xl" />
+            <p className="text-sm">{isEn ? 'Resting counts too.' : 'Descansar también cuenta.'}</p>
+            {latest && latest !== selected && <button type="button" onClick={showLatest} className={linkBtn}>{isEn ? 'See the latest,' : 'Ver el último,'} {new Date(`${latest}T12:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' })}</button>}
+          </div>
         ) : dayItems.map((item) => {
           const feeling = FEELINGS.find((f) => f.value === item.feeling);
           const intensity = intensityOf(item);
           const cat = categoryOf(item);
+          const { icon, tint } = historyStyle(item);
           const rows = item.exercises.filter((e) => e.sets || e.setDetails?.length);
+          const fact = 'inline-flex items-center gap-1.5 text-sm font-semibold text-foreground tabular-nums';
           return (
-            <article key={item.id} className="rounded-3xl bg-rosa-soft p-4 flex flex-col gap-3">
+            <article key={item.id} className={`rounded-card p-4 flex flex-col gap-3.5 ${TINT[tint].soft}`}>
               <header className="flex items-center gap-3">
-                <span aria-hidden className="size-11 rounded-xl bg-rosa text-white flex items-center justify-center shrink-0">
-                  <span className="material-symbols-outlined">{cat === 'strength' ? 'fitness_center' : cat === 'yoga' ? 'self_improvement' : 'directions_run'}</span>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold truncate">{item.title}</span>
-                  <span className="block text-xs text-muted-foreground">{SOURCE_META[item.source].label} · {isEn ? { strength: 'Strength', cardio: 'Cardio', yoga: 'Yoga or pilates' }[cat] : { strength: 'Fuerza', cardio: 'Cardio y clases', yoga: 'Yoga o pilates' }[cat]}</span>
-                </span>
-                <button type="button" aria-label={`${isEn ? 'Edit' : 'Editar'} ${item.title}`} onClick={() => onEdit(item, selected)} className="size-9 rounded-full bg-card flex items-center justify-center cursor-pointer"><span aria-hidden className="material-symbols-outlined text-lg">edit</span></button>
-                <button type="button" aria-label={`${isEn ? 'Delete' : 'Eliminar'} ${item.title}`} onClick={() => setConfirmId(item.id)} className="size-9 rounded-full bg-card flex items-center justify-center cursor-pointer"><span aria-hidden className="material-symbols-outlined text-lg">delete</span></button>
+                <span aria-hidden className={`size-12 shrink-0 rounded-full grid place-items-center ${TINT[tint].solid} ${onSolid}`}><Glyph name={icon} className="!text-2xl" /></span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-base font-semibold text-foreground leading-snug [overflow-wrap:anywhere]">{item.title}</h3>
+                  <p className="text-sm text-muted-foreground">{isEn ? SOURCE_EN[item.source] : SOURCE_META[item.source].label}, {(isEn ? { strength: 'Strength', cardio: 'Cardio & classes', yoga: 'Yoga or pilates' } : { strength: 'Fuerza', cardio: 'Cardio y clases', yoga: 'Yoga o pilates' })[cat].toLowerCase()}</p>
+                </div>
+                <button type="button" aria-label={`${isEn ? 'Edit' : 'Editar'} ${item.title}`} onClick={() => onEdit(item, selected)} className={`${roundBtn} !bg-card`}><Glyph name="edit" className="!text-lg" /></button>
+                <button type="button" aria-label={`${isEn ? 'Delete' : 'Eliminar'} ${item.title}`} onClick={() => setConfirmId(item.id)} className={`${roundBtn} !bg-card`}><Glyph name="delete" className="!text-lg" /></button>
               </header>
               {confirmId === item.id && (
-                <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl bg-card p-3 text-sm">
-                  <span className="flex-1 min-w-40">{isEn ? 'Delete this workout?' : '¿Eliminar este entrenamiento?'}</span>
-                  <button type="button" onClick={() => setConfirmId(null)} className="min-h-9 px-4 rounded-full bg-secondary font-semibold cursor-pointer">{isEn ? 'Cancel' : 'Cancelar'}</button>
-                  <button type="button" disabled={busyId === item.id} onClick={() => void remove(item)} className="min-h-9 px-4 rounded-full bg-primary text-primary-foreground font-semibold disabled:opacity-60 cursor-pointer">{isEn ? 'Delete' : 'Eliminar'}</button>
+                <div role="alert" className="flex flex-wrap items-center gap-2 rounded-3xl bg-card p-3 pl-4 text-sm">
+                  <span className="flex-1 basis-40 font-semibold">{isEn ? 'Delete this workout?' : '¿Eliminar este entrenamiento?'}</span>
+                  <button type="button" onClick={() => setConfirmId(null)} className={softBtn}>{isEn ? 'Cancel' : 'Cancelar'}</button>
+                  <button type="button" disabled={busyId === item.id} onClick={() => void remove(item)} className={primaryBtn}>{isEn ? 'Delete' : 'Eliminar'}</button>
                 </div>
               )}
-              <dl className="grid grid-cols-3 gap-2">
-                <div className="rounded-2xl bg-card p-2.5"><dt className="text-[11px] text-muted-foreground">{isEn ? 'Duration' : 'Duración'}</dt><dd className="text-sm font-semibold tabular-nums">{item.minutes} min</dd></div>
-                <div className="rounded-2xl bg-card p-2.5"><dt className="text-[11px] text-muted-foreground">{isEn ? 'Intensity' : 'Intensidad'}</dt><dd className="text-sm font-semibold">{intensity ?? '—'}</dd></div>
-                <div className="rounded-2xl bg-card p-2.5"><dt className="text-[11px] text-muted-foreground">{isEn ? 'You felt' : 'Te sentiste'}</dt><dd className="text-sm font-semibold inline-flex items-center gap-1">{feeling ? <><span aria-hidden className="material-symbols-outlined text-base">{feeling.icon}</span>{feeling.label}</> : '—'}</dd></div>
-              </dl>
-              {rows.map((e) => (
-                <div key={e.id} className="rounded-2xl bg-card px-3 py-2.5 flex items-center justify-between gap-3 text-sm">
-                  <span className="font-semibold truncate">{e.exercise}</span>
-                  <span className="text-muted-foreground tabular-nums shrink-0">{e.setDetails?.length ? formatSets(e.setDetails) : `${e.sets} ${isEn ? 'sets' : 'series'}`}</span>
-                </div>
-              ))}
+              <ul className="flex flex-wrap gap-x-5 gap-y-2">
+                <li className={fact}><Glyph name="schedule" className="!text-lg" />{item.minutes} min</li>
+                {intensity && <li className={fact}><Glyph name={INTENSITY_ICON[intensity]} className="!text-lg" />{intensity}</li>}
+                {feeling && <li className={fact}><Glyph name={feeling.icon} className="!text-lg" />{feelingLabel(feeling.value, !isEn)}</li>}
+                {item.distanceKm != null && <li className={fact}><Glyph name="route" className="!text-lg" />{item.distanceKm.toLocaleString(locale)} km</li>}
+              </ul>
+              {rows.length > 0 && (
+                <ul className="flex flex-col gap-1.5 text-sm">
+                  {rows.map((e) => (
+                    <li key={e.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <span className="font-semibold text-foreground">{e.exercise}</span>
+                      <span className="text-muted-foreground tabular-nums">{e.setDetails?.length ? formatSets(e.setDetails) : `${e.sets} ${isEn ? 'sets' : 'series'}`}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </article>
           );
         })}
-      </aside>
+      </section>
     </div>
   );
 };
