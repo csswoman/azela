@@ -1,4 +1,4 @@
-import { Article, ArticleFilters, InAppArticle, ArticleCategory, ArticleAudience } from '@/types/articles';
+import { Article, ArticleFilters, InAppArticle } from '@/types/articles';
 import { IN_APP_ARTICLES } from '@/data/articlesData';
 
 // Requests go through /api/articles, which adds the NewsAPI key on the server.
@@ -92,43 +92,6 @@ export const searchArticles = async (
         console.error('Error searching articles:', error);
         return [];
     }
-};
-
-/**
- * Get in-app educational articles with dual language and PMOS/Regular cycle perspectives
- */
-export const getInAppArticles = (
-    language: 'en' | 'es' = 'es',
-    options?: {
-        category?: ArticleCategory | 'all';
-        audience?: ArticleAudience | 'all';
-        query?: string;
-    }
-): InAppArticle[] => {
-    let result = [...IN_APP_ARTICLES];
-
-    if (options?.category && options.category !== 'all') {
-        result = result.filter(a => a.category === options.category);
-    }
-
-    if (options?.audience && options.audience !== 'all') {
-        result = result.filter(a => a.targetAudience === options.audience || a.targetAudience === 'all');
-    }
-
-    if (options?.query && options.query.trim()) {
-        const q = options.query.toLowerCase().trim();
-        result = result.filter(a => {
-            const content = a[language];
-            return (
-                content.title.toLowerCase().includes(q) ||
-                content.summary.toLowerCase().includes(q) ||
-                content.keyTakeaway.toLowerCase().includes(q) ||
-                a.tags.some(t => t.toLowerCase().includes(q))
-            );
-        });
-    }
-
-    return result;
 };
 
 /**

@@ -45,6 +45,14 @@ export function useArticleShelf() {
     });
   }, [userId]);
 
+  const toggleRead = useCallback((id: string) => {
+    setRead((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      store(key('read', userId), next);
+      return next;
+    });
+  }, [userId]);
+
   const toggleSaved = useCallback((id: string) => {
     setSaved((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
@@ -53,5 +61,5 @@ export function useArticleShelf() {
     });
   }, [userId]);
 
-  return { read, saved, markRead, toggleSaved };
+  return { read, saved, markRead, toggleRead, toggleSaved };
 }
