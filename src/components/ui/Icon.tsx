@@ -138,6 +138,11 @@ import {
   Ruler,
   Scales,
   ArrowsOutSimple,
+  Star,
+  ShoppingCartSimple,
+  HandWaving,
+  SprayBottle,
+  Timer,
 } from '@phosphor-icons/react';
 
 export type { IconWeight };
@@ -306,7 +311,13 @@ const ICON_MAP: Record<string, IconComponent> = {
   progress_activity: Spinner,
   description: FileText,
   menu_book: BookOpen,
+  star: Star,
+  star_outline: Star,
+  add_shopping_cart: ShoppingCartSimple,
+  timelapse: Timer,
   // Skincare
+  clean_hands: HandWaving,
+  sanitizer: SprayBottle,
   skincare: Drop,
   hand_soap: HandSoap,
   hand_palm: HandPalm,
