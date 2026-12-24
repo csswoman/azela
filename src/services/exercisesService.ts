@@ -268,6 +268,8 @@ export const listEquipment = (): string[] =>
         : Object.keys(EQUIPMENT_LABELS_ES).sort();
 
 export interface ExerciseQuery {
+    /** Muscles to keep, such as those of one body part. */
+    targets?: string[];
     bodyPart?: string | string[];
     equipment?: string;
     text?: string;
@@ -279,6 +281,7 @@ export interface ExerciseQuery {
 /** Filtered, paginated browse of the whole dataset. `total` ignores offset/limit. */
 export const queryExercises = ({
     bodyPart,
+    targets,
     equipment,
     text,
     offset = 0,
@@ -286,7 +289,7 @@ export const queryExercises = ({
     lang = getLang(),
 }: ExerciseQuery): { items: Exercise[]; total: number } => {
     const all = loadedDataset ?? [];
-    const q = text?.trim().toLowerCase();
+    const q = fold(text?.trim() ?? '');
     const matches = all.filter((ex) => {
         if (bodyPart) {
             if (Array.isArray(bodyPart)) {
@@ -295,9 +298,10 @@ export const queryExercises = ({
                 return false;
             }
         }
+        if (targets && !targets.includes(ex.target)) return false;
         if (equipment && ex.equipment !== equipment) return false;
         if (!q) return true;
-        const nameEs = exerciseDisplayName(ex, 'es').toLowerCase();
+        const nameEs = fold(exerciseDisplayName(ex, 'es'));
         const nameEn = ex.name.toLowerCase();
         const target = ex.target.toLowerCase();
         return nameEs.includes(q) || nameEn.includes(q) || target.includes(q);

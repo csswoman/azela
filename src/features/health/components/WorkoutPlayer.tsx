@@ -6,6 +6,8 @@ import { useDialogBehavior } from '@/components/ui/useDialogBehavior';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { programExerciseDisplayName } from '@/data/exerciseNamesEs';
 import type { ExerciseItem } from './ProgramsExplorer';
+import { Glyph, ProgressRing, onSolid, stage } from './movement/ui';
+import { stillOf } from '@/lib/exercise/bodyParts';
 
 export interface SetState { reps: number | null; weight: number | null; done: boolean }
 export type FinishConfirm = null | 'empty' | 'partial' | 'ready';
@@ -48,24 +50,29 @@ const fmtClock = (total: number) => `${String(Math.floor(total / 60)).padStart(2
 const STEP_WEIGHT = 2.5;
 
 const Stepper: React.FC<{ value: number | null; label: string; step: number; min?: number; onChange: (v: number | null) => void }> = ({ value, label, step, onChange }) => (
-  <div className="flex items-center justify-between gap-1 rounded-full bg-card p-1 min-w-0">
-    <button type="button" aria-label={`${label} −`} onClick={() => onChange(value == null || value - step <= 0 ? null : value - step)} className="size-10 shrink-0 rounded-full bg-secondary flex items-center justify-center cursor-pointer">
+  <div className="flex items-center justify-between rounded-full bg-card p-1 min-w-0">
+    <button type="button" aria-label={`${label} −`} onClick={() => onChange(value == null || value - step <= 0 ? null : value - step)} className="size-8 sm:size-10 shrink-0 rounded-full bg-secondary flex items-center justify-center cursor-pointer">
       <span aria-hidden className="material-symbols-outlined text-base">remove</span>
     </button>
-    <span className="text-sm font-semibold tabular-nums truncate">{value ?? '—'}</span>
-    <button type="button" aria-label={`${label} +`} onClick={() => onChange((value ?? 0) + step)} className="size-10 shrink-0 rounded-full bg-secondary flex items-center justify-center cursor-pointer">
+    <span className="flex-1 text-center text-[15px] font-semibold tabular-nums whitespace-nowrap">{value ?? '—'}</span>
+    <button type="button" aria-label={`${label} +`} onClick={() => onChange((value ?? 0) + step)} className="size-8 sm:size-10 shrink-0 rounded-full bg-secondary flex items-center justify-center cursor-pointer">
       <span aria-hidden className="material-symbols-outlined text-base">add</span>
     </button>
   </div>
 );
 
 const Thumb: React.FC<{ ex: ExerciseItem }> = ({ ex }) => {
-  const src = ex.videoUrl || ex.fallbackVideoUrl;
-  const cls = 'size-10 rounded-lg object-cover bg-secondary shrink-0';
-  if (!src) return <span aria-hidden className={`${cls} flex items-center justify-center text-muted-foreground`}><span className="material-symbols-outlined text-lg">fitness_center</span></span>;
-  return /\.(gif|webp)/.test(src)
-    ? <img src={src} alt="" loading="lazy" className={cls} />
-    : <video src={`${src}#t=0.1`} muted playsInline preload="metadata" aria-hidden className={cls} />;
+  const src = ex.videoUrl || ex.fallbackVideoUrl || ex.imageUrl;
+  const [failed, setFailed] = React.useState(false);
+  const still = stillOf(src) ?? src;
+  const isImage = !!still && /\.(gif|webp|jpg)(\?|$)/.test(still);
+  return (
+    <span className={`grid place-items-center size-full overflow-hidden rounded-[inherit] text-[#4A1B30] ${stage}`}>
+      {!still || failed ? <Glyph name="fitness_center" className="!text-2xl" /> : isImage
+        ? <img src={still} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="block size-full object-cover mix-blend-multiply" />
+        : <video src={`${still}#t=0.1`} muted playsInline preload="metadata" aria-hidden onError={() => setFailed(true)} className="block size-full object-cover" />}
+    </span>
+  );
 };
 
 /** Full-screen workout in progress: exercise tabs, media and per-set logging. */
@@ -92,7 +99,7 @@ export const WorkoutPlayer: React.FC<Props> = (p) => {
     p.onSetsChange(p.currentIdx, rows.map((r, k) => (k === i ? { ...r, ...patch } : r)));
   };
   const circle = 'size-11 rounded-full bg-card text-foreground flex items-center justify-center shrink-0 cursor-pointer hover:bg-secondary';
-  const eyebrow = p.eyebrowPrefix === null ? p.programName : `${p.eyebrowPrefix ?? (isEn ? 'Program' : 'Programa')} · ${p.programName}`;
+  const eyebrow = p.eyebrowPrefix === null ? p.programName : `${p.eyebrowPrefix ?? (isEn ? 'Program' : 'Programa')}: ${p.programName}`;
 
   const panelRef = React.useRef<HTMLDivElement>(null);
   useDialogBehavior(panelRef, p.onClose);
@@ -105,13 +112,16 @@ export const WorkoutPlayer: React.FC<Props> = (p) => {
             <span aria-hidden className="material-symbols-outlined text-xl">close</span>
           </button>
           <div className="min-w-0 flex-1 max-sm:order-last max-sm:basis-full">
-            <p className="text-xs font-bold tracking-wider uppercase text-verde-ink truncate">{eyebrow}</p>
+            <p className="text-sm font-semibold text-verde-ink truncate">{eyebrow}</p>
             <h2 className="text-base sm:text-lg font-semibold text-foreground leading-snug sm:truncate">{p.routineName}</h2>
           </div>
-          <div className="text-right leading-tight max-sm:ml-auto">
+          <span role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={doneSets} aria-label={isEn ? 'Sets completed' : 'Series completadas'} className="max-sm:ml-auto">
+            <ProgressRing value={doneSets} goal={Math.max(1, totalSets)} width={11} className="size-12"><span className="text-xs font-semibold tabular-nums">{doneSets}/{totalSets}</span></ProgressRing>
+          </span>
+          <div className="text-right leading-tight">
             {/* Decorative: a live region ticking every second would flood screen readers. */}
             <p aria-hidden className="text-xl sm:text-3xl font-semibold tabular-nums tracking-tight">{fmtClock(p.elapsed)}</p>
-            <p className="text-xs text-muted-foreground max-sm:hidden">~{remaining} min {isEn ? 'left · estimated' : 'restantes · estimado'}</p>
+            <p className="text-xs text-muted-foreground max-sm:hidden">{isEn ? `About ${remaining} min left` : `Quedan unos ${remaining} min`}</p>
           </div>
           <button type="button" onClick={p.onTogglePause} aria-pressed={p.paused} aria-label={p.paused ? (isEn ? 'Resume' : 'Reanudar') : (isEn ? 'Pause' : 'Pausar')} className={circle}>
             <span aria-hidden className="material-symbols-outlined text-xl">{p.paused ? 'play_arrow' : 'pause'}</span>
@@ -120,24 +130,24 @@ export const WorkoutPlayer: React.FC<Props> = (p) => {
             {p.canLog ? (isEn ? 'Finish' : 'Terminar') : (isEn ? 'Exit' : 'Salir')}
           </button>
         </div>
-        <div className="h-0.5 bg-border-separator" role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={doneSets} aria-label={isEn ? 'Sets completed' : 'Series completadas'}>
-          <div className="h-full bg-rosa transition-[width]" style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }} />
-        </div>
       </div>
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-4 pb-16">
-        <ol className="flex gap-2 overflow-x-auto pb-1" aria-label={isEn ? 'Routine progress' : 'Progreso de la rutina'}>
+        <ol className="flex gap-3 overflow-x-auto scrollbar-hide -mx-1.5 p-1.5" aria-label={isEn ? 'Routine progress' : 'Progreso de la rutina'}>
           {p.exercises.map((e, i) => {
             const current = i === p.currentIdx;
+            const rowsOf = p.sets[i] ?? [];
+            const nDone = rowsOf.filter((s) => s.done).length;
+            const all = rowsOf.length > 0 && nDone === rowsOf.length;
             return (
-              <li key={e.id || i} className="min-w-44 flex-1">
-                <button type="button" onClick={() => p.onSelect(i)} aria-current={current ? 'step' : undefined} className={`w-full rounded-2xl p-2.5 flex flex-col gap-2 text-left cursor-pointer border ${current ? 'bg-card border-vino' : 'bg-card border-border/60 hover:border-border'}`}>
-                  <span className="flex items-center gap-2 min-w-0">
+              <li key={e.id || i} className="shrink-0 w-20 sm:w-24">
+                <button type="button" onClick={() => p.onSelect(i)} aria-current={current ? 'step' : undefined} aria-label={`${name(e)}, ${nDone} ${isEn ? 'of' : 'de'} ${rowsOf.length} ${isEn ? 'sets' : 'series'}`} className="block w-full text-center cursor-pointer">
+                  <span className={`relative block aspect-square rounded-3xl ${current ? 'ring-[3px] ring-rosa ring-offset-[3px] ring-offset-background' : ''}`}>
                     <Thumb ex={e} />
-                    <span className="text-sm font-semibold truncate">{name(e)}</span>
+                    {all && <span aria-hidden className="absolute inset-0 rounded-[inherit] grid place-items-center bg-[#4F6B3A]/65 text-white"><Glyph name="check" className="!text-3xl" /></span>}
                   </span>
-                  <span className="flex gap-1" aria-hidden>
-                    {(p.sets[i] ?? []).map((s, k) => <span key={k} className={`h-1 flex-1 rounded-full ${s.done ? 'bg-rosa' : 'bg-rosa-soft'}`} />)}
+                  <span aria-hidden className="mt-2.5 flex justify-center gap-1">
+                    {rowsOf.map((s, k) => <span key={k} className={`size-2 rounded-full ${s.done ? 'bg-rosa' : 'bg-rosa/25'}`} />)}
                   </span>
                 </button>
               </li>
@@ -146,23 +156,22 @@ export const WorkoutPlayer: React.FC<Props> = (p) => {
         </ol>
 
         {ex && (
-          <div className="bg-card rounded-card overflow-hidden grid md:grid-cols-[1.05fr_1fr]">
-            <div className="relative bg-black min-h-64 md:min-h-[26rem]">
+          <div className="bg-card rounded-[32px] overflow-hidden grid md:grid-cols-[1.05fr_1fr]">
+            <div className={`relative min-h-72 md:min-h-[26rem] ${stage}`}>
               {p.renderMedia(ex)}
-              <span className="absolute top-3 left-3 rounded-full bg-card px-3 py-1 text-xs font-semibold">
+              <span className="absolute top-3 left-3 rounded-full bg-white text-[#4A1B30] px-3.5 py-1.5 text-sm font-semibold">
                 {isEn ? `Exercise ${p.currentIdx + 1} of ${p.exercises.length}` : `Ejercicio ${p.currentIdx + 1} de ${p.exercises.length}`}
               </span>
             </div>
             <div className="p-5 sm:p-6 flex flex-col gap-3">
               <h3 className="text-2xl font-semibold tracking-tight">{name(ex)}</h3>
-              <p className="text-sm font-semibold text-vino tabular-nums">{ex.sets} {ex.sets === 1 ? (isEn ? 'set' : 'serie') : (isEn ? 'sets' : 'series')} × {ex.reps} · {isEn ? 'rest' : 'descanso'} {ex.restSeconds} s</p>
+              <p className="text-sm font-semibold text-vino tabular-nums">{ex.sets} {ex.sets === 1 ? (isEn ? 'set' : 'serie') : (isEn ? 'sets' : 'series')} × {ex.reps}, {isEn ? 'rest' : 'descanso'} {ex.restSeconds} s</p>
               {ex.notes && <p className="text-sm text-muted-foreground">{ex.notes}</p>}
               {ex.formTip && <p className="text-sm text-muted-foreground"><strong className="text-verde-ink">{isEn ? 'Technique:' : 'Técnica:'}</strong> {ex.formTip}</p>}
 
               <div className="mt-1 flex flex-col gap-2">
-                <div className={`grid ${p.lightMode ? 'grid-cols-[2rem_minmax(0,0.8fr)_1fr_2.75rem]' : 'grid-cols-[2rem_minmax(0,0.8fr)_1fr_1fr_2.75rem]'} gap-2 px-2 text-[11px] text-muted-foreground`}>
-                  <span>{isEn ? 'Set' : 'Serie'}</span>
-                  <span className="text-center">{isEn ? 'Prev' : 'Anterior'}</span>
+                <div className={`grid ${p.lightMode ? 'grid-cols-[2.75rem_minmax(0,1fr)_2.75rem]' : 'grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem]'} gap-1.5 px-2 text-xs text-muted-foreground`}>
+                  <span className="text-center">{isEn ? 'Set' : 'Serie'}</span>
                   <span className="text-center">{isEn ? 'Today reps' : 'Hoy reps'}</span>
                   {!p.lightMode && <span className="text-center">{isEn ? 'Weight (kg)' : 'Peso (kg)'}</span>}
                   <span />
@@ -171,16 +180,18 @@ export const WorkoutPlayer: React.FC<Props> = (p) => {
                   const prevRow = p.previousSets?.[p.currentIdx]?.[i] ?? null;
                   const prevLabel = prevRow
                     ? `${prevRow.reps ?? '–'}${!p.lightMode && prevRow.weight != null ? ` × ${prevRow.weight}` : ''}`
-                    : '—';
+                    : null;
                   return (
-                  <div key={i} className={`grid ${p.lightMode ? 'grid-cols-[2rem_minmax(0,0.8fr)_1fr_2.75rem]' : 'grid-cols-[2rem_minmax(0,0.8fr)_1fr_1fr_2.75rem]'} gap-2 items-center rounded-2xl p-2 ${s.done ? 'bg-verde-soft' : i === currentSet ? 'bg-rosa-soft' : 'bg-secondary'}`}>
-                    <span className="text-sm font-semibold tabular-nums text-center">{i + 1}</span>
-                    <span className="text-xs font-medium text-muted-foreground tabular-nums text-center truncate" title={isEn ? 'Previous session' : 'Sesión anterior'}>{prevLabel}</span>
+                  <div key={i} className={`rounded-3xl p-2 ${s.done ? 'bg-verde-soft' : i === currentSet ? 'bg-rosa-soft' : 'bg-secondary'}`}>
+                  <div className={`grid ${p.lightMode ? 'grid-cols-[2.75rem_minmax(0,1fr)_2.75rem]' : 'grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem]'} gap-1.5 items-center`}>
+                    <span className="text-[15px] font-semibold tabular-nums text-center">{i + 1}</span>
                     <Stepper value={s.reps} label={isEn ? `Reps, set ${i + 1}` : `Repeticiones, serie ${i + 1}`} step={1} onChange={(v) => update(i, { reps: v })} />
                     {!p.lightMode && <Stepper value={s.weight} label={isEn ? `Weight, set ${i + 1}` : `Peso, serie ${i + 1}`} step={STEP_WEIGHT} onChange={(v) => update(i, { weight: v })} />}
-                    <button type="button" aria-pressed={s.done} aria-label={isEn ? `Mark set ${i + 1} done` : `Marcar serie ${i + 1} como hecha`} onClick={() => update(i, { done: !s.done })} className={`size-11 rounded-full flex items-center justify-center cursor-pointer ${s.done ? 'bg-verde text-white' : 'bg-card text-foreground'}`}>
+                    <button type="button" aria-pressed={s.done} aria-label={isEn ? `Mark set ${i + 1} done` : `Marcar serie ${i + 1} como hecha`} onClick={() => update(i, { done: !s.done })} className={`size-11 rounded-full flex items-center justify-center cursor-pointer ${s.done ? `bg-verde ${onSolid}` : 'bg-card text-foreground'}`}>
                       <span aria-hidden className="material-symbols-outlined text-xl">check</span>
                     </button>
+                  </div>
+                  {prevLabel && <p className="px-3 pt-1 text-xs text-muted-foreground tabular-nums">{isEn ? 'Last time:' : 'La vez anterior:'} {prevLabel}</p>}
                   </div>
                   );
                 })}
@@ -195,15 +206,16 @@ export const WorkoutPlayer: React.FC<Props> = (p) => {
                       <button type="button" aria-label={isEn ? 'More rest' : 'Más descanso'} onClick={() => p.onRestChange!(p.currentIdx, Math.min(300, (ex.restSeconds ?? 60) + 15))} className="size-8 rounded-full bg-card flex items-center justify-center cursor-pointer">+</button>
                     </div>
                   )}
-                  {restLeft != null && restLeft > 0 && (
-                    <div role="status" className="inline-flex items-center gap-2 rounded-full bg-rosa-soft px-3.5 min-h-10 text-xs font-semibold text-vino tabular-nums">
-                      <span aria-hidden className="material-symbols-outlined text-base">timer</span>
-                      {isEn ? 'Rest:' : 'Descanso:'} {fmtClock(restLeft)}
-                      <button type="button" onClick={() => setRestLeft(null)} className="underline hover:opacity-80 cursor-pointer ml-1">{isEn ? 'Skip' : 'Saltar'}</button>
-                    </div>
-                  )}
                 </div>
               </div>
+
+              {restLeft != null && restLeft > 0 && (
+                <div className="flex items-center gap-3.5 rounded-card bg-agua-soft p-2.5 pr-4">
+                  <ProgressRing value={restLeft} goal={Math.max(restLeft, ex.restSeconds || 1)} stroke="stroke-agua" width={10} className="size-16"><span className="text-base font-semibold tabular-nums">{restLeft}</span></ProgressRing>
+                  <p role="status" className="flex-1 text-sm text-foreground"><span className="block font-semibold">{isEn ? 'Rest' : 'Descansa'}</span>{isEn ? 'Breathe and loosen up.' : 'Respira y suelta.'}</p>
+                  <button type="button" onClick={() => setRestLeft(null)} className="min-h-11 px-3 text-sm font-semibold text-vino hover:underline cursor-pointer">{isEn ? 'Skip' : 'Saltar'}</button>
+                </div>
+              )}
 
               <div className="mt-auto pt-3 flex items-center justify-between gap-3">
                 <button type="button" disabled={p.currentIdx === 0} onClick={() => p.onSelect(p.currentIdx - 1)} className="inline-flex items-center gap-1.5 min-h-11 px-5 rounded-full bg-secondary text-sm font-semibold disabled:opacity-40 cursor-pointer">

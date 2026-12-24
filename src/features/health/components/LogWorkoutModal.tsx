@@ -4,20 +4,21 @@ import type { WorkoutLog, WorkoutLogInput } from '@/hooks/useWorkoutLogs';
 import { addDays } from '@/lib/exercise/trainingStats';
 import { WEEKLY_MINUTES_GOAL, STRENGTH_DAYS_GOAL, isStrengthLog, type WeeklyActivity } from '@/lib/exercise/weeklyActivity';
 import { formatNotesWithDistance, isDistanceCompatibleActivity, parseDistanceFromNotes } from '@/lib/exercise/adaptiveMovement';
-import { FEELINGS } from './journal/shared';
+import { FEELINGS, feelingLabel } from './journal/shared';
+import { Glyph, ProgressRing, TINT, onSolid, roundBtn, type Tint } from './movement/ui';
 import { Dialog } from '@/components/ui/Dialog';
 import { useLanguage } from '@/i18n/LanguageContext';
 
 const ACTIVITIES = [
-  { id: 'strength', es: 'Fuerza', en: 'Strength', icon: 'fitness_center', tint: 'bg-primary text-primary-foreground' },
-  { id: 'walk', es: 'Caminata', en: 'Walk', icon: 'directions_walk', tint: 'bg-[#e9f1de] text-[#4f7a2c]' },
-  { id: 'cardio', es: 'Cardio', en: 'Cardio', icon: 'directions_run', tint: 'bg-[#fdeadd] text-[#e0661f]' },
-  { id: 'yoga', es: 'Yoga o pilates', en: 'Yoga or pilates', icon: 'self_improvement', tint: 'bg-[#ede8f7] text-[#6b4fa8]' },
-  { id: 'dance', es: 'Baile', en: 'Dance', icon: 'music_note', tint: 'bg-[#fbdfe6] text-[#d6336c]' },
-  { id: 'bike', es: 'Bici', en: 'Bike', icon: 'directions_bike', tint: 'bg-[#e1ecf8] text-[#2e6bb0]' },
-  { id: 'swim', es: 'Natación', en: 'Swim', icon: 'pool', tint: 'bg-[#e1ecf8] text-[#2e6bb0]' },
-  { id: 'other', es: 'Otro', en: 'Other', icon: 'more_horiz', tint: 'bg-secondary text-foreground' },
-] as const;
+  { id: 'strength', es: 'Fuerza', en: 'Strength', icon: 'fitness_center', tint: 'lila' },
+  { id: 'walk', es: 'Caminata', en: 'Walk', icon: 'directions_walk', tint: 'verde' },
+  { id: 'cardio', es: 'Cardio', en: 'Cardio', icon: 'directions_run', tint: 'durazno' },
+  { id: 'yoga', es: 'Yoga o pilates', en: 'Yoga or pilates', icon: 'self_improvement', tint: 'rosa' },
+  { id: 'dance', es: 'Baile', en: 'Dance', icon: 'music_note', tint: 'rosa' },
+  { id: 'bike', es: 'Bici', en: 'Bike', icon: 'directions_bike', tint: 'agua' },
+  { id: 'swim', es: 'Natación', en: 'Swim', icon: 'pool', tint: 'agua' },
+  { id: 'other', es: 'Otro', en: 'Other', icon: 'more_horiz', tint: 'plain' },
+] as const satisfies { id: string; es: string; en: string; icon: string; tint: Tint }[];
 type ActivityId = (typeof ACTIVITIES)[number]['id'];
 
 const GUESS: [RegExp, ActivityId][] = [
@@ -30,9 +31,9 @@ const SUGGESTED = {
   en: ['Squat', 'Hip thrust', 'Romanian deadlift', 'Dumbbell row', 'Shoulder press', 'Lunges'],
 };
 const INTENSITIES = [
-  { id: 'light', es: 'Suave', en: 'Light', hintEs: 'paseo, estiramientos', hintEn: 'easy walk, stretching', bars: 1 },
-  { id: 'moderate', es: 'Moderada', en: 'Moderate', hintEs: 'puedes hablar', hintEn: 'you can talk', bars: 2 },
-  { id: 'hard', es: 'Intensa', en: 'Hard', hintEs: 'te cuesta hablar', hintEn: 'hard to talk', bars: 3 },
+  { id: 'light', es: 'Suave', en: 'Light', hintEs: 'paseo, estiramientos', hintEn: 'easy walk, stretching', icon: 'eco', tint: 'verde' },
+  { id: 'moderate', es: 'Moderada', en: 'Moderate', hintEs: 'puedes hablar', hintEn: 'you can talk', icon: 'bolt', tint: 'rosa' },
+  { id: 'hard', es: 'Intensa', en: 'Hard', hintEs: 'te cuesta hablar', hintEn: 'hard to talk', icon: 'local_fire_department', tint: 'durazno' },
 ] as const;
 
 interface Props {
@@ -105,7 +106,6 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
   const addsStrengthDay = strength && inWeek && !logs.some((x) => x.date === date && isStrengthLog(x));
   const minutesAfter = week.minutes + (inWeek ? minutes : 0);
   const strengthAfter = week.strengthDays + (addsStrengthDay ? 1 : 0);
-  const pct = (v: number, goal: number) => `${Math.min(100, (v / goal) * 100)}%`;
   const suggested = SUGGESTED[isEn ? 'en' : 'es'];
   const exerciseOptions = [...exercises, ...suggested.filter((s) => !exercises.includes(s))];
   const toggleExercise = (name: string) => setExercises((p) => (p.includes(name) ? p.filter((x) => x !== name) : [...p, name]));
@@ -160,33 +160,16 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
         </div>
       }
       footer={
-        <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-4 text-xs text-muted-foreground">
-            <div className="flex flex-col gap-1">
-              <span className="flex justify-between"><span>{isEn ? 'Active minutes' : 'Minutos activos'}</span><b className="text-foreground tabular-nums">{minutesAfter} / {WEEKLY_MINUTES_GOAL}</b></span>
-              <span className="h-1.5 rounded-full bg-primary/15 overflow-hidden relative">
-                <span className="absolute inset-y-0 left-0 bg-primary/40" style={{ width: pct(minutesAfter, WEEKLY_MINUTES_GOAL) }} />
-                <span className="absolute inset-y-0 left-0 bg-primary" style={{ width: pct(week.minutes, WEEKLY_MINUTES_GOAL) }} />
-              </span>
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="flex justify-between"><span>{isEn ? 'Strength days' : 'Días de fuerza'}</span><b className="text-foreground tabular-nums">{strengthAfter} / {STRENGTH_DAYS_GOAL}</b></span>
-              <span className="h-1.5 rounded-full bg-foreground/10 overflow-hidden relative">
-                <span className="absolute inset-y-0 left-0 bg-foreground/40" style={{ width: pct(strengthAfter, STRENGTH_DAYS_GOAL) }} />
-                <span className="absolute inset-y-0 left-0 bg-foreground" style={{ width: pct(week.strengthDays, STRENGTH_DAYS_GOAL) }} />
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+            <ProgressRing value={week.minutes} goal={WEEKLY_MINUTES_GOAL} extra={inWeek ? minutes : 0} className="size-14" width={11}><span className="text-sm font-semibold tabular-nums">{minutesAfter}</span></ProgressRing>
+            <p className="flex-1 basis-40 text-sm text-muted-foreground">
               {inWeek
-                ? (isEn ? `Adds ${minutes} min${addsStrengthDay ? ' and 1 strength day' : ''} to your week.` : `Suma ${minutes} min${addsStrengthDay ? ' y 1 día de fuerza' : ''} a tu semana.`)
+                ? (isEn ? `You reach ${minutesAfter} of ${WEEKLY_MINUTES_GOAL} minutes and ${strengthAfter} of ${STRENGTH_DAYS_GOAL} strength days this week.` : `Llegas a ${minutesAfter} de ${WEEKLY_MINUTES_GOAL} minutos y ${strengthAfter} de ${STRENGTH_DAYS_GOAL} días de fuerza esta semana.`)
                 : (isEn ? 'This day is outside the current week.' : 'Este día queda fuera de la semana actual.')}
             </p>
             <button type="button" onClick={() => void submit()} disabled={saving} className="min-h-12 px-8 rounded-full bg-primary text-primary-foreground font-bold inline-flex items-center gap-2 cursor-pointer hover:bg-primary-hover disabled:opacity-60 shrink-0">
               <span aria-hidden className="material-symbols-outlined text-lg">check</span>{saving ? (isEn ? 'Saving…' : 'Guardando…') : (isEn ? 'Save' : 'Guardar')}
             </button>
-          </div>
         </div>
       }
     >
@@ -196,14 +179,14 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
       )}
 
       <section className="flex flex-col gap-2.5">
-        <h3 className="text-sm font-semibold text-foreground">{isEn ? 'What did you do?' : '¿Qué hiciste?'}</h3>
-        <div role="radiogroup" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <h3 className="text-[15px] font-semibold text-foreground">{isEn ? 'What did you do?' : '¿Qué hiciste?'}</h3>
+        <div role="radiogroup" className="grid grid-cols-4 gap-2">
           {ACTIVITIES.map((a) => {
             const on = activity === a.id;
             return (
               <button key={a.id} type="button" role="radio" aria-checked={on} onClick={() => setActivity(a.id)}
-                className={`min-h-20 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-sm font-semibold cursor-pointer transition-shadow ${a.tint} ${on ? 'ring-2 ring-primary shadow-md' : ''}`}>
-                <span aria-hidden className="material-symbols-outlined text-2xl">{a.icon}</span>
+                className={`min-h-[5.25rem] rounded-3xl flex flex-col items-center justify-center gap-1.5 text-sm font-semibold cursor-pointer transition-colors ${on ? `${TINT[a.tint].solid} ${a.tint === 'plain' ? 'text-background' : onSolid}` : `${TINT[a.tint].soft} ${TINT[a.tint].ink}`}`}>
+                <span aria-hidden className="material-symbols-outlined !text-[28px]">{a.icon}</span>
                 {l(a)}
               </button>
             );
@@ -225,7 +208,7 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
       {strength && (
         <section className="rounded-2xl bg-secondary/60 p-4 flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold text-foreground">{isEn ? 'Exercises' : 'Ejercicios'} <span className="font-normal text-muted-foreground">· {isEn ? 'optional' : 'opcional'}</span></h3>
+            <h3 className="text-[15px] font-semibold text-foreground">{isEn ? 'Exercises' : 'Ejercicios'} <span className="font-normal text-muted-foreground">· {isEn ? 'optional' : 'opcional'}</span></h3>
             {exercises.length > 0 && <span className="text-xs text-muted-foreground">{exercises.length} {isEn ? 'added' : 'añadidos'}</span>}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -253,11 +236,11 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <section className="flex flex-col gap-2.5">
-          <h3 className="text-sm font-semibold text-foreground">{isEn ? 'Duration' : 'Duración'}</h3>
-          <div className="flex items-center justify-between rounded-full bg-secondary p-1.5">
-            <button type="button" aria-label={isEn ? 'Fewer minutes' : 'Menos minutos'} onClick={() => setMinutes((m) => Math.max(5, m - 5))} className="size-11 rounded-full bg-card flex items-center justify-center cursor-pointer"><span aria-hidden className="material-symbols-outlined">remove</span></button>
-            <span className="text-3xl font-bold tabular-nums">{minutes}<span className="text-sm font-medium text-muted-foreground"> min</span></span>
-            <button type="button" aria-label={isEn ? 'More minutes' : 'Más minutos'} onClick={() => setMinutes((m) => Math.min(300, m + 5))} className="size-11 rounded-full bg-card flex items-center justify-center cursor-pointer"><span aria-hidden className="material-symbols-outlined">add</span></button>
+          <h3 className="text-[15px] font-semibold text-foreground">{isEn ? 'Duration' : 'Duración'}</h3>
+          <div className="flex items-center justify-center gap-4">
+            <button type="button" aria-label={isEn ? 'Fewer minutes' : 'Menos minutos'} onClick={() => setMinutes((m) => Math.max(5, m - 5))} className={roundBtn}><Glyph name="remove" /></button>
+            <ProgressRing value={minutes} goal={60} className="size-32"><span aria-live="polite" className="text-[2.625rem] font-semibold tracking-tighter tabular-nums">{minutes}</span><span className="text-xs text-muted-foreground mt-1">{isEn ? 'minutes' : 'minutos'}</span></ProgressRing>
+            <button type="button" aria-label={isEn ? 'More minutes' : 'Más minutos'} onClick={() => setMinutes((m) => Math.min(300, m + 5))} className={roundBtn}><Glyph name="add" /></button>
           </div>
           <div className="grid grid-cols-4 gap-2">
             {[15, 30, 45, 60].map((m) => (
@@ -284,18 +267,15 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
           )}
         </section>
         <section className="flex flex-col gap-2.5">
-          <h3 className="text-sm font-semibold text-foreground">{isEn ? 'Intensity' : 'Intensidad'}</h3>
+          <h3 className="text-[15px] font-semibold text-foreground">{isEn ? 'Intensity' : 'Intensidad'}</h3>
           <div role="radiogroup" className="flex flex-col gap-2">
             {INTENSITIES.map((i) => {
               const on = intensity === i.id;
               return (
                 <button key={i.id} type="button" role="radio" aria-checked={on} onClick={() => setIntensity(i.id)}
-                  className={`min-h-11 px-3 rounded-xl flex items-center gap-2.5 text-sm cursor-pointer ${on ? 'bg-foreground text-background' : 'bg-secondary/70 text-foreground'}`}>
-                  <span aria-hidden className="flex items-end gap-0.5 h-4">
-                    {[1, 2, 3].map((b) => <span key={b} className={`w-1 rounded-sm ${b <= i.bars ? 'bg-primary' : 'bg-current opacity-25'}`} style={{ height: `${b * 33}%` }} />)}
-                  </span>
-                  <span className="font-semibold">{l(i)}</span>
-                  <span className={`ml-auto text-xs ${on ? 'opacity-70' : 'text-muted-foreground'}`}>{isEn ? i.hintEn : i.hintEs}</span>
+                  className={`min-h-16 p-2.5 pr-4 rounded-3xl flex items-center gap-3 text-left cursor-pointer ${on ? `${TINT[i.tint].soft} ring-2 ring-inset ${TINT[i.tint].ring}` : 'bg-secondary'}`}>
+                  <span aria-hidden className={`size-11 shrink-0 rounded-full grid place-items-center ${TINT[i.tint].soft} ${TINT[i.tint].ink}`}><Glyph name={i.icon} className="!text-2xl" /></span>
+                  <span className="text-[15px] font-semibold text-foreground leading-tight">{l(i)}<span className="block text-sm font-normal text-muted-foreground">{isEn ? i.hintEn : i.hintEs}</span></span>
                 </button>
               );
             })}
@@ -304,15 +284,15 @@ const LogWorkoutModal: React.FC<Props> = ({ open, logs, week, today, phaseKey, s
       </div>
 
       <section className="flex flex-col gap-2.5">
-        <h3 className="text-sm font-semibold text-foreground">{isEn ? 'How did you feel?' : '¿Cómo te sentiste?'}</h3>
-        <div role="radiogroup" className="grid grid-cols-5 gap-2">
+        <h3 className="text-[15px] font-semibold text-foreground">{isEn ? 'How did you feel?' : '¿Cómo te sentiste?'}</h3>
+        <div role="radiogroup" aria-label={isEn ? 'How did you feel?' : '¿Cómo te sentiste?'} className="grid grid-cols-5 gap-2">
           {FEELINGS.map((f) => {
-            const label = isEn ? ['Very bad', 'Bad', 'Neutral', 'Good', 'Great'][f.value - 1] : f.label;
+            const label = feelingLabel(f.value, !isEn);
             const on = feeling === f.value;
             return (
               <button key={f.value} type="button" role="radio" aria-checked={on} onClick={() => setFeeling(f.value)}
-                className={`min-h-16 rounded-2xl border flex flex-col items-center justify-center gap-1 text-xs font-semibold cursor-pointer ${on ? 'bg-primary/10 border-primary text-primary' : 'bg-secondary/60 border-transparent text-muted-foreground'}`}>
-                <span aria-hidden className="material-symbols-outlined text-2xl">{f.icon}</span>{label}
+                className={`min-h-20 rounded-3xl flex flex-col items-center justify-center gap-1 text-xs font-semibold cursor-pointer ${on ? 'bg-rosa-soft text-vino ring-2 ring-inset ring-rosa' : 'bg-secondary text-muted-foreground'}`}>
+                <span aria-hidden className="material-symbols-outlined !text-3xl">{f.icon}</span>{label}
               </button>
             );
           })}
