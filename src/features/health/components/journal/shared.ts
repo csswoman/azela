@@ -32,3 +32,7 @@ export function dayLabel(iso: string, today: string, yesterday: string, long = f
 
 export const formatSets = (sets: { reps: number | null; weight: number | null }[]) =>
   sets.map((s) => `${s.reps ?? '–'}${s.weight != null ? ` × ${s.weight} kg` : ''}`).join(' · ');
+
+const FEELINGS_EN = ['Very bad', 'Bad', 'Neutral', 'Good', 'Great'];
+/** Name of a 1-5 feeling. */
+export const feelingLabel = (value: number, isEs: boolean) => (isEs ? FEELINGS.find((f) => f.value === value)?.label : FEELINGS_EN[value - 1]) ?? '';
