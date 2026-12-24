@@ -11,19 +11,8 @@ import type { useHabits } from '@/hooks/useHabits';
 import type { Habit } from '@/types';
 import type { QuickHabitLog } from './useQuickHabitLog';
 import type { RoutineLog } from './useRoutineLog';
+import { HABIT_LOOK, HABIT_WORDS } from './habitLook';
 import { card, dashed, softBtn, title, toneVars, type Lang, type Tone } from './ui';
-
-const LOOK: Record<Habit['type'], { icon: string; tone: Tone }> = {
-  water: { icon: 'water_drop', tone: 'agua' },
-  sleep: { icon: 'bedtime', tone: 'lila' },
-  mindfulness: { icon: 'plant', tone: 'verde' },
-  custom: { icon: 'star', tone: 'rosa' },
-};
-
-const STANDARD = {
-  es: { names: { water: 'Agua', sleep: 'Sueño', mindfulness: 'Mindfulness' }, units: { glasses: 'vasos', hours: 'h', minutes: 'min', times: 'veces' } },
-  en: { names: { water: 'Water', sleep: 'Sleep', mindfulness: 'Mindfulness' }, units: { glasses: 'glasses', hours: 'h', minutes: 'min', times: 'times' } },
-} as const;
 
 const STATUS_LABEL = {
   es: { pending: 'Pendiente', partial: 'A medias', done: 'Hecho', skipped: 'Omitido', rest: 'Descanso', unlogged: 'Sin registro' },
@@ -82,11 +71,11 @@ export default function TodayHabits({ lang, habits, quick, routines, derivedSour
           const time = routine?.time ?? routineHabitTime(h.name);
           const look: { icon: string; tone: Tone } = time
             ? { icon: time === 'morning' ? 'wb_sunny' : 'nightlight', tone: time === 'morning' ? 'durazno' : 'lila' }
-            : LOOK[h.type];
+            : HABIT_LOOK[h.type];
           const name = routineHabitTime(h.name)
             ? (time === 'morning' ? (es ? 'Rutina de mañana' : 'Morning routine') : (es ? 'Rutina de noche' : 'Evening routine'))
-            : h.type !== 'custom' ? STANDARD[lang].names[h.type] : h.name;
-          const unit = STANDARD[lang].units[h.unit as keyof (typeof STANDARD)['es']['units']] ?? h.unit ?? '';
+            : h.type !== 'custom' ? HABIT_WORDS[lang].names[h.type] : h.name;
+          const unit = HABIT_WORDS[lang].units[h.unit as keyof (typeof HABIT_WORDS)['es']['units']] ?? h.unit ?? '';
           const toggle = Boolean(routine) || mode === 'boolean' || mode === 'avoid' || mode === 'routine' || goal <= 1;
           const derived = ev.source === 'derived';
 

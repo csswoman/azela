@@ -11,7 +11,10 @@ export const WaistCycleInsightCard: React.FC<{
   lang: 'es' | 'en';
   href: string;
   linkLabel: string;
-}> = ({ insight, lang, href, linkLabel }) => {
+  /** Readings behind the observation, oldest first, to draw both trends. */
+  waist?: number[];
+  cycles?: number[];
+}> = ({ insight, lang, href, linkLabel, waist = [], cycles = [] }) => {
   const es = lang === 'es';
   const titleId = useId();
   const positive = insight.tone === 'positive';
@@ -33,6 +36,12 @@ export const WaistCycleInsightCard: React.FC<{
         <h2 id={titleId} className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
           {es ? 'Cintura y duración de ciclos' : 'Waist and cycle length'}
         </h2>
+        {waist.length > 1 && cycles.length > 1 && (
+          <div className="my-2 grid grid-cols-2 gap-5">
+            <Trend es={es} values={waist} color="var(--rosa)" name={es ? 'Cintura' : 'Waist'} unit="cm" />
+            <Trend es={es} values={cycles} color="var(--lila)" name={es ? 'Tus últimos ciclos' : 'Your latest cycles'} unit={es ? 'días' : 'days'} />
+          </div>
+        )}
         <p className="text-sm sm:text-base text-foreground/90 leading-relaxed text-pretty">{insight[lang]}</p>
         <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
           <p className="text-xs text-muted-foreground">
@@ -48,5 +57,23 @@ export const WaistCycleInsightCard: React.FC<{
         </div>
       </div>
     </section>
+  );
+};
+
+const Trend: React.FC<{ values: number[]; color: string; name: string; unit: string; es: boolean }> = ({ values, color, name, unit, es }) => {
+  const low = Math.min(...values);
+  const span = Math.max(...values) - low || 1;
+  const points = values.map((v, i) => [8 + (i * 184) / (values.length - 1), 62 - ((v - low) / span) * 52]);
+  return (
+    <figure className="min-w-0">
+      <svg viewBox="0 0 200 72" aria-hidden="true" className="block w-full overflow-visible">
+        <path d={`M${points.map((p) => p.join(' ')).join('L')}`} fill="none" stroke={color} strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" />
+        {points.map((p) => <circle key={p[0]} cx={p[0]} cy={p[1]} r="7" fill={color} stroke="var(--card)" strokeWidth="3" />)}
+      </svg>
+      <figcaption className="mt-1 text-[13px] leading-tight text-muted-foreground tabular-nums">
+        <b className="block font-semibold text-foreground">{name}</b>
+        {es ? 'De' : 'From'} {Math.round(values[0])} {es ? 'a' : 'to'} {Math.round(values[values.length - 1])} {unit}
+      </figcaption>
+    </figure>
   );
 };

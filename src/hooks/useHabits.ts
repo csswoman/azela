@@ -6,7 +6,7 @@ import { cacheHabitTypes } from '@/lib/garden/state';
 import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
 import { readHabitLogs } from '@/lib/sync/readRecords';
 import { RECORDS_REFRESH_EVENT } from '@/lib/sync/recordEvents';
-import { appendGoalHistory, clampHabitValue, isHabitArchived } from '@/lib/habits/habits';
+import { appendGoalHistory, clampHabitValue, dedupeBuiltIns, isHabitArchived } from '@/lib/habits/habits';
 
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
@@ -51,17 +51,6 @@ async function seedDefaults(userId: string): Promise<Habit[]> {
     seeding.set(userId, pending);
   }
   return pending;
-}
-
-/** Built-in habits (water, sleep, mindfulness) exist once per user; keeps the oldest row of each. */
-function dedupeBuiltIns(list: Habit[]): Habit[] {
-  const seen = new Set<string>();
-  return list.filter((h) => {
-    if (h.type === 'custom') return true;
-    if (seen.has(h.type)) return false;
-    seen.add(h.type);
-    return true;
-  });
 }
 
 export interface HabitCreateInput {
