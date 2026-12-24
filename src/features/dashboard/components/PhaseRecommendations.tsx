@@ -1,5 +1,5 @@
 'use client';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
@@ -12,6 +12,8 @@ import { useTodayCheckin } from '@/hooks/useTodayCheckin';
 import { allergensIn, avoidedIn } from '@/lib/nutrition/foodPreferences';
 import { toPhaseKey, rankRecipesForPhase, rankRecipesForSymptoms, buildSymptomFoodFocus, FOOD_FOCUS } from '@/lib/cycle/phaseSuggestions';
 import { PhaseVideoPicks } from './PhaseVideoPicks';
+import { RecipeDetailModal } from '@/features/health/components/RecipeDetailModal';
+import { suggestedTags } from '@/services/recipesService';
 import { useGuest } from '@/hooks/useGuest';
 import { suggestEffort, type Effort } from '@/lib/exercise/weeklyActivity';
 import { EFFORT_WHY, NO_PHASE_WHY, pick } from '@/features/health/phaseTabCopy';
@@ -61,7 +63,7 @@ const COPY = {
 };
 
 /** Three recipes: one large and two in a list. */
-const RecipeTrio: React.FC<{ recipes: Recipe[]; lang: 'es' | 'en'; hideNumbers: boolean }> = ({ recipes, lang, hideNumbers }) => {
+const RecipeTrio: React.FC<{ recipes: Recipe[]; lang: 'es' | 'en'; hideNumbers: boolean; onOpen: (recipe: Recipe) => void }> = ({ recipes, lang, hideNumbers, onOpen }) => {
     const [lead, ...others] = recipes;
     const meta = (r: Recipe) => [
         r.readyInMinutes ? `${r.readyInMinutes} min` : '',
@@ -69,7 +71,7 @@ const RecipeTrio: React.FC<{ recipes: Recipe[]; lang: 'es' | 'en'; hideNumbers: 
     ].filter(Boolean).join(', ');
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Link href="/nutrition?tab=recipes" className="group flex flex-col gap-2.5 min-w-0">
+            <button type="button" onClick={() => onOpen(lead)} aria-haspopup="dialog" className="group flex flex-col gap-2.5 min-w-0 text-left cursor-pointer">
                 <span className="block h-40 rounded-2xl overflow-hidden bg-muted">
                     {lead.imageUrl && <img src={lead.imageUrl} alt="" loading="lazy" className="size-full object-cover" />}
                 </span>
@@ -77,11 +79,11 @@ const RecipeTrio: React.FC<{ recipes: Recipe[]; lang: 'es' | 'en'; hideNumbers: 
                     <span className="text-base font-semibold text-foreground leading-snug line-clamp-2 group-hover:underline underline-offset-4">{recipeTitle(lead, lang)}</span>
                     <span className="block text-sm text-muted-foreground tabular-nums">{meta(lead)}</span>
                 </span>
-            </Link>
+            </button>
             <ul className="flex flex-col justify-center gap-4">
                 {others.map((r) => (
                     <li key={r.id}>
-                        <Link href="/nutrition?tab=recipes" className="group flex items-center gap-3">
+                        <button type="button" onClick={() => onOpen(r)} aria-haspopup="dialog" className="group w-full flex items-center gap-3 text-left cursor-pointer">
                             <span className="block size-16 shrink-0 rounded-xl overflow-hidden bg-muted">
                                 {r.imageUrl && <img src={r.imageUrl} alt="" loading="lazy" className="size-full object-cover" />}
                             </span>
@@ -89,7 +91,7 @@ const RecipeTrio: React.FC<{ recipes: Recipe[]; lang: 'es' | 'en'; hideNumbers: 
                                 <span className="text-base font-semibold text-foreground leading-snug line-clamp-2 group-hover:underline underline-offset-4">{recipeTitle(r, lang)}</span>
                                 <span className="block text-sm text-muted-foreground tabular-nums">{meta(r)}</span>
                             </span>
-                        </Link>
+                        </button>
                     </li>
                 ))}
             </ul>
@@ -120,6 +122,8 @@ export const PhaseRecommendations: React.FC<Props> = ({
 
     const foodPrefs = useFoodPreferences();
     const library = useRecipes(foodPrefs.prefs);
+    const [openRecipeId, setOpenRecipeId] = useState<string | null>(null);
+    const openRecipe = library.recipes.find((r) => r.id === openRecipeId);
     const { entries: symptomEntries } = usePMOSSymptoms(14);
     const checkin = useTodayCheckin();
 
@@ -167,7 +171,7 @@ export const PhaseRecommendations: React.FC<Props> = ({
     const foodCard = showFood && card('nutrition', foodTitle, foodDesc, { href: '/nutrition?tab=recipes', label: extra.recipes }, (
         <>
             {picks.length > 0
-                ? <RecipeTrio recipes={picks.map((m) => m.recipe)} lang={lang} hideNumbers={hideNumbers} />
+                ? <RecipeTrio recipes={picks.map((m) => m.recipe)} lang={lang} hideNumbers={hideNumbers} onOpen={(r) => setOpenRecipeId(r.id)} />
                 : <p className="text-muted-foreground">{copy?.food.desc ?? symptomFocus.why}</p>}
             {!key && !symptomFocus.hasSymptoms && !isGuest && (
                 <Link href="/log#log-card-symptoms" className="self-start inline-flex items-center min-h-10 text-[15px] font-semibold text-vino underline underline-offset-4">{extra.logSymptoms}</Link>
@@ -175,5 +179,20 @@ export const PhaseRecommendations: React.FC<Props> = ({
         </>
     ));
     const nutritionFirst = order ? order.indexOf('nutrition') < order.indexOf('movement') : true;
-    return nutritionFirst ? <>{foodCard}{movementCard}</> : <>{movementCard}{foodCard}</>;
+    return (
+        <>
+            {nutritionFirst ? <>{foodCard}{movementCard}</> : <>{movementCard}{foodCard}</>}
+            {openRecipe && (
+                <RecipeDetailModal
+                    recipe={openRecipe}
+                    onClose={() => setOpenRecipeId(null)}
+                    onToggleFavorite={isGuest ? undefined : library.toggleFavorite}
+                    onSetTags={isGuest ? undefined : library.setMyTags}
+                    suggestions={suggestedTags(language)}
+                    avoid={avoid}
+                    allergies={allergies}
+                />
+            )}
+        </>
+    );
 };
