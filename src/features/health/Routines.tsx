@@ -23,6 +23,7 @@ import { PHASE_WHY, COPY, pick, resolvePhaseTabWhy } from './phaseTabCopy';
 import RoutineBuilder from './components/RoutineBuilder';
 import { ProgramsExplorer } from './components/ProgramsExplorer';
 import { ExerciseCard, VideoCard, VideoModal } from './components/RoutinesComponents';
+import { isVideoLogged, videoLogInput } from '@/lib/exercise/videoLog';
 import { useGuest } from '@/hooks/useGuest';
 import { useLanguage } from '@/i18n/LanguageContext';
 import GuestPreviewBanner from '@/components/layout/GuestPreviewBanner';
@@ -428,10 +429,7 @@ const Routines: React.FC = () => {
     void fetchUserRoutines();
   };
   // A video counts once per day: the button turns into "saved" when it is already in today's history.
-  const videoLogName = (v: WorkoutVideo) => `${v.category === 'gym' ? 'Fuerza: ' : ''}${v.title}`.slice(0, 80);
-  const activeVideoLogged = !!activeVideo && workoutLogs.logs.some(
-    (l) => l.date === today && l.notes === 'Video guiado' && l.exercise === videoLogName(activeVideo),
-  );
+  const activeVideoLogged = !!activeVideo && isVideoLogged(workoutLogs.logs, activeVideo, today);
 
   // Sets of the last log of an exercise, to prefill the program guide.
   const getLastSets = (exerciseName: string, exerciseId?: string | null) => lastSetsFor(workoutLogs.logs, exerciseName, exerciseId);
@@ -519,20 +517,7 @@ const Routines: React.FC = () => {
 
   const handleCompleteWorkout = () => {
     // A finished video goes to the workout log so it counts for the streak and the weekly goal.
-    if (activeVideo) {
-      void workoutLogs.addLog({
-        exercise: videoLogName(activeVideo),
-        sets: null,
-        weightKg: null,
-        durationMinutes: activeVideo.durationMinutes > 0 ? Math.round(activeVideo.durationMinutes) : null,
-        feeling: 3,
-        notes: 'Video guiado',
-        phase: phaseReliable ? phaseKey : null,
-        source: 'video',
-        refId: activeVideo.id,
-        refName: activeVideo.title.slice(0, 120),
-      });
-    }
+    if (activeVideo) void workoutLogs.addLog(videoLogInput(activeVideo, phaseReliable ? phaseKey : null));
   };
 
   const goTab = (id: RoutineTab) => (id === 'routines' && isGuest ? promptSignup() : setView(id));

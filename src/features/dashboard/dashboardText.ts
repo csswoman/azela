@@ -147,7 +147,7 @@ const en: DashboardText = {
       food: { title: 'Fiber and antioxidants', desc: 'Raw vegetables, berries, quinoa and plenty of water.' },
     },
     Luteal: {
-      name: 'Luteal', focus: 'Stabilize blood sugar', hormones: 'High progesterone', why: 'Progesterone is high: steady meals and lower intensity help.',
+      name: 'Luteal', focus: 'Stabilize blood sugar', hormones: 'High progesterone', why: 'Steady meals and lower intensity often help.',
       movement: { title: 'Low-impact and pilates', desc: 'Energy tends to dip: prioritize consistency over intensity.' },
       food: { title: 'Satisfying meals', desc: 'Magnesium and complex carbs to steady cravings.' },
     },
@@ -228,7 +228,7 @@ const es: DashboardText = {
       food: { title: 'Fibra y antioxidantes', desc: 'Verduras crudas, frutos rojos, quinoa y mucha agua.' },
     },
     Luteal: {
-      name: 'Lútea', focus: 'Estabilizar el azúcar en sangre', hormones: 'Progesterona alta', why: 'La progesterona está alta: comidas estables y menos intensidad ayudan.',
+      name: 'Lútea', focus: 'Estabilizar el azúcar en sangre', hormones: 'Progesterona alta', why: 'Suelen ayudar las comidas estables y menos intensidad.',
       movement: { title: 'Bajo impacto y pilates', desc: 'La energía suele bajar: prioriza constancia sobre intensidad.' },
       food: { title: 'Comidas que sacian', desc: 'Magnesio y carbohidratos complejos para los antojos.' },
     },

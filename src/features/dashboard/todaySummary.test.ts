@@ -331,3 +331,21 @@ describe('summarizePendingGlucoseControl', () => {
     ).toBeNull();
   });
 });
+
+describe('summarizePendingGlucoseControl with clinician dates', () => {
+  const input = {
+    labs: [{ date: '2023-01-10', marker: 'hba1c', value: 5.2 }],
+    bloodPressureDates: [],
+    onMetformin: false,
+  };
+  const today = '2026-12-23';
+
+  it('is due without an agreement', () => {
+    expect(summarizePendingGlucoseControl(input, today, 'es')?.status).toBe('due');
+  });
+
+  it('waits for a later agreed date or a pending result', () => {
+    expect(summarizePendingGlucoseControl({ ...input, overrides: { glucose: { agreedDueDate: '2027-06-01' } } }, today, 'es')).toBeNull();
+    expect(summarizePendingGlucoseControl({ ...input, overrides: { glucose: { externalCompletedDate: '2026-12-20' } } }, today, 'es')).toBeNull();
+  });
+});

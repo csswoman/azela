@@ -348,7 +348,9 @@ export const VideoModal: React.FC<{
     onCompleteWorkout?: () => void;
     /** This video is already in today's history. */
     isLogged?: boolean;
-}> = ({ video, onClose, onCompleteWorkout, isLogged }) => {
+    /** Shown above the footer when the video could not be saved. */
+    error?: string;
+}> = ({ video, onClose, onCompleteWorkout, isLogged, error }) => {
     const { language } = useLanguage();
     const isEn = language === 'en';
     const intensityMap = isEn ? INTENSITY_LABEL_EN : INTENSITY_LABEL_ES;
@@ -365,6 +367,7 @@ export const VideoModal: React.FC<{
             bodyClassName="!p-0"
             footer={
                 <div className="flex flex-wrap items-center justify-between gap-3">
+                    {error && <p role="alert" className="w-full text-sm font-medium text-destructive">{error}</p>}
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-secondary text-xs font-semibold text-muted-foreground">
                             <span className="material-symbols-outlined !text-sm">schedule</span>
