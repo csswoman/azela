@@ -68,7 +68,8 @@ const fmt = (iso: string, lang: 'es' | 'en') =>
 
 export const MIN_GROUP = 4;
 
-function cycles(starts: string[], pregnancies: Pregnancy[] = []): { start: string; length: number }[] {
+/** Cycles between periods, leaving out pregnancies and gaps that are not a cycle. */
+export function cycleLengths(starts: string[], pregnancies: Pregnancy[] = []): { start: string; length: number }[] {
   const out: { start: string; length: number }[] = [];
   for (const [a, b] of cyclePairs(starts, pregnancies)) {
     const length = diff(a, b);
@@ -79,7 +80,7 @@ function cycles(starts: string[], pregnancies: Pregnancy[] = []): { start: strin
 
 /** Cycle length before vs after starting each treatment. */
 export function cycleChangeInsights(input: InsightInput): Insight[] {
-  const all = cycles(input.periodStarts, input.pregnancies);
+  const all = cycleLengths(input.periodStarts, input.pregnancies);
   const out: Insight[] = [];
   for (const med of input.medications) {
     if (!med.start) continue;
@@ -372,7 +373,7 @@ export function waistCycleInsight(input: InsightInput): Insight | null {
   const wb = Math.round(avg(w.slice(-half).map((x) => x.value)));
   if (Math.abs(wb - wa) < 2) return null;
   const mid = w[half].date;
-  const all = cycles(input.periodStarts, input.pregnancies);
+  const all = cycleLengths(input.periodStarts, input.pregnancies);
   const first = all.filter((c) => c.start < mid).map((c) => c.length);
   const last = all.filter((c) => c.start >= mid).map((c) => c.length);
   if (first.length < 2 || last.length < 2) return null;

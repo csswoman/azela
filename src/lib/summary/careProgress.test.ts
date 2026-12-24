@@ -258,4 +258,16 @@ describe('computeHabitsProgress', () => {
     expect(item.weeklyMet).toBe(1);
     expect(item.unlogged).toBe(0);
   });
+  it('shows each built-in habit once when the account has repeated rows', () => {
+    const range = resolveCareProgressRange('week', '2026-12-27', 0);
+    const habits = [
+      makeHabit({ id: 'w1', name: 'Water Intake', type: 'water', tracking_mode: 'quantity' }),
+      makeHabit({ id: 'w2', name: 'Water Intake', type: 'water', tracking_mode: 'quantity' }),
+      makeHabit({ id: 'c1', name: 'Leer' }),
+      makeHabit({ id: 'c2', name: 'Caminar' }),
+    ];
+    const summary = computeHabitsProgress(habits, [], {}, range, '2026-12-27', false);
+    expect(summary.items.map((i) => i.habit.id)).toEqual(['w1', 'c1', 'c2']);
+    expect(summary.totalScheduled).toBe(21);
+  });
 });

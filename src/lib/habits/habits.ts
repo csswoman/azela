@@ -39,6 +39,18 @@ export function isHabitArchived(habit: Pick<Habit, 'active' | 'archived_at'>): b
   return Boolean(habit.archived_at) || habit.active === false;
 }
 
+/** Built-in habits (water, sleep, mindfulness) exist once per user; keeps the first row of each,
+ * so pass them oldest first. */
+export function dedupeBuiltIns(list: Habit[]): Habit[] {
+  const seen = new Set<string>();
+  return list.filter((h) => {
+    if (h.type === 'custom') return true;
+    if (seen.has(h.type)) return false;
+    seen.add(h.type);
+    return true;
+  });
+}
+
 /** Returns true when a habit is expected on the given date (ignoring flexible weekly habits). */
 export function isHabitScheduledOn(
   habit: Pick<Habit, 'active' | 'archived_at' | 'paused_until' | 'days_of_week' | 'effective_from' | 'tracking_mode' | 'type' | 'goal'>,

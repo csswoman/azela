@@ -7,6 +7,7 @@ import ProgressPhotos from '@/features/health/pmos/ProgressPhotos';
 import { CareProgressPanel } from '@/features/progress/CareProgressPanel';
 import { SyncNotice } from '@/components/ui/SyncNotice';
 import { Icon } from '@/components/ui/Icon';
+import { Segmented } from '@/features/skincare/ui';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useBodyData } from '@/hooks/useBodyData';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
@@ -28,38 +29,18 @@ const Progress: React.FC = () => {
       <div className="w-full max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 flex flex-col gap-4 sm:gap-6 pb-32">
         <SyncNotice name="body_profile" language={language} />
 
-        <div
-          role="tablist"
-          aria-label={isEn ? 'Progress sections' : 'Secciones de progreso'}
-          className="self-start inline-flex p-1 rounded-full bg-secondary gap-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'care'}
-            onClick={() => setTab('care')}
-            className={`min-h-10 px-4 rounded-full text-sm font-semibold transition-colors ${
-              tab === 'care'
-                ? 'bg-foreground text-background'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {isEn ? 'Self-care' : 'Cuidado personal'}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'body'}
-            onClick={() => setTab('body')}
-            className={`min-h-10 px-4 rounded-full text-sm font-semibold transition-colors ${
-              tab === 'body'
-                ? 'bg-foreground text-background'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {isEn ? 'Body & photos' : 'Cuerpo y fotos'}
-          </button>
-        </div>
+        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <h1 className="text-3xl sm:text-4xl font-semibold leading-tight tracking-tight text-foreground">{isEn ? 'My progress' : 'Mi progreso'}</h1>
+          <Segmented<ProgressTab>
+            label={isEn ? 'Progress sections' : 'Secciones de progreso'}
+            value={tab}
+            options={[
+              { id: 'care', label: isEn ? 'Self-care' : 'Cuidado personal' },
+              { id: 'body', label: isEn ? 'Body & photos' : 'Cuerpo y fotos' },
+            ]}
+            onChange={setTab}
+          />
+        </header>
 
         {tab === 'care' ? (
           <CareProgressPanel language={language} hideNumbers={hideNumbers} />
@@ -76,14 +57,9 @@ const Progress: React.FC = () => {
 /** No-numbers mode: no weight or measurements, but photos still show change. */
 const NumbersHidden: React.FC<{ isEn: boolean; showPmos: boolean }> = ({ isEn, showPmos }) => (
   <>
-    <header className="flex flex-col gap-1">
-      <h1 className="text-2xl sm:text-[32px] font-semibold leading-tight tracking-[-0.025em] text-foreground">
-        {isEn ? 'My progress' : 'Mi progreso'}
-      </h1>
-      <p className="text-base text-muted-foreground text-pretty">
-        {isEn ? 'Your energy, cycle and how your clothes fit count as progress too' : 'Tu energía, tu ciclo y cómo te queda la ropa también son progreso'}
-      </p>
-    </header>
+    <p className="text-base text-muted-foreground text-pretty">
+      {isEn ? 'Your energy, cycle and how your clothes fit count as progress too' : 'Tu energía, tu ciclo y cómo te queda la ropa también son progreso'}
+    </p>
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-start">
       <section className="bg-card rounded-3xl p-5 sm:p-7 flex flex-col gap-3">
         <span className="size-12 rounded-full bg-lila-soft text-lila-ink inline-flex items-center justify-center">

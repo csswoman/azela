@@ -24,6 +24,14 @@ export type PersonalInsightKind =
   | 'energy_activity_overlap'
   | 'cycle_phase_energy';
 
+/** Data behind an observation, for its drawing. */
+export type InsightVisual =
+  | { type: 'meal'; image: string | null }
+  | { type: 'routines'; items: { time: 'morning' | 'evening'; share: number }[] }
+  | { type: 'minutes'; now: number; before: number }
+  | { type: 'energy'; active: number; other: number }
+  | { type: 'phases'; items: { phase: PhaseKey; label: string; avg: number }[] };
+
 export interface PersonalInsight {
   id: string;
   kind: PersonalInsightKind;
@@ -37,6 +45,7 @@ export interface PersonalInsight {
   pinned: boolean;
   /** True when the observation references cycle phases (never emitted if predictions hidden). */
   usesCyclePhase: boolean;
+  visual: InsightVisual;
 }
 
 export interface PersonalInsightPrefs {
@@ -84,6 +93,8 @@ const PHASE_LABELS: Record<PhaseKey, { es: string; en: string }> = {
   luteal: { es: 'fase lútea', en: 'luteal phase' },
 };
 
+const PHASE_ORDER: PhaseKey[] = ['menstrual', 'follicular', 'ovulation', 'luteal'];
+
 function isModuleVisible(carePrefs: CarePrefs, mod: CareModuleId): boolean {
   if (mod === 'nutrition') return carePrefs.nutritionEnabled;
   if (mod === 'movement') return carePrefs.movementEnabled;
@@ -124,7 +135,7 @@ export function computeTopRepeatedMealInsight(
   hideNumbers: boolean,
   isEn: boolean,
 ): Omit<PersonalInsight, 'pinned'> | null {
-  const counts = new Map<string, { display: string; count: number; dates: Set<string> }>();
+  const counts = new Map<string, { display: string; count: number; dates: Set<string>; image: string | null }>();
   let totalCounted = 0;
 
   for (const row of mealIntakes) {
@@ -139,15 +150,16 @@ export function computeTopRepeatedMealInsight(
     if (existing) {
       existing.count += 1;
       existing.dates.add(d);
+      existing.image ??= row.thumbnail;
     } else {
-      counts.set(key, { display: title, count: 1, dates: new Set([d]) });
+      counts.set(key, { display: title, count: 1, dates: new Set([d]), image: row.thumbnail });
     }
   }
 
-  let best: { key: string; display: string; count: number; days: number } | null = null;
+  let best: { key: string; display: string; count: number; days: number; image: string | null } | null = null;
   for (const [key, item] of counts.entries()) {
     if (!best || item.count > best.count || (item.count === best.count && item.display.localeCompare(best.display) < 0)) {
-      best = { key, display: item.display, count: item.count, days: item.dates.size };
+      best = { key, display: item.display, count: item.count, days: item.dates.size, image: item.image };
     }
   }
 
@@ -172,6 +184,7 @@ export function computeTopRepeatedMealInsight(
     href: '/nutrition',
     linkLabel: isEn ? 'Open nutrition' : 'Ver alimentación',
     usesCyclePhase: false,
+    visual: { type: 'meal', image: best.image },
   };
 }
 
@@ -217,6 +230,10 @@ export function computeSkincareConsistencyInsight(
     href: '/skincare',
     linkLabel: isEn ? 'Open skincare' : 'Ver mi piel',
     usesCyclePhase: false,
+    visual: {
+      type: 'routines',
+      items: skincare.slots.filter((x) => x.scheduled > 0).map((x) => ({ time: x.time, share: x.completed / x.scheduled })),
+    },
   };
 }
 
@@ -256,6 +273,7 @@ export function computeMovementMinutesInsight(
     href: '/routines',
     linkLabel: isEn ? 'Open movement' : 'Ver movimiento',
     usesCyclePhase: false,
+    visual: { type: 'minutes', now: movement.minutes, before: movement.prevMinutes },
   };
 }
 
@@ -327,6 +345,7 @@ export function computeEnergyActivityOverlap(
     href: '/trends',
     linkLabel: isEn ? 'Open trends' : 'Ver tendencias',
     usesCyclePhase: false,
+    visual: { type: 'energy', active: activeAvg, other: restAvg },
   };
 }
 
@@ -403,6 +422,13 @@ export function computeCyclePhaseEnergyInsight(
     href: '/trends',
     linkLabel: isEn ? 'Open trends' : 'Ver tendencias',
     usesCyclePhase: true,
+    visual: {
+      type: 'phases',
+      items: PHASE_ORDER.flatMap((phase) => {
+        const found = eligible.find((x) => x.phase === phase);
+        return found ? [{ phase, label: PHASE_LABELS[phase][isEn ? 'en' : 'es'], avg: found.avg }] : [];
+      }),
+    },
   };
 }
 
