@@ -1,4 +1,5 @@
 import { formatObservationForReport, observationFields, observationTableMissing, type VisitObservation } from '@/lib/pmos/visitObservations';
+import { readContinuityState, sortQuestionsByPriority } from '@/lib/pmos/visitContinuity';
 import type { ReportSections } from '@/lib/reports/sections';
 import { supabase } from '@/lib/supabase';
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
@@ -50,7 +51,7 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
     includeWellbeing
       ? rows<WellbeingAnswers & { date: string }>('wellbeing', supabase.from('wellbeing_checks').select('*').eq('user_id', uid ?? '').order('date', { ascending: false }).limit(1))
       : Promise.resolve([]),
-    rows<{ question: string }>('questions', supabase.from('doctor_questions').select('question').eq('user_id', uid ?? '').eq('done', false).order('created_at')),
+    rows<{ id: string; question: string; created_at: string }>('questions', supabase.from('doctor_questions').select('id,question,created_at').eq('user_id', uid ?? '').eq('done', false).order('created_at')),
     rows<{ date: string; systolic: number; diastolic: number }>('labs',
       supabase.from('pmos_metrics').select('date,systolic,diastolic').eq('user_id', uid ?? '').not('systolic', 'is', null).order('date', { ascending: false }).limit(1)),
     rows<DiagnosisCriteria & { diagnosed_on: string | null; notes: string | null }>('history', supabase.from('pmos_diagnosis').select('*').eq('user_id', uid ?? '').limit(1)),
@@ -154,7 +155,8 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
     hirsutism: hirsutism.length ? { scores: [...hirsutism].reverse().map((h) => ({ date: h.date, total: h.total, ...(h.scores ? { areas: h.scores } : {}) })) } : null,
     wellbeing: w && ws ? { date: w.date, phq2: ws.phq2, gad2: ws.gad2, sleepSigns: ws.sleepSigns } : null,
     questions: [
-      ...questions.map((q) => q.question),
+      // Same order the user gave them in the visit view.
+      ...sortQuestionsByPriority(questions, readContinuityState(uid ?? '').questionMeta).map((q) => q.question),
       ...observations.map((item) => formatObservationForReport(item, lang)).filter(Boolean),
     ],
     diagnosis,

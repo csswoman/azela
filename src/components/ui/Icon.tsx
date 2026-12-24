@@ -147,6 +147,14 @@ import {
   Waves,
   PersonArmsSpread,
   HandHeart,
+  ArrowDown,
+  ArrowUp,
+  Bandaids,
+  Bell,
+  HairDryer,
+  Link,
+  MapPin,
+  Scissors,
 } from '@phosphor-icons/react';
 
 export type { IconWeight };
@@ -352,6 +360,19 @@ const ICON_MAP: Record<string, IconComponent> = {
   ruler: Ruler,
   scale: Scales,
   monitor_weight: Scales,
+  // Visit
+  event: CalendarDots,
+  arrow_upward: ArrowUp,
+  arrow_downward: ArrowDown,
+  notifications: Bell,
+  monitoring: ChartLineUp,
+  link: Link,
+  place: MapPin,
+  healing: Bandaids,
+  hair: HairDryer,
+  body_hair: Scissors,
+  vital_signs: Heartbeat,
+  dermatology: DotsNine,
 };
 
 export interface IconProps extends Omit<PhosphorBaseProps, 'weight'> {

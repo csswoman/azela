@@ -107,6 +107,22 @@ export function visitKey(appointmentId: string | null | undefined): string {
   return appointmentId || GENERAL_VISIT_KEY;
 }
 
+/** Topics chosen before there was an appointment belong to the one that gets scheduled. */
+export function adoptGeneralConcerns(state: VisitContinuityState, appointmentId: string): VisitContinuityState {
+  const { [GENERAL_VISIT_KEY]: general, ...rest } = state.concernsByVisit;
+  if (!general?.length || rest[appointmentId]) return state;
+  return { ...state, concernsByVisit: { ...rest, [appointmentId]: general } };
+}
+
+/** How long after a visit its notes are still taken as part of it. */
+export const VISIT_NOTES_DAYS = 30;
+
+/** The visit an indication written on `day` came from: the latest one up to that day, if recent. */
+export function visitOnOrBefore<T extends { date: string }>(appointments: T[], day: string): T | null {
+  const visit = appointments.filter((a) => a.date <= day).sort((a, b) => b.date.localeCompare(a.date))[0];
+  return visit && addDaysISO(visit.date, VISIT_NOTES_DAYS) >= day ? visit : null;
+}
+
 function storageKey(userId: string): string {
   return `azela:visit-continuity:${userId}`;
 }
