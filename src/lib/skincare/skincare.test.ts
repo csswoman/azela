@@ -16,6 +16,7 @@ import {
   routineHabitTime,
   routineSteps,
   summarizeRoutineLog,
+  todayRoutineSnapshot,
   toggleRoutineStepSnapshot,
   weekDates,
   zoneCounts,
@@ -79,6 +80,9 @@ describe('skincare helpers', () => {
     const list = [product({ id: 'a', entry_date: '2026-11-03' }), product({ id: 'b', entry_date: '2026-10-01', end_date: '2026-10-30' })];
     expect(productsOnDate(list, '2026-11-29').map((p) => p.id)).toEqual(['a']);
     expect(productsOnDate(list, '2026-11-01')).toEqual([]);
+    const paused = [product({ id: 'c', entry_date: '2026-11-03', paused_at: '2026-11-20' })];
+    expect(productsOnDate(paused, '2026-11-19')).toHaveLength(1);
+    expect(productsOnDate(paused, '2026-11-20')).toEqual([]);
   });
 
   it('builds a Monday-first week', () => {
@@ -170,6 +174,16 @@ describe('skincare helpers', () => {
     expect(doneAll.doneCount).toBe(4);
     expect(doneAll.completed).toBe(true);
     expect(doneAll.status).toBe('done');
+  });
+
+  it('lets today follow the routine without losing what was already done', () => {
+    const saved = [{ id: 'a', label: 'A', done: true }, { id: 'b', label: 'B', done: false }, { id: 'c', label: 'C', done: true }];
+    const now = [product({ id: 'n', title: 'Nuevo' }), product({ id: 'a', title: 'A' })];
+    expect(todayRoutineSnapshot(now, saved)).toEqual([
+      { id: 'n', label: 'Nuevo', done: false },
+      { id: 'a', label: 'A', done: true },
+      { id: 'c', label: 'C', done: true },
+    ]);
   });
 
   it('does not turn legacy completed routine logs into per-product claims', () => {
