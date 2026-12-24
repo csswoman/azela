@@ -1,385 +1,104 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useRef } from 'react';
-import Link from 'next/link';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useLanguage } from '@/i18n/LanguageContext';
+import { useCycleProfile } from '@/hooks/useOnboardingAnswers';
 import { getInAppArticleById } from '@/services/articlesService';
-import { IN_APP_ARTICLES } from '@/data/articlesData';
-import { InAppArticle, ArticleCategory } from '@/types/articles';
-import ReactMarkdown, { type Components } from 'react-markdown';
-import { Flower } from '@/components/ui/Flower';
-import ArticlesLibrary from './ArticlesLibrary';
+import { ARTICLE_CATEGORIES, type AudienceFilter, type PathKey } from '@/lib/articles/library';
+import type { ArticleCategory } from '@/types/articles';
+import ArticleReader from './ArticleReader';
+import ArticlesLibrary, { type TopicView } from './ArticlesLibrary';
 import { useArticleShelf } from './useArticleShelf';
 
-// Article paragraphs are plain strings that often pack "1) Title: text 2) Title: text" into one block.
-// Split those into a real list and bold the "Title:" lead so the text can be scanned.
-const LEAD_RE = /^([^:.!?]{3,60}):\s+([\s\S]+)$/;
-
-function splitNumbered(text: string): { intro: string; items: string[] } | null {
-  const marks: { at: number; end: number }[] = [];
-  let expected = 1;
-  for (const m of text.matchAll(/(?:^|\s)(\d{1,2})[).]\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/g)) {
-    if (Number(m[1]) !== expected) continue;
-    marks.push({ at: m.index!, end: m.index! + m[0].length });
-    expected++;
-  }
-  if (marks.length < 1) return null;
-  const items = marks.map((m, i) => text.slice(m.end, marks[i + 1]?.at ?? text.length).trim());
-  return { intro: text.slice(0, marks[0].at).trim(), items };
+function parseTopic(value: string | null): TopicView {
+  return value === 'all' || ARTICLE_CATEGORIES.includes(value as ArticleCategory) ? (value as TopicView) : null;
 }
+const libraryUrl = (topic: TopicView) => (topic ? `/articles?category=${topic}` : '/articles');
 
-// Plain paragraphs -> markdown: "Label:" leads in bold, numbered phases as ### headings, "1. 2. 3." runs as ordered lists.
-function toMarkdown(text: string): string {
-  const lead = (t: string) => t.replace(LEAD_RE, '**$1:** $2');
-  const list = splitNumbered(text);
-  if (list) {
-    const titled = list.items.every((it) => LEAD_RE.test(it));
-    const body = titled
-      ? list.items.map((it, i) => `### ${i + 1}. ${it.replace(LEAD_RE, '$1\n\n$2')}`).join('\n\n')
-      : list.items.map((it, i) => `${i + 1}. ${lead(it)}`).join('\n');
-    return [list.intro && lead(list.intro), body].filter(Boolean).join('\n\n');
-  }
-  const single = text.match(/^(\d{1,2})[).]\s+([\s\S]+)$/);
-  if (single && LEAD_RE.test(single[2])) return `### ${single[1]}. ${single[2].replace(LEAD_RE, '$1\n\n$2')}`;
-  return lead(text);
-}
-
-// Explicit element styles (not descendant selectors) so spacing and sizes cannot be overridden by global resets.
-const articleComponents: Components = {
-  p: ({ children }) => <p className="text-lg leading-[1.7] text-pretty mb-4 last:mb-0">{children}</p>,
-  strong: ({ children }) => <strong className="font-bold text-foreground">{children}</strong>,
-  h3: ({ children }) => {
-    const raw = React.Children.toArray(children).join('');
-    const m = raw.match(/^(\d{1,2})\.\s+([\s\S]+)$/);
-    return (
-      <h3 className="flex items-center gap-3 mt-10 mb-3 font-display font-bold text-2xl leading-snug text-foreground text-balance">
-        {m && (
-          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-blossom-soft text-blossom text-base font-bold">
-            {m[1]}
-          </span>
-        )}
-        <span>{m ? m[2] : children}</span>
-      </h3>
-    );
-  },
-  ol: ({ children }) => <ol className="my-5 space-y-4 list-none p-0 [counter-reset:step]">{children}</ol>,
-  ul: ({ children }) => <ul className="my-5 space-y-3 list-disc pl-6 marker:text-blossom">{children}</ul>,
-  li: ({ children }) => (
-    <li className="text-lg leading-[1.7] relative pl-11 [counter-increment:step] before:content-[counter(step)] before:absolute before:left-0 before:top-0.5 before:grid before:size-8 before:place-items-center before:rounded-full before:bg-blossom-soft before:text-blossom before:text-sm before:font-bold [ul_&]:pl-0 [ul_&]:before:hidden">
-      {children}
-    </li>
-  ),
-};
-
-function ArticleBlock({ text }: { text: string }) {
-  return (
-    <div>
-      <ReactMarkdown components={articleComponents}>{toMarkdown(text)}</ReactMarkdown>
-    </div>
-  );
-}
-
+/** `?id=` opens an article and `?category=` a topic; search and filters stay in memory while reading. */
 export default function ArticlesCatalog() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { language, t } = useLanguage();
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-
+  const scrollRef = useRef<HTMLDivElement>(null);
   const shelf = useArticleShelf();
-  const [urlCategory, setUrlCategory] = useState<ArticleCategory | 'all'>('all');
-  const [activeArticleId, setActiveArticleId] = useState<string | null>(null);
+  const profile = useCycleProfile();
 
-  // Sync state with URL search params
+  const [query, setQuery] = useState('');
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [audience, setAudience] = useState<AudienceFilter>('all');
+  const [pathChoice, setPathChoice] = useState<PathKey | null>(null);
+  const [textSize, setTextSize] = useState(0);
+
+  // The path follows the user's choice, then the cycle filter, then their own profile.
+  const pathKey: PathKey = pathChoice ?? (audience !== 'all' ? audience : profile === 'pmos' ? 'pmos' : 'regular');
+
+  const id = searchParams.get('id');
+  const article = id ? getInAppArticleById(id) : undefined;
+  const topic = parseTopic(searchParams.get('category'));
+
+  // Going back to the library returns to the same topic and the same height; a new topic starts at the top.
+  const libraryPlace = useRef<{ topic: TopicView; top: number }>({ topic, top: 0 });
+  const reading = !!article;
   useEffect(() => {
-    const articleId = searchParams.get('id');
-    if (articleId) {
-      setActiveArticleId(articleId);
-      // Scroll to top when opening an article
-      scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      setActiveArticleId(null);
-    }
+    if (!reading) libraryPlace.current.topic = topic;
+  }, [reading, topic]);
+  useLayoutEffect(() => {
+    const box = scrollRef.current;
+    if (!box || reading) return;
+    box.scrollTop = libraryPlace.current.topic === topic ? libraryPlace.current.top : 0;
+    const remember = () => { libraryPlace.current.top = box.scrollTop; };
+    remember();
+    box.addEventListener('scroll', remember, { passive: true });
+    return () => box.removeEventListener('scroll', remember);
+  }, [reading, topic]);
 
-    const cat = searchParams.get('category');
-    if (cat && ['training', 'nutrition', 'pmos', 'recovery', 'tracking'].includes(cat)) {
-      setUrlCategory(cat as ArticleCategory);
-    }
-  }, [searchParams]);
-
-  const activeArticle = useMemo(() => {
-    if (!activeArticleId) return null;
-    return getInAppArticleById(activeArticleId) ?? null;
-  }, [activeArticleId]);
-
-  // Opening an article counts as reading it (drives the reading-path progress).
-  const { markRead } = shelf;
-  useEffect(() => {
-    if (activeArticle) markRead(activeArticle.id);
-  }, [activeArticle, markRead]);
-
-  const categories: { key: ArticleCategory | 'all'; label: string; icon: string }[] = [
-    { key: 'all', label: t.filterAll, icon: 'apps' },
-    { key: 'training', label: t.filterTraining, icon: 'fitness_center' },
-    { key: 'nutrition', label: t.filterNutrition, icon: 'restaurant' },
-    { key: 'pmos', label: t.filterPmos, icon: 'spa' },
-    { key: 'recovery', label: t.filterRecovery, icon: 'bedtime' },
-    { key: 'tracking', label: t.filterTracking, icon: 'insights' },
-  ];
-
-
-  const handleSelectArticle = (article: InAppArticle) => {
-    setActiveArticleId(article.id);
-    router.push(`/articles?id=${article.id}`, { scroll: false });
-    scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  const openArticle = useCallback((articleId: string) => router.push(`/articles?id=${articleId}`, { scroll: false }), [router]);
+  const openTopic = useCallback((next: TopicView) => router.push(libraryUrl(next), { scroll: false }), [router]);
+  const leaveReaderFor = (next: TopicView, search: string) => {
+    setQuery(search);
+    setSavedOnly(false);
+    libraryPlace.current = { topic: next, top: 0 };
+    openTopic(next);
   };
-
-  const handleBackToCatalog = () => {
-    setActiveArticleId(null);
-    router.push('/articles', { scroll: false });
-  };
-
-  // Previous and Next article navigation calculation
-  const { prevArticle, nextArticle } = useMemo(() => {
-    if (!activeArticle) return { prevArticle: null, nextArticle: null };
-    const currentIndex = IN_APP_ARTICLES.findIndex((a) => a.id === activeArticle.id);
-    const prev = currentIndex > 0 ? IN_APP_ARTICLES[currentIndex - 1] : null;
-    const next = currentIndex < IN_APP_ARTICLES.length - 1 ? IN_APP_ARTICLES[currentIndex + 1] : null;
-    return { prevArticle: prev, nextArticle: next };
-  }, [activeArticle]);
 
   return (
-    <div
-      ref={scrollContainerRef}
-      className="flex-1 w-full h-full overflow-y-auto overscroll-contain relative transition-colors duration-300 pb-28 md:pb-16"
-    >
-      {/* Background ambient accents */}
-      <Flower
-        petal="var(--leaf-soft)"
-        center="var(--blossom-soft)"
-        petals={6}
-        rotate={25}
-        className="absolute top-12 right-6 size-[320px] opacity-20 dark:opacity-10 pointer-events-none"
-      />
-
-      {/* ARTICLE READER VIEW (In-page full reader with native scroll) */}
-      {activeArticle ? (
-        <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-8 space-y-8 animate-fade-in relative">
-          {/* Back navigation */}
-          <button
-            onClick={handleBackToCatalog}
-            className="inline-flex items-center gap-2 h-10 pl-3 pr-4 rounded-full bg-card hover:bg-card/90 border border-border/60 text-sm font-semibold text-foreground shadow-xs hover:shadow-sm transition-all group"
-          >
-            <span aria-hidden="true" className="material-symbols-outlined text-lg group-hover:-translate-x-0.5 transition-transform">
-              arrow_back
-            </span>
-            <span>{language === 'es' ? 'Volver a la biblioteca' : 'Back to library'}</span>
-          </button>
-
-          {/* Article header */}
-          <header className="space-y-4 max-w-3xl">
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-muted-foreground">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blossom-soft text-foreground">
-                {categories.find((c) => c.key === activeArticle.category)?.label ?? activeArticle.category}
-              </span>
-              {activeArticle.targetAudience === 'pmos' && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-leaf/20 text-leaf">
-                  {language === 'es' ? 'SOMP / SOP' : 'PMOS'}
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1">
-                <span aria-hidden="true" className="material-symbols-outlined text-base">schedule</span>
-                {activeArticle.readTimeMinutes} {t.readTime}
-              </span>
-            </p>
-
-            <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-extrabold text-foreground tracking-tight leading-[1.15] pb-1 break-words font-display text-balance">
-              {activeArticle[language].title}
-            </h1>
-
-            <p className="text-lg lg:text-xl text-muted-foreground leading-relaxed text-pretty">
-              {activeArticle[language].summary}
-            </p>
-          </header>
-
-          {/* Hero image */}
-          <div className="rounded-3xl overflow-hidden border border-border/60 bg-muted aspect-[16/9] lg:aspect-[3/1] w-full">
-            <img
-              src={activeArticle.imageUrl}
-              alt=""
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                const img = e.currentTarget;
-                if (!img.src.endsWith('/exercise-fallback.png')) img.src = '/exercise-fallback.png';
-              }}
-            />
-          </div>
-
-          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-14 space-y-8 lg:space-y-0">
-            {/* Side column on desktop: takeaway + app action stay in view while reading */}
-            <aside className="space-y-4 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-6 lg:self-start">
-              <div className="p-5 rounded-2xl bg-blossom-soft/40 border border-blossom/30 space-y-2">
-                <h2 className="flex items-center gap-2 text-foreground font-bold text-base">
-                  <span aria-hidden="true" className="material-symbols-outlined text-blossom text-xl">lightbulb</span>
-                  {t.keyTakeaway}
-                </h2>
-                <p className="text-base text-foreground/90 font-medium leading-relaxed text-pretty">
-                  {activeArticle[language].keyTakeaway}
-                </p>
-              </div>
-              <div className="hidden lg:flex p-5 rounded-2xl bg-card border border-border/80 flex-col gap-3">
-                <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
-                  <span aria-hidden="true" className="material-symbols-outlined text-xl text-blossom">touch_app</span>
-                  {t.actionInApp}
-                </h2>
-                <p className="text-base text-muted-foreground leading-relaxed text-pretty">
-                  {activeArticle[language].appAction}
-                </p>
-                <div className="pt-3 border-t border-border/50 space-y-2">
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    {language === 'es'
-                      ? 'En tu panel de hoy traducimos esto en sugerencias prácticas según tu energía y tus síntomas.'
-                      : 'On your Today dashboard, we turn this into practical suggestions based on your energy and symptoms.'}
-                  </p>
-                  <Link
-                    href="/dashboard"
-                    className="inline-flex items-center gap-1.5 min-h-10 text-sm font-semibold text-primary hover:underline"
-                  >
-                    <span>{language === 'es' ? 'Ir a mi panel de hoy' : 'Go to Today’s dashboard'}</span>
-                    <span aria-hidden="true" className="material-symbols-outlined text-base">arrow_forward</span>
-                  </Link>
-                </div>
-              </div>
-            </aside>
-
-            <article className="space-y-10 min-w-0 lg:col-start-1 lg:row-start-1">
-              {/* Prose body */}
-              <div className="space-y-8 text-lg text-foreground/90 max-w-[68ch]">
-                {activeArticle[language].fullText.map((paragraph, index) => (
-                  <ArticleBlock key={index} text={paragraph} />
-                ))}
-              </div>
-
-              {/* Guidance by cycle type */}
-              <section className="space-y-4 max-w-[68ch]">
-                <h2 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight text-balance">
-                  {language === 'es'
-                    ? 'Guía personalizada según tu patrón biológico'
-                    : 'Personalized guidance for your biological rhythm'}
-                </h2>
-
-                <div className="space-y-4">
-                  <div className="p-5 rounded-2xl bg-card border border-border/80 space-y-2">
-                    <h3 className="flex items-center gap-2 font-bold text-base text-foreground">
-                      <span aria-hidden="true" className="material-symbols-outlined text-xl text-blossom">local_florist</span>
-                      {t.forRegularCycle}
-                    </h3>
-                    <p className="text-base text-muted-foreground leading-relaxed text-pretty">
-                      {activeArticle[language].regularCycleTips}
-                    </p>
-                  </div>
-
-                  <div className="p-5 rounded-2xl bg-leaf/5 border border-leaf/25 space-y-2">
-                    <h3 className="flex items-center gap-2 font-bold text-base text-leaf">
-                      <span aria-hidden="true" className="material-symbols-outlined text-xl">spa</span>
-                      {t.forPmos}
-                    </h3>
-                    <p className="text-base text-muted-foreground leading-relaxed text-pretty">
-                      {activeArticle[language].pmosTips}
-                    </p>
-                  </div>
-                </div>
-              </section>
-
-              {/* Action in CycleSync (mobile/tablet; on desktop it lives in the side column) */}
-              <section className="lg:hidden p-5 rounded-2xl bg-card border border-border/80 flex items-start gap-4">
-                <div className="size-10 rounded-full bg-blossom-soft grid place-items-center shrink-0">
-                  <span aria-hidden="true" className="material-symbols-outlined text-xl text-blossom">touch_app</span>
-                </div>
-                <div className="space-y-2">
-                  <h2 className="text-base font-bold text-foreground">{t.actionInApp}</h2>
-                  <p className="text-base text-muted-foreground leading-relaxed text-pretty">
-                    {activeArticle[language].appAction}
-                  </p>
-                  <div className="pt-2 border-t border-border/50 space-y-1">
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      {language === 'es'
-                        ? 'En tu panel de hoy traducimos esto en sugerencias prácticas según tu energía y tus síntomas.'
-                        : 'On your Today dashboard, we turn this into practical suggestions based on your energy and symptoms.'}
-                    </p>
-                    <Link
-                      href="/dashboard"
-                      className="inline-flex items-center gap-1.5 min-h-10 text-sm font-semibold text-primary hover:underline"
-                    >
-                      <span>{language === 'es' ? 'Ir a mi panel de hoy' : 'Go to Today’s dashboard'}</span>
-                      <span aria-hidden="true" className="material-symbols-outlined text-base">arrow_forward</span>
-                    </Link>
-                  </div>
-                </div>
-              </section>
-
-              {/* Tags + disclaimer */}
-              <footer className="pt-6 border-t border-border/40 space-y-4 max-w-[68ch]">
-                <ul className="flex flex-wrap gap-2">
-                  {activeArticle.tags.map((tag) => (
-                    <li key={tag} className="text-xs px-2.5 py-1 rounded-md bg-secondary text-muted-foreground">
-                      #{tag}
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-xs text-muted-foreground leading-relaxed flex items-start gap-2.5">
-                  <span aria-hidden="true" className="material-symbols-outlined text-base shrink-0">info</span>
-                  <span>{t.medicalDisclaimer}</span>
-                </p>
-              </footer>
-            </article>
-          </div>
-
-          {/* Previous / next */}
-          <nav
-            aria-label={language === 'es' ? 'Más artículos' : 'More articles'}
-            className="grid grid-cols-1 sm:grid-cols-2 gap-4"
-          >
-            {prevArticle ? (
-              <button
-                onClick={() => handleSelectArticle(prevArticle)}
-                className="p-4 rounded-2xl bg-card border border-border/70 hover:border-border text-left space-y-1 group transition-all"
-              >
-                <span className="text-sm font-medium text-muted-foreground flex items-center gap-1">
-                  <span aria-hidden="true" className="material-symbols-outlined text-base group-hover:-translate-x-0.5 transition-transform">arrow_back</span>
-                  {language === 'es' ? 'Anterior' : 'Previous'}
-                </span>
-                <p className="text-base font-bold text-foreground line-clamp-2 text-balance">
-                  {prevArticle[language].title}
-                </p>
-              </button>
-            ) : <div />}
-
-            {nextArticle ? (
-              <button
-                onClick={() => handleSelectArticle(nextArticle)}
-                className="p-4 rounded-2xl bg-card border border-border/70 hover:border-border text-right space-y-1 group transition-all sm:col-start-2"
-              >
-                <span className="text-sm font-medium text-muted-foreground flex items-center justify-end gap-1">
-                  {language === 'es' ? 'Siguiente' : 'Next'}
-                  <span aria-hidden="true" className="material-symbols-outlined text-base group-hover:translate-x-0.5 transition-transform">arrow_forward</span>
-                </span>
-                <p className="text-base font-bold text-foreground line-clamp-2 text-balance">
-                  {nextArticle[language].title}
-                </p>
-              </button>
-            ) : null}
-          </nav>
-        </main>
-      ) : null}
-
-      <div hidden={!!activeArticle}>
+    <div ref={scrollRef} className="flex-1 w-full h-full overflow-y-auto overscroll-contain relative transition-colors duration-300 pb-28 md:pb-16">
+      {article && (
+        <ArticleReader
+          key={article.id}
+          article={article}
+          scrollRef={scrollRef}
+          read={shelf.read}
+          saved={shelf.saved.includes(article.id)}
+          textSize={textSize}
+          audience={audience}
+          pathKey={pathKey}
+          onTextSize={() => setTextSize((s) => (s + 1) % 3)}
+          onRead={shelf.markRead}
+          onToggleRead={shelf.toggleRead}
+          onToggleSaved={shelf.toggleSaved}
+          onSelect={openArticle}
+          onTopic={(next) => leaveReaderFor(next, '')}
+          onTag={(tag) => leaveReaderFor(null, tag)}
+          onBack={() => openTopic(libraryPlace.current.topic)}
+        />
+      )}
+      <div hidden={reading}>
         <ArticlesLibrary
           read={shelf.read}
           saved={shelf.saved}
           onToggleSaved={shelf.toggleSaved}
-          onSelect={handleSelectArticle}
-          initialCategory={urlCategory}
+          onSelect={openArticle}
+          topic={reading ? libraryPlace.current.topic : topic}
+          onTopic={openTopic}
+          query={query}
+          onQuery={setQuery}
+          savedOnly={savedOnly}
+          onSavedOnly={setSavedOnly}
+          audience={audience}
+          onAudience={(next) => { setAudience(next); setPathChoice(null); }}
+          pathKey={pathKey}
+          onSwitchPath={() => setPathChoice(pathKey === 'pmos' ? 'regular' : 'pmos')}
         />
       </div>
     </div>

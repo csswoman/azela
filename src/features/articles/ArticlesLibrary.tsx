@@ -1,46 +1,26 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ArrowRight,
-  Barbell,
-  BookmarkSimple,
-  Check,
-  ChartLineUp,
-  Drop,
-  FlowerLotus,
-  ForkKnife,
-  MagnifyingGlass,
-  Moon,
-  SquaresFour,
-  UsersThree,
-  X,
-  type Icon as PhosphorIcon,
-} from '@phosphor-icons/react';
+import React, { useMemo, useState } from 'react';
+import { BookmarkSimple, CaretRight, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { useLanguage } from '@/i18n/LanguageContext';
-import { getInAppArticles, getInAppArticleById } from '@/services/articlesService';
-import type { InAppArticle, ArticleCategory, ArticleAudience } from '@/types/articles';
+import type { ArticleCategory, InAppArticle } from '@/types/articles';
 import { useCycleInfo } from '@/hooks/useCycleInfo';
 import { useGuest } from '@/hooks/useGuest';
-import { useCycleProfile, useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
+import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
 import { usesHormonalContraception } from '@/features/setup/onboarding';
 import { phaseIsUnreliable } from '@/lib/today/dailyPlan';
+import {
+  ARTICLE_CATEGORIES, articlesByIds, forAudience, groupArticles, ORDERED_ARTICLES, READING_PATHS, searchInAppArticles,
+  type AudienceFilter, type PathKey,
+} from '@/lib/articles/library';
 import { CyclePhase } from '@/types';
+import { ArticleCard, ArticleImage, ArticleRow, TOPIC_STYLE, TopicIcon, useTopicLabels } from './articleParts';
+import ReadingPath from './ReadingPath';
 
-const PAGE_SIZE = 9;
+/** A topic, every article by topic, or null for the library's front page. */
+export type TopicView = ArticleCategory | 'all' | null;
 
-type Lang = 'es' | 'en';
-type CategoryKey = ArticleCategory | 'all';
-type AudienceKey = ArticleAudience | 'all';
-
-const CATEGORY_ICONS: Record<CategoryKey, PhosphorIcon> = {
-  all: SquaresFour,
-  training: Barbell,
-  nutrition: ForkKnife,
-  pmos: FlowerLotus,
-  recovery: Moon,
-  tracking: ChartLineUp,
-};
+const SHELF_SIZE = 4;
 
 // One article per phase for the "for your phase" spotlight; guests and unknown phases get the intro.
 const PHASE_FEATURE: Record<string, { id: string; es: string; en: string }> = {
@@ -51,420 +31,348 @@ const PHASE_FEATURE: Record<string, { id: string; es: string; en: string }> = {
 };
 const DEFAULT_FEATURE = { id: 'ciclo-y-entrenamiento', es: 'Para empezar', en: 'Start here' };
 
-const READING_PATHS = {
-  pmos: {
-    es: 'Entiende tu ciclo con SOMP',
-    en: 'Understand your cycle with PMOS',
-    ids: ['fases-del-ciclo-guia-completa', 'mapa-cuatro-fases', 'resistencia-insulina-motor-sop', 'la-masa-muscular-importa-pmos'],
-  },
-  regular: {
-    es: 'Entrena a favor de tu ciclo',
-    en: 'Train with your cycle',
-    ids: ['mapa-cuatro-fases', 'ciclo-y-entrenamiento', 'fase-folicular-rendimiento', 'fase-lutea-progresar'],
-  },
-} as const;
+// The article whose photo stands for each topic.
+const TOPIC_COVER: Record<ArticleCategory | 'all', string> = {
+  training: 'fase-folicular-rendimiento',
+  nutrition: 'alimentacion-fase-lutea',
+  pmos: 'faq-ciclo-entrenamiento-pmos',
+  recovery: 'sueno-recuperacion-ciclo',
+  tracking: 'fases-del-ciclo-guia-completa',
+  all: 'mapa-cuatro-fases',
+};
 
-function ArticleImage({ src, className }: { src: string; className?: string }) {
-  return (
-    <img
-      src={src}
-      alt=""
-      loading="lazy"
-      className={className}
-      onError={(e) => {
-        const img = e.currentTarget;
-        if (!img.src.endsWith('/exercise-fallback.png')) img.src = '/exercise-fallback.png';
-      }}
-    />
-  );
-}
+const SUGGESTIONS = {
+  es: ['Antojos', 'Insulina', 'Fuerza', 'Sueño', 'Peso', 'Embarazo', 'Suplementos'],
+  en: ['Cravings', 'Insulin', 'Strength', 'Sleep', 'Weight', 'Pregnancy', 'Supplements'],
+};
+
+const chipClass = 'inline-flex items-center gap-2 min-h-11 px-4 shrink-0 rounded-full border-[1.5px] text-sm whitespace-nowrap transition-colors';
+const rail = 'flex gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 sm:-mx-1 sm:px-1 py-0.5';
 
 interface LibraryProps {
   read: string[];
   saved: string[];
   onToggleSaved: (id: string) => void;
-  onSelect: (article: InAppArticle) => void;
-  initialCategory?: CategoryKey;
+  onSelect: (id: string) => void;
+  topic: TopicView;
+  onTopic: (topic: TopicView) => void;
+  query: string;
+  onQuery: (query: string) => void;
+  savedOnly: boolean;
+  onSavedOnly: (savedOnly: boolean) => void;
+  audience: AudienceFilter;
+  onAudience: (audience: AudienceFilter) => void;
+  pathKey: PathKey;
+  onSwitchPath: () => void;
 }
 
-export default function ArticlesLibrary({ read, saved, onToggleSaved, onSelect, initialCategory = 'all' }: LibraryProps) {
+export default function ArticlesLibrary({
+  read, saved, onToggleSaved, onSelect, topic, onTopic, query, onQuery, savedOnly, onSavedOnly,
+  audience, onAudience, pathKey, onSwitchPath,
+}: LibraryProps) {
   const { language, t } = useLanguage();
-  const lang = language as Lang;
-  const isEs = lang === 'es';
+  const es = language === 'es';
+  const labels = useTopicLabels();
+  // Topic chosen on top of a search or the saved list; browsing topics live in the URL instead.
+  const [resultTopic, setResultTopic] = useState<TopicView>(null);
 
-  const [category, setCategory] = useState<CategoryKey>(initialCategory);
-  const [audience, setAudience] = useState<AudienceKey>('all');
-  const [query, setQuery] = useState('');
-  const [savedOnly, setSavedOnly] = useState(false);
-  const [visible, setVisible] = useState(PAGE_SIZE);
-
-  useEffect(() => setCategory(initialCategory), [initialCategory]);
-  // A new filter starts again from the first page.
-  useEffect(() => setVisible(PAGE_SIZE), [category, audience, query, savedOnly]);
-
-  // Spotlight: an article matched to the current phase when the phase can be trusted.
   const { cycleInfo } = useCycleInfo();
   const { isGuest } = useGuest();
   const answers = useOnboardingAnswers();
-  const profile = useCycleProfile();
   const phaseReliable =
     !isGuest && !!cycleInfo && !cycleInfo.paused && !phaseIsUnreliable({ ...cycleInfo, hormonal: usesHormonalContraception(answers) });
   const featureMeta = (phaseReliable && cycleInfo && PHASE_FEATURE[cycleInfo.phase]) || DEFAULT_FEATURE;
-  const featured = getInAppArticleById(featureMeta.id);
+  const featured = articlesByIds([featureMeta.id])[0];
 
-  // Reading path follows the audience filter, otherwise the user's own cycle profile.
-  const pathKey: keyof typeof READING_PATHS =
-    audience === 'pmos' || (audience === 'all' && profile === 'pmos') ? 'pmos' : 'regular';
-  const path = READING_PATHS[pathKey];
-  const pathArticles = path.ids.map((id) => getInAppArticleById(id)).filter((a): a is InAppArticle => !!a);
-  const pathMinutes = pathArticles.reduce((sum, a) => sum + a.readTimeMinutes, 0);
-  const pathDone = pathArticles.filter((a) => read.includes(a.id)).length;
+  const searching = query.trim() !== '';
+  const showResults = searching || savedOnly;
+  const pool = useMemo(() => forAudience(ORDERED_ARTICLES, audience), [audience]);
+  const results = useMemo(
+    () => searchInAppArticles(savedOnly ? pool.filter((a) => saved.includes(a.id)) : pool, query, language),
+    [pool, savedOnly, saved, query, language],
+  );
+  const activeTopic = showResults ? resultTopic : topic;
+  const list = showResults ? results : pool;
+  const shownResults = activeTopic && activeTopic !== 'all' ? results.filter((a) => a.category === activeTopic) : results;
 
-  const categories: { key: CategoryKey; label: string }[] = [
-    { key: 'all', label: t.filterAll },
-    { key: 'training', label: t.filterTraining },
-    { key: 'nutrition', label: t.filterNutrition },
-    { key: 'pmos', label: t.filterPmos },
-    { key: 'recovery', label: t.filterRecovery },
-    { key: 'tracking', label: t.filterTracking },
-  ];
-  const categoryLabel = (key: ArticleCategory) => categories.find((c) => c.key === key)?.label ?? key;
-
-  const audiences: { key: AudienceKey; label: string; icon: PhosphorIcon }[] = [
-    { key: 'all', label: t.allAudiences, icon: UsersThree },
-    { key: 'regular', label: t.forRegularCycle, icon: Drop },
-    { key: 'pmos', label: t.forPmos, icon: FlowerLotus },
-  ];
-
-  // Everything except the category, so each chip can show how many articles it would leave.
-  const baseArticles = useMemo(() => {
-    const list = getInAppArticles(lang, { audience, query });
-    return savedOnly ? list.filter((a) => saved.includes(a.id)) : list;
-  }, [lang, audience, query, savedOnly, saved]);
-
-  const counts = useMemo(() => {
-    const c: Record<string, number> = { all: baseArticles.length };
-    for (const a of baseArticles) c[a.category] = (c[a.category] ?? 0) + 1;
-    return c;
-  }, [baseArticles]);
-
-  const articles = category === 'all' ? baseArticles : baseArticles.filter((a) => a.category === category);
-  const shown = articles.slice(0, visible);
-  const showSpotlight = !query.trim() && category === 'all' && !savedOnly && !!featured;
-
-  const resetFilters = () => {
-    setQuery('');
-    setCategory('all');
-    setAudience('all');
-    setSavedOnly(false);
+  const chooseTopic = (key: TopicView) => (showResults ? setResultTopic(key) : onTopic(key));
+  const changeQuery = (value: string) => {
+    if (!value.trim()) setResultTopic(null);
+    onQuery(value);
+  };
+  const toggleSavedOnly = () => {
+    setResultTopic(null);
+    onSavedOnly(!savedOnly);
+  };
+  const reset = () => {
+    setResultTopic(null);
+    onQuery('');
+    onSavedOnly(false);
+    onAudience('all');
+    onTopic(null);
   };
 
-  const countLabel = (n: number) =>
-    isEs ? `${n} ${n === 1 ? 'artículo' : 'artículos'}` : `${n} ${n === 1 ? 'article' : 'articles'}`;
+  const count = (n: number) =>
+    es ? `${n} ${n === 1 ? 'artículo' : 'artículos'}` : `${n} ${n === 1 ? 'article' : 'articles'}`;
+  const itemProps = (a: InAppArticle) => ({
+    article: a, read: read.includes(a.id), saved: saved.includes(a.id), onToggleSaved, onSelect,
+  });
+  const rows = (articles: InAppArticle[], withTopic = false) => (
+    <div className="grid gap-3 xl:grid-cols-2">
+      {articles.map((a) => <ArticleRow key={a.id} {...itemProps(a)} topicLabel={withTopic ? labels[a.category] : undefined} />)}
+    </div>
+  );
+
+  // Shelves favor what is still unread and not already shown above.
+  const shelf = (category: ArticleCategory) => {
+    const above = new Set([featureMeta.id, ...READING_PATHS[pathKey].ids]);
+    const weight = (a: InAppArticle) => (read.includes(a.id) ? 2 : 0) + (above.has(a.id) ? 1 : 0);
+    return pool.filter((a) => a.category === category).sort((a, b) => weight(a) - weight(b));
+  };
+
+  const audiences: { key: AudienceFilter; label: string }[] = [
+    { key: 'all', label: es ? 'Todas' : 'All' },
+    { key: 'regular', label: es ? 'Ciclo regular' : 'Regular cycle' },
+    { key: 'pmos', label: t.forPmos },
+  ];
+
+  const topicChips = (
+    <div role="group" aria-label={es ? 'Temas' : 'Topics'} className={rail}>
+      {([showResults ? null : 'all', ...ARTICLE_CATEGORIES] as TopicView[]).map((key) => {
+        const active = activeTopic === key;
+        const category = key && key !== 'all' ? key : null;
+        const Glyph = category && TOPIC_STYLE[category].icon;
+        return (
+          <button
+            key={key ?? 'any'}
+            type="button"
+            onClick={() => chooseTopic(key)}
+            aria-pressed={active}
+            className={`${chipClass} ${active ? 'bg-rosa-soft border-rosa text-vino font-semibold' : 'bg-card border-transparent text-foreground font-medium hover:border-border'}`}
+          >
+            {Glyph && category && <Glyph aria-hidden size={19} className={active ? '' : TOPIC_STYLE[category].ink} />}
+            {category ? labels[category] : t.filterAll}
+            <span className={`tabular-nums ${active ? '' : 'text-muted-foreground'}`}>
+              {category ? list.filter((a) => a.category === category).length : list.length}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const sectionTitle = 'text-[22px] sm:text-2xl leading-tight text-foreground';
 
   return (
-    <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-5 animate-fade-in relative">
-      <header className="flex flex-col gap-1 max-w-2xl">
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight leading-tight font-display text-balance">
-          {isEs ? 'Guía de salud femenina' : 'Female health guide'}
-        </h1>
-        <p className="text-sm sm:text-base text-muted-foreground leading-relaxed text-pretty">
-          {isEs
-            ? 'Artículos para entender tu ciclo, entrenar y comer a tu ritmo, con ciclo regular o con SOMP'
-            : 'Articles to understand your cycle, train and eat at your pace, with a regular cycle or with PMOS'}
-        </p>
+    <div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 animate-fade-in relative">
+      <header className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl sm:text-4xl leading-[1.1] text-foreground">
+            {es ? 'Guía de salud femenina' : 'Female health guide'}
+          </h1>
+          <p className="text-base mt-1.5 max-w-xl text-muted-foreground leading-relaxed">
+            {es
+              ? 'Artículos para entender tu ciclo, entrenar y comer a tu ritmo, con ciclo regular o con SOMP'
+              : 'Articles to understand your cycle, train and eat at your pace, with a regular cycle or with PMOS'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={toggleSavedOnly}
+          aria-pressed={savedOnly}
+          aria-label={`${es ? 'Guardados' : 'Saved'}: ${saved.length}`}
+          className={`min-h-12 px-4 sm:px-5 shrink-0 inline-flex items-center gap-2 rounded-full text-[15px] font-semibold transition-colors ${savedOnly ? 'bg-foreground text-background' : 'bg-card text-foreground hover:text-vino'}`}
+        >
+          <BookmarkSimple aria-hidden size={20} weight={savedOnly ? 'fill' : 'regular'} />
+          <span className="hidden sm:inline">{es ? 'Guardados' : 'Saved'}</span>
+          <span className="tabular-nums">{saved.length}</span>
+        </button>
       </header>
 
-      {/* Toolbar */}
-      <section className="bg-card rounded-[1.75rem] p-3 sm:p-4 space-y-3 shadow-xs">
-        <div className="flex flex-col lg:flex-row gap-3">
-          <div className="relative flex-1 min-w-0">
-            <MagnifyingGlass aria-hidden size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={isEs ? 'Busca artículos, temas o síntomas' : 'Search articles, topics or symptoms'}
-              aria-label={t.searchArticles}
-              className="w-full h-12 pl-12 pr-11 rounded-full bg-muted/60 text-foreground text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-blossom/40 transition-all placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                aria-label={isEs ? 'Borrar búsqueda' : 'Clear search'}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 size-9 grid place-items-center rounded-full text-muted-foreground hover:text-foreground"
-              >
-                <X aria-hidden size={18} />
-              </button>
-            )}
-          </div>
-
-          <div className="flex gap-3 min-w-0">
-            <div
-              role="group"
-              aria-label={isEs ? 'Tipo de ciclo' : 'Cycle type'}
-              className="flex items-center gap-1 p-1 rounded-full bg-muted/60 min-w-0 overflow-x-auto scrollbar-none"
-            >
-              {audiences.map(({ key, label, icon: AudienceIcon }) => {
-                const active = audience === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setAudience(key)}
-                    aria-pressed={active}
-                    className={`h-10 px-4 inline-flex items-center gap-2 rounded-full text-sm whitespace-nowrap transition-colors ${
-                      active ? 'bg-foreground text-background font-semibold' : 'text-muted-foreground hover:text-foreground font-medium'
-                    }`}
-                  >
-                    <AudienceIcon aria-hidden size={18} weight={active ? 'fill' : 'regular'} />
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-
+      <div className="mt-5 grid gap-2.5 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="relative">
+          <MagnifyingGlass aria-hidden size={22} className="absolute left-[18px] top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => changeQuery(e.target.value)}
+            placeholder={es ? 'Busca un tema o síntoma' : 'Search a topic or symptom'}
+            aria-label={t.searchArticles}
+            className="w-full h-14 pl-[52px] pr-14 rounded-full bg-card text-foreground text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-ring placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
             <button
               type="button"
-              onClick={() => setSavedOnly((v) => !v)}
-              aria-pressed={savedOnly}
-              className={`h-12 px-5 shrink-0 inline-flex items-center gap-2 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${
-                savedOnly ? 'bg-blossom-soft text-foreground ring-1 ring-blossom/50' : 'bg-muted/60 text-foreground hover:bg-muted'
-              }`}
+              onClick={() => changeQuery('')}
+              aria-label={es ? 'Borrar búsqueda' : 'Clear search'}
+              className="absolute right-1.5 top-1.5 size-11 grid place-items-center rounded-full text-muted-foreground hover:text-foreground"
             >
-              <BookmarkSimple aria-hidden size={18} weight={savedOnly ? 'fill' : 'regular'} className={savedOnly ? 'text-blossom' : ''} />
-              {isEs ? 'Guardados' : 'Saved'}
-              <span className="tabular-nums">· {saved.length}</span>
+              <X aria-hidden size={20} />
             </button>
-          </div>
-        </div>
-
-        {/* Categories with counts */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none -mx-1 px-1 py-0.5">
-          {categories.map(({ key, label }) => {
-            const active = category === key;
-            const CatIcon = CATEGORY_ICONS[key];
-            const n = counts[key] ?? 0;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setCategory(key)}
-                aria-pressed={active}
-                className={`h-11 pl-4 pr-2 inline-flex items-center gap-2 rounded-full text-sm whitespace-nowrap border transition-colors ${
-                  active
-                    ? 'bg-blossom-soft border-blossom/60 text-foreground font-semibold'
-                    : 'bg-card border-border/80 text-foreground/80 hover:text-foreground hover:border-border font-medium'
-                }`}
-              >
-                <CatIcon aria-hidden size={18} />
-                <span>{label}</span>
-                <span
-                  className={`min-w-[1.75rem] h-7 px-1.5 grid place-items-center rounded-full text-xs tabular-nums ${
-                    active ? 'bg-card text-foreground font-bold' : 'bg-muted/70 text-muted-foreground'
-                  }`}
-                >
-                  {n}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Spotlight + reading path */}
-      {showSpotlight && featured && (
-        <section className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-5">
-          <article className="group relative bg-card rounded-[1.75rem] overflow-hidden grid sm:grid-cols-2 shadow-xs">
-            <div className="relative aspect-[16/10] sm:aspect-auto sm:min-h-[22rem] bg-muted overflow-hidden">
-              <ArticleImage
-                src={featured.imageUrl}
-                className="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
-              />
-            </div>
-            <div className="p-6 sm:p-8 flex flex-col justify-center gap-4">
-              <p className="text-xs font-bold uppercase tracking-[0.12em] text-leaf">{featureMeta[lang]}</p>
-              <h2 className="font-display text-2xl sm:text-[1.9rem] font-bold leading-[1.15] tracking-tight text-foreground text-balance">
-                {featured[lang].title}
-              </h2>
-              <p className="text-base text-muted-foreground leading-relaxed text-pretty line-clamp-3">{featured[lang].summary}</p>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => onSelect(featured)}
-                  className="h-12 px-6 inline-flex items-center rounded-full bg-primary text-primary-foreground text-base font-bold hover:brightness-95 transition after:absolute after:inset-0 after:content-['']"
-                >
-                  {isEs ? 'Leer' : 'Read'} · {featured.readTimeMinutes} min
-                </button>
-                <span className="text-sm text-muted-foreground">{categoryLabel(featured.category)}</span>
-              </div>
-            </div>
-          </article>
-
-          {pathArticles.length > 0 && (
-            <aside className="bg-card rounded-[1.75rem] p-6 sm:p-7 flex flex-col gap-4 shadow-xs">
-              <div className="space-y-1">
-                <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                  {isEs ? 'Ruta de lectura' : 'Reading path'}
-                </p>
-                <h2 className="font-display text-xl font-bold text-foreground text-balance">{path[lang]}</h2>
-                <p className="text-sm text-muted-foreground">
-                  {countLabel(pathArticles.length)} · {isEs ? `unos ${pathMinutes} minutos` : `about ${pathMinutes} minutes`}
-                </p>
-              </div>
-              <div
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={pathArticles.length}
-                aria-valuenow={pathDone}
-                aria-label={isEs ? `${pathDone} de ${pathArticles.length} leídos` : `${pathDone} of ${pathArticles.length} read`}
-                className="h-2 rounded-full bg-muted overflow-hidden"
-              >
-                <div className="h-full rounded-full bg-blossom transition-[width] duration-500" style={{ width: `${(pathDone / pathArticles.length) * 100}%` }} />
-              </div>
-              <ol className="flex flex-col gap-1">
-                {pathArticles.map((a) => {
-                  const done = read.includes(a.id);
-                  return (
-                    <li key={a.id}>
-                      <button
-                        type="button"
-                        onClick={() => onSelect(a)}
-                        className="w-full flex items-center gap-3 py-2.5 text-left rounded-xl group/item"
-                      >
-                        {done ? (
-                          <span className="size-8 shrink-0 grid place-items-center rounded-full bg-leaf text-card">
-                            <Check aria-hidden size={16} weight="bold" />
-                          </span>
-                        ) : (
-                          <span className="size-8 shrink-0 grid place-items-center rounded-full bg-muted/70 text-muted-foreground group-hover/item:text-foreground transition-colors">
-                            <ArrowRight aria-hidden size={14} />
-                          </span>
-                        )}
-                        <span
-                          className={`text-sm sm:text-[0.95rem] leading-snug line-clamp-2 ${
-                            done
-                              ? 'text-muted-foreground line-through'
-                              : 'font-semibold text-foreground group-hover/item:text-blossom transition-colors'
-                          }`}
-                        >
-                          {done && <span className="sr-only">{isEs ? 'Leído: ' : 'Read: '}</span>}
-                          {a[lang].title.split(':')[0]}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
-            </aside>
           )}
-        </section>
-      )}
+        </div>
 
-      {/* Grid */}
-      <div className="flex items-baseline justify-between gap-3 pt-2 px-1">
-        <h2 className="font-display text-xl font-bold text-foreground">
-          {savedOnly
-            ? isEs ? 'Tus guardados' : 'Your saved articles'
-            : category === 'all'
-              ? isEs ? 'Todos los artículos' : 'All articles'
-              : categoryLabel(category)}
-        </h2>
-        <p className="text-sm text-muted-foreground shrink-0" aria-live="polite">{countLabel(articles.length)}</p>
+        <div role="group" aria-label={es ? 'Tipo de ciclo' : 'Cycle type'} className="grid grid-cols-[auto_auto_auto] p-1 rounded-full bg-card">
+          {audiences.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => onAudience(key)}
+              aria-pressed={audience === key}
+              className={`min-h-12 px-2 min-[400px]:px-3.5 rounded-full text-center text-sm whitespace-nowrap transition-colors ${audience === key ? 'bg-foreground text-background font-semibold' : 'text-muted-foreground hover:text-foreground font-medium'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {!showResults && !topic && (
+          <div role="group" aria-label={es ? 'Búsquedas sugeridas' : 'Suggested searches'} className={`${rail} lg:col-span-2`}>
+            {SUGGESTIONS[language].map((word) => (
+              <button key={word} type="button" onClick={() => changeQuery(word)} className={`${chipClass} bg-card border-transparent font-medium text-foreground hover:border-border`}>
+                {word}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {articles.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {shown.map((article) => {
-            const content = article[lang];
-            const isSaved = saved.includes(article.id);
-            return (
-              <article
-                key={article.id}
-                className="group relative bg-card rounded-[1.75rem] overflow-hidden shadow-xs hover:shadow-md transition-shadow duration-300 flex flex-col"
-              >
-                <div className="relative aspect-[2/1] w-full overflow-hidden bg-muted">
-                  <ArticleImage
-                    src={article.imageUrl}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  {article.targetAudience === 'pmos' && (
-                    <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-card/90 backdrop-blur-md text-leaf text-sm font-semibold">
-                      <FlowerLotus aria-hidden size={16} />
-                      {t.forPmos}
-                    </span>
-                  )}
-                </div>
+      {(showResults || topic) && <div className="mt-5">{topicChips}</div>}
 
-                <div className="p-6 flex-1 flex flex-col gap-2.5">
-                  <p className="text-sm text-muted-foreground">
-                    {categoryLabel(article.category)} · {article.readTimeMinutes} {t.readTime}
-                  </p>
-                  <h3 className="text-lg sm:text-xl font-bold text-foreground leading-snug line-clamp-2 text-balance group-hover:text-blossom transition-colors">
+      {showResults ? (
+        shownResults.length > 0 ? (
+          <section className="mt-7">
+            <h2 aria-live="polite" className={`${sectionTitle} mb-3`}>
+              {searching
+                ? es ? `${count(shownResults.length)} sobre «${query.trim()}»` : `${count(shownResults.length)} about “${query.trim()}”`
+                : es ? 'Tus guardados' : 'Your saved articles'}
+            </h2>
+            {rows(shownResults, true)}
+          </section>
+        ) : (
+          <EmptyResults savedOnly={savedOnly && !searching} byTopic={!!activeTopic && results.length > 0} onReset={reset} />
+        )
+      ) : topic === 'all' ? (
+        ARTICLE_CATEGORIES.map((category) => (
+          <section key={category} className="mt-8">
+            <h2 className={`${sectionTitle} mb-3`}>{labels[category]}</h2>
+            {rows(pool.filter((a) => a.category === category))}
+          </section>
+        ))
+      ) : topic ? (
+        groupArticles(pool, topic).map((group) => (
+          <section key={group.title?.en ?? 'more'} className="mt-8">
+            <h2 className={`${sectionTitle} mb-3`}>{group.title?.[language] ?? (es ? 'Más artículos' : 'More articles')}</h2>
+            {rows(group.articles)}
+          </section>
+        ))
+      ) : (
+        <>
+          <div className="mt-6 grid gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
+            {featured && (
+              <section className={`group relative grid overflow-hidden rounded-[2rem] lg:grid-cols-2 ${TOPIC_STYLE[featured.category].soft}`}>
+                <div className="relative aspect-[16/10] overflow-hidden md:aspect-[2/1] lg:aspect-auto lg:min-h-[340px]">
+                  <ArticleImage
+                    src={featured.imageUrl}
+                    eager
+                    className="absolute inset-0 size-full motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.03]"
+                  />
+                </div>
+                <div className="flex flex-col items-start justify-center gap-2.5 p-5 sm:p-7">
+                  <p className={`text-[15px] font-semibold ${TOPIC_STYLE[featured.category].ink}`}>{featureMeta[language]}</p>
+                  <h2 className="text-[28px] sm:text-[32px] leading-[1.1] text-foreground">{featured[language].title}</h2>
+                  <p className="text-base text-muted-foreground leading-relaxed">{featured[language].summary}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
                     <button
                       type="button"
-                      onClick={() => onSelect(article)}
-                      className="text-left focus-visible:outline-none after:absolute after:inset-0 after:content-[''] after:rounded-[1.75rem] focus-visible:after:ring-2 focus-visible:after:ring-blossom/50"
+                      onClick={() => onSelect(featured.id)}
+                      className="min-h-12 px-6 rounded-full bg-primary text-primary-foreground font-semibold hover:bg-primary-hover transition-colors after:absolute after:inset-0 after:content-['']"
                     >
-                      {content.title}
+                      {es ? 'Leer' : 'Read'}, {featured.readTimeMinutes} min
                     </button>
-                  </h3>
-                  <p className="text-sm sm:text-base text-muted-foreground line-clamp-2 leading-relaxed">{content.summary}</p>
-                  <span className="mt-auto pt-2 text-sm sm:text-base text-blossom font-semibold inline-flex items-center gap-1">
-                    {t.readArticle}
-                    <ArrowRight aria-hidden size={16} className="group-hover:translate-x-0.5 transition-transform" />
-                  </span>
+                    <span className="text-sm text-muted-foreground">{labels[featured.category]}</span>
+                  </div>
                 </div>
+              </section>
+            )}
+            <ReadingPath pathKey={pathKey} read={read} onSelect={onSelect} onSwitch={onSwitchPath} />
+          </div>
 
-                {/* Above the card-wide link so it stays clickable */}
+          <section className="mt-10">
+            <h2 className={`${sectionTitle} mb-3.5`}>{es ? 'Explora por tema' : 'Browse by topic'}</h2>
+            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 2xl:grid-cols-6">
+              {[...ARTICLE_CATEGORIES, 'all' as const].map((key) => (
                 <button
+                  key={key}
                   type="button"
-                  onClick={() => onToggleSaved(article.id)}
-                  aria-pressed={isSaved}
-                  aria-label={isSaved ? (isEs ? 'Quitar de guardados' : 'Remove from saved') : (isEs ? 'Guardar artículo' : 'Save article')}
-                  className="absolute top-3 right-3 z-10 size-12 grid place-items-center rounded-full bg-card/90 backdrop-blur-md text-foreground shadow-sm hover:scale-105 transition-transform"
+                  onClick={() => onTopic(key)}
+                  className={`relative flex h-40 flex-col items-start gap-0.5 overflow-hidden rounded-card p-4 text-left transition hover:brightness-[0.97] dark:hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${key === 'all' ? 'bg-card' : TOPIC_STYLE[key].soft}`}
                 >
-                  <BookmarkSimple aria-hidden size={22} weight={isSaved ? 'fill' : 'regular'} className={isSaved ? 'text-blossom' : ''} />
+                  <span className="relative z-[1] font-semibold leading-tight text-foreground">
+                    {key === 'all' ? (es ? 'Todos los artículos' : 'All articles') : labels[key]}
+                  </span>
+                  <span className={`relative z-[1] text-sm font-medium ${key === 'all' ? 'text-muted-foreground' : TOPIC_STYLE[key].ink}`}>
+                    {count(key === 'all' ? pool.length : pool.filter((a) => a.category === key).length)}
+                  </span>
+                  <ArticleImage src={articlesByIds([TOPIC_COVER[key]])[0]?.imageUrl ?? ''} className="absolute -right-3.5 -bottom-5 size-[100px] rounded-full" />
                 </button>
-              </article>
+              ))}
+            </div>
+          </section>
+
+          {ARTICLE_CATEGORIES.map((category) => {
+            const articles = shelf(category);
+            if (articles.length === 0) return null;
+            return (
+              <section key={category} className="mt-10">
+                <div className="mb-3.5 flex items-center gap-3">
+                  <TopicIcon category={category} />
+                  <h2 className={`${sectionTitle} flex-1 min-w-0`}>{labels[category]}</h2>
+                  <button
+                    type="button"
+                    onClick={() => onTopic(category)}
+                    aria-label={`${es ? 'Ver el tema' : 'See topic'}: ${labels[category]}`}
+                    className="min-h-11 inline-flex items-center gap-1 shrink-0 text-[15px] font-semibold text-vino hover:underline underline-offset-4"
+                  >
+                    {articles.length > 1
+                      ? es ? `Ver los ${articles.length}` : `See all ${articles.length}`
+                      : es ? 'Ver el tema' : 'See topic'}
+                    <CaretRight aria-hidden size={16} weight="bold" />
+                  </button>
+                </div>
+                <div className="grid grid-flow-col auto-cols-[min(66vw,250px)] gap-3.5 overflow-x-auto snap-x snap-mandatory scroll-px-4 scrollbar-none -mx-4 px-4 py-0.5 sm:-mx-6 sm:px-6 sm:scroll-px-6 xl:grid-flow-row xl:auto-cols-auto xl:grid-cols-4 xl:gap-5 xl:overflow-visible xl:mx-0 xl:px-0">
+                  {articles.slice(0, SHELF_SIZE).map((a) => <ArticleCard key={a.id} {...itemProps(a)} />)}
+                </div>
+              </section>
             );
           })}
-        </div>
-      ) : (
-        <div className="text-center py-16 px-4 bg-card/60 border border-dashed border-border rounded-[1.75rem] space-y-3">
-          {savedOnly ? (
-            <BookmarkSimple aria-hidden size={36} className="mx-auto text-muted-foreground" />
-          ) : (
-            <MagnifyingGlass aria-hidden size={36} className="mx-auto text-muted-foreground" />
-          )}
-          <p className="text-sm font-semibold text-foreground">
-            {savedOnly
-              ? isEs ? 'Aún no has guardado artículos' : 'No saved articles yet'
-              : isEs ? 'No se encontraron artículos' : 'No articles found'}
-          </p>
-          <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-            {savedOnly
-              ? isEs ? 'Toca el marcador de un artículo para tenerlo a mano aquí.' : 'Tap the bookmark on any article to keep it here.'
-              : isEs ? 'Prueba con otras palabras o cambia los filtros.' : 'Try other words or change the filters.'}
-          </p>
-          <button type="button" onClick={resetFilters} className="mt-2 text-sm font-semibold text-blossom hover:underline">
-            {isEs ? 'Ver todos los artículos' : 'See all articles'}
-          </button>
-        </div>
+        </>
       )}
+    </div>
+  );
+}
 
-      {visible < articles.length && (
-        <div className="flex justify-center pt-2">
-          <button
-            type="button"
-            onClick={() => setVisible((v) => v + PAGE_SIZE)}
-            className="h-12 px-6 rounded-full bg-card text-foreground text-sm sm:text-base font-semibold shadow-xs hover:shadow-sm transition-shadow"
-          >
-            {isEs ? 'Cargar más artículos' : 'Load more articles'}
-          </button>
-        </div>
-      )}
+function EmptyResults({ savedOnly, byTopic, onReset }: { savedOnly: boolean; byTopic: boolean; onReset: () => void }) {
+  const { language } = useLanguage();
+  const es = language === 'es';
+  const Glyph = savedOnly ? BookmarkSimple : MagnifyingGlass;
+  const title = savedOnly
+    ? byTopic
+      ? es ? 'Nada guardado de este tema' : 'Nothing saved on this topic'
+      : es ? 'Aún no has guardado artículos' : 'No saved articles yet'
+    : es ? 'No se encontraron artículos' : 'No articles found';
+  return (
+    <div className="mt-6 grid justify-items-center gap-2 rounded-[2rem] bg-card px-5 py-10 text-center">
+      <span className="mb-1.5 grid size-16 place-items-center rounded-full bg-rosa-soft text-vino"><Glyph aria-hidden size={28} /></span>
+      <h2 className="text-[22px] text-foreground">{title}</h2>
+      <p className="text-base max-w-sm text-muted-foreground">
+        {savedOnly
+          ? es ? 'Toca el marcador de un artículo para tenerlo a mano aquí.' : 'Tap the bookmark on any article to keep it here.'
+          : es ? 'Prueba con otras palabras o cambia los filtros.' : 'Try other words or change the filters.'}
+      </p>
+      <button type="button" onClick={onReset} className="min-h-11 text-[15px] font-semibold text-vino hover:underline underline-offset-4">
+        {es ? 'Ver todos los artículos' : 'See all articles'}
+      </button>
     </div>
   );
 }
