@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
-import sharp from 'sharp';
 import { SITE_URL } from '@/lib/site';
 
 // Social share card (WhatsApp, iMessage, X, LinkedIn, Facebook, Slack…).
@@ -158,6 +157,9 @@ export default async function Image() {
     },
   );
 
+  // Loaded here because a top-level import makes this an async module, which breaks
+  // metadata resolution in Next 16.2.0 ("Cannot read properties of undefined").
+  const { default: sharp } = await import('sharp');
   const jpeg = await sharp(Buffer.from(await png.arrayBuffer()))
     .flatten({ background: colors.cream })
     .jpeg({ quality: 88, mozjpeg: true })
