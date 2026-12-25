@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeNav, buildNavGroups, mobileSections } from './navigation';
+import { activeNav, buildNavGroups, guestBarLinks, guestLinks, mobileSections } from './navigation';
 
 const all = () => true;
 const build = (over: Partial<Parameters<typeof buildNavGroups>[0]> = {}) =>
@@ -66,5 +66,21 @@ describe('mobileSections', () => {
 
   it('includes a hidden section while it is open', () => {
     expect(mobileSections(care, '/planner').map((s) => s.href)).toContain('/planner');
+  });
+});
+
+describe('guest navigation', () => {
+  it('splits every screen into open and locked', () => {
+    const { open, locked } = guestLinks(build());
+    expect(open.map((l) => l.label)).toEqual(['Inicio', 'SOMP', 'Alimentación', 'Movimiento', 'Artículos']);
+    expect(locked.map((l) => l.label)).toEqual([
+      'Ciclo', 'Registrar', 'Patrones', 'Seguimientos', 'Mi progreso', 'Consulta', 'Hábitos y piel', 'Plan semanal',
+    ]);
+  });
+
+  it('puts only open screens in the bottom bar', () => {
+    const bar = ['/dashboard', '/nutrition', '/routines', '/articles'];
+    expect(guestBarLinks(build()).map((l) => l.href)).toEqual(bar);
+    expect(guestBarLinks(build({ showPmos: false })).map((l) => l.href)).toEqual(bar);
   });
 });
