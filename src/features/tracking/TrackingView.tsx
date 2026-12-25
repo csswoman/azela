@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Dialog } from '@/components/ui/Dialog';
 import { Icon } from '@/components/ui/Icon';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useCustomTrackings } from '@/hooks/useCustomTrackings';
@@ -18,20 +18,14 @@ import { readDailyLogs } from '@/lib/sync/readRecords';
 import { toISODate } from '@/lib/cycle/cycleEngine';
 import { PHOTO_AREAS, type PhotoArea } from '@/lib/photos/progress';
 import { shiftDate } from '@/lib/pmos/treatmentComparison';
-import { SYMPTOM_CATALOG, type SymptomKey } from '@/lib/pmos/symptomCatalog';
-import {
-  ALL_DATA_SOURCES,
-  DATA_SOURCE_LABELS,
-  DURATION_UNIT_LABELS,
-  TRACKING_TEMPLATES,
-  formatDuration,
-  type CustomTracking,
-  type TrackingDataSource,
-  type TrackingDurationUnit,
-  type TrackingTemplateId,
-} from '@/lib/tracking/types';
+import type { CustomTracking, TrackingTemplateId } from '@/lib/tracking/types';
+import { buildTrackingMap, recordedDates } from '@/lib/tracking/map';
 import { computeTrackingWindow } from '@/lib/tracking/window';
 import { buildTrackingSummary, type TrackingDailyLogLite, type TrackingMedicationLogLite, type TrackingSideEffectLite } from '@/lib/tracking/summary';
+import { primaryBtn, useToast } from '@/features/skincare/ui';
+import { NewTrackingDialog, type NewTracking } from './NewTrackingDialog';
+import { TemplateLibrary } from './TemplateLibrary';
+import { ActiveCard, CompletedCard, type TrackingEntry } from './TrackingCards';
 import TrackingSummaryPanel from './TrackingSummaryPanel';
 
 const ALL_PHOTO_AREAS = Object.keys(PHOTO_AREAS) as PhotoArea[];
@@ -39,10 +33,12 @@ const ALL_PHOTO_AREAS = Object.keys(PHOTO_AREAS) as PhotoArea[];
 export default function TrackingView({ userId }: { userId: string }) {
   const { language } = useLanguage();
   const lang = language === 'es' ? 'es' : 'en';
+  const es = lang === 'es';
+  const scroller = useRef<HTMLDivElement>(null);
   const today = useMemo(() => toISODate(new Date()), []);
   const { hideNumbers } = useDisplayPrefs();
 
-  const { items, loaded, syncError, remoteAvailable, addTracking, completeTracking, reopenTracking, removeTracking } = useCustomTrackings();
+  const { items, loaded, syncError, remoteAvailable, addTracking, completeTracking, reopenTracking, removeTracking, restoreTracking } = useCustomTrackings();
   const { entries: symptomEntries } = usePMOSSymptoms(400);
   const { details: symptomDetails } = useSymptomDetails();
   const { config: cycleConfig, periods } = useCycleHistory();
@@ -87,18 +83,10 @@ export default function TrackingView({ userId }: { userId: string }) {
     };
   }, [userId, today]);
 
-  // Creator form state
-  const [formOpen, setFormOpen] = useState(false);
-  const [templateId, setTemplateId] = useState<TrackingTemplateId>('acne');
-  const [title, setTitle] = useState(TRACKING_TEMPLATES[0].title[lang]);
-  const [durationValue, setDurationValue] = useState(TRACKING_TEMPLATES[0].defaultDurationValue);
-  const [durationUnit, setDurationUnit] = useState<TrackingDurationUnit>(TRACKING_TEMPLATES[0].defaultDurationUnit);
-  const [startDate, setStartDate] = useState(today);
-  const [selectedSymptoms, setSelectedSymptoms] = useState<SymptomKey[]>(TRACKING_TEMPLATES[0].symptomKeys);
-  const [selectedSources, setSelectedSources] = useState<TrackingDataSource[]>(TRACKING_TEMPLATES[0].dataSources);
-  const [reducedLog, setReducedLog] = useState(false);
-  const [changeKind, setChangeKind] = useState<NonNullable<CustomTracking['changeKind']>>('start');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [creating, setCreating] = useState<TrackingTemplateId | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const { selectedId, open, close } = useSelectedTracking();
+  const { notify, toast } = useToast(lang);
 
   const periodStarts = useMemo(() => periods.map((p) => p.start_date), [periods]);
   const bleedingDates = useMemo(() => {
@@ -125,62 +113,14 @@ export default function TrackingView({ userId }: { userId: string }) {
   const photoDates = useMemo(() => photos.map((p) => p.date), [photos]);
   const avgCycleLength = cycleConfig?.cycle_length ?? 28;
 
-  const applyTemplate = (id: TrackingTemplateId) => {
-    setTemplateId(id);
-    if (id === 'custom') {
-      setTitle('');
-      setDurationValue(14);
-      setDurationUnit('days');
-      setSelectedSymptoms(['fatigue']);
-      setSelectedSources(['symptoms']);
-      setFormOpen(true);
-      return;
-    }
-    const tpl = TRACKING_TEMPLATES.find((t) => t.id === id);
-    if (!tpl) return;
-    setTitle(tpl.title[lang]);
-    setDurationValue(tpl.defaultDurationValue);
-    setDurationUnit(tpl.defaultDurationUnit);
-    setSelectedSymptoms([...tpl.symptomKeys]);
-    setSelectedSources([...tpl.dataSources]);
-    setFormOpen(true);
-  };
-
-  const toggleSymptom = (key: SymptomKey) => {
-    setSelectedSymptoms((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
-  };
-
-  const toggleSource = (src: TrackingDataSource) => {
-    setSelectedSources((prev) => (prev.includes(src) ? prev.filter((s) => s !== src) : [...prev, src]));
-  };
-
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanTitle = title.trim();
-    if (!cleanTitle) return;
-    const created = addTracking({
-      templateId,
-      title: cleanTitle,
-      symptomKeys: selectedSymptoms.length > 0 ? selectedSymptoms : ['fatigue'],
-      dataSources: selectedSources.length > 0 ? selectedSources : ['symptoms'],
-      durationValue: Math.max(1, Math.min(365, Math.round(durationValue) || 14)),
-      durationUnit,
-      startDate,
-      reducedLog: reducedLog || undefined,
-      changeKind: templateId === 'treatment' ? changeKind : undefined,
-    });
-    if (created) {
-      setSelectedId(created.id);
-      setFormOpen(false);
-    }
-  };
-
-  const decorated = useMemo(() => {
+  const decorated = useMemo<TrackingEntry[]>(() => {
+    const records = { symptomEntries, dailyLogs, workoutDates, mealDates, photoDates, medicationLogs, sideEffects, bleedingDates };
     return items.map((item) => {
       const win = computeTrackingWindow(item, today, periodStarts, avgCycleLength);
-      return { item, win };
+      const recorded = recordedDates(item, records);
+      return { item, win, map: buildTrackingMap(item, win, recorded, periods, avgCycleLength), loggedToday: recorded.has(today) };
     });
-  }, [items, today, periodStarts, avgCycleLength]);
+  }, [items, today, periodStarts, periods, avgCycleLength, symptomEntries, dailyLogs, workoutDates, mealDates, photoDates, medicationLogs, sideEffects, bleedingDates]);
 
   const activeList = decorated.filter((d) => !d.win.isComplete);
   const completedList = decorated.filter((d) => d.win.isComplete);
@@ -220,440 +160,199 @@ export default function TrackingView({ userId }: { userId: string }) {
     hideNumbers,
   ]);
 
-  const renderCard = ({ item, win }: { item: CustomTracking; win: ReturnType<typeof computeTrackingWindow> }) => {
-    const isSelected = selectedId === item.id;
-    const pct = Math.round(win.progressRatio * 100);
-    return (
-      <article
-        key={item.id}
-        className={`rounded-[28px] bg-card border p-5 flex flex-col gap-4 transition-colors ${
-          isSelected ? 'border-rosa' : 'border-border'
-        }`}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                win.isComplete
-                  ? 'bg-verde-soft text-verde-ink dark:text-verde'
-                  : 'bg-rosa-soft text-vino'
-              }`}>
-                {win.isComplete
-                  ? (lang === 'es' ? 'Finalizado' : 'Completed')
-                  : (lang === 'es' ? 'Activo' : 'Active')}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {formatDuration(item.durationValue, item.durationUnit, lang)}
-              </span>
-              {item.reducedLog && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-muted text-muted-foreground">
-                  {lang === 'es' ? 'Registro reducido' : 'Reduced log'}
-                </span>
-              )}
-              {item.changeKind && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-secondary text-vino">
-                  {item.changeKind === 'dose'
-                    ? (lang === 'es' ? 'Cambio de dosis' : 'Dose change')
-                    : item.changeKind === 'method'
-                      ? (lang === 'es' ? 'Cambio de método' : 'Method change')
-                      : (lang === 'es' ? 'Nuevo inicio' : 'New start')}
-                </span>
-              )}
-            </div>
-            <h3 className="text-lg font-semibold tracking-[-0.015em] text-foreground truncate">
-              {item.title}
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              {item.dataSources.map((s) => DATA_SOURCE_LABELS[s][lang]).join(' · ')}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (selectedId === item.id) setSelectedId(null);
-              removeTracking(item.id);
-            }}
-            className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0 cursor-pointer"
-            aria-label={lang === 'es' ? 'Eliminar seguimiento' : 'Delete tracking'}
-          >
-            <Icon name="delete" size={18} />
-          </button>
-        </div>
-
-        {/* Progress bar */}
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>
-              {win.isComplete
-                ? (lang === 'es' ? 'Periodo completado' : 'Period completed')
-                : item.durationUnit === 'cycles'
-                  ? (lang === 'es'
-                    ? (hideNumbers ? 'Seguimiento por ciclos en curso' : `${win.cyclesStarted} de ${item.durationValue} ciclos`)
-                    : (hideNumbers ? 'Cycle tracking in progress' : `${win.cyclesStarted} of ${item.durationValue} cycles`))
-                  : (lang === 'es'
-                    ? (hideNumbers ? 'Seguimiento en curso' : `${win.remainingDays} ${win.remainingDays === 1 ? 'día restante' : 'días restantes'}`)
-                    : (hideNumbers ? 'Tracking in progress' : `${win.remainingDays} ${win.remainingDays === 1 ? 'day left' : 'days left'}`))}
-            </span>
-            {!hideNumbers && (
-              <span className="tabular-nums">{win.startDate} → {win.endDate}</span>
-            )}
-          </div>
-          <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-            <div
-              className="h-full rounded-full bg-rosa transition-all"
-              style={{ width: `${Math.max(4, Math.min(100, pct))}%` }}
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSelectedId(isSelected ? null : item.id)}
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 px-4 rounded-full bg-primary text-primary-foreground hover:bg-primary-hover text-xs font-semibold transition-colors cursor-pointer"
-          >
-            <Icon name="summarize" size={16} />
-            {win.isComplete
-              ? (lang === 'es' ? 'Ver resumen' : 'View summary')
-              : (lang === 'es' ? 'Ver avance' : 'View progress')}
-          </button>
-          {!win.isComplete ? (
-            <button
-              type="button"
-              onClick={() => completeTracking(item.id, today)}
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 px-4 rounded-full bg-muted text-foreground hover:bg-rosa-soft hover:text-vino text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <Icon name="check_circle" size={16} />
-              {lang === 'es' ? 'Finalizar ahora' : 'Finish now'}
-            </button>
-          ) : item.status === 'completed' ? (
-            <button
-              type="button"
-              onClick={() => reopenTracking(item.id)}
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 px-4 rounded-full bg-muted text-foreground hover:bg-rosa-soft hover:text-vino text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <Icon name="replay" size={16} />
-              {lang === 'es' ? 'Reabrir' : 'Reopen'}
-            </button>
-          ) : null}
-          <Link
-            href="/log"
-            className="inline-flex min-h-10 items-center justify-center gap-1 px-3 rounded-full text-xs font-semibold text-vino hover:underline ml-auto"
-          >
-            <Icon name="edit_calendar" size={16} />
-            {lang === 'es' ? 'Registrar hoy' : 'Log today'}
-          </Link>
-        </div>
-      </article>
+  const create = (input: NewTracking) => {
+    const created = addTracking(input);
+    if (!created) return;
+    setCreating(null);
+    scroller.current?.scrollTo({ top: 0 });
+    const over = computeTrackingWindow(created, today, periodStarts, avgCycleLength).isComplete;
+    notify(
+      over
+        ? (es ? `El periodo de «${created.title}» ya terminó. Está en Finalizados.` : `The period of “${created.title}” is already over. It is under Completed.`)
+        : (es ? `«${created.title}» ya está en curso.` : `“${created.title}” is now active.`),
+      () => removeTracking(created.id),
     );
   };
 
-  return (
-    <div className="flex-1 overflow-y-auto h-full">
-      <div className="max-w-page mx-auto flex flex-col gap-6 px-4 sm:px-6 lg:px-8 py-6 pb-32">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-1 max-w-2xl">
-            <h1 className="text-foreground text-2xl sm:text-[32px] font-semibold leading-tight tracking-[-0.025em]">
-              {lang === 'es' ? 'Seguimientos' : 'Tracking'}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {lang === 'es'
-                ? 'Elige algo concreto para observar durante un periodo. Al terminar, Azela reúne tus registros en un resumen útil para revisar y llevar a consulta.'
-                : 'Choose something specific to observe over a set period. When it ends, Azela gathers your entries into a summary to review and bring to your visit.'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => applyTemplate(formOpen ? 'acne' : 'custom')}
-            className="inline-flex min-h-10 items-center justify-center gap-2 px-5 rounded-full bg-primary text-primary-foreground hover:bg-primary-hover text-sm font-semibold transition-colors cursor-pointer"
-          >
-            <Icon name={formOpen ? 'close' : 'add'} size={18} />
-            {formOpen
-              ? (lang === 'es' ? 'Cerrar' : 'Close')
-              : (lang === 'es' ? 'Nuevo seguimiento' : 'New tracking')}
-          </button>
-        </header>
+  const finish = (id: string) => {
+    completeTracking(id, today);
+    setMenuId(null);
+    open(id);
+    notify(es ? 'Seguimiento finalizado. Este es tu resumen.' : 'Tracking finished. This is your summary.', () => reopenTracking(id));
+  };
 
+  const reopen = (entry: TrackingEntry) => {
+    reopenTracking(entry.item.id);
+    setMenuId(null);
+    const over = computeTrackingWindow({ ...entry.item, status: 'active', completedAt: undefined }, today, periodStarts, avgCycleLength).isComplete;
+    notify(over
+      ? (es ? 'Reabierto, pero su periodo ya terminó y sigue en Finalizados.' : 'Reopened, but its period is over, so it stays under Completed.')
+      : (es ? 'Seguimiento reabierto.' : 'Tracking reopened.'));
+  };
+
+  const remove = (item: CustomTracking) => {
+    setMenuId(null);
+    if (selectedId === item.id) close();
+    removeTracking(item.id);
+    notify(es ? 'Seguimiento eliminado.' : 'Tracking deleted.', () => restoreTracking(item));
+  };
+
+  const menuEntry = menuId ? decorated.find((d) => d.item.id === menuId) ?? null : null;
+  const heading = 'text-xl font-semibold tracking-tight text-foreground';
+  const menuRow = 'flex min-h-12 w-full items-center gap-3.5 rounded-2xl px-3 text-left text-[15px] font-medium hover:bg-muted transition-colors cursor-pointer';
+
+  return (
+    <div ref={scroller} key={selectedEntry?.item.id ?? 'list'} className="flex-1 overflow-y-auto h-full">
+      <div className="max-w-page mx-auto flex flex-col gap-6 px-4 sm:px-6 lg:px-8 py-6 pb-32">
         {(syncError || !remoteAvailable) && (
           <div className="rounded-[18px] bg-durazno-soft text-durazno-ink dark:text-durazno px-4 py-2.5 text-xs flex items-center gap-2">
             <Icon name="cloud_off" size={16} />
             <span>
               {!remoteAvailable
-                ? (lang === 'es'
+                ? (es
                   ? 'Tus seguimientos se guardan en este dispositivo. Falta aplicar la migración de nube para sincronizarlos entre dispositivos.'
                   : 'Your trackings are saved on this device. Apply the cloud migration to sync them across devices.')
-                : (lang === 'es'
+                : (es
                   ? 'Sin sincronización ahora mismo: tus cambios siguen guardados en este dispositivo.'
                   : 'Could not sync right now: your changes remain saved on this device.')}
             </span>
           </div>
         )}
 
-        {/* Templates strip */}
-        <section className="flex flex-col gap-3">
-          <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-            {lang === 'es' ? 'Plantillas rápidas' : 'Quick templates'}
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {TRACKING_TEMPLATES.map((tpl) => {
-              const activeTpl = formOpen && templateId === tpl.id;
-              return (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => applyTemplate(tpl.id)}
-                  className={`text-left rounded-[24px] p-4 border transition-colors flex flex-col gap-2 cursor-pointer ${
-                    activeTpl
-                      ? 'bg-rosa-soft border-rosa text-foreground'
-                      : 'bg-card border-border hover:bg-muted text-foreground'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex size-9 items-center justify-center rounded-full bg-rosa-soft text-vino">
-                      <Icon name={tpl.icon} size={18} />
-                    </span>
-                    <span className="text-xs font-semibold text-vino">
-                      {formatDuration(tpl.defaultDurationValue, tpl.defaultDurationUnit, lang)}
-                    </span>
-                  </div>
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-sm font-semibold">{tpl.title[lang]}</span>
-                    <span className="text-xs text-muted-foreground leading-relaxed">{tpl.description[lang]}</span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Creation form */}
-        {formOpen && (
-          <form onSubmit={handleCreate} className="rounded-[28px] bg-card border border-border p-5 sm:p-6 flex flex-col gap-5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-foreground">
-                {lang === 'es' ? 'Configurar seguimiento' : 'Configure tracking'}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setFormOpen(false)}
-                className="text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                {lang === 'es' ? 'Cancelar' : 'Cancel'}
-              </button>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <label className="flex flex-col gap-1.5 sm:col-span-2">
-                <span className="text-xs font-semibold text-muted-foreground">
-                  {lang === 'es' ? 'Nombre' : 'Title'}
-                </span>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  maxLength={80}
-                  required
-                  placeholder={lang === 'es' ? 'Ej. Evolución del acné' : 'e.g. Acne evolution'}
-                  className="min-h-10 rounded-[16px] bg-muted border border-border px-3.5 text-sm text-foreground outline-none focus:border-rosa"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-muted-foreground">
-                  {lang === 'es' ? 'Duración' : 'Duration'}
-                </span>
-                <div className="flex gap-2">
-                  <input
-                    type="number"
-                    min={1}
-                    max={365}
-                    value={durationValue}
-                    onChange={(e) => setDurationValue(Number(e.target.value))}
-                    className="w-20 min-h-10 rounded-[16px] bg-muted border border-border px-3 text-sm text-foreground outline-none focus:border-rosa tabular-nums"
-                  />
-                  <select
-                    value={durationUnit}
-                    onChange={(e) => setDurationUnit(e.target.value as TrackingDurationUnit)}
-                    className="flex-1 min-h-10 rounded-[16px] bg-muted border border-border px-3 text-sm text-foreground outline-none focus:border-rosa"
-                  >
-                    {(['days', 'weeks', 'cycles'] as const).map((u) => (
-                      <option key={u} value={u}>
-                        {DURATION_UNIT_LABELS[u].plural[lang]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </label>
-
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-muted-foreground">
-                  {lang === 'es' ? 'Fecha de inicio' : 'Start date'}
-                </span>
-                <input
-                  type="date"
-                  value={startDate}
-                  max={today}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="min-h-10 rounded-[16px] bg-muted border border-border px-3 text-sm text-foreground outline-none focus:border-rosa"
-                />
-              </label>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <span className="text-xs font-semibold text-muted-foreground">
-                {lang === 'es' ? 'Datos relacionados' : 'Related data'}
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {ALL_DATA_SOURCES.map((src) => {
-                  const selected = selectedSources.includes(src);
-                  return (
-                    <button
-                      key={src}
-                      type="button"
-                      onClick={() => toggleSource(src)}
-                      className={`inline-flex min-h-10 items-center px-3.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
-                        selected
-                          ? 'bg-rosa-soft border-rosa text-vino'
-                          : 'bg-muted border-transparent text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {DATA_SOURCE_LABELS[src][lang]}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <span className="text-xs font-semibold text-muted-foreground">
-                {lang === 'es' ? 'Síntomas a observar' : 'Symptoms to observe'}
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {SYMPTOM_CATALOG.map(([key, , es, en]) => {
-                  const selected = selectedSymptoms.includes(key);
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => toggleSymptom(key)}
-                      className={`inline-flex min-h-10 items-center px-3.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
-                        selected
-                          ? 'bg-rosa-soft border-rosa text-vino'
-                          : 'bg-muted border-transparent text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {lang === 'es' ? es : en}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-3 rounded-[20px] bg-muted/60 p-4">
-              {templateId === 'treatment' && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-muted-foreground mr-1">
-                    {lang === 'es' ? 'Tipo de cambio:' : 'Change type:'}
-                  </span>
-                  {([
-                    ['start', lang === 'es' ? 'Nuevo inicio' : 'New start'],
-                    ['dose', lang === 'es' ? 'Cambio de dosis' : 'Dose change'],
-                    ['method', lang === 'es' ? 'Cambio de método' : 'Method change'],
-                  ] as const).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => setChangeKind(value)}
-                      className={`inline-flex min-h-9 items-center px-3 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
-                        changeKind === value
-                          ? 'bg-rosa-soft border-rosa text-vino'
-                          : 'bg-card border-transparent text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <label className="inline-flex items-center gap-2.5 text-xs text-foreground cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={reducedLog}
-                  onChange={(e) => setReducedLog(e.target.checked)}
-                  className="size-4 rounded accent-primary"
-                />
-                <span>
-                  {lang === 'es'
-                    ? 'Registro reducido (priorizar solo lo esencial en días con poca energía)'
-                    : 'Reduced logging (prioritize only the essentials on low-energy days)'}
-                </span>
-              </label>
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="submit"
-                className="inline-flex min-h-10 items-center justify-center gap-2 px-6 rounded-full bg-primary text-primary-foreground hover:bg-primary-hover text-sm font-semibold transition-colors cursor-pointer"
-              >
-                <Icon name="check" size={18} />
-                {lang === 'es' ? 'Iniciar seguimiento' : 'Start tracking'}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {/* Selected Summary Panel */}
-        {selectedEntry && selectedSummary && (
+        {selectedEntry && selectedSummary ? (
           <TrackingSummaryPanel
-            tracking={selectedEntry.item}
+            entry={selectedEntry}
             summary={selectedSummary}
             userId={userId}
             lang={lang}
             hideNumbers={hideNumbers}
-            isComplete={selectedEntry.win.isComplete}
-            onClose={() => setSelectedId(null)}
+            onBack={close}
+            onMenu={() => setMenuId(selectedEntry.item.id)}
+            onFinish={() => finish(selectedEntry.item.id)}
+            onReopen={() => reopen(selectedEntry)}
           />
-        )}
+        ) : (
+          <>
+            <header className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex flex-col gap-1 max-w-2xl">
+                <h1 className="text-foreground text-2xl sm:text-[32px] font-semibold leading-tight tracking-[-0.025em]">
+                  {es ? 'Seguimientos' : 'Tracking'}
+                </h1>
+                <p className="text-sm text-muted-foreground text-pretty">
+                  {es
+                    ? 'Elige algo concreto para observar durante un periodo. Al terminar, Azela reúne tus registros en un resumen para llevar a consulta.'
+                    : 'Choose something specific to observe over a set period. When it ends, Azela gathers your entries into a summary to bring to your visit.'}
+                </p>
+              </div>
+              {activeList.length > 0 && (
+                <button type="button" onClick={() => setCreating('custom')} className={primaryBtn}>
+                  <Icon name="add" size={18} />{es ? 'Nuevo seguimiento' : 'New tracking'}
+                </button>
+              )}
+            </header>
 
-        {/* Active trackings */}
-        <section className="flex flex-col gap-3">
-          <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-            {lang === 'es' ? 'En curso' : 'Active'}
-          </h2>
-          {!loaded ? (
-            <div className="rounded-[28px] bg-card border border-border p-6 text-sm text-muted-foreground">
-              {lang === 'es' ? 'Cargando seguimientos…' : 'Loading trackings…'}
-            </div>
-          ) : activeList.length === 0 ? (
-            <div className="rounded-[28px] bg-card border border-border p-6 flex flex-col gap-2">
-              <p className="text-sm font-medium text-foreground">
-                {lang === 'es' ? 'No tienes seguimientos activos.' : 'You have no active trackings.'}
+            {!loaded ? (
+              <p role="status" className="rounded-card bg-card p-6 text-sm text-muted-foreground">
+                {es ? 'Cargando seguimientos…' : 'Loading trackings…'}
               </p>
-              <p className="text-xs text-muted-foreground">
-                {lang === 'es'
-                  ? 'Elige una plantilla arriba o crea uno personalizado para organizar tus registros.'
-                  : 'Pick a template above or create a custom one to organize your logs.'}
-              </p>
-            </div>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-2">
-              {activeList.map(renderCard)}
-            </div>
-          )}
-        </section>
+            ) : (
+              <>
+                {activeList.length > 0 && (
+                  <section className="flex flex-col gap-3.5">
+                    <h2 className={heading}>{es ? 'En curso' : 'Active'}</h2>
+                    <ul className={`grid gap-3.5 ${activeList.length === 1 ? '' : activeList.length === 2 || activeList.length === 4 ? 'md:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-3'}`}>
+                      {activeList.map((entry) => (
+                        <ActiveCard key={entry.item.id} entry={entry} lang={lang} hideNumbers={hideNumbers} wide={activeList.length === 1}
+                          onOpen={() => open(entry.item.id)} onMenu={() => setMenuId(entry.item.id)} />
+                      ))}
+                    </ul>
+                  </section>
+                )}
 
-        {/* Completed trackings */}
-        {completedList.length > 0 && (
-          <section className="flex flex-col gap-3">
-            <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-              {lang === 'es' ? 'Finalizados' : 'Completed'}
-            </h2>
-            <div className="grid gap-4 md:grid-cols-2">
-              {completedList.map(renderCard)}
-            </div>
-          </section>
+                <section className="flex flex-col gap-3.5">
+                  {activeList.length > 0 ? (
+                    <h2 className={heading}>{es ? 'Empieza otro' : 'Start another'}</h2>
+                  ) : (
+                    <div className="mx-auto mb-2 flex max-w-md flex-col gap-1.5 text-center">
+                      <h2 className="text-2xl font-semibold tracking-tight text-foreground">{es ? '¿Qué quieres entender mejor?' : 'What do you want to understand better?'}</h2>
+                      <p className="text-sm text-muted-foreground text-pretty">
+                        {es
+                          ? 'No tienes seguimientos en curso. Toca uno para empezar: ya viene configurado y puedes cambiarlo todo.'
+                          : 'You have no active trackings. Tap one to start: it comes set up, and you can change everything.'}
+                      </p>
+                    </div>
+                  )}
+                  <TemplateLibrary lang={lang} onPick={setCreating} />
+                </section>
+
+                {completedList.length > 0 && (
+                  <section className="flex flex-col gap-3.5">
+                    <h2 className={heading}>{es ? 'Finalizados' : 'Completed'}</h2>
+                    <ul className="grid gap-3.5 lg:grid-cols-2">
+                      {completedList.map((entry) => (
+                        <CompletedCard key={entry.item.id} entry={entry} lang={lang} hideNumbers={hideNumbers}
+                          onOpen={() => open(entry.item.id)} onMenu={() => setMenuId(entry.item.id)} onReopen={() => reopen(entry)} />
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </>
+            )}
+          </>
         )}
       </div>
+
+      {creating && (
+        <NewTrackingDialog initial={creating} lang={lang} today={today} averageCycleLength={avgCycleLength} onClose={() => setCreating(null)} onCreate={create} />
+      )}
+      {menuEntry && (
+        <Dialog size="sm" title={menuEntry.item.title} onClose={() => setMenuId(null)} bodyClassName="flex flex-col gap-1">
+          {selectedId !== menuEntry.item.id && (
+            <button type="button" onClick={() => { setMenuId(null); open(menuEntry.item.id); }} className={menuRow}>
+              <Icon name="show_chart" size={20} />{menuEntry.win.isComplete ? (es ? 'Ver resumen' : 'View summary') : (es ? 'Ver avance' : 'View progress')}
+            </button>
+          )}
+          {!menuEntry.win.isComplete ? (
+            <button type="button" onClick={() => finish(menuEntry.item.id)} className={menuRow}><Icon name="flag" size={20} />{es ? 'Finalizar ahora' : 'Finish now'}</button>
+          ) : menuEntry.item.status === 'completed' && (
+            <button type="button" onClick={() => reopen(menuEntry)} className={menuRow}><Icon name="undo" size={20} />{es ? 'Reabrir' : 'Reopen'}</button>
+          )}
+          <button type="button" onClick={() => remove(menuEntry.item)} className={`${menuRow} text-destructive`}><Icon name="delete" size={20} />{es ? 'Eliminar seguimiento' : 'Delete tracking'}</button>
+        </Dialog>
+      )}
+      {toast}
     </div>
   );
+}
+
+/** The open tracking lives in the URL hash, so the browser's back button returns to the list. */
+function useSelectedTracking() {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const pushed = useRef(false);
+
+  useEffect(() => {
+    const follow = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1)) || null;
+      if (!id) pushed.current = false;
+      setSelectedId(id);
+    };
+    follow();
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, []);
+
+  const open = (id: string) => {
+    if (id === selectedId) return;
+    pushed.current = true;
+    window.location.hash = encodeURIComponent(id);
+  };
+  const close = () => {
+    if (pushed.current) {
+      window.history.back();
+      return;
+    }
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    setSelectedId(null);
+  };
+  return { selectedId, open, close };
 }

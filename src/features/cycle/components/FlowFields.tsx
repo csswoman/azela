@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { FLOW_LEVELS, type FlowLevel } from '@/lib/cycle/bleeding';
 type Lang = 'es' | 'en';
-const copy = {
+export const flowCopy = {
   es: {
     flowTitle: 'Intensidad del sangrado',
     flow: { light: 'Ligero', medium: 'Medio', heavy: 'Abundante', very_heavy: 'Muy abundante' } as Record<FlowLevel, string>,
@@ -41,7 +41,7 @@ const chip = (active: boolean) =>
   }`;
 /** Flow, clots and pain for one day. Used by the body-signs form and the calendar quick editor. */
 export const FlowFields: React.FC<{ lang: Lang; value: FlowValue; onChange: (patch: FlowValue) => void }> = ({ lang, value, onChange }) => {
-  const c = copy[lang];
+  const c = flowCopy[lang];
   const heavy = value.flow === 'heavy' || value.flow === 'very_heavy';
   return (
     <div className="flex flex-col gap-3">

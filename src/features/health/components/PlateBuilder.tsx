@@ -1,209 +1,141 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   FOOD_DATABASE,
-  FoodItem,
   FoodCategory,
   CATEGORY_LABELS,
   getFoodName,
   getFoodHighlight,
+  getFoodImageUrl,
 } from '@/data/nutritionFoods';
-import {
-  calculatePlateTotals,
-  calculateNutritionTargets,
-  buildProteinMealPlan,
-  evaluatePlateProtein,
-  fitPlateProtein,
-  mealSlotName,
-  PlateIngredient,
-  NutritionTargets,
-  ProteinMealPlan,
-} from '@/lib/nutrition/targets';
+import { evaluatePlateProtein, type ProteinMealPlan } from '@/lib/nutrition/targets';
+import { packPlate } from '@/lib/nutrition/dayMeals';
 import { Icon } from '@/components/ui/Icon';
-import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
-import { useLanguage } from '@/i18n/LanguageContext';
+import { ProgressRing } from '@/components/ui/ProgressRing';
+import { RoundPhoto } from '@/components/ui/RoundPhoto';
+import { field, linkBtn, primaryBtn, roundBtn, softBtn, softPill } from '@/components/ui/classes';
 import type { NewRecipe } from '@/types/recipes';
+import type { Plate } from './today/usePlate';
 
-const FOODS_PER_PAGE = 8;
+const PHONE = '(max-width: 639px)';
+const onPhoneChange = (cb: () => void) => {
+  const q = window.matchMedia(PHONE);
+  q.addEventListener('change', cb);
+  return () => q.removeEventListener('change', cb);
+};
 
-export interface PlateSummary {
+export interface PlateToLog {
+  label: string;
   protein: number;
   fat: number;
+  carbs: number;
   calories: number;
 }
 
 interface PlateBuilderProps {
-  weightKg: number;
-  /** Height in cm, optional; adjusts targets for larger bodies. */
-  heightCm?: number;
+  plate: Plate;
+  /** Name of the meal the plate is for, as shown in its button. */
+  mealName: string;
+  mealPlan: ProteinMealPlan;
+  language: 'es' | 'en';
+  hideNumbers: boolean;
+  /** Logs the plate in the chosen meal; absent for guests. */
+  onLog?: (plate: PlateToLog) => Promise<boolean>;
   onSaveAsRecipe?: (recipe: NewRecipe) => Promise<void>;
-  /** Logs the current built plate into today's saved intake. */
-  onLogToToday?: (plate: { label: string; protein: number; fat: number; carbs: number; calories: number }) => Promise<boolean>;
-  /** Food names the user avoids in My tastes, excluded from the initial sample plate. */
-  avoidNames?: string[];
-  language?: 'es' | 'en';
-  /** Daily protein split into meals; the plate is rated as one of those meals. */
-  mealPlan?: ProteinMealPlan;
+  /** Photos of the foods at home and of the liked ones, used by the quick filters. Absent hides the filter. */
+  homeImages?: Set<string>;
+  likedImages?: Set<string>;
   /** Opens the tab where the meal split is set. */
   onOpenTastes?: () => void;
-  /** Reports the plate totals so the day's targets can count them. */
-  onTotalsChange?: (totals: PlateSummary) => void;
 }
 
-/** Slot whose time has most recently passed; before the first meal, the first one. */
-const currentSlotIndex = (plan: ProteinMealPlan) => {
-  const now = new Date();
-  const minutes = now.getHours() * 60 + now.getMinutes();
-  let index = 0;
-  plan.slots.forEach((slot, i) => {
-    const [h, m] = slot.time.split(':').map(Number);
-    if (h * 60 + m <= minutes) index = i;
-  });
-  return index;
-};
+type Filter = FoodCategory | 'all' | 'home' | 'likes';
+const CATEGORIES: FoodCategory[] = ['proteins', 'carbohydrates', 'vegetables', 'fruits', 'healthy_fats', 'dairy_alternatives'];
 
+/** A plate you fill with foods: each circle grows with its grams and the ring shows the protein. */
 export const PlateBuilder: React.FC<PlateBuilderProps> = ({
-  weightKg,
-  heightCm,
-  onSaveAsRecipe,
-  onLogToToday,
-  avoidNames = [],
-  language = 'es',
-  mealPlan,
-  onOpenTastes,
-  onTotalsChange,
+  plate, mealName, mealPlan: plan, language: lang, hideNumbers, onLog, onSaveAsRecipe, homeImages, likedImages, onOpenTastes,
 }) => {
-  const { language: contextLang } = useLanguage();
-  const activeLang = language || contextLang;
-  const isEn = activeLang === 'en';
-  const lang = isEn ? 'en' : 'es';
-  const { hideNumbers } = useDisplayPrefs();
+  const isEn = lang === 'en';
+  const t = (es: string, en: string) => (isEn ? en : es);
   const fmt = (n: number, digits = 1) => n.toLocaleString(isEn ? 'en-US' : 'es-ES', { maximumFractionDigits: digits });
-  const [plate, setPlate] = useState<PlateIngredient[]>(() => {
-    const avoided = avoidNames.map((n) => n.toLowerCase());
-    const defaults: PlateIngredient[] = [
-      { food: FOOD_DATABASE.find((f) => f.id === 'pechuga-pollo')!, grams: 120 },
-      { food: FOOD_DATABASE.find((f) => f.id === 'arroz-blanco')!, grams: 100 },
-      { food: FOOD_DATABASE.find((f) => f.id === 'brocoli-cocido')!, grams: 100 },
-    ];
-    return defaults.filter((item) => {
-      const esN = getFoodName(item.food, 'es').toLowerCase();
-      const enN = getFoodName(item.food, 'en').toLowerCase();
-      return !avoided.some((a) => esN.includes(a) || enN.includes(a));
-    });
-  });
+  const { items, totals, isSample } = plate;
 
-  const [isSamplePlate, setIsSamplePlate] = useState(true);
-  const [catalogOpen, setCatalogOpen] = useState(false);
-
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<FoodCategory | 'all'>('all');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
   const [page, setPage] = useState(0);
-  const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const [isLogging, setIsLogging] = useState(false);
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [busy, setBusy] = useState<'log' | 'recipe' | null>(null);
+  const isPhone = useSyncExternalStore(onPhoneChange, () => window.matchMedia(PHONE).matches, () => false);
+  const perPage = isPhone ? 5 : 8;
 
-  const targets: NutritionTargets = useMemo(
-    () => calculateNutritionTargets(weightKg, heightCm),
-    [weightKg, heightCm]
-  );
+  const verdict = evaluatePlateProtein(totals.protein, plan);
+  const hasProteinFood = items.some((i) => i.food.category === 'proteins');
+  const canFit = hasProteinFood && Math.abs(totals.protein - plan.perMealGrams) >= 3;
+  const circles = useMemo(() => packPlate(items.map((i) => i.grams)), [items]);
 
-  const plateTotals = useMemo(
-    () => calculatePlateTotals(plate, targets),
-    [plate, targets]
-  );
+  const verdictText = verdict.status === 'low'
+    ? t(`Te faltan unos ${verdict.missingGrams} g para el mínimo de esta comida.`, `About ${verdict.missingGrams} g short of this meal's minimum.`)
+    : verdict.status === 'good'
+      ? t('Buena cantidad para una comida.', 'Good amount for one meal.')
+      : verdict.status === 'high'
+        ? verdict.mealsCovered < 1.5
+          ? t('Un poco más de lo necesario para una comida; puedes repartirla.', 'A bit more than one meal needs; you can split it.')
+          : t(`Equivale a unas ${fmt(verdict.mealsCovered)} comidas de proteína. Pasa parte a otra comida.`, `About ${fmt(verdict.mealsCovered)} meals of protein. Move some to another meal.`)
+        : '';
 
-  useEffect(() => {
-    onTotalsChange?.({ protein: plateTotals.protein, fat: plateTotals.fat, calories: plateTotals.calories });
-  }, [plateTotals, onTotalsChange]);
-
-  const plan: ProteinMealPlan = useMemo(
-    () => mealPlan ?? buildProteinMealPlan(targets, 4),
-    [mealPlan, targets]
-  );
-  const [slotChoice, setSlotChoice] = useState<number | null>(null);
-  const slotIndex = Math.min(slotChoice ?? currentSlotIndex(plan), plan.slots.length - 1);
-  const slot = plan.slots[slotIndex];
-  const slotName = slot ? mealSlotName(slot.label, lang) : '';
-
-  const verdict = evaluatePlateProtein(plateTotals.protein, plan);
-  const hasProteinFood = plate.some((i) => i.food.category === 'proteins');
-  const canFit = hasProteinFood && Math.abs(plateTotals.protein - plan.perMealGrams) >= 3;
-  const handleFitToMeal = () => {
-    setIsSamplePlate(false);
-    setPlate((prev) => fitPlateProtein(prev, plan.perMealGrams));
-  };
-  const barPct = Math.min(100, Math.round((plateTotals.protein / Math.max(plan.perMealRange[1], 1)) * 100));
-
-  const filteredFoods = useMemo(() => {
+  const foods = useMemo(() => {
+    const q = query.toLowerCase().trim();
+    const images = filter === 'home' ? homeImages : filter === 'likes' ? likedImages : null;
     return FOOD_DATABASE.filter((food) => {
-      const matchesCategory =
-        selectedCategory === 'all' || food.category === selectedCategory;
-      const q = searchQuery.toLowerCase().trim();
-      const name = getFoodName(food, lang).toLowerCase();
-      const highlight = (getFoodHighlight(food, lang) || '').toLowerCase();
-      const matchesSearch =
-        !q ||
-        name.includes(q) ||
-        food.name.toLowerCase().includes(q) ||
-        highlight.includes(q);
-      return matchesCategory && matchesSearch;
+      if (images ? !images.has(getFoodImageUrl(food)) : filter !== 'all' && food.category !== filter) return false;
+      return !q || [getFoodName(food, lang), food.name, getFoodHighlight(food, lang) || ''].some((s) => s.toLowerCase().includes(q));
     });
-  }, [searchQuery, selectedCategory, lang]);
+  }, [query, filter, lang, homeImages, likedImages]);
+  const pageCount = Math.max(1, Math.ceil(foods.length / perPage));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageFoods = foods.slice(currentPage * perPage, (currentPage + 1) * perPage);
 
-  const handleAddFood = (food: FoodItem) => {
-    setIsSamplePlate(false);
-    setPlate((prev) => {
-      const existing = prev.find((item) => item.food.id === food.id);
-      if (existing) {
-        return prev.map((item) =>
-          item.food.id === food.id
-            ? { ...item, grams: item.grams + food.defaultServingGrams }
-            : item
-        );
-      }
-      return [...prev, { food, grams: food.defaultServingGrams }];
-    });
-  };
+  const filters: { id: Filter; label: string; icon?: string }[] = [
+    { id: 'all', label: t('Todos', 'All') },
+    ...(homeImages ? [{ id: 'home' as const, label: t('Tengo en casa', 'At home'), icon: 'kitchen' }] : []),
+    ...(likedImages ? [{ id: 'likes' as const, label: t('Me gustan', 'I like'), icon: 'favorite' }] : []),
+    ...CATEGORIES.map((id) => ({ id, label: CATEGORY_LABELS[id][lang] })),
+  ];
 
-  const handleRemoveFood = (foodId: string) => {
-    setIsSamplePlate(false);
-    setPlate((prev) => prev.filter((item) => item.food.id !== foodId));
-  };
-
-  const handleUpdateGrams = (foodId: string, grams: number) => {
-    setIsSamplePlate(false);
-    const safeGrams = Math.max(0, Math.min(1000, grams));
-    if (safeGrams === 0) {
-      handleRemoveFood(foodId);
-    } else {
-      setPlate((prev) =>
-        prev.map((item) =>
-          item.food.id === foodId ? { ...item, grams: safeGrams } : item
-        )
-      );
+  const handleLog = async () => {
+    if (items.length === 0 || !onLog || busy) return;
+    setBusy('log');
+    setMessage(null);
+    try {
+      const ok = await onLog({
+        label: items.map((i) => getFoodName(i.food, lang).replace(/\s*\(.*?\)/g, '')).slice(0, 3).join(', '),
+        protein: totals.protein,
+        fat: totals.fat,
+        carbs: totals.carbohydrates,
+        calories: totals.calories,
+      });
+      if (!ok) setMessage({ text: t('No se pudo registrar el plato. Inténtalo de nuevo.', 'Could not log the plate. Try again.'), error: true });
+    } finally {
+      setBusy(null);
     }
   };
 
   const handleSaveToRecipes = async () => {
-    if (plate.length === 0 || !onSaveAsRecipe) return;
-    setIsSaving(true);
-    setSaveSuccessMsg(null);
+    if (items.length === 0 || !onSaveAsRecipe || busy) return;
+    setBusy('recipe');
+    setMessage(null);
     try {
       const title = hideNumbers
-        ? (isEn ? 'My plate' : 'Mi plato')
-        : (isEn
-            ? `High-Protein Plate (${plateTotals.protein}g P · ${plateTotals.calories} kcal)`
-            : `Plato Alto en Proteína (${plateTotals.protein}g P · ${plateTotals.calories} kcal)`);
-      const ingredients = plate.map((item) => {
+        ? t('Mi plato', 'My plate')
+        : t(`Plato Alto en Proteína (${totals.protein}g P · ${totals.calories} kcal)`, `High-Protein Plate (${totals.protein}g P · ${totals.calories} kcal)`);
+      const ingredients = items.map((item) => {
         const foodLabel = getFoodName(item.food, lang);
         if (hideNumbers) return `${item.grams}g ${foodLabel}`;
         const p = Math.round((item.food.protein * item.grams) / 100);
         const c = Math.round((item.food.calories * item.grams) / 100);
-        return isEn
-          ? `${item.grams}g ${foodLabel} (~${p}g protein, ${c} kcal)`
-          : `${item.grams}g de ${foodLabel} (~${p}g proteína, ${c} kcal)`;
+        return t(`${item.grams}g de ${foodLabel} (~${p}g proteína, ${c} kcal)`, `${item.grams}g ${foodLabel} (~${p}g protein, ${c} kcal)`);
       });
       const steps = isEn
         ? [
@@ -211,476 +143,252 @@ export const PlateBuilder: React.FC<PlateBuilderProps> = ({
             'Plate by pairing your main protein source with the chosen carbohydrates and vegetables.',
             hideNumbers
               ? 'Enjoy this meal at your own pace.'
-              : `Enjoy this plate providing ${plateTotals.protein}g protein and ${plateTotals.calories} kcal. Leave about ${plan.spacingHours} hours before your next protein meal.`,
+              : `Enjoy this plate providing ${totals.protein}g protein and ${totals.calories} kcal. Leave about ${plan.spacingHours} hours before your next protein meal.`,
           ]
         : [
             'Pesar y cocinar cada alimento según el método preferido (plancha, horno o vapor).',
             'Emplatar combinando la fuente principal de proteína con los carbohidratos y vegetales seleccionados.',
             hideNumbers
               ? 'Disfrutar este plato con calma.'
-              : `Disfrutar este plato que aporta ${plateTotals.protein}g de proteína y ${plateTotals.calories} kcal. Deja unas ${plan.spacingHours} horas antes de tu siguiente comida con proteína.`,
+              : `Disfrutar este plato que aporta ${totals.protein}g de proteína y ${totals.calories} kcal. Deja unas ${plan.spacingHours} horas antes de tu siguiente comida con proteína.`,
           ];
-
+      const builderTag = t('Constructor de Platos', 'Plate Builder');
       await onSaveAsRecipe({
         title,
         description: hideNumbers
-          ? (isEn ? 'Plate built with the plate builder.' : 'Plato armado con el constructor de platos.')
-          : (isEn
-              ? `High-protein plate for your muscle and blood sugar. Provides ${plateTotals.protein}g protein (${plateTotals.proteinPercentOfDaily}% of your daily target; per-meal target is ${plan.perMealRange[0]}-${plan.perMealRange[1]}g).`
-              : `Plato con buena proteína para tu músculo y tu glucosa. Aporta ${plateTotals.protein}g de proteína (${plateTotals.proteinPercentOfDaily}% de tu meta diaria; la meta por comida es ${plan.perMealRange[0]}-${plan.perMealRange[1]}g).`),
-        language: isEn ? 'en' : 'es',
+          ? t('Plato armado con el constructor de platos.', 'Plate built with the plate builder.')
+          : t(
+              `Plato con buena proteína para tu músculo y tu glucosa. Aporta ${totals.protein}g de proteína (${totals.proteinPercentOfDaily}% de tu meta diaria; la meta por comida es ${plan.perMealRange[0]}-${plan.perMealRange[1]}g).`,
+              `High-protein plate for your muscle and blood sugar. Provides ${totals.protein}g protein (${totals.proteinPercentOfDaily}% of your daily target; per-meal target is ${plan.perMealRange[0]}-${plan.perMealRange[1]}g).`,
+            ),
+        language: lang,
         readyInMinutes: 20,
         servings: 1,
         ingredients,
         steps,
-        nutrition: {
-          calories: plateTotals.calories,
-          protein: plateTotals.protein,
-          carbohydrates: plateTotals.carbohydrates,
-          fat: plateTotals.fat,
-        },
-        tags: isEn
-          ? (hideNumbers || verdict.status === 'low' ? ['Plate Builder'] : ['High Protein', 'Plate Builder'])
-          : (hideNumbers || verdict.status === 'low' ? ['Constructor de Platos'] : ['Alto en Proteína', 'Constructor de Platos']),
+        nutrition: { calories: totals.calories, protein: totals.protein, carbohydrates: totals.carbohydrates, fat: totals.fat },
+        tags: hideNumbers || verdict.status === 'low' ? [builderTag] : [t('Alto en Proteína', 'High Protein'), builderTag],
       });
-
-      setSaveSuccessMsg(isEn ? 'Plate saved to your Recipes!' : '¡Plato guardado con éxito en tus Recetas!');
-      setTimeout(() => setSaveSuccessMsg(null), 4000);
+      setMessage({ text: t('Guardado en tus Recetas.', 'Saved to your Recipes.') });
     } catch {
-      setSaveSuccessMsg(isEn ? 'Error saving recipe. Try again.' : 'Error al guardar la receta. Inténtalo de nuevo.');
+      setMessage({ text: t('No se pudo guardar la receta. Inténtalo de nuevo.', 'Could not save the recipe. Try again.'), error: true });
     } finally {
-      setIsSaving(false);
+      setBusy(null);
     }
   };
 
-  const categories: (FoodCategory | 'all')[] = [
-    'all',
-    'proteins',
-    'carbohydrates',
-    'vegetables',
-    'fruits',
-    'healthy_fats',
-    'dairy_alternatives',
-  ];
-
-  const pageCount = Math.max(1, Math.ceil(filteredFoods.length / FOODS_PER_PAGE));
-  const currentPage = Math.min(page, pageCount - 1);
-  const pageFoods = filteredFoods.slice(currentPage * FOODS_PER_PAGE, (currentPage + 1) * FOODS_PER_PAGE);
-
-  const verdictText = (() => {
-    if (verdict.status === 'low') {
-      return isEn
-        ? <>About <strong className="text-foreground">{verdict.missingGrams} g</strong> short of this meal&apos;s target.</>
-        : <>Te faltan unos <strong className="text-foreground">{verdict.missingGrams} g</strong> para la meta de esta comida.</>;
-    }
-    if (verdict.status === 'good') return isEn ? 'Good amount for one meal.' : 'Buena cantidad para una comida.';
-    if (verdict.status === 'high') {
-      if (verdict.mealsCovered < 1.5) {
-        return isEn ? 'A bit more than one meal needs; you can split it.' : 'Un poco más de lo necesario para una comida; puedes repartirla.';
-      }
-      return isEn
-        ? <>About <strong className="text-foreground">{fmt(verdict.mealsCovered)} meals</strong> of protein. Move some to another meal.</>
-        : <>Equivale a unas <strong className="text-foreground">{fmt(verdict.mealsCovered)} comidas</strong> de proteína. Pasa parte a otra comida.</>;
-    }
-    return null;
-  })();
+  const plateNames = items.map((i) => getFoodName(i.food, lang)).join(', ');
 
   return (
-    <section aria-labelledby="plate-title" className="w-full bg-card rounded-3xl p-5 sm:p-8 flex flex-col gap-6">
-      {/* Header + meal picker */}
-      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+    <div className="flex flex-col gap-8 min-w-0">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-6 lg:gap-9 lg:items-center">
+        {/* The plate */}
         <div className="min-w-0">
-          <h2 id="plate-title" className="text-foreground text-lg sm:text-xl font-semibold tracking-tight text-balance">
-            {isEn ? 'Build your plate' : 'Arma tu plato'}
-          </h2>
-          <p className="text-sm text-muted-foreground text-pretty mt-0.5">
-            {isEn ? 'Pick the meal and add foods from the catalog. Your split is set in ' : 'Elige la comida y suma alimentos del catálogo. Tu reparto se ajusta en '}
-            {onOpenTastes ? (
-              <button type="button" onClick={onOpenTastes} className="font-semibold text-vino hover:underline underline-offset-4">
-                {isEn ? 'My tastes' : 'Mis gustos'}
-              </button>
-            ) : (
-              <span className="font-semibold text-foreground">{isEn ? 'My tastes' : 'Mis gustos'}</span>
-            )}
-            .
-          </p>
-        </div>
-        {plan.slots.length > 0 && (
-          <div role="group" aria-label={isEn ? 'Meal' : 'Comida'} className="flex flex-wrap sm:flex-nowrap gap-1 bg-secondary p-1 rounded-3xl sm:rounded-full shrink-0 max-w-full">
-            {plan.slots.map((s, i) => (
-              <button
-                key={s.index}
-                type="button"
-                aria-pressed={i === slotIndex}
-                onClick={() => setSlotChoice(i)}
-                className={`flex-1 sm:flex-none shrink-0 min-h-11 px-3 sm:px-5 rounded-full text-xs sm:text-sm whitespace-nowrap transition-colors tabular-nums cursor-pointer ${
-                  i === slotIndex ? 'bg-foreground text-background font-semibold' : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {mealSlotName(s.label, lang)}
-                {!hideNumbers && <> · ~{s.proteinGrams} g</>}
-              </button>
+          <div role="img" aria-label={items.length ? t(`Plato con ${plateNames}`, `Plate with ${plateNames}`) : t('Plato vacío', 'Empty plate')}
+            className="relative mx-auto w-full max-w-[340px] aspect-square">
+            {!hideNumbers && <ProgressRing value={totals.protein} goal={plan.perMealGrams} mark={plan.perMealRange[0]} width={4} className="!absolute inset-0 size-full" />}
+            <span className="absolute inset-[8%] rounded-full bg-white dark:bg-[#EDE4EA] border-[18px] border-[#F3E9ED] dark:border-[#D9CDD6]" />
+            {items.map((item, i) => (
+              <span key={item.food.id} style={{ left: `${circles[i].left}%`, top: `${circles[i].top}%`, width: `${circles[i].size}%`, height: `${circles[i].size}%` }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white dark:border-[#EDE4EA] transition-all duration-300 motion-reduce:transition-none">
+                <RoundPhoto src={getFoodImageUrl(item.food)} className="size-full" />
+              </span>
             ))}
-          </div>
-        )}
-      </div>
-
-      {/* Plate */}
-      <div className="rounded-3xl bg-secondary p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-5 lg:gap-6 items-start">
-        <div className="flex flex-col gap-4 min-w-0">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-lg font-semibold text-foreground">
-                {isEn ? 'Your plate' : 'Tu plato'}
-                {slotName && <span className="font-semibold"> · {slotName.toLowerCase()}</span>}
-              </h3>
-              {isSamplePlate && plate.length > 0 && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-card text-muted-foreground text-xs font-medium">
-                  {isEn ? 'Sample plate' : 'Plato de ejemplo'}
-                </span>
-              )}
-            </div>
-            <span className="text-sm text-muted-foreground tabular-nums">
-              {isEn
-                ? `${plate.length} ${plate.length === 1 ? 'food' : 'foods'} · ${plateTotals.totalWeightGrams} g`
-                : `${plate.length} ${plate.length === 1 ? 'alimento' : 'alimentos'} · ${plateTotals.totalWeightGrams} g`}
-            </span>
+            {items.length === 0 && (
+              <p className="absolute inset-[24%] grid place-content-center text-center text-[15px] leading-snug text-[#6E5A64]">
+                {t('Tu plato está vacío. Suma alimentos de la lista de abajo.', 'Your plate is empty. Add foods from the list below.')}
+              </p>
+            )}
           </div>
 
-          {!hideNumbers && (
-            <dl className="grid grid-cols-4 gap-2">
-              {[
-                { label: 'kcal', value: fmt(plateTotals.calories, 0), strong: false },
-                { label: isEn ? 'Protein' : 'Proteína', value: `${fmt(plateTotals.protein)} g`, strong: true },
-                { label: isEn ? 'Carbs' : 'Carbs', value: `${fmt(plateTotals.carbohydrates, 0)} g`, strong: false },
-                { label: isEn ? 'Fats' : 'Grasas', value: `${fmt(plateTotals.fat, 0)} g`, strong: false },
-              ].map((m) => (
-                <div key={m.label} className="rounded-2xl bg-card px-1 py-3 text-center min-w-0 flex flex-col-reverse">
-                  <dt className={`text-sm ${m.strong ? 'text-vino' : 'text-muted-foreground'}`}>{m.label}</dt>
-                  <dd className={`text-lg sm:text-xl font-semibold tabular-nums tracking-tight ${m.strong ? 'text-vino' : 'text-foreground'}`}>{m.value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-
-          {!hideNumbers && plate.length > 0 && (
-            <div className="rounded-2xl bg-card p-4 flex flex-col gap-2.5">
-              <div className="flex flex-wrap justify-between items-baseline gap-x-3 gap-y-1 text-sm">
-                <span className="text-foreground">{isEn ? 'Protein in this meal' : 'Proteína de esta comida'}</span>
-                <span className="tabular-nums text-muted-foreground">
-                  <strong className="font-semibold text-foreground">{fmt(plateTotals.protein)} g</strong>
-                  {isEn
-                    ? ` of ~${plan.perMealGrams} g (min ${plan.perMealRange[0]}–${plan.perMealRange[1]} g)`
-                    : ` de ~${plan.perMealGrams} g (mín. ${plan.perMealRange[0]}–${plan.perMealRange[1]} g)`}
-                </span>
-              </div>
-              <div
-                role="meter"
-                aria-valuemin={0}
-                aria-valuemax={plan.perMealRange[1]}
-                aria-valuenow={Math.min(plan.perMealRange[1], plateTotals.protein)}
-                aria-label={isEn ? 'Plate protein versus meal target' : 'Proteína de este plato frente a la meta de una comida'}
-                className="w-full h-2 bg-secondary rounded-full overflow-hidden"
-              >
-                <div className="h-full rounded-full bg-rosa transition-[width] duration-300" style={{ width: `${barPct}%` }} />
-              </div>
-              <p role="status" className="text-sm text-muted-foreground text-pretty">{verdictText}</p>
-              {canFit && (
-                <button
-                  type="button"
-                  onClick={handleFitToMeal}
-                  className="self-start inline-flex items-center gap-1.5 min-h-10 text-sm font-semibold text-vino hover:underline underline-offset-4"
-                >
-                  <Icon name="auto_fix_high" size={16} weight="bold" />
-                  {isEn ? `Fit to ${plan.perMealGrams} g` : `Ajustar a ${plan.perMealGrams} g`}
-                </button>
-              )}
-            </div>
-          )}
-
-          {hideNumbers && plate.length > 0 && (
-            <p className="rounded-2xl bg-card p-4 text-sm text-muted-foreground text-pretty">
-              {!hasProteinFood
-                ? (isEn ? 'Add a palm-sized protein source to help this meal sustain you.' : 'Agrega una fuente de proteína del tamaño de tu palma para que este plato te sostenga.')
-                : (isEn ? `A portion of protein like this plate, ${plan.mealsPerDay} times a day, works better than crowding it into one meal.` : `Una porción de proteína como la de este plato, ${plan.mealsPerDay} veces al día, rinde más que juntarla en una sola comida.`)}
+          {items.length > 0 && (hideNumbers ? (
+            <p className="mt-3 text-center text-[15px] text-muted-foreground text-pretty">
+              {hasProteinFood
+                ? t(`Una porción de proteína como la de este plato, ${plan.mealsPerDay} veces al día, funciona mejor que juntarla en una sola comida.`, `A portion of protein like this plate, ${plan.mealsPerDay} times a day, works better than crowding it into one meal.`)
+                : t('Agrega una fuente de proteína del tamaño de tu palma para que este plato te sostenga.', 'Add a palm-sized protein source to help this meal sustain you.')}
             </p>
-          )}
-
-          <div className="flex flex-wrap gap-2">
-            {plate.length > 0 && (
-              <button
-                type="button"
-                onClick={() => { setIsSamplePlate(false); setPlate([]); }}
-                className="shrink-0 min-h-12 px-5 rounded-full bg-card text-sm font-semibold text-foreground hover:text-destructive transition-colors cursor-pointer whitespace-nowrap"
-              >
-                {isEn ? 'Clear' : 'Vaciar'}
-              </button>
-            )}
-            {onLogToToday && (
-              <button
-                type="button"
-                disabled={plate.length === 0 || isLogging}
-                onClick={async () => {
-                  if (plate.length === 0 || !onLogToToday) return;
-                  setIsLogging(true);
-                  setSaveSuccessMsg(null);
-                  try {
-                    const label = `${slotName || (isEn ? 'Plate' : 'Plato')}: ${plate.map((i) => getFoodName(i.food, lang)).slice(0, 3).join(', ')}`;
-                    const ok = await onLogToToday({
-                      label,
-                      protein: plateTotals.protein,
-                      fat: plateTotals.fat,
-                      carbs: plateTotals.carbohydrates,
-                      calories: plateTotals.calories,
-                    });
-                    if (ok) {
-                      setSaveSuccessMsg(isEn ? 'Logged to today’s totals.' : 'Registrado en tu día de hoy.');
-                      setTimeout(() => setSaveSuccessMsg(null), 4000);
-                    }
-                  } finally {
-                    setIsLogging(false);
-                  }
-                }}
-                className="flex-1 min-w-[140px] min-h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-5 rounded-full transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer whitespace-nowrap"
-              >
-                <Icon name="add_task" size={18} weight="bold" />
-                {isLogging ? (isEn ? 'Logging…' : 'Registrando…') : (isEn ? 'Log to today' : 'Registrar en hoy')}
-              </button>
-            )}
-            {onSaveAsRecipe && (
-              <button
-                type="button"
-                disabled={plate.length === 0 || isSaving}
-                onClick={handleSaveToRecipes}
-                className="flex-1 min-w-[155px] min-h-12 bg-vino text-card font-semibold px-5 rounded-full hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer whitespace-nowrap"
-              >
-                <Icon name="bookmark_add" size={18} weight="bold" />
-                {isSaving ? (isEn ? 'Saving…' : 'Guardando…') : (isEn ? 'Save as recipe' : 'Guardar como receta')}
-              </button>
-            )}
-          </div>
-          {saveSuccessMsg && (
-            <p role="status" className="-mt-2 text-sm text-center font-medium text-leaf">{saveSuccessMsg}</p>
-          )}
+          ) : (
+            <>
+              <div role="status" className="mt-3 text-center">
+                <p className="text-muted-foreground tabular-nums">
+                  <strong className="text-3xl font-semibold tracking-[-0.035em] text-vino">{fmt(totals.protein)} g</strong>{' '}
+                  {t(`de ~${plan.perMealGrams} g de proteína`, `of ~${plan.perMealGrams} g of protein`)}
+                </p>
+                <p className="mt-0.5 text-[15px] text-muted-foreground text-pretty">
+                  {verdictText} {t(`El punto marca el mínimo, ${plan.perMealRange[0]} g.`, `The dot marks the minimum, ${plan.perMealRange[0]} g.`)}
+                </p>
+                {canFit && (
+                  <button type="button" onClick={() => plate.fit(plan.perMealGrams)} className={linkBtn}>
+                    <Icon name="auto_fix_high" size={18} />
+                    {t(`Ajustar a ${plan.perMealGrams} g`, `Fit to ${plan.perMealGrams} g`)}
+                  </button>
+                )}
+              </div>
+              <dl className="mt-2 flex justify-center gap-6 text-center text-sm text-muted-foreground">
+                {[
+                  { label: 'kcal', value: fmt(totals.calories, 0) },
+                  { label: t('carbohidratos', 'carbs'), value: `${fmt(totals.carbohydrates, 0)} g` },
+                  { label: t('grasas', 'fat'), value: `${fmt(totals.fat, 0)} g` },
+                ].map((m) => (
+                  <div key={m.label} className="flex flex-col-reverse">
+                    <dt>{m.label}</dt>
+                    <dd className="text-[19px] font-semibold tracking-tight text-foreground tabular-nums">{m.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          ))}
         </div>
 
+        {/* What is on it */}
         <div className="flex flex-col gap-3 min-w-0">
-          <h3 className="text-sm font-semibold text-foreground">{isEn ? 'On your plate' : 'En tu plato'}</h3>
-          {plate.length === 0 ? (
-            <div className="rounded-2xl bg-card py-10 px-4 text-center flex flex-col items-center gap-2">
-              <Icon name="bowl_food" size={36} weight="regular" className="text-muted-foreground/50" />
-              <p className="text-base text-foreground">{isEn ? 'Your plate is empty' : 'Tu plato está vacío'}</p>
-              <p className="text-sm text-muted-foreground max-w-xs text-pretty">
-                {hideNumbers
-                  ? (isEn ? 'Pick foods from the catalog to build your plate.' : 'Elige alimentos del catálogo para armar tu plato.')
-                  : (isEn ? 'Pick foods from the catalog to see calories and protein.' : 'Elige alimentos del catálogo para ver sus calorías y su proteína.')}
-              </p>
-            </div>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {plate.map((item) => {
-                const factor = item.grams / 100;
-                const itemCals = Math.round(item.food.calories * factor);
-                const itemProt = fmt(item.food.protein * factor);
-                const foodName = getFoodName(item.food, lang);
-                const stepBtn = 'size-10 shrink-0 rounded-full bg-card shadow-xs hover:bg-accent text-foreground inline-flex items-center justify-center transition-colors';
-                return (
-                  <li key={item.food.id} className="rounded-2xl bg-card p-2.5 sm:p-3 flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2">
-                    <div className="size-12 sm:size-14 shrink-0 rounded-full overflow-hidden bg-secondary">
-                      {item.food.imageUrl && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={item.food.imageUrl} alt="" loading="lazy" width={56} height={56} className="w-full h-full object-cover" />
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0 basis-40">
-                      <span className="text-[15px] font-medium text-foreground block text-balance leading-snug">{foodName}</span>
-                      <span className="text-sm text-muted-foreground tabular-nums">
-                        {hideNumbers
-                          ? `${item.grams} g`
-                          : <>{itemCals} kcal · <span className="text-vino font-semibold">{itemProt} g {isEn ? 'protein' : 'de proteína'}</span></>}
+          <div className="flex items-center justify-between gap-3 min-h-11">
+            <h3 className="font-semibold text-foreground">
+              {t('En tu plato', 'On your plate')}
+              {isSample && items.length > 0 && <span className="text-sm font-normal text-muted-foreground"> ({t('de ejemplo', 'an example')})</span>}
+            </h3>
+            {items.length > 0 && <button type="button" onClick={plate.clear} className={linkBtn}>{t('Vaciar', 'Clear')}</button>}
+          </div>
+          <ul className="flex flex-col gap-3 sm:gap-2.5">
+            {items.map(({ food, grams }) => {
+              const name = getFoodName(food, lang);
+              const step = 'size-11 shrink-0 rounded-full grid place-items-center text-foreground hover:bg-card transition-colors cursor-pointer';
+              return (
+                <li key={food.id} className="grid grid-cols-[52px_minmax(0,1fr)] sm:grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5">
+                  <RoundPhoto src={getFoodImageUrl(food)} className="max-sm:row-span-2 w-[52px] h-[52px] sm:w-14 sm:h-14" />
+                  <p className="min-w-0 text-[15px] font-semibold leading-snug text-foreground text-balance">
+                    {name}
+                    {!hideNumbers && (
+                      <span className="mt-0.5 block text-sm font-normal text-muted-foreground tabular-nums">
+                        {fmt((food.calories * grams) / 100, 0)} kcal, <span className="font-semibold text-vino">{fmt((food.protein * grams) / 100)} {t('g de proteína', 'g of protein')}</span>
                       </span>
-                    </div>
-                    <div className="flex items-center gap-1 rounded-full border border-border p-0.5 ml-auto">
-                      <button type="button" onClick={() => handleUpdateGrams(item.food.id, item.grams - 25)} aria-label={isEn ? `Remove 25 g of ${foodName}` : `Quitar 25 g de ${foodName}`} className={stepBtn}>
+                    )}
+                  </p>
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center rounded-full bg-secondary p-0.5">
+                      <button type="button" onClick={() => plate.setGrams(food.id, grams - 10)} aria-label={t(`Quitar 10 g de ${name}`, `Remove 10 g of ${name}`)} className={step}>
                         <Icon name="remove" size={16} weight="bold" />
                       </button>
-                      <label className="flex items-baseline gap-0.5 justify-center">
-                        <span className="sr-only">{isEn ? `Grams of ${foodName}` : `Gramos de ${foodName}`}</span>
-                        <input
-                          type="number"
-                          min="0"
-                          max="1000"
-                          step="5"
-                          value={item.grams}
-                          onChange={(e) => handleUpdateGrams(item.food.id, parseInt(e.target.value) || 0)}
-                          className="w-11 text-right text-base font-semibold tabular-nums bg-transparent text-foreground focus:outline-none focus:ring-2 focus:ring-primary rounded [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                        />
-                        <span className="text-base font-semibold text-foreground pr-1">g</span>
+                      <label className="flex items-baseline justify-center text-[15px] font-semibold text-foreground tabular-nums">
+                        <span className="sr-only">{t(`Gramos de ${name}`, `Grams of ${name}`)}</span>
+                        <input type="number" min="0" max="1000" step="5" inputMode="numeric" value={grams}
+                          onChange={(e) => { const v = parseInt(e.target.value, 10); if (v > 0) plate.setGrams(food.id, v); }}
+                          className="w-10 min-h-11 bg-transparent text-right text-base sm:text-[15px] rounded focus-visible:outline-2 focus-visible:outline-primary [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
+                        <span className="pl-1">g</span>
                       </label>
-                      <button type="button" onClick={() => handleUpdateGrams(item.food.id, item.grams + 25)} aria-label={isEn ? `Add 25 g of ${foodName}` : `Añadir 25 g de ${foodName}`} className={stepBtn}>
+                      <button type="button" onClick={() => plate.setGrams(food.id, grams + 10)} aria-label={t(`Añadir 10 g de ${name}`, `Add 10 g of ${name}`)} className={step}>
                         <Icon name="add" size={16} weight="bold" />
                       </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveFood(item.food.id)}
-                      aria-label={isEn ? `Delete ${foodName}` : `Eliminar ${foodName}`}
-                      className="size-10 shrink-0 rounded-full text-muted-foreground hover:text-destructive hover:bg-secondary inline-flex items-center justify-center transition-colors"
-                    >
+                    </span>
+                    <button type="button" onClick={() => plate.remove(food.id)} aria-label={t(`Quitar ${name}`, `Remove ${name}`)}
+                      className="size-11 shrink-0 rounded-full grid place-items-center text-muted-foreground hover:bg-secondary hover:text-destructive transition-colors cursor-pointer">
                       <Icon name="close" size={16} weight="bold" />
                     </button>
-                  </li>
-                );
-              })}
-            </ul>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {items.length > 0 && (
+            <>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {onLog && (
+                  <button type="button" disabled={!!busy} onClick={() => void handleLog()} className={`${primaryBtn} flex-1 basis-48`}>
+                    {busy === 'log' ? t('Registrando…', 'Logging…') : t(`Registrar en ${mealName}`, `Log to ${mealName}`)}
+                  </button>
+                )}
+                {onSaveAsRecipe && (
+                  <button type="button" disabled={!!busy} onClick={() => void handleSaveToRecipes()} className={softBtn}>
+                    <Icon name="bookmark_add" size={18} />
+                    {busy === 'recipe' ? t('Guardando…', 'Saving…') : t('Guardar como receta', 'Save as recipe')}
+                  </button>
+                )}
+              </div>
+              {message && <p role={message.error ? 'alert' : 'status'} className={`text-sm font-medium ${message.error ? 'text-destructive' : 'text-verde-ink'}`}>{message.text}</p>}
+              <p className="text-sm text-muted-foreground tabular-nums">
+                {t(
+                  `${items.length} ${items.length === 1 ? 'alimento' : 'alimentos'}, ${totals.totalWeightGrams} g en total.`,
+                  `${items.length} ${items.length === 1 ? 'food' : 'foods'}, ${totals.totalWeightGrams} g in total.`,
+                )}
+                {onOpenTastes && (
+                  <>
+                    {' '}{t('El reparto por comida se ajusta en', 'The split per meal is set in')}{' '}
+                    <button type="button" onClick={onOpenTastes} className="font-semibold text-vino hover:underline underline-offset-4 cursor-pointer">{t('Mis gustos', 'My tastes')}</button>.
+                  </>
+                )}
+              </p>
+            </>
           )}
         </div>
       </div>
 
-      {/* Catalog (collapsible on mobile to keep Today compact; always open on lg+) */}
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 id="plate-catalog" className="text-lg font-semibold text-foreground">{isEn ? 'Food catalog' : 'Catálogo de alimentos'}</h3>
-            <p className="text-sm text-muted-foreground">
-              {isEn
-                ? (hideNumbers ? 'Tap + to add to your plate' : 'Values per 100 g · tap + to add to your plate')
-                : (hideNumbers ? 'Toca + para añadir a tu plato' : 'Valores por 100 g · toca + para añadir a tu plato')}
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-expanded={catalogOpen}
-            onClick={() => setCatalogOpen((v) => !v)}
-            className="lg:hidden min-h-11 px-4 rounded-full bg-secondary text-sm font-semibold text-foreground inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Icon name={catalogOpen ? 'expand_less' : 'add'} size={18} />
-            {catalogOpen ? (isEn ? 'Hide catalog' : 'Ocultar catálogo') : (isEn ? 'Add foods' : 'Añadir alimentos')}
-          </button>
-        </div>
-
-        <div className={`${catalogOpen ? 'flex' : 'hidden'} lg:flex flex-col gap-4`}>
+      {/* Catalog */}
+      <div className="flex flex-col gap-3 min-w-0">
+        <h3 id="plate-catalog" className="text-[19px] font-semibold tracking-tight text-foreground">{t('Suma alimentos', 'Add foods')}</h3>
         <div className="relative">
-          <span className="absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none">
-            <Icon name="search" size={18} weight="bold" />
-          </span>
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => { setSearchQuery(e.target.value); setPage(0); }}
-            aria-label={isEn ? 'Search food' : 'Buscar alimento'}
-            placeholder={isEn ? 'Search food (e.g. chicken)' : 'Buscar alimento (ej. pollo)'}
-            className="w-full pl-12 pr-12 min-h-14 bg-secondary rounded-full text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary [&::-webkit-search-cancel-button]:hidden"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => { setSearchQuery(''); setPage(0); }}
-              aria-label={isEn ? 'Clear search' : 'Borrar búsqueda'}
-              className="absolute right-2 top-1/2 -translate-y-1/2 size-10 inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
-            >
-              <Icon name="close" size={16} weight="bold" />
+          <Icon name="search" size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+          <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }}
+            aria-label={t('Buscar alimento', 'Search food')} placeholder={t('Buscar alimento, por ejemplo pollo', 'Search food, for example chicken')}
+            className={`${field} !pl-12`} />
+        </div>
+        <div role="group" aria-label={t('Categorías', 'Categories')} className="flex gap-2 overflow-x-auto scrollbar-hide -mx-1 px-1 py-1">
+          {filters.map((f) => (
+            <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => { setFilter(f.id); setPage(0); }} className={`${softPill(filter === f.id)} shrink-0 whitespace-nowrap`}>
+              {f.icon && <Icon name={f.icon} size={17} />}{f.label}
             </button>
-          )}
+          ))}
         </div>
 
-        <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-1 px-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label={isEn ? 'Categories' : 'Categorías'}>
-          {categories.map((cat) => {
-            const isSelected = selectedCategory === cat;
-            const label = cat === 'all' ? (isEn ? 'All' : 'Todos') : CATEGORY_LABELS[cat][lang];
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => { setSelectedCategory(cat); setPage(0); }}
-                aria-pressed={isSelected}
-                className={`shrink-0 px-4 min-h-11 rounded-full text-sm whitespace-nowrap transition-colors ${
-                  isSelected
-                    ? 'bg-foreground text-background font-semibold'
-                    : 'bg-secondary text-foreground hover:bg-accent'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-
-        {filteredFoods.length === 0 ? (
-          <p className="py-12 text-center text-muted-foreground text-base">
-            {isEn ? 'No foods found matching that term.' : 'No hay alimentos con ese término.'}
+        {foods.length === 0 ? (
+          <p className="py-4 text-sm text-muted-foreground">
+            {filter === 'home' && homeImages?.size === 0
+              ? t('Aún no has añadido nada en Mi cocina.', 'You have not added anything to My kitchen yet.')
+              : t('No hay alimentos con esa búsqueda.', 'No foods match that search.')}{' '}
+            <button type="button" onClick={() => { setFilter('all'); setQuery(''); setPage(0); }} className={linkBtn}>{t('Ver todos', 'See all')}</button>
           </p>
         ) : (
-          <ul className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-3">
+          <ul aria-labelledby="plate-catalog" className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {pageFoods.map((food) => {
-              const inPlate = plate.find((p) => p.food.id === food.id);
-              const foodName = getFoodName(food, lang);
-              const foodHighlight = getFoodHighlight(food, lang);
+              const inPlate = items.find((p) => p.food.id === food.id);
+              const name = getFoodName(food, lang);
+              const highlight = getFoodHighlight(food, lang);
               return (
-                <li key={food.id} className="rounded-3xl bg-secondary p-2 pb-4 flex flex-col gap-3">
-                  <div className="w-full aspect-[2/1] rounded-2xl overflow-hidden bg-card">
-                    {food.imageUrl && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={food.imageUrl} alt="" loading="lazy" className="w-full h-full object-cover" />
-                    )}
-                  </div>
-                  <div className="px-2 flex-1 flex flex-col gap-2">
-                    <h4 className="font-semibold text-foreground text-base leading-snug text-balance">{foodName}</h4>
-                    {foodHighlight && <p className="text-sm text-muted-foreground text-pretty">{foodHighlight}</p>}
-                    <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-                      <p className="text-sm text-muted-foreground tabular-nums">
-                        {!hideNumbers && (
-                          <>
-                            <span className="text-vino font-semibold">{fmt(food.protein)} g {isEn ? 'protein' : 'proteína'}</span>
-                            {' · '}{food.calories} kcal
-                          </>
-                        )}
+                <li key={food.id} className="grid grid-cols-[76px_minmax(0,1fr)_44px] items-center gap-3.5 rounded-[26px] bg-secondary p-2.5 pr-3">
+                  <RoundPhoto src={getFoodImageUrl(food)} className="size-[76px]" />
+                  <div className="min-w-0">
+                    <h4 className="text-[15px] font-semibold leading-tight text-foreground text-balance">{name}</h4>
+                    {!hideNumbers && (
+                      <p className="mt-1 text-sm text-foreground tabular-nums">
+                        <span className="font-semibold text-vino">{fmt(food.protein)} {t('g proteína', 'g protein')}</span>, {food.calories} kcal
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => handleAddFood(food)}
-                        aria-label={inPlate ? (isEn ? `Add ${food.defaultServingGrams} g more of ${foodName}` : `Añadir ${food.defaultServingGrams} g más de ${foodName}`) : (isEn ? `Add ${foodName} to plate` : `Agregar ${foodName} al plato`)}
-                        className={`shrink-0 min-h-10 rounded-full text-sm font-semibold transition-colors inline-flex items-center justify-center gap-1 ${
-                          inPlate ? 'px-3 bg-rosa-soft text-vino' : 'size-10 bg-card text-foreground hover:bg-accent shadow-xs'
-                        }`}
-                      >
-                        <Icon name={inPlate ? 'check' : 'add'} size={16} weight="bold" />
-                        {inPlate && <span className="tabular-nums">{inPlate.grams} g</span>}
-                      </button>
-                    </div>
+                    )}
+                    {highlight && <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground line-clamp-2">{highlight}</p>}
                   </div>
+                  <button type="button" onClick={() => plate.add(food)}
+                    aria-label={inPlate
+                      ? t(`Añadir ${food.defaultServingGrams} g más de ${name}`, `Add ${food.defaultServingGrams} g more of ${name}`)
+                      : t(`Añadir ${name}, porción de ${food.defaultServingGrams} g`, `Add ${name}, ${food.defaultServingGrams} g serving`)}
+                    className={`size-11 rounded-full grid place-items-center transition-colors cursor-pointer ${inPlate ? 'bg-verde-ink text-card' : 'bg-card text-foreground hover:bg-segmented'}`}>
+                    <Icon name={inPlate ? 'check' : 'add'} size={18} weight="bold" />
+                  </button>
                 </li>
               );
             })}
           </ul>
         )}
         {pageCount > 1 && (
-          <nav aria-label={isEn ? 'Catalog pages' : 'Páginas del catálogo'} className="flex items-center justify-center gap-4">
-            <button
-              type="button"
-              onClick={() => setPage(currentPage - 1)}
-              disabled={currentPage === 0}
-              aria-label={isEn ? 'Previous page' : 'Página anterior'}
-              className="size-11 rounded-full bg-secondary hover:bg-accent text-foreground inline-flex items-center justify-center transition-colors disabled:opacity-40"
-            >
+          <nav aria-label={t('Páginas del catálogo', 'Catalog pages')} className="flex items-center justify-center gap-3 pt-1 text-sm text-muted-foreground tabular-nums">
+            <button type="button" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0} aria-label={t('Página anterior', 'Previous page')} className={roundBtn}>
               <Icon name="chevron_left" size={18} weight="bold" />
             </button>
-            <span className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
-              {isEn ? `Page ${currentPage + 1} of ${pageCount}` : `Página ${currentPage + 1} de ${pageCount}`}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPage(currentPage + 1)}
-              disabled={currentPage >= pageCount - 1}
-              aria-label={isEn ? 'Next page' : 'Página siguiente'}
-              className="size-11 rounded-full bg-secondary hover:bg-accent text-foreground inline-flex items-center justify-center transition-colors disabled:opacity-40"
-            >
+            <span aria-live="polite">{t(`Página ${currentPage + 1} de ${pageCount}`, `Page ${currentPage + 1} of ${pageCount}`)}</span>
+            <button type="button" onClick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount - 1} aria-label={t('Página siguiente', 'Next page')} className={roundBtn}>
               <Icon name="chevron_right" size={18} weight="bold" />
             </button>
           </nav>
         )}
-        </div>
+        {!hideNumbers && <p className="text-center text-sm text-muted-foreground">{t('Valores por 100 g', 'Values per 100 g')}</p>}
       </div>
-    </section>
+    </div>
   );
 };

@@ -298,7 +298,8 @@ export interface ShiftableMeal {
 
 /**
  * Computes updates to shift pending meals from `fromDate` onward by `deltaDays` within the week.
- * Skips completed meals and any meals that would fall outside `[weekStart, weekEnd]`.
+ * Skips completed meals. A meal is dropped (stays where it is) when it would fall outside
+ * `[weekStart, weekEnd]` or land on a meal that is not moving, so none is ever overwritten.
  */
 export function planShiftRemainingDays<T extends ShiftableMeal>(
   meals: T[],
@@ -311,14 +312,21 @@ export function planShiftRemainingDays<T extends ShiftableMeal>(
   const dropped: T[] = [];
   if (deltaDays === 0) return { moves, dropped };
 
-  for (const meal of meals) {
-    if (meal.done || meal.date < fromDate) continue;
+  const spot = (date: string, slot: string) => `${date}|${slot}`;
+  const taken = new Set(meals.map((m) => spot(m.date, m.slot)));
+  // From the far end of the shift, so each meal lands on a day the previous one has just left.
+  const pending = meals
+    .filter((m) => !m.done && m.date >= fromDate)
+    .sort((a, b) => (deltaDays > 0 ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
+  for (const meal of pending) {
     const toDate = addDays(meal.date, deltaDays);
-    if (toDate < weekStart || toDate > weekEnd) {
+    if (toDate < weekStart || toDate > weekEnd || taken.has(spot(toDate, meal.slot))) {
       dropped.push(meal);
-    } else {
-      moves.push({ meal, toDate });
+      continue;
     }
+    taken.delete(spot(meal.date, meal.slot));
+    taken.add(spot(toDate, meal.slot));
+    moves.push({ meal, toDate });
   }
   return { moves, dropped };
 }

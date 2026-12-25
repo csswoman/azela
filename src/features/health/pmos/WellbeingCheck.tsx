@@ -12,7 +12,9 @@ import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { useAppStore } from '@/stores/appStore';
 import { AccountScope } from '@/components/AccountScope';
 import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
-import { capitalize, fmtShort, lastMonths, monthName, primaryBtn, type Lang } from './ui';
+import { card, linkBtn, primaryBtn, softBtn } from '@/components/ui/classes';
+import { CardHead, capitalize, fmtShort, lastMonths, monthName, type Lang } from './ui';
+import { PointChart, TONES } from './visuals';
 
 interface Row extends WellbeingAnswers { id: string; date: string; scoff?: number | null }
 const SCOFF_SKIP_NAME = 'scoff_skipped';
@@ -42,8 +44,8 @@ const T = {
     crisis: 'Si tienes pensamientos de hacerte daño, busca ayuda ahora: en México, Línea de la Vida 800 911 2000 (24 h, gratis) o el 911.',
     error: 'No se pudo guardar. Revisa tu conexión.',
     history: 'Tus últimos meses', historyHelp: `Ánimo (PHQ-2) y ansiedad (GAD-2) van de 0 a 6. Con ${SCREEN_CUTOFF} o más conviene hablarlo con una profesional. No es un diagnóstico.`,
-    mood: 'Ánimo', anxiety: 'Ansiedad', of6: 'de 6', threshold: `${SCREEN_CUTOFF} · conviene hablarlo`, firstCheck: 'Tu primer chequeo aparecerá aquí.',
-    food: 'Tu relación con la comida', foodMeta: 'Opcional · cada 3 meses · 5 preguntas',
+    mood: 'Ánimo', anxiety: 'Ansiedad', of6: 'de 6', threshold: 'conviene hablarlo', firstCheck: 'Tu primer chequeo aparecerá aquí.',
+    food: 'Tu relación con la comida', foodMeta: 'Opcional, cada 3 meses, 5 preguntas',
     foodIntro: 'Comer de forma desordenada es más común con SOMP y vale la pena mirarlo con calma.',
     answer: 'Responder', notNow: 'Ahora no', foodSave: 'Guardar respuestas', foodPending: 'Se guardará junto con tu chequeo de este mes.', foodSaved: 'Respuestas guardadas.',
     scoffQ: {
@@ -81,8 +83,8 @@ const T = {
     crisis: 'If you have thoughts of harming yourself, get help now: call your local emergency number or a crisis line.',
     error: 'Could not save. Check your connection.',
     history: 'Your last months', historyHelp: `Mood (PHQ-2) and anxiety (GAD-2) range from 0 to 6. ${SCREEN_CUTOFF} or more is worth talking about with a professional. It is not a diagnosis.`,
-    mood: 'Mood', anxiety: 'Anxiety', of6: 'of 6', threshold: `${SCREEN_CUTOFF} · worth talking about`, firstCheck: 'Your first check-in will show here.',
-    food: 'Your relationship with food', foodMeta: 'Optional · every 3 months · 5 questions',
+    mood: 'Mood', anxiety: 'Anxiety', of6: 'of 6', threshold: 'worth talking about', firstCheck: 'Your first check-in will show here.',
+    food: 'Your relationship with food', foodMeta: 'Optional, every 3 months, 5 questions',
     foodIntro: 'Disordered eating is more common with PMOS and is worth looking at calmly.',
     answer: 'Answer', notNow: 'Not now', foodSave: 'Save answers', foodPending: "It will be saved with this month's check-in.", foodSaved: 'Answers saved.',
     scoffQ: {
@@ -106,7 +108,8 @@ const SLEEP_KEYS = ['snoring', 'daytime_tiredness', 'observed_apnea'] as const;
 /** Step index → section (0 mood, 1 anxiety, 2 sleep). */
 const SECTION_OF = [0, 0, 1, 1, 2];
 const SECTION_ICONS = ['mood', 'self_improvement', 'bedtime'];
-const OPT_STYLE = ['bg-border-empty', 'bg-rosa-light', 'bg-primary', 'bg-vino'];
+/** Days of the fortnight filled on each answer. */
+const FORTNIGHT = [0, 4, 9, 13];
 
 const WellbeingInner: React.FC<{ lang: Lang; userId: string | null }> = ({ lang, userId }) => {
   const t = T[lang];
@@ -184,216 +187,164 @@ const WellbeingInner: React.FC<{ lang: Lang; userId: string | null }> = ({ lang,
     await load();
   };
 
-  const sectionProgress = (s: number) => {
-    const steps = SECTION_OF.map((sec, i) => (sec === s ? i : -1)).filter((i) => i >= 0);
-    return steps.filter((i) => answered.has(i)).length / steps.length;
-  };
-
   const months = lastMonths(today, 4);
   const byMonth = months.map((m) => {
     const r = rows.find((x) => x.date.startsWith(m));
     return { m, s: r ? scoreWellbeing(r) : null };
   });
   const lastMonthLabel = last ? monthName(last.date, lang, 'short') : '';
-  const lastScore = result;
   const skippedTotal = result ? result.skipped.mood + result.skipped.anxiety + result.skipped.sleep : 0;
-  const show = (n: number | null) => (n == null ? '—' : n);
+  const withScore = byMonth.map((b, i) => ({ ...b, x: 0.05 + (i / (byMonth.length - 1)) * 0.9 }));
+  const line = (key: 'phq2' | 'gad2', name: string) => withScore.flatMap((b) => {
+    const v = b.s?.[key];
+    return v == null ? [] : [{ x: b.x, y: v, text: String(v), label: `${name}, ${monthName(b.m, lang)}: ${v} ${t.of6}` }];
+  });
+  const foodOpen = scoffPositive || (scoffDue && skippedOn !== today) || scoffMode !== 'ask';
+  const latestScores = result && [
+    { id: 'mood', name: t.mood, value: result.phq2, skipped: result.skipped.mood, tone: TONES.rosa },
+    { id: 'anxiety', name: t.anxiety, value: result.gad2, skipped: result.skipped.anxiety, tone: TONES.lila },
+  ];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] gap-6 items-start">
-      <section aria-labelledby="wb-title" className="bg-card rounded-card overflow-hidden flex flex-col">
-        <div className="bg-rosa-soft/60 px-5 sm:px-8 pt-6 pb-5 flex flex-col gap-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 id="wb-title" className="text-foreground text-2xl font-semibold tracking-tight">{t.check(monthName(today, lang))}</h2>
-              <p className="text-sm text-muted-foreground">{t.sub}</p>
-            </div>
-            <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold ${due ? 'bg-card text-vino' : 'bg-verde-soft text-verde-ink'}`}>
-              <Icon name={due ? 'calendar_today' : 'check_circle'} size={16} />
-              {due ? t.pending : t.done(fmtShort(last!.date, lang, false))}
-            </span>
-          </div>
-          {showForm && (
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+      <section aria-labelledby="wb-title" className="flex min-w-0 flex-col gap-5 rounded-card bg-rosa-soft p-5 sm:p-6 xl:col-span-7">
+        <CardHead id="wb-title" title={t.check(monthName(today, lang))} note={showForm ? t.sub : undefined} action={(
+          <span className={`inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-[13px] font-semibold ${due ? 'text-vino' : 'text-verde-ink'}`}>
+            <Icon name={due ? 'calendar_today' : 'check_circle'} size={16} />{due ? t.pending : t.done(fmtShort(last!.date, lang, false))}
+          </span>
+        )} />
+        {showForm ? (
+          <>
             <ol className="grid grid-cols-3 gap-2">
               {t.sections.map((name, s) => (
-                <li key={name} className="flex flex-col gap-2">
-                  <span className={`inline-flex items-center gap-1.5 text-sm ${SECTION_OF[step] === s ? 'font-semibold text-vino' : 'text-muted-foreground'}`} aria-current={SECTION_OF[step] === s ? 'step' : undefined}>
-                    <Icon name={SECTION_ICONS[s]} size={18} /> {name}
-                  </span>
-                  <span className="h-1.5 rounded-full bg-rosa-soft overflow-hidden" aria-hidden="true">
-                    <span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${sectionProgress(s) * 100}%` }} />
+                <li key={name} aria-current={SECTION_OF[step] === s ? 'step' : undefined} className={`flex flex-col gap-2 text-sm ${SECTION_OF[step] === s ? 'font-semibold text-vino' : 'text-muted-foreground'}`}>
+                  <span className="flex items-center gap-1.5"><Icon name={SECTION_ICONS[s]} size={18} />{name}</span>
+                  <span aria-hidden="true" className="flex gap-1.5">
+                    {SECTION_OF.flatMap((sec, i) => (sec === s ? [<i key={i} className={`size-3.5 rounded-full border-rosa ${step === i ? 'border-4' : 'border-2'} ${answered.has(i) && step !== i ? 'bg-rosa' : ''}`} />] : []))}
                   </span>
                 </li>
               ))}
             </ol>
-          )}
-        </div>
-
-        <div className="px-5 sm:px-8 py-6 flex flex-col gap-5 min-h-80">
-          {showForm ? (
-            step < 4 ? (
-              <fieldset className="flex flex-col gap-5" key={step}>
-                <legend className="flex flex-col gap-2 mb-5">
-                  <span className="text-sm text-muted-foreground">{t.lead}</span>
-                  <span className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground text-balance">{t.q[Q_KEYS[step]]}</span>
+            {step < 4 ? (
+              <fieldset key={step} className="min-w-0">
+                <legend>
+                  <span className="block text-sm text-muted-foreground">{t.lead}</span>
+                  <span className="mt-1 block text-2xl font-semibold leading-tight tracking-tight text-foreground text-balance sm:text-[34px]">{t.q[Q_KEYS[step]]}</span>
                 </legend>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {t.opts.map((label, v) => {
                     const on = answers[Q_KEYS[step]] === v;
                     return (
                       <button key={v} type="button" aria-pressed={on} onClick={() => choose(Q_KEYS[step], v)}
-                        className={`flex flex-col justify-between gap-6 min-h-32 rounded-2xl p-4 text-left border-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${on ? 'bg-rosa-soft border-primary' : 'bg-secondary border-transparent hover:border-primary/30'}`}>
-                        <span className="flex gap-1" aria-hidden="true">
-                          {[0, 1, 2, 3].map((i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= v ? OPT_STYLE[v] : 'bg-card'}`} />)}
+                        className={`flex min-h-[132px] flex-col justify-between gap-4 rounded-3xl border-2 bg-card p-3.5 text-left transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${on ? 'border-primary' : 'border-transparent hover:border-rosa-light'}`}>
+                        <span aria-hidden="true" className="grid w-full max-w-[150px] grid-cols-7 gap-1">
+                          {Array.from({ length: 14 }, (_, i) => <i key={i} className={`aspect-square rounded-full ${i < FORTNIGHT[v] ? 'bg-rosa' : 'border-[1.5px] border-rosa-light'}`} />)}
                         </span>
-                        <span className="text-base font-semibold text-foreground leading-snug">{label}</span>
+                        <span className="text-[15px] font-semibold leading-snug text-foreground">{label}</span>
                       </button>
                     );
                   })}
                 </div>
               </fieldset>
             ) : (
-              <fieldset className="flex flex-col gap-3">
-                <legend className="text-2xl font-semibold tracking-tight text-foreground mb-4 text-balance">{t.sleepLead}</legend>
+              <fieldset className="flex min-w-0 flex-col gap-2">
+                <legend className="mb-4 text-2xl font-semibold leading-tight tracking-tight text-foreground text-balance sm:text-[30px]">{t.sleepLead}</legend>
                 {SLEEP_KEYS.map((k) => (
-                  <div key={k} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-secondary p-4">
-                    <span className="text-base text-foreground">{t[k]}</span>
-                    <div className="flex gap-2 shrink-0" role="group" aria-label={t[k]}>
+                  <div key={k} className="flex items-center justify-between gap-3 rounded-3xl bg-card p-3 pl-4">
+                    <span className="text-[15px] leading-snug text-foreground">{t[k]}</span>
+                    <div className="flex shrink-0 gap-1.5" role="group" aria-label={t[k]}>
                       {[true, false].map((v) => (
-                        <button key={String(v)} type="button" aria-pressed={answers[k] === v}
-                          onClick={() => { setAnswers({ ...answers, [k]: v }); mark(4); }}
-                          className={`min-h-10 px-5 rounded-full text-sm font-semibold transition-colors ${answers[k] === v ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-rosa-soft'}`}>
-                          {v ? t.yes : t.no}
-                        </button>
+                        <button key={String(v)} type="button" aria-pressed={answers[k] === v} onClick={() => { setAnswers({ ...answers, [k]: v }); mark(4); }}
+                          className={`size-12 rounded-full text-sm font-semibold transition-colors cursor-pointer ${answers[k] === v ? 'bg-foreground text-background' : 'bg-secondary text-foreground hover:bg-segmented'}`}>{v ? t.yes : t.no}</button>
                       ))}
                     </div>
                   </div>
                 ))}
-                <button type="button" onClick={() => save()} disabled={saving} className={`${primaryBtn} self-start mt-2`}>{saving ? t.saving : t.save}</button>
+                <button type="button" onClick={() => void save()} disabled={saving} className={`${primaryBtn} mt-2 sm:self-start`}>{saving ? t.saving : t.save}</button>
               </fieldset>
-            )
-          ) : result && last && (
-            <div className="flex flex-col gap-3">
-              {!result.moodFlag && !result.anxietyFlag && !result.sleepFlag && !scoffPositive && (
-                <p className="text-base text-foreground bg-verde-soft rounded-2xl p-4">{t.okMood}</p>
-              )}
-              {result.moodFlag && <p className="text-base text-foreground bg-durazno-soft rounded-2xl p-4">{t.moodFlag}</p>}
-              {result.anxietyFlag && <p className="text-base text-foreground bg-durazno-soft rounded-2xl p-4">{t.anxFlag}</p>}
-              {result.sleepFlag && <p className="text-base text-foreground bg-lila-soft rounded-2xl p-4">{t.sleepFlag}</p>}
-              {skippedTotal > 0 && <p className="text-sm text-muted-foreground">{t.partial(skippedTotal)}</p>}
-              <button type="button" onClick={() => { setEditing(true); setStep(0); setAnswered(new Set()); }} className="self-start inline-flex items-center min-h-10 text-sm font-semibold text-vino hover:underline">{t.again}</button>
-            </div>
-          )}
-          {error && <p role="alert" className="text-sm text-destructive">{t.error}</p>}
-          <div className="mt-auto flex flex-col gap-4">
-            {showForm && (
-              <div className="flex items-center justify-between gap-3">
-                <button type="button" onClick={skip} className="min-h-10 px-2 text-sm font-semibold text-muted-foreground hover:text-foreground">{t.skip}</button>
-                {step > 0 && <button type="button" onClick={() => setStep(step - 1)} className="inline-flex items-center gap-1 min-h-10 px-2 text-sm font-semibold text-muted-foreground hover:text-foreground"><Icon name="arrow_left" size={16} /> {t.back}</button>}
-              </div>
             )}
-            <p className="text-sm text-muted-foreground flex items-start gap-2 border-t border-border pt-4">
-              <Icon name="info" size={16} className="mt-0.5 shrink-0" /> {t.crisis}
-            </p>
+            <div className="flex items-center justify-between gap-3">
+              <button type="button" onClick={skip} className={linkBtn}>{t.skip}</button>
+              {step > 0 && <button type="button" onClick={() => setStep(step - 1)} className={linkBtn}><Icon name="arrow_left" size={16} />{t.back}</button>}
+            </div>
+          </>
+        ) : result && last && (
+          <div className="flex flex-col items-start gap-2.5">
+            {[
+              !result.moodFlag && !result.anxietyFlag && !result.sleepFlag && !scoffPositive && ['check_circle', 'text-verde-ink', t.okMood],
+              result.moodFlag && ['mood', 'text-vino', t.moodFlag],
+              result.anxietyFlag && ['self_improvement', 'text-lila-ink', t.anxFlag],
+              result.sleepFlag && ['bedtime', 'text-agua-ink', t.sleepFlag],
+            ].flatMap((x) => (x ? [x as [string, string, string]] : [])).map(([icon, ink, text]) => (
+              <p key={icon} className="flex w-full items-start gap-3 rounded-3xl bg-card p-4 text-[15px] leading-snug text-foreground text-pretty"><Icon name={icon} size={24} className={`shrink-0 ${ink}`} />{text}</p>
+            ))}
+            {skippedTotal > 0 && <p className="text-sm text-muted-foreground">{t.partial(skippedTotal)}</p>}
+            <button type="button" onClick={() => { setEditing(true); setStep(0); setAnswered(new Set()); }} className={linkBtn}>{t.again}</button>
           </div>
-        </div>
+        )}
+        {error && <p role="alert" className="text-sm text-destructive">{t.error}</p>}
+        <p className="mt-auto flex items-start gap-2.5 text-sm text-foreground text-pretty"><Icon name="favorite" size={20} className="shrink-0 text-vino" />{t.crisis}</p>
       </section>
 
-      <div className="flex flex-col gap-6">
-        <section aria-labelledby="wb-history" className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="wb-history" className="text-foreground text-xl font-semibold tracking-tight">{t.history}</h2>
-            <InfoTooltip label={t.history}>{t.historyHelp}</InfoTooltip>
+      <section aria-labelledby="wb-history" className={`${card} flex min-w-0 flex-col gap-4 xl:col-span-5`}>
+        <CardHead id="wb-history" title={<>{t.history}<InfoTooltip label={t.history}>{t.historyHelp}</InfoTooltip></>} />
+        {!latestScores ? <p className="text-sm text-muted-foreground">{t.firstCheck}</p> : (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              {latestScores.map((r) => (
+                <div key={r.id} className={`rounded-3xl px-4 py-3 text-sm ${r.tone.soft} ${r.tone.ink}`}>
+                  {r.name}, {lastMonthLabel}
+                  <p><b className="text-4xl font-semibold tracking-tight tabular-nums">{r.value ?? '–'}</b> {t.of6}</p>
+                  {r.skipped > 0 && <p className="text-[13px]">{t.unanswered(r.skipped)}</p>}
+                </div>
+              ))}
+            </div>
+            <PointChart label={t.history} min={0} max={6} height={150} ticks={[0, 6]} threshold={{ at: SCREEN_CUTOFF, text: t.threshold }}
+              series={[{ id: 'anxiety', tone: 'lila', dashed: true, points: line('gad2', t.anxiety) }, { id: 'mood', tone: 'rosa', points: line('phq2', t.mood) }]}
+              xLabels={withScore.map((b) => ({ x: b.x, text: capitalize(monthName(b.m, lang, 'short')) }))} />
+            <ul className="flex gap-5 text-sm font-semibold text-foreground">
+              <li className="flex items-center gap-2"><i aria-hidden="true" className="w-6 border-t-[3px] border-rosa" />{t.mood}</li>
+              <li className="flex items-center gap-2"><i aria-hidden="true" className="w-6 border-t-[3px] border-dashed border-lila" />{t.anxiety}</li>
+            </ul>
+          </>
+        )}
+      </section>
+
+      {foodOpen && (
+        <section aria-labelledby="wb-food" className="flex min-w-0 flex-col gap-4 rounded-card bg-verde-soft p-5 sm:p-6 xl:col-span-7">
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-card text-verde-ink"><Icon name="restaurant" size={22} /></span>
+            <CardHead id="wb-food" title={t.food} note={t.foodMeta} />
           </div>
-          {!lastScore ? <p className="text-sm text-muted-foreground">{t.firstCheck}</p> : (
+          {scoffPositive && scoffMode !== 'answering' && (
+            <div className="rounded-3xl bg-card p-4 text-sm text-foreground">
+              <p className="text-pretty">{t.scoffFlag}</p>
+              {hideNumbers ? <p className="mt-2 text-muted-foreground">{t.scoffHidden}</p>
+                : <button type="button" onClick={() => void updateDisplayPrefs({ hideNumbers: true })} className={linkBtn}>{t.scoffHide}</button>}
+            </div>
+          )}
+          {scoffMode === 'saved' && <p role="status" className="text-sm text-verde-ink">{t.foodSaved}</p>}
+          {scoffMode === 'pending' && <p role="status" className="text-sm text-foreground">{t.foodPending}</p>}
+          {scoffMode === 'answering' ? (
+            <div className="flex flex-col gap-1.5">
+              {SCOFF_QUESTIONS.map((k) => (
+                <label key={k} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl bg-card px-4 py-2 text-sm text-foreground">
+                  <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={scoffAnswers[k] === true} onChange={(e) => setScoffAnswers({ ...scoffAnswers, [k]: e.target.checked })} />{t.scoffQ[k]}
+                </label>
+              ))}
+              <div className="mt-2 flex gap-2"><button type="button" onClick={saveScoff} className={primaryBtn}>{t.foodSave}</button><button type="button" onClick={() => setScoffMode('ask')} className={`${softBtn} !bg-transparent`}>{t.notNow}</button></div>
+            </div>
+          ) : scoffMode === 'ask' && scoffDue && skippedOn !== today && (
             <>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-rosa-soft p-4">
-                  <p className="text-sm text-vino">{t.mood} · {lastMonthLabel}</p>
-                  <p className="text-vino"><span className="text-4xl font-semibold tabular-nums">{show(lastScore.phq2)}</span> <span className="text-sm">{t.of6}</span></p>
-                  {lastScore.skipped.mood > 0 && <p className="text-xs text-vino">{t.unanswered(lastScore.skipped.mood)}</p>}
-                </div>
-                <div className="rounded-2xl bg-lila-soft p-4">
-                  <p className="text-sm text-lila-ink">{t.anxiety} · {lastMonthLabel}</p>
-                  <p className="text-lila-ink"><span className="text-4xl font-semibold tabular-nums">{show(lastScore.gad2)}</span> <span className="text-sm">{t.of6}</span></p>
-                  {lastScore.skipped.anxiety > 0 && <p className="text-xs text-lila-ink">{t.unanswered(lastScore.skipped.anxiety)}</p>}
-                </div>
-              </div>
-              <div className="relative h-40 mt-2" role="img" aria-label={byMonth.map((b) => `${monthName(b.m, lang)}: ${b.s ? `${t.mood} ${show(b.s.phq2)}, ${t.anxiety} ${show(b.s.gad2)}` : '—'}`).join('; ')}>
-                <div className="absolute inset-x-0 border-t border-border" style={{ top: 0 }} />
-                <span className="absolute left-0 -top-2.5 text-xs text-muted-foreground bg-card pr-1">6</span>
-                <div className="absolute inset-x-0 border-t border-dashed border-primary/60" style={{ top: `${(1 - SCREEN_CUTOFF / 6) * 100}%` }} />
-                <span className="absolute right-0 text-xs font-semibold text-vino bg-card pl-1" style={{ top: `calc(${(1 - SCREEN_CUTOFF / 6) * 100}% - 1.25rem)` }}>{t.threshold}</span>
-                <div className="absolute inset-0 grid grid-cols-4 items-end border-b border-border">
-                  {byMonth.map((b) => (
-                    <div key={b.m} className="flex items-end justify-center gap-1.5 h-full">
-                      {(['phq2', 'gad2'] as const).map((k) => (
-                        <span key={k} className={`w-5 rounded-t-md ${b.s && b.s[k] != null ? (k === 'phq2' ? 'bg-primary' : 'bg-lila') : 'bg-secondary'}`}
-                          style={{ height: b.s && b.s[k] != null ? `${Math.max(4, (b.s[k]! / 6) * 100)}%` : '4px' }} />
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="grid grid-cols-4 text-center text-sm text-muted-foreground -mt-2">
-                {byMonth.map((b) => <span key={b.m}>{capitalize(monthName(b.m, lang, 'short'))}</span>)}
-              </div>
-              <ul className="flex gap-4 text-sm text-muted-foreground">
-                <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-primary" aria-hidden="true" />{t.mood}</li>
-                <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-lila" aria-hidden="true" />{t.anxiety}</li>
-              </ul>
+              <p className="text-[15px] text-foreground text-pretty">{t.foodIntro}</p>
+              <div className="flex gap-2"><button type="button" onClick={() => setScoffMode('answering')} className={primaryBtn}>{t.answer}</button><button type="button" onClick={skipScoff} className={`${softBtn} !bg-transparent`}>{t.notNow}</button></div>
             </>
           )}
         </section>
-
-        {(scoffPositive || (scoffDue && skippedOn !== today) || scoffMode !== 'ask') && (
-          <section aria-labelledby="wb-food" className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-4">
-            <div className="flex items-start gap-3">
-              <span className="size-12 shrink-0 rounded-2xl bg-verde-soft text-verde-ink flex items-center justify-center" aria-hidden="true"><Icon name="restaurant" size={22} /></span>
-              <div>
-                <h2 id="wb-food" className="text-foreground text-xl font-semibold tracking-tight">{t.food}</h2>
-                <p className="text-sm text-muted-foreground">{t.foodMeta}</p>
-              </div>
-            </div>
-            {scoffPositive && scoffMode !== 'answering' && (
-              <div className="text-sm text-foreground bg-secondary rounded-2xl p-4 flex flex-col gap-2">
-                <p>{t.scoffFlag}</p>
-                {hideNumbers
-                  ? <p className="text-muted-foreground">{t.scoffHidden}</p>
-                  : <button type="button" onClick={() => void updateDisplayPrefs({ hideNumbers: true })} className="self-start inline-flex items-center min-h-10 font-semibold text-vino hover:underline">{t.scoffHide}</button>}
-              </div>
-            )}
-            {scoffMode === 'saved' && <p role="status" className="text-sm text-verde-ink">{t.foodSaved}</p>}
-            {scoffMode === 'pending' && <p role="status" className="text-sm text-muted-foreground">{t.foodPending}</p>}
-            {scoffMode === 'answering' ? (
-              <div className="flex flex-col gap-2">
-                {SCOFF_QUESTIONS.map((k) => (
-                  <label key={k} className="flex items-start gap-3 min-h-10 py-1 text-sm text-foreground cursor-pointer">
-                    <input type="checkbox" className="size-5 mt-0.5 shrink-0 accent-primary" checked={scoffAnswers[k] === true} onChange={(e) => setScoffAnswers({ ...scoffAnswers, [k]: e.target.checked })} />
-                    {t.scoffQ[k]}
-                  </label>
-                ))}
-                <div className="flex gap-3 pt-2">
-                  <button type="button" onClick={saveScoff} className={primaryBtn}>{t.foodSave}</button>
-                  <button type="button" onClick={() => setScoffMode('ask')} className="min-h-11 px-4 rounded-full text-sm font-semibold text-muted-foreground hover:text-foreground">{t.notNow}</button>
-                </div>
-              </div>
-            ) : scoffMode === 'ask' && scoffDue && skippedOn !== today && (
-              <>
-                <p className="text-base text-foreground text-pretty">{t.foodIntro}</p>
-                <div className="flex gap-3">
-                  <button type="button" onClick={() => setScoffMode('answering')} className="inline-flex items-center min-h-12 px-6 rounded-full bg-secondary text-foreground text-base font-semibold hover:bg-rosa-soft">{t.answer}</button>
-                  <button type="button" onClick={skipScoff} className="inline-flex items-center min-h-12 px-4 rounded-full text-base font-semibold text-muted-foreground hover:text-foreground">{t.notNow}</button>
-                </div>
-              </>
-            )}
-          </section>
-        )}
-
-        <p className="flex items-start gap-3 rounded-card bg-verde-soft p-5 text-sm text-foreground">
-          <Icon name="lock" size={20} className="mt-0.5 shrink-0 text-verde-ink" /> {t.privacy}
-        </p>
-      </div>
+      )}
+      <p className={`flex items-center gap-3 rounded-card p-5 text-sm text-foreground text-pretty sm:p-6 bg-verde-soft ${foodOpen ? 'xl:col-span-5' : 'xl:col-span-12'}`}>
+        <Icon name="lock" size={22} className="shrink-0 text-verde-ink" />{t.privacy}
+      </p>
     </div>
   );
 };

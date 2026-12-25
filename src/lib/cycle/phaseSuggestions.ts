@@ -534,11 +534,11 @@ export function buildSymptomFoodFocus(input: {
     cardTitle: lang === 'es' ? 'Proteína, fibra y glucosa estable' : 'Protein, fiber and steady glucose',
     why: pmos
       ? (lang === 'es'
-        ? 'Priorizamos recetas ricas en proteína, fibra y bajo índice glucémico para acompañar tu SOMP.'
-        : 'We prioritize protein, fiber and low-GI recipes to support your PMOS.')
+        ? 'Sin una fase estimada del ciclo, priorizamos recetas ricas en proteína, fibra y bajo índice glucémico para acompañar tu SOMP.'
+        : 'Without an estimated cycle phase, we prioritize protein, fiber and low-GI recipes to support your PMOS.')
       : (lang === 'es'
-        ? 'Priorizamos recetas equilibradas con proteína, fibra y bajo índice glucémico.'
-        : 'We prioritize balanced recipes with protein, fiber and low GI.'),
+        ? 'Sin una fase estimada del ciclo, priorizamos recetas equilibradas con proteína, fibra y bajo índice glucémico.'
+        : 'Without an estimated cycle phase, we prioritize balanced recipes with protein, fiber and low GI.'),
     nutrients: [
       { es: 'Proteína', en: 'Protein' },
       { es: 'Fibra', en: 'Fiber' },

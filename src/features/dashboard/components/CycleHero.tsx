@@ -1,10 +1,10 @@
 'use client';
 import React from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
-import { bloomTone } from '@/lib/cycle/bloom';
 import { explainConfidence, formatCycleSequence } from '@/lib/cycle/cycleEngine';
 import { showsPmosTools, usesHormonalContraception } from '@/features/setup/onboarding';
 import { useGuest } from '@/hooks/useGuest';
@@ -15,82 +15,72 @@ const COPY = {
     es: {
         yourCycle: 'Tu ciclo hoy',
         day: 'Día',
-        ofTotal: (n: number) => `de ~${n}`,
+        ofTotal: (n: number) => `de unos ${n}`,
+        until: (date: string) => `hasta ${date}`,
         phase: 'Fase',
         possible: 'Fase posible',
         nextPeriod: 'Próxima regla',
-        energy: 'Energía',
-        expected: 'Energía esperada',
-        levels: ['baja', 'media', 'alta', 'muy alta'],
-        today: 'Hoy:',
-        todayBadge: 'Hoy',
-        daysRange: (a: number, b: number) => `días ${a}–${b}`,
-        general: 'Tendencias generales: tu cuerpo puede variar.',
+        inDays: (n: number) => `en unos ${n} ${n === 1 ? 'día' : 'días'}`,
+        confidence: { low: 'Confianza baja.', medium: 'Confianza media.', high: 'Confianza alta.' },
+        today: 'Hoy',
+        daysRange: (a: number, b: number) => (a === b ? `Día ${a}` : `Días ${a} a ${b}`),
+        todayRange: (a: number, b: number) => `Hoy, del ${a} a ${b}`,
         preview: 'Vista previa',
         backToToday: 'Volver a hoy',
-        moreInfo: 'Detalles de la recomendación de hoy',
-        range: (a: number, b: number) => `tus ciclos van de ${a} a ${b} días`,
-        d: 'd',
+        range: (a: number, b: number) => (a === b ? `Tus ciclos son de ${a} días.` : `Tus ciclos van de ${a} a ${b} días.`),
+        periodArrived: 'Me llegó el periodo',
+        cycleDay: (n: number) => `Día ${n} del ciclo`,
     },
     en: {
         yourCycle: 'Your cycle today',
         day: 'Day',
-        ofTotal: (n: number) => `of ~${n}`,
+        ofTotal: (n: number) => `of about ${n}`,
+        until: (date: string) => `until ${date}`,
         phase: 'Phase',
         possible: 'Possible phase',
         nextPeriod: 'Next period',
-        energy: 'Energy',
-        expected: 'Expected energy',
-        levels: ['low', 'medium', 'high', 'very high'],
-        today: 'Today:',
-        todayBadge: 'Today',
-        daysRange: (a: number, b: number) => `days ${a}–${b}`,
-        general: 'General trends: your body may vary.',
+        inDays: (n: number) => `in about ${n} ${n === 1 ? 'day' : 'days'}`,
+        confidence: { low: 'Low confidence.', medium: 'Medium confidence.', high: 'High confidence.' },
+        today: 'Today',
+        daysRange: (a: number, b: number) => (a === b ? `Day ${a}` : `Days ${a} to ${b}`),
+        todayRange: (a: number, b: number) => `Today, ${a} to ${b}`,
         preview: 'Preview',
         backToToday: 'Back to today',
-        moreInfo: 'Details for today’s recommendation',
-        range: (a: number, b: number) => `your cycles run ${a} to ${b} days`,
-        d: 'd',
+        range: (a: number, b: number) => (a === b ? `Your cycles last ${a} days.` : `Your cycles run ${a} to ${b} days.`),
+        periodArrived: 'My period started',
+        cycleDay: (n: number) => `Cycle day ${n}`,
     },
 };
-/** Energy (1-4) the cycle usually brings in each phase; a general pattern, not a measurement. */
-const PHASE_ENERGY = { Menstrual: 1, Follicular: 3, Ovulation: 4, Luteal: 2 } as const;
 const PHASES = ['Menstrual', 'Follicular', 'Ovulation', 'Luteal'] as const;
 export type PhaseName = typeof PHASES[number];
 
-const PHASE_META: Record<PhaseName, { tone: string; color: string; textColor: string; icon: string }> = {
-    Menstrual: { tone: 'menstrual', color: 'var(--rosa)', textColor: 'var(--vino)', icon: 'water_drop' },
-    Follicular: { tone: 'follicular', color: 'var(--verde)', textColor: 'var(--verde-ink)', icon: 'plant' },
-    Ovulation: { tone: 'ovulation', color: 'var(--lila)', textColor: 'var(--lila-ink)', icon: 'light_mode' },
-    Luteal: { tone: 'luteal', color: 'var(--durazno)', textColor: 'var(--durazno-ink)', icon: 'dark_mode' },
+const PHASE_META: Record<PhaseName, { color: string; textColor: string; icon: string }> = {
+    Menstrual: { color: 'var(--rosa)', textColor: 'var(--vino)', icon: 'water_drop' },
+    Follicular: { color: 'var(--verde)', textColor: 'var(--verde-ink)', icon: 'plant' },
+    Ovulation: { color: 'var(--lila)', textColor: 'var(--lila-ink)', icon: 'light_mode' },
+    Luteal: { color: 'var(--durazno)', textColor: 'var(--durazno-ink)', icon: 'dark_mode' },
 };
 
-const ARC_CX = 130;
-const ARC_CY = 118;
-const ARC_R = 92;
-const ARC_START = 150;
-const ARC_SPAN = 240;
+const ARC = { size: 300, c: 150, r: 132, width: 22, start: 135, span: 270 };
+/** Degrees left clear around today's marker. */
+const MARKER_GAP = 7;
+const DASH_STEP = 5;
 
-const polar = (cx: number, cy: number, r: number, deg: number) => {
+const polar = (r: number, deg: number) => {
     const rad = (deg * Math.PI) / 180;
-    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+    return { x: ARC.c + r * Math.cos(rad), y: ARC.c + r * Math.sin(rad) };
 };
 
-const arcPath = (cx: number, cy: number, r: number, startDeg: number, endDeg: number) => {
-    const s = polar(cx, cy, r, startDeg);
-    const e = polar(cx, cy, r, endDeg);
-    const largeArc = endDeg - startDeg > 180 ? 1 : 0;
-    return `M ${s.x.toFixed(2)} ${s.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${e.x.toFixed(2)} ${e.y.toFixed(2)}`;
+const arcPath = (startDeg: number, endDeg: number) => {
+    const s = polar(ARC.r, startDeg);
+    const e = polar(ARC.r, endDeg);
+    return `M ${s.x.toFixed(2)} ${s.y.toFixed(2)} A ${ARC.r} ${ARC.r} 0 ${endDeg - startDeg > 180 ? 1 : 0} 1 ${e.x.toFixed(2)} ${e.y.toFixed(2)}`;
 };
 
 interface PhaseSegment {
     phase: PhaseName;
     from: number;
     to: number;
-    w: number;
-    tone: string;
-    startDeg: number;
-    endDeg: number;
 }
 
 const buildSegments = (cycleLength: number, periodLength: number, ovulationDay: number): PhaseSegment[] => {
@@ -98,345 +88,241 @@ const buildSegments = (cycleLength: number, periodLength: number, ovulationDay: 
     const o = 2;
     const f = Math.max(1, ovulationDay - 1 - m);
     const lens = [m, f, o, Math.max(1, cycleLength - m - f - o)];
-    const total = lens.reduce((acc, n) => acc + n, 0);
-    let startDay = 0;
-    let cursorDeg = ARC_START;
+    let day = 0;
     return lens.map((len, i) => {
-        const from = startDay + 1;
-        startDay += len;
-        const spanDeg = (len / total) * ARC_SPAN;
-        const startDeg = cursorDeg;
-        const endDeg = cursorDeg + spanDeg;
-        cursorDeg = endDeg;
-        return {
-            phase: PHASES[i],
-            from,
-            to: startDay,
-            w: len,
-            tone: PHASE_META[PHASES[i]].tone,
-            startDeg,
-            endDeg,
-        };
+        const from = day + 1;
+        day += len;
+        return { phase: PHASES[i], from, to: day };
     });
 };
-
-interface GradientStop {
-    deg: number;
-    color: string;
-}
-
-/** Max half-width (degrees) of the soft blend where one phase meets the next. */
-const PHASE_BLEND_DEG = 5;
 
 /**
- * Color stops along the arc: each phase holds its own solid color across its
- * span and only blends with the next phase in a short zone around the boundary.
+ * Cycle gauge scaled to the latest day the period is expected. Days already lived are solid,
+ * the rest of the phases are dimmed, and the dashes are the window where the period may start.
  */
-const buildGradientStops = (segments: PhaseSegment[]): GradientStop[] => {
-    const blendAt = (i: number) => {
-        const a = segments[i];
-        const b = segments[i + 1];
-        if (!a || !b) return 0;
-        return Math.min(PHASE_BLEND_DEG, (a.endDeg - a.startDeg) / 3, (b.endDeg - b.startDeg) / 3);
-    };
-    return segments.flatMap((sg, i) => {
-        const color = PHASE_META[sg.phase].color;
-        return [
-            { deg: sg.startDeg + blendAt(i - 1), color },
-            { deg: sg.endDeg - blendAt(i), color },
-        ];
-    });
-};
-
-/** Blend between stops in OKLab: a straight mix, so green → pink never detours through yellow. */
-const colorAt = (stops: GradientStop[], deg: number): string => {
-    for (let i = 0; i < stops.length - 1; i++) {
-        const a = stops[i];
-        const b = stops[i + 1];
-        if (deg > b.deg && i < stops.length - 2) continue;
-        if (a.color === b.color || b.deg - a.deg < 0.01) return a.color;
-        const t = Math.max(0, Math.min(1, (deg - a.deg) / (b.deg - a.deg)));
-        if (t <= 0) return a.color;
-        if (t >= 1) return b.color;
-        return `color-mix(in oklab, ${b.color} ${(t * 100).toFixed(1)}%, ${a.color})`;
-    }
-    return stops[stops.length - 1].color;
-};
-
-const SLICE_DEG = 2;
-/** Small overlap between slices hides anti-aliasing seams. */
-const SLICE_OVERLAP = 0.5;
-
-const sliceArc = (stops: GradientStop[], from: number, to: number) => {
-    const slices: { d: string; color: string; key: number }[] = [];
-    for (let s = from; s < to - 0.01; s += SLICE_DEG) {
-        const e = Math.min(to, s + SLICE_DEG + SLICE_OVERLAP);
-        slices.push({
-            key: s,
-            d: arcPath(ARC_CX, ARC_CY, ARC_R, s, e),
-            color: colorAt(stops, (s + Math.min(to, s + SLICE_DEG)) / 2),
-        });
-    }
-    return slices;
-};
-
-const FILL_WIDTH = 15;
-const PREVIEW_WIDTH = 5;
-
-/** Semicircular cycle gauge: continuous phase gradient, current day marker, and central day counter. */
 const CycleArc: React.FC<{
     day: number;
-    length: number;
+    /** Last day of the expected range for the next period. */
+    windowEnd: number;
     segments: PhaseSegment[];
     dayLabel: string;
-    ofLabel: string;
-    /** Smaller gauge for the landing demo (see `stacked`). */
-    compact?: boolean;
-}> = ({ day, length, segments, dayLabel, ofLabel, compact }) => {
-    const progress = Math.max(0, Math.min(1, (day - 0.5) / Math.max(1, length)));
-    const currentDeg = ARC_START + progress * ARC_SPAN;
-    const endDeg = ARC_START + ARC_SPAN;
-    const dot = polar(ARC_CX, ARC_CY, ARC_R, currentDeg);
-    const start = polar(ARC_CX, ARC_CY, ARC_R, ARC_START);
-    const end = polar(ARC_CX, ARC_CY, ARC_R, endDeg);
-
-    const stops = React.useMemo(() => buildGradientStops(segments), [segments]);
-    const preview = React.useMemo(() => sliceArc(stops, ARC_START, endDeg), [stops, endDeg]);
-    const filled = React.useMemo(() => sliceArc(stops, ARC_START, currentDeg), [stops, currentDeg]);
-    const currentColor = colorAt(stops, currentDeg);
-
+    note: string;
+}> = ({ day, windowEnd, segments, dayLabel, note }) => {
+    const phasesEnd = Math.max(segments[segments.length - 1].to, day);
+    const total = Math.max(windowEnd, phasesEnd);
+    const degAt = (d: number) => ARC.start + (Math.max(0, Math.min(total, d)) / total) * ARC.span;
+    const todayDeg = degAt(day);
+    const start = polar(ARC.r, ARC.start);
+    const marker = polar(ARC.r, todayDeg);
+    const dashes: number[] = [];
+    for (let d = Math.max(degAt(phasesEnd), todayDeg) + MARKER_GAP; d <= ARC.start + ARC.span; d += DASH_STEP) dashes.push(d);
     return (
-        <div className={`relative mx-auto w-full select-none ${compact ? 'max-w-[190px]' : 'max-w-[210px] lg:max-w-none'}`}>
-            {/* viewBox hugs the arc (radius + track half-width) so the gauge fills its column. */}
-            <svg viewBox="23 11 214 170" className="w-full h-auto overflow-visible" aria-hidden="true">
-                <path
-                    d={arcPath(ARC_CX, ARC_CY, ARC_R, ARC_START, endDeg)}
-                    fill="none"
-                    stroke="var(--muted)"
-                    strokeWidth={16}
-                    strokeLinecap="round"
-                />
-                {/* Whole cycle as a subtle preview of what's ahead. */}
-                <g opacity={0.4}>
-                    {preview.map((sl) => (
-                        <path key={`p-${sl.key}`} d={sl.d} fill="none" style={{ stroke: sl.color }} strokeWidth={10} />
-                    ))}
-                    <circle cx={start.x} cy={start.y} r={5} style={{ fill: colorAt(stops, ARC_START) }} />
-                    <circle cx={end.x} cy={end.y} r={5} style={{ fill: colorAt(stops, endDeg) }} />
-                </g>
-                {/* Days already lived: full-width gradient up to today. */}
-                {filled.length > 0 && (
-                    <circle cx={start.x} cy={start.y} r={FILL_WIDTH / 2} style={{ fill: colorAt(stops, ARC_START) }} />
-                )}
-                {filled.map((sl) => (
-                    <path key={`f-${sl.key}`} d={sl.d} fill="none" style={{ stroke: sl.color }} strokeWidth={FILL_WIDTH} />
-                ))}
-                <circle cx={dot.x} cy={dot.y} r={10.5} style={{ fill: currentColor }} />
-                <circle cx={dot.x} cy={dot.y} r={6.5} fill="var(--card)" />
+        <div className="relative mx-auto w-full max-w-[200px] sm:max-w-[215px] select-none">
+            <svg viewBox={`0 0 ${ARC.size} 262`} className="block w-full h-auto overflow-visible" aria-hidden="true">
+                <circle cx={start.x} cy={start.y} r={ARC.width / 2} style={{ fill: PHASE_META.Menstrual.color }} />
+                {segments.map((sg, i) => {
+                    const from = degAt(sg.from - 1);
+                    // Past the usual length the last phase keeps going until today.
+                    const to = degAt(i === segments.length - 1 ? phasesEnd : sg.to);
+                    const lived = Math.min(to, todayDeg);
+                    const color = PHASE_META[sg.phase].color;
+                    return (
+                        <g key={sg.phase} fill="none" strokeWidth={ARC.width}>
+                            {to > todayDeg && <path d={arcPath(Math.max(from, todayDeg), to)} style={{ stroke: color }} opacity={0.32} />}
+                            {lived > from && <path d={arcPath(from, lived)} style={{ stroke: color }} />}
+                        </g>
+                    );
+                })}
+                {dashes.map((d) => {
+                    const a = polar(ARC.r - 8, d);
+                    const b = polar(ARC.r + 8, d);
+                    return <line key={d} x1={a.x} y1={a.y} x2={b.x} y2={b.y} style={{ stroke: 'var(--rosa)' }} strokeWidth={5} opacity={0.5} />;
+                })}
+                <circle cx={marker.x} cy={marker.y} r={20} style={{ fill: 'var(--card)' }} />
+                <circle cx={marker.x} cy={marker.y} r={10.5} fill="none" style={{ stroke: 'var(--foreground)' }} strokeWidth={9} />
             </svg>
-            <div className="absolute inset-x-0 top-[62%] -translate-y-1/2 flex flex-col items-center justify-center text-center pointer-events-none">
-                <span className={`text-muted-foreground font-medium ${compact ? 'text-xs' : 'text-xs sm:text-sm'}`}>{dayLabel}</span>
-                <span className={`font-bold leading-none tracking-[-0.03em] text-foreground tabular-nums mt-0.5 ${compact ? 'text-[36px]' : 'text-[42px] lg:text-[46px]'}`}>
-                    {day}
-                </span>
-                <span className={`text-muted-foreground tabular-nums mt-1 ${compact ? 'text-xs' : 'text-xs sm:text-sm'}`}>{ofLabel}</span>
+            <div className="absolute inset-x-0 top-[57%] -translate-y-1/2 flex flex-col items-center text-center pointer-events-none">
+                <span className="text-[15px] text-muted-foreground">{dayLabel}</span>
+                <span className="text-[52px] font-semibold leading-none tracking-[-0.04em] text-foreground">{day}</span>
             </div>
+            <p className="absolute inset-x-0 bottom-0 text-center text-[15px] text-muted-foreground">{note}</p>
         </div>
     );
 };
 
-/** Four interactive phase cards (2x2 on narrow screens, one row on wider ones). */
-const PhaseList: React.FC<{
-    segments: PhaseSegment[];
-    names: string[];
-    current: PhaseName;
-    selected: PhaseName;
-    todayBadge: string;
-    daysRange: (a: number, b: number) => string;
-    onSelect: (phase: PhaseName) => void;
-    stacked?: boolean;
-}> = ({ segments, names, current, selected, todayBadge, daysRange, onSelect, stacked }) => (
-    <div className={stacked ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 md:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2'}>
-        {segments.map((sg, i) => {
-            const active = sg.phase === selected;
-            const isCurrent = sg.phase === current;
-            const meta = PHASE_META[sg.phase];
-            const activeBorder = sg.tone === 'luteal' ? 'border-durazno' : sg.tone === 'ovulation' ? 'border-lila' : 'border-phase';
-            return (
-                <button
-                    type="button"
-                    key={sg.phase}
-                    data-phase={sg.tone}
-                    aria-pressed={active}
-                    onClick={() => onSelect(sg.phase)}
-                    className={`flex flex-col justify-between gap-2 rounded-lg px-3 py-2.5 text-left min-w-0 transition-all duration-200 ease-out cursor-pointer border-[1.5px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
-                        active ? `${activeBorder} bg-phase-soft` : 'border-border/60 bg-muted/60 hover:bg-muted'
-                    }`}
-                >
-                    <span
-                        className="h-1 w-full rounded-full"
-                        style={{ backgroundColor: meta.color }}
-                        aria-hidden="true"
-                    />
-                    <div className="min-w-0 flex flex-col gap-0.5">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="truncate text-[13px] sm:text-sm font-semibold leading-tight text-foreground">{names[i]}</span>
-                            {isCurrent && (
-                                <span
-                                    className={`shrink-0 px-1.5 py-0.5 rounded-full text-xs font-semibold leading-none ${sg.phase === 'Luteal' ? 'text-[#2A1A22]' : 'text-white dark:text-[#2A1A22]'}`}
-                                    style={{ backgroundColor: meta.color }}
-                                >
-                                    {todayBadge}
-                                </span>
-                            )}
-                        </div>
-                        <span className="text-xs text-muted-foreground leading-tight tabular-nums whitespace-nowrap">
-                            {daysRange(sg.from, sg.to)}
-                        </span>
-                    </div>
-                </button>
-            );
-        })}
-    </div>
-);
-
-interface SummaryProps {
-    lang: 'es' | 'en';
+interface CycleViewModel {
     cycleDay: number; cycleLength: number; periodLength: number; ovulationDay: number;
-    phase: PhaseName; tone: string; possible: boolean; periodText: string;
-    /** Confidence label plus an optional range of cycle lengths. */
-    confidence: React.ReactNode; children?: React.ReactNode;
+    /** Last day of the expected range for the next period. */
+    windowEnd: number;
+    /** End of that range, already formatted; null when it has passed. */
+    windowEndDate: string | null;
+    phase: PhaseName; possible: boolean; periodText: string; confidence: string;
+}
+
+const shortDate = (date: Date, lang: 'es' | 'en') =>
+    new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(date).replace('.', '');
+
+/** Everything the cycle card and its one-line version show; null when there is nothing to estimate from. */
+function describeCycle(overview: CycleOverview, lang: 'es' | 'en', isGuest: boolean): CycleViewModel | null {
+    const c = COPY[lang];
+    const text = dashboardText[lang];
+    const { info, estimate, daysToPeriod, daysLate, next, answers, hasHistory } = overview;
+    if (!hasHistory || !info || !estimate) {
+        if (!isGuest) return null;
+        // Sample of a long, irregular cycle; the page header labels it as example data.
+        const end = new Date();
+        end.setDate(end.getDate() + 9);
+        return {
+            cycleDay: 51, cycleLength: 44, periodLength: 5, ovulationDay: 31, windowEnd: 60, windowEndDate: shortDate(end, lang),
+            phase: 'Luteal', possible: true, periodText: text.anyDay, confidence: `${c.confidence.medium} ${c.range(34, 76)}`,
+        };
+    }
+    const late = daysLate > 0;
+    const lengths = estimate.lengths;
+    return {
+        cycleDay: info.cycleDay, cycleLength: info.cycleLength, periodLength: estimate.periodLength, ovulationDay: estimate.ovulationDay,
+        windowEnd: estimate.longestExpected,
+        windowEndDate: !late && next ? shortDate(next.periodLatest, lang) : null,
+        phase: phaseKey(info.phase) as PhaseName,
+        possible: !!info.overdue || estimate.confidence === 'low' || estimate.irregular || usesHormonalContraception(answers),
+        // Past the most likely date but still inside the expected range is not late yet.
+        periodText: daysToPeriod === null ? '-'
+            : late ? text.late(daysLate)
+            : daysToPeriod > 0 ? c.inDays(daysToPeriod) : daysToPeriod === 0 ? text.today : text.anyDay,
+        confidence: [c.confidence[estimate.confidence], lengths.length > 1 ? c.range(Math.min(...lengths), Math.max(...lengths)) : ''].filter(Boolean).join(' '),
+    };
+}
+
+const PeriodButton: React.FC<{ lang: 'es' | 'en'; className?: string }> = ({ lang, className = '' }) => {
+    const { isGuest, promptSignup } = useGuest();
+    const cls = `inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-full text-[15px] font-semibold text-foreground whitespace-nowrap transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${className}`;
+    const content = <><Icon name="water_drop" size={18} />{COPY[lang].periodArrived}</>;
+    return isGuest
+        ? <button type="button" onClick={promptSignup} className={cls}>{content}</button>
+        : <Link href="/period-history" className={cls}>{content}</Link>;
+};
+
+/** The cycle in one line, for the difficult day view. Renders nothing without an estimate. */
+export const CycleStrip: React.FC<{ overview: CycleOverview }> = ({ overview }) => {
+    const { language } = useLanguage();
+    const lang = language === 'es' ? 'es' : 'en';
+    const { isGuest } = useGuest();
+    const c = COPY[lang];
+    if (overview.loading || overview.paused || (overview.predictionsDisabled && !isGuest)) return null;
+    const vm = describeCycle(overview, lang, isGuest);
+    if (!vm) return null;
+    return (
+        <section aria-label={c.yourCycle} className="rounded-[28px] bg-card p-4 sm:px-5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-10 gap-y-4">
+            <div>
+                <p className="text-[15px] text-muted-foreground">{c.cycleDay(vm.cycleDay)}</p>
+                <p className="text-lg font-semibold text-foreground">
+                    {vm.possible ? c.possible : c.phase}: <span style={{ color: PHASE_META[vm.phase].textColor }}>{dashboardText[lang].phases[vm.phase].name.toLowerCase()}</span>
+                </p>
+            </div>
+            <div>
+                <p className="text-[15px] text-muted-foreground">{c.nextPeriod}</p>
+                <p className="text-lg font-semibold text-vino">{vm.periodText}</p>
+            </div>
+            <PeriodButton lang={lang} className="sm:ml-auto bg-muted hover:bg-segmented" />
+        </section>
+    );
+};
+
+/** Cycle card: phase, gauge, the four phases (tap one to preview it) and today's focus. */
+const CycleSummary: React.FC<{
+    lang: 'es' | 'en';
+    vm: CycleViewModel;
+    /** Extra explanation behind the "?" next to the confidence line. */
+    help?: React.ReactNode;
+    children?: React.ReactNode;
     previewPhase?: PhaseName | null;
     onPreviewPhase?: (phase: PhaseName | null) => void;
-    /** Arc above a 2x2 phase grid at every width, for narrow containers such as the landing demo. */
-    stacked?: boolean;
-}
-/** The home hero: cycle arc beside the phase header, next period badge, phase selector and today's focus bar. */
-export const CycleSummary: React.FC<SummaryProps> = ({ lang, cycleDay, cycleLength, periodLength, ovulationDay, phase, tone, possible, periodText, confidence, children, previewPhase, onPreviewPhase, stacked }) => {
+}> = ({ lang, vm, help, children, previewPhase, onPreviewPhase }) => {
     const c = COPY[lang];
     const text = dashboardText[lang];
     const [localSelected, setLocalSelected] = React.useState<PhaseName | null>(null);
-    const selectedPhase = onPreviewPhase ? (previewPhase ?? null) : localSelected;
-    const setSelectedPhase = onPreviewPhase ?? setLocalSelected;
-    const activePhase = selectedPhase ?? phase;
-    const previewing = activePhase !== phase;
-    const todayCopy = text.phases[phase];
-    const copy = text.phases[activePhase];
-    const energy = PHASE_ENERGY[activePhase];
-    const activeMeta = PHASE_META[activePhase];
+    const selected = (onPreviewPhase ? previewPhase : localSelected) ?? vm.phase;
+    const select = onPreviewPhase ?? setLocalSelected;
+    const previewing = selected !== vm.phase;
+    const copy = text.phases[selected];
     const segments = React.useMemo(
-        () => buildSegments(cycleLength, periodLength, ovulationDay),
-        [cycleLength, periodLength, ovulationDay],
+        () => buildSegments(vm.cycleLength, vm.periodLength, vm.ovulationDay),
+        [vm.cycleLength, vm.periodLength, vm.ovulationDay],
     );
 
     return (
-        <section data-phase={tone} className={`bg-card rounded-[28px] flex flex-col gap-3 p-4 ${stacked ? '' : 'sm:px-6 sm:py-5 lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-x-8 lg:items-center'}`}>
-            <div className={`flex flex-wrap items-start justify-between gap-x-3 ${stacked ? '' : 'lg:col-start-2'}`}>
-                <div className="min-w-0 flex-1 flex flex-col">
-                    <span className="text-xs font-medium text-muted-foreground">{c.yourCycle}</span>
-                    <h2 className={`text-foreground font-semibold tracking-tight leading-tight text-balance ${stacked ? 'text-[19px]' : 'text-[20px] sm:text-[24px]'}`}>
-                        {possible ? c.possible : c.phase}:{' '}
-                        <span style={{ color: PHASE_META[phase].textColor }}>{todayCopy.name.toLowerCase()}</span>
+        <section aria-labelledby="home-cycle" className="h-full bg-card rounded-[28px] p-4 sm:p-5 flex flex-col gap-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex flex-col gap-1">
+                    <h2 id="home-cycle" className="text-foreground text-xl sm:text-2xl tracking-tight leading-tight">
+                        {vm.possible ? c.possible : c.phase}: <span style={{ color: PHASE_META[vm.phase].textColor }}>{text.phases[vm.phase].name.toLowerCase()}</span>
                     </h2>
-                </div>
-                <div className="shrink-0 rounded-lg bg-rosa-soft px-3 py-2 sm:px-3.5 sm:py-2.5 text-center">
-                    <p className="text-xs font-medium text-muted-foreground whitespace-nowrap">{c.nextPeriod}</p>
-                    <p className="text-vino font-semibold text-base sm:text-xl leading-tight whitespace-nowrap mt-0.5 tabular-nums">
-                        {periodText}
+                    <p className="text-[15px] text-muted-foreground">
+                        {vm.confidence}{help && <> <InfoTooltip label={text.estimateInfo}>{help}</InfoTooltip></>}
                     </p>
                 </div>
-                <p className="w-full sm:-mt-5 inline-flex items-center gap-1.5 text-xs text-muted-foreground text-pretty">{confidence}</p>
-            </div>
-
-            <div className={stacked ? undefined : 'lg:col-start-1 lg:row-start-1 lg:row-span-4'}>
-                <CycleArc
-                    day={cycleDay}
-                    length={cycleLength}
-                    segments={segments}
-                    dayLabel={c.day}
-                    ofLabel={c.ofTotal(cycleLength)}
-                    compact={stacked}
-                />
-            </div>
-            <div className={stacked ? undefined : 'lg:col-start-2'}>
-                <PhaseList
-                    segments={segments}
-                    names={PHASES.map((k) => text.phases[k].name)}
-                    current={phase}
-                    selected={activePhase}
-                    todayBadge={c.todayBadge}
-                    daysRange={c.daysRange}
-                    onSelect={(p) => setSelectedPhase(p === phase ? null : p)}
-                    stacked={stacked}
-                />
-            </div>
-
-            <div data-phase={activeMeta.tone} className={`rounded-lg bg-muted px-3 py-2 sm:px-4 flex flex-col gap-2 transition-colors duration-200 ease-out ${stacked ? '' : 'lg:col-start-2'}`}>
-                {previewing && (
-                    <div key={`preview-${activePhase}`} className="flex items-center justify-between gap-2 text-xs tab-panel-in">
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-phase">
-                            <span className="px-2 py-0.5 rounded-full bg-phase-soft">{c.preview}</span>
-                            {copy.name}
-                        </span>
-                        <button type="button" onClick={() => setSelectedPhase(null)} className="min-h-10 px-2 font-semibold text-vino-light hover:underline cursor-pointer">
-                            {c.backToToday}
-                        </button>
-                    </div>
-                )}
-                <div className="flex items-start sm:items-center justify-between gap-2 sm:gap-3">
-                    <div key={activePhase} className="flex items-start sm:items-center gap-2 sm:gap-3 min-w-0 tab-panel-in">
-                        <span
-                            className={`size-7 sm:size-8 rounded-full flex items-center justify-center shrink-0 transition-colors duration-200 ease-out ${activePhase === 'Luteal' ? 'text-[#2A1A22]' : 'text-white dark:text-[#2A1A22]'}`}
-                            style={{ backgroundColor: activeMeta.color }}
-                            aria-hidden="true"
-                        >
-                            <Icon name={activeMeta.icon} size={15} />
-                        </span>
-                        <div className="min-w-0">
-                            <p className="text-[13px] sm:text-sm text-foreground leading-snug text-pretty">
-                                {!previewing && <span className="text-muted-foreground mr-1">{c.today}</span>}
-                                <span className="font-semibold">{copy.focus}</span>
-                            </p>
-                            <p className="text-xs text-muted-foreground leading-snug text-pretty mt-0.5">{copy.why}</p>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                        <span className="inline-flex items-center gap-0.5" role="img" aria-label={`${c.expected}: ${c.levels[energy - 1]}`} title={`${c.expected}: ${c.levels[energy - 1]}`}>
-                            {[1, 2, 3, 4].map((i) => (
-                                <Icon
-                                    key={i}
-                                    name="bolt"
-                                    size={14}
-                                    weight="fill"
-                                    style={i <= energy ? { color: activeMeta.color } : undefined}
-                                    className={`transition-colors duration-200 ease-out ${i <= energy ? '' : 'text-border-empty'}`}
-                                    aria-hidden
-                                />
-                            ))}
-                        </span>
-                        <InfoTooltip
-                            icon="info"
-                            label={c.moreInfo}
-                            preferAbove
-                            className="size-10 border border-border-separator bg-card text-foreground"
-                        >
-                            <div className="flex flex-col gap-1.5">
-                                <p className="text-xs font-semibold text-phase">{copy.hormones}</p>
-                                <p className="flex items-center gap-1.5 text-foreground font-medium">
-                                    <Icon name="fitness_center" size={14} className="text-phase shrink-0" />
-                                    {copy.movement.title}
-                                </p>
-                                <p className="flex items-center gap-1.5 text-foreground font-medium">
-                                    <Icon name="restaurant" size={14} className="text-phase shrink-0" />
-                                    {copy.food.title}
-                                </p>
-                                <p className="text-xs text-muted-foreground pt-1">{c.general}</p>
-                            </div>
-                        </InfoTooltip>
-                    </div>
+                <div className="rounded-2xl bg-rosa-soft px-4 py-2 sm:text-center">
+                    <p className="text-[15px] text-muted-foreground leading-tight">{c.nextPeriod}</p>
+                    <p className="text-vino font-semibold text-lg leading-tight tabular-nums">{vm.periodText}</p>
                 </div>
             </div>
-            {children && <div className={stacked ? undefined : 'lg:col-start-2'}>{children}</div>}
+
+            <div className="flex-1 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] items-center gap-4">
+                <CycleArc
+                    day={vm.cycleDay}
+                    windowEnd={vm.windowEnd}
+                    segments={segments}
+                    dayLabel={c.day}
+                    note={vm.windowEndDate && vm.cycleDay > vm.cycleLength ? c.until(vm.windowEndDate) : c.ofTotal(vm.cycleLength)}
+                />
+                <div className="grid grid-cols-2 gap-2.5">
+                    {segments.map((sg) => {
+                        const active = sg.phase === selected;
+                        const meta = PHASE_META[sg.phase];
+                        return (
+                            <button
+                                type="button"
+                                key={sg.phase}
+                                aria-pressed={active}
+                                onClick={() => select(sg.phase === vm.phase ? null : sg.phase)}
+                                className="flex flex-col gap-2 rounded-2xl p-3 text-left min-w-0 border bg-muted transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                                style={{
+                                    borderColor: active ? meta.color : 'transparent',
+                                    backgroundColor: active ? `color-mix(in srgb, ${meta.color} 14%, var(--card))` : undefined,
+                                }}
+                            >
+                                <span className="h-1.5 w-full rounded-full" style={{ backgroundColor: meta.color }} aria-hidden="true" />
+                                <span className="min-w-0">
+                                    <span className="block text-base font-semibold leading-tight text-foreground">{text.phases[sg.phase].name}</span>
+                                    <span className="block text-sm text-muted-foreground tabular-nums">
+                                        {sg.phase === vm.phase ? c.todayRange(sg.from, sg.to) : c.daysRange(sg.from, sg.to)}
+                                    </span>
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            <div className="rounded-2xl bg-muted p-3 flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0 flex-1" aria-live="polite">
+                    <span className="grid place-items-center size-10 shrink-0 rounded-full bg-card text-foreground" aria-hidden="true">
+                        <Icon name={PHASE_META[selected].icon} size={19} />
+                    </span>
+                    <div className="min-w-0">
+                        <p className="text-base font-semibold text-foreground leading-snug">
+                            {previewing ? `${c.preview}, ${copy.name.toLowerCase()}` : c.today}: {copy.focus.charAt(0).toLowerCase() + copy.focus.slice(1)}
+                        </p>
+                        <p className="text-sm text-muted-foreground leading-snug">{copy.why}</p>
+                    </div>
+                </div>
+                {previewing ? (
+                    <button type="button" onClick={() => select(null)} className="min-h-11 px-5 rounded-full bg-card text-[15px] font-semibold text-foreground whitespace-nowrap hover:bg-segmented transition-colors cursor-pointer">
+                        {c.backToToday}
+                    </button>
+                ) : <PeriodButton lang={lang} className="bg-card hover:bg-segmented" />}
+            </div>
+            {children}
         </section>
     );
 };
@@ -450,7 +336,7 @@ export const CycleHero: React.FC<{
     const lang = language === 'es' ? 'es' : 'en';
     const text = dashboardText[lang];
     const c = COPY[lang];
-    const { info, estimate, daysToPeriod, daysLate, flags, answers, hasHistory, predictionsDisabled, loading } = overview;
+    const { info, estimate, daysLate, flags, answers, hasHistory, predictionsDisabled, loading } = overview;
     const { isGuest } = useGuest();
     if (loading) return <div className="rounded-[28px] bg-card h-48 animate-pulse" />;
     if (predictionsDisabled && !isGuest) {
@@ -504,17 +390,8 @@ export const CycleHero: React.FC<{
         );
     }
     if (!hasHistory || !info || !estimate) {
-        // Guests see the same card filled with a sample cycle (day 16, luteal), labelled in the page header.
-        if (isGuest) {
-            return (
-                <CycleSummary
-                    lang={lang} cycleDay={16} cycleLength={28} periodLength={5} ovulationDay={14}
-                    phase="Luteal" tone="luteal" possible periodText={`~13 ${c.d}`}
-                    confidence={`${text.confidence} ${text.confidenceLevels.low.toLowerCase()} · ${c.range(26, 30)}`}
-                    previewPhase={previewPhase} onPreviewPhase={onPreviewPhase}
-                />
-            );
-        }
+        const sample = describeCycle(overview, lang, isGuest);
+        if (sample) return <CycleSummary lang={lang} vm={sample} previewPhase={previewPhase} onPreviewPhase={onPreviewPhase} />;
         return (
             <div className="bg-card rounded-[28px] border border-border p-5 sm:p-8 flex flex-col">
                 <div className="flex flex-col gap-4 sm:gap-5 my-auto">
@@ -555,36 +432,23 @@ export const CycleHero: React.FC<{
     const hormonal = usesHormonalContraception(answers);
     const inFertile = !!info.fertileStartDay && !!info.fertileEndDay
         && info.cycleDay >= info.fertileStartDay && info.cycleDay <= info.fertileEndDay;
-    // Past the most likely date but still inside the expected range is not late yet.
     const late = daysLate > 0;
-    const overdue = !!info.overdue;
-    const periodText = daysToPeriod === null ? '-'
-        : late ? text.late(daysLate)
-        : daysToPeriod > 0 ? `~${daysToPeriod} ${c.d}` : daysToPeriod === 0 ? text.today : text.anyDay;
-    const lengths = estimate.lengths;
-    const range = lengths.length > 1 ? ` · ${c.range(Math.min(...lengths), Math.max(...lengths))}` : '';
     const conf = explainConfidence(estimate, { hasPeriods: hasHistory, hormonal, predictionsDisabled });
+    const vm = describeCycle(overview, lang, isGuest);
+    if (!vm) return null;
     return (
         <CycleSummary
-            lang={lang} cycleDay={info.cycleDay} cycleLength={info.cycleLength}
-            periodLength={estimate.periodLength} ovulationDay={estimate.ovulationDay}
-            phase={phaseKey(info.phase) as PhaseName} tone={bloomTone(info.phase)}
-            possible={overdue || estimate.confidence === 'low' || estimate.irregular || hormonal}
-            previewPhase={previewPhase} onPreviewPhase={onPreviewPhase}
-            periodText={periodText}
-            confidence={<>
-                {text.confidence} {text.confidenceLevels[estimate.confidence].toLowerCase()}{range}{' '}
-                <InfoTooltip label={text.estimateInfo}>
-                    {estimate.irregular && <p>{text.irregularNote}</p>}
-                    {hormonal && <p>{text.hormonalNote}</p>}
-                    <p className="text-muted-foreground">{text.approx}</p>
-                </InfoTooltip>
+            lang={lang} vm={vm} previewPhase={previewPhase} onPreviewPhase={onPreviewPhase}
+            help={<>
+                {estimate.irregular && <p>{text.irregularNote}</p>}
+                {hormonal && <p>{text.hormonalNote}</p>}
+                <p className="text-muted-foreground">{text.approx}</p>
             </>}
         >
             {(conf.lowInfo || late || flags.includes('noPeriod90') || (inFertile && !hormonal && answers.goal === 'fertility')) && (
                 <div className="flex flex-col gap-2 text-sm">
                     {conf.lowInfo && !late && (
-                        <p className="text-xs text-muted-foreground leading-relaxed text-pretty">
+                        <p className="rounded-xl bg-durazno-soft/60 px-3.5 py-2.5 text-xs text-foreground/90 leading-relaxed text-pretty">
                             {conf.reasons.includes('high_variability')
                                 ? (lang === 'es'
                                     ? 'Tus ciclos han tenido duraciones variables. Por eso organizamos tus sugerencias según tus síntomas y energía de hoy.'

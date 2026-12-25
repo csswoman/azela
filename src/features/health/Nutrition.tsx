@@ -13,9 +13,12 @@ import {
 import { addMissingRecipeItemsToShopping } from '@/services/shoppingService';
 import { usePantryData } from '@/hooks/usePantryData';
 import { useLocalToday } from '@/hooks/useLocalToday';
-import { availablePantryNames, isPantryItemAvailable } from '@/lib/planner/pantry';
+import { foodImageFor } from '@/lib/planner/foodImage';
+import { preferenceImage } from '@/lib/nutrition/foodPhotos';
+import { availablePantryNames, catalogFoodImage, isPantryItemAvailable } from '@/lib/planner/pantry';
 import { KitchenPanel } from '@/features/planner/KitchenPanel';
-import { TodayMealsPanel } from './components/TodayMealsPanel';
+import { TodayView } from './components/today/TodayView';
+import type { DayIntake } from './components/today/DayTable';
 import {
   aggregateIntakeRange,
   buildRepeatMealDraft,
@@ -50,10 +53,8 @@ import { RecipeCard } from './components/RecipeCard';
 import { RecipesTab } from './components/RecipesTab';
 import { RecipeDetailModal } from './components/RecipeDetailModal';
 import { RecipeForm } from './components/RecipeForm';
-import { PlateBuilder } from './components/PlateBuilder';
 import { MealAnalysisResult } from './components/MealAnalysisResult';
 import { BarcodeScannerModal } from './components/BarcodeScannerModal';
-import { TodayTargetsCard, type DayIntake } from './components/TodayTargetsCard';
 import { WeightCard } from './components/WeightCard';
 import { TargetsWhyCard } from './components/TargetsWhyCard';
 import { useHabits } from '@/hooks/useHabits';
@@ -61,6 +62,9 @@ import { ShoppingTab } from '@/features/planner/ShoppingTab';
 import { FoodPreferencesPanel } from './components/FoodPreferencesPanel';
 import { FoodSyncNotice } from './components/FoodSyncNotice';
 import { Icon } from '@/components/ui/Icon';
+import { RoundPhoto } from '@/components/ui/RoundPhoto';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { card, field, primaryBtn, softBtn } from '@/components/ui/classes';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { calculateNutritionTargets, buildProteinMealPlan, type MealsPerDay } from '@/lib/nutrition/targets';
 import { ProteinMealPlanCard } from './components/ProteinMealPlanCard';
@@ -92,7 +96,6 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   const [selectedAnalysis, setSelectedAnalysis] = useState<string | null>(null);
   const [liveImage, setLiveImage] = useState<string | null>(null);
   const analysisDetailRef = useRef<HTMLDivElement>(null);
-  const plateBuilderRef = useRef<HTMLDivElement>(null);
   const [mealDescription, setMealDescription] = useState('');
   const [todayPlannedMeals, setTodayPlannedMeals] = useState<MealEntry[]>([]);
   const [isBarcodeOpen, setIsBarcodeOpen] = useState(false);
@@ -323,14 +326,29 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     void habits.logHabit(waterHabit.id, value, value >= waterHabit.goal);
   };
 
-  const showTastes = () => {
-    if (isLocked('tastes')) {
-      promptSignup();
-      return;
-    }
-    setActiveTab('tastes');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  // The page scrolls inside its own container, not the window.
+  const pageRef = useRef<HTMLDivElement>(null);
+  const openTab = (tab: ActiveTab) => {
+    setActiveTab(tab);
+    pageRef.current?.scrollTo({ top: 0 });
   };
+  const showTastes = () => {
+    if (isLocked('tastes')) promptSignup();
+    else openTab('tastes');
+  };
+  // Tabs slide sideways on phones: keep the open one in view.
+  const tabListRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = tabListRef.current;
+    const tab = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (list && tab) list.scrollLeft = tab.offsetLeft - list.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2;
+  }, [activeTab, mounted, isGuest]);
+  // Photos of the foods at home and of the liked ones, for the plate's quick filters.
+  const homeImages = useMemo(
+    () => new Set(activePantryItems.map((i) => catalogFoodImage(i.catalogFoodId) ?? foodImageFor(i.name)).filter((x): x is string => !!x)),
+    [activePantryItems],
+  );
+  const likedImages = useMemo(() => new Set(likes.map(preferenceImage).filter((x): x is string => !!x)), [likes]);
   const ideasCard = (
     <ProteinWaterIdeas
       targets={nutritionTargets}
@@ -368,8 +386,11 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     reader.onload = (ev) => {
       const base64 = ev.target?.result as string;
       setPreviewImage(base64);
+      analyzePhoto(base64);
     };
     reader.readAsDataURL(file);
+    // Choosing the same photo again still counts as a new choice.
+    e.target.value = '';
   };
 
   // Every analysis is saved with a small thumbnail so it shows up in the history below.
@@ -400,9 +421,8 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     if (saved) setSelectedAnalysis(null);
   };
 
-  const handleAnalyze = () => {
-    if (!previewImage) return;
-    void runAnalysis(() => analyzePlate(previewImage, language), previewImage, makeThumbnail(previewImage), 'photo');
+  const analyzePhoto = (image: string) => {
+    void runAnalysis(() => analyzePlate(image, language), image, makeThumbnail(image), 'photo');
   };
 
   const handleTextAnalyze = (event: React.FormEvent<HTMLFormElement>) => {
@@ -497,9 +517,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
     ? 'recipes'
     : hideNumbers && activeTab === 'calculator' ? 'plate' : activeTab;
 
-  const heroText = hideNumbers
-    ? (isEs ? 'Platos, recetas y hábitos para cuidar tu energía y tu glucosa' : 'Plates, recipes and habits to care for your energy and blood sugar')
-    : (isEs ? 'Proteína, agua y platos para cuidar tu músculo, tu energía y tu glucosa' : 'Protein, water and plates to care for your muscle, energy and blood sugar');
+  const canExplainFocus = !cycleInfo?.paused && !phaseReliable;
 
   if (!mounted) {
     return (
@@ -514,37 +532,22 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
-      <div className="flex flex-col items-center w-full max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-6 gap-3 sm:gap-6 pb-36">
+    <div ref={pageRef} className="flex-1 overflow-y-auto h-full relative scrollbar-hide">
+      <div className="flex flex-col items-center w-full max-w-page mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 gap-4 pb-36">
 
         {/* Header */}
-        <header className="w-full flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <h1 className="text-2xl sm:text-[32px] font-semibold leading-tight tracking-[-0.025em] text-foreground text-balance">
-              {isEs ? 'Alimentación' : 'Nutrition'}
-            </h1>
-            <button
-              type="button"
-              onClick={() => void updateDisplayPrefs({ hideNumbers: !hideNumbers })}
-              aria-pressed={hideNumbers}
-              className={`inline-flex items-center gap-1.5 min-h-10 px-3 sm:px-4 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer shrink-0 ${
-                hideNumbers
-                  ? 'bg-rosa-soft border-[1.5px] border-rosa text-vino font-semibold'
-                  : 'bg-card text-muted-foreground hover:text-foreground border border-border-separator'
-              }`}
-            >
-              <Icon name={hideNumbers ? 'visibility_off' : 'visibility'} size={16} />
-              <span>{isEs ? 'Sin números' : 'No numbers'}</span>
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <p
-              data-phase={phaseReliable ? phaseKey : undefined}
-              className={`inline-flex items-center gap-1.5 px-3 min-h-8 rounded-full text-xs sm:text-sm font-semibold ${
-                phaseReliable || cycleInfo?.paused ? 'bg-phase-soft text-phase' : 'bg-rosa-soft text-vino'
-              }`}
-            >
-              <Icon name="eco" size={15} weight="regular" />
+        <header className="w-full flex flex-wrap items-center gap-x-2 sm:gap-x-3.5 gap-y-2.5">
+          <h1 className="max-sm:flex-1 text-[28px] min-[380px]:text-[30px] sm:text-4xl font-semibold leading-tight tracking-[-0.025em] text-foreground">
+            {isEs ? 'Alimentación' : 'Nutrition'}
+          </h1>
+          <div
+            data-phase={phaseReliable ? phaseKey : undefined}
+            className={`max-sm:order-3 inline-flex items-center gap-1.5 min-h-10 rounded-full pl-3.5 text-sm font-semibold ${canExplainFocus ? 'pr-1' : 'pr-3.5'} ${
+              phaseReliable || cycleInfo?.paused ? 'bg-phase-soft text-phase' : 'bg-rosa-soft text-vino'
+            }`}
+          >
+            <Icon name="eco" size={17} />
+            <span>
               {cycleInfo?.paused
                 ? (isEs ? 'Modo embarazo' : 'Pregnancy mode')
                 : !phaseReliable
@@ -552,8 +555,8 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                   : isEs
                     ? `Fase ${phaseDisplay.toLowerCase()}${cycleInfo ? `, día ${cycleInfo.cycleDay}` : ''}`
                     : `${phase} phase${cycleInfo ? `, day ${cycleInfo.cycleDay}` : ''}`}
-            </p>
-            {!cycleInfo?.paused && !phaseReliable && (
+            </span>
+            {canExplainFocus && (
               <InfoTooltip label={isEs ? 'Cómo se eligen estas recomendaciones' : 'How these recommendations are chosen'}>
                 <p>
                   {symptomFocus.hasSymptoms
@@ -567,17 +570,27 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               </InfoTooltip>
             )}
           </div>
-          <p className="hidden sm:block text-muted-foreground text-sm sm:text-base text-pretty">{heroText}</p>
+          <button
+            type="button"
+            onClick={() => void updateDisplayPrefs({ hideNumbers: !hideNumbers })}
+            aria-pressed={hideNumbers}
+            className={`sm:ml-auto inline-flex items-center gap-2 min-h-11 px-3.5 sm:px-4 rounded-full text-sm font-medium transition-colors cursor-pointer shrink-0 ${
+              hideNumbers ? 'bg-foreground text-background' : 'bg-card text-foreground hover:bg-secondary'
+            }`}
+          >
+            <Icon name={hideNumbers ? 'visibility_off' : 'visibility'} size={18} />
+            {isEs ? 'Sin números' : 'No numbers'}
+          </button>
           {isGuest && (
-            <p className="inline-flex flex-wrap items-center gap-x-2 text-xs sm:text-sm text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5"><Icon name="visibility" size={15} />{t.guestPreviewTitle}.</span>
-              <button type="button" onClick={promptSignup} className="min-h-9 font-bold text-primary hover:underline underline-offset-4 cursor-pointer">{t.createAccount}</button>
+            <p className="order-4 w-full flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5"><Icon name="visibility" size={16} />{t.guestPreviewTitle}.</span>
+              <button type="button" onClick={promptSignup} className="min-h-10 font-semibold text-vino hover:underline underline-offset-4 cursor-pointer">{t.createAccount}</button>
             </p>
           )}
         </header>
 
         {/* Tab Switcher */}
-        <div role="tablist" aria-label={isEs ? 'Secciones de nutrición' : 'Nutrition sections'} className="w-full flex items-center gap-1 bg-card p-1 sm:p-1.5 rounded-3xl sm:rounded-full overflow-x-auto scrollbar-hide">
+        <div ref={tabListRef} role="tablist" aria-label={isEs ? 'Secciones de nutrición' : 'Nutrition sections'} className="w-full flex items-center gap-0.5 bg-card p-1 rounded-full overflow-x-auto scrollbar-hide">
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -590,184 +603,111 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                 else setActiveTab(tab.id);
               }}
               aria-disabled={isLocked(tab.id) || undefined}
-              className={`shrink-0 sm:flex-1 min-h-11 sm:min-h-12 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-0 rounded-2xl sm:rounded-full text-xs sm:text-[15px] leading-tight transition-colors text-center cursor-pointer ${
+              className={`flex-1 shrink-0 min-h-[46px] flex items-center justify-center gap-2 px-3.5 rounded-full text-[15px] whitespace-nowrap transition-colors cursor-pointer ${
                 shownTab === tab.id
                   ? 'bg-foreground text-background font-semibold'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
+                  : 'font-medium text-muted-foreground hover:text-foreground hover:bg-secondary'
               }`}
             >
-              <Icon name={tab.icon} size={18} weight={shownTab === tab.id ? 'bold' : 'regular'} className="shrink-0" />
-              <span className="inline-flex items-center justify-center gap-1 max-w-full">
-                <span className="truncate max-sm:text-[11px]">{tab.id === 'analyze' && isEs ? (<><span className="sm:hidden">Analizar</span><span className="hidden sm:inline">{tab.label}</span></>) : tab.label}</span>
-                {isLocked(tab.id) && <Icon name="lock" size={12} className="opacity-70 shrink-0" />}
-              </span>
+              <Icon name={tab.icon} size={20} weight={shownTab === tab.id ? 'bold' : 'regular'} className="shrink-0" />
+              {tab.label}
+              {isLocked(tab.id) && <Icon name="lock" size={13} className="opacity-70 shrink-0" />}
             </button>
           ))}
         </div>
 
-        {/* === TODAY: PLATE FIRST, THEN TARGETS, WEIGHT & WHY === */}
+        {/* === TODAY: THE DAY'S MEALS, THE CHOSEN MEAL, WEIGHT & WHY === */}
         {shownTab === 'plate' && (
-          <section role="tabpanel" id="nutrition-panel-plate" aria-labelledby="nutrition-tab-plate" tabIndex={0} className="w-full flex flex-col gap-4 sm:gap-6">
-            {!isGuest && <DailyNutritionTip checkin={checkin} lang={lang} />}
-            {!isGuest && savedAnalyses.available && (
-              <TodayMealsPanel
-                todayIso={todayIso}
-                mealPlan={mealPlan}
-                items={savedAnalyses.items}
-                plannedMeals={todayPlannedMeals}
-                frequentMeals={kitchen.frequentMeals}
-                hideNumbers={hideNumbers}
-                isEs={isEs}
-                schemaExtended={savedAnalyses.schemaExtended}
-                available={savedAnalyses.available}
-                onSave={savedAnalyses.save}
-                onConfirm={savedAnalyses.confirm}
-                onUpdate={savedAnalyses.update}
-                onRemove={savedAnalyses.remove}
-                onUseFrequentAsIntake={async (fm, slot, servings) => {
-                  const nowTime = currentLocalTime();
-                  const saved = await savedAnalyses.save({
-                    thumbnail: null,
-                    result: null,
-                    raw: '',
-                    status: 'confirmed',
-                    consumed_date: todayIso,
-                    consumed_time: nowTime,
-                    slot,
-                    source: 'frequent',
-                    title: fm.title,
-                    servings,
-                    operation_key: makeMealOperationKey('frequent', fm.id, todayIso, slot, Date.now()),
-                  });
-                  if (!saved) return false;
-                  void markFrequentMealUsed(fm).catch(() => {});
-                  kitchen.setFrequentMeals((prev) => prev.map((x) => (x.id === fm.id ? { ...x, useCount: x.useCount + 1 } : x)));
-                  return true;
-                }}
-                onAddFrequentToPlan={async (fm, slot) => {
-                  const entry = await logFrequentMealToPlan(fm, todayIso, slot, 1);
-                  setTodayPlannedMeals((prev) => [...prev.filter((m) => !(m.date === entry.date && m.slot === entry.slot)), entry]);
-                  kitchen.setFrequentMeals((prev) => prev.map((x) => (x.id === fm.id ? { ...x, useCount: x.useCount + 1 } : x)));
-                  setFrequentNotice(isEs ? `Añadida "${fm.title}" al plan de hoy.` : `Added "${fm.title}" to today's plan.`);
-                  setTimeout(() => setFrequentNotice(null), 3500);
-                }}
-                onJumpToPlate={() => plateBuilderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                onOpenAnalyze={(mode) => { setAnalysisMode(mode); setActiveTab('analyze'); }}
-              />
-            )}
-            <div ref={plateBuilderRef} className="scroll-mt-4">
-            <PlateBuilder
-              weightKg={userWeightKg}
-              heightCm={userHeightCm}
+          <section role="tabpanel" id="nutrition-panel-plate" aria-labelledby="nutrition-tab-plate" tabIndex={0} className="w-full flex flex-col gap-4">
+            <TodayView
+              isEs={isEs}
+              hideNumbers={hideNumbers}
+              canLog={!isGuest && savedAnalyses.available}
+              schemaExtended={savedAnalyses.schemaExtended}
+              todayIso={todayIso}
               mealPlan={mealPlan}
-              avoidNames={[...entriesToNames(avoid, isEs ? 'es' : 'en'), ...entriesToNames(allergies, isEs ? 'es' : 'en')]}
-              language={language}
-              onOpenTastes={showTastes}
-              onLogToToday={isGuest || !savedAnalyses.available ? undefined : async (p) => {
-                const nowTime = currentLocalTime();
-                const ok = await savedAnalyses.save({
+              targets={nutritionTargets}
+              calorieGoal={body.profile.calorieGoal}
+              intake={dayIntake}
+              water={!isGuest && waterHabit ? { glasses: waterGlasses, onAdd: () => setWater(waterGlasses + 1), onRemove: () => setWater(waterGlasses - 1) } : null}
+              items={savedAnalyses.items}
+              plannedMeals={todayPlannedMeals}
+              frequentMeals={kitchen.frequentMeals}
+              recipes={library.recipes}
+              avoidNames={[...entriesToNames(avoid, lang), ...entriesToNames(allergies, lang)]}
+              homeImages={isGuest ? undefined : homeImages}
+              likedImages={likes.length > 0 ? likedImages : undefined}
+              onSave={savedAnalyses.save}
+              onConfirm={savedAnalyses.confirm}
+              onUpdate={savedAnalyses.update}
+              onRemove={savedAnalyses.remove}
+              onUseFrequentAsIntake={async (fm, slot, time) => {
+                const saved = await savedAnalyses.save({
                   thumbnail: null,
+                  result: null,
                   raw: '',
                   status: 'confirmed',
-                  source: 'plate',
-                  title: p.label,
                   consumed_date: todayIso,
-                  consumed_time: nowTime,
-                  slot: inferSlotFromTime(nowTime, mealPlan),
+                  consumed_time: time,
+                  slot,
+                  source: 'frequent',
+                  title: fm.title,
                   servings: 1,
-                  operation_key: makeMealOperationKey('plate', todayIso, p.label, Date.now()),
-                  result: {
-                    name: p.label,
-                    summary: '',
-                    foods: [],
-                    calories: { min: Math.round(p.calories), max: Math.round(p.calories) },
-                    macros: {
-                      protein: { min: Math.round(p.protein), max: Math.round(p.protein) },
-                      carbs: { min: Math.round(p.carbs), max: Math.round(p.carbs) },
-                      fat: { min: Math.round(p.fat), max: Math.round(p.fat) },
-                    },
-                    micronutrients: [],
-                    score: null,
-                    protein: null,
-                    suggestions: [],
-                  },
+                  operation_key: makeMealOperationKey('frequent', fm.id, todayIso, slot, Date.now()),
                 });
-                return Boolean(ok);
+                if (!saved) return false;
+                void markFrequentMealUsed(fm).catch(() => {});
+                kitchen.setFrequentMeals((prev) => prev.map((x) => (x.id === fm.id ? { ...x, useCount: x.useCount + 1 } : x)));
+                return true;
+              }}
+              onAddFrequentToPlan={async (fm, slot) => {
+                const entry = await logFrequentMealToPlan(fm, todayIso, slot, 1);
+                setTodayPlannedMeals((prev) => [...prev.filter((m) => !(m.date === entry.date && m.slot === entry.slot)), entry]);
+                kitchen.setFrequentMeals((prev) => prev.map((x) => (x.id === fm.id ? { ...x, useCount: x.useCount + 1 } : x)));
+                setFrequentNotice(isEs ? `Añadida "${fm.title}" al plan de hoy.` : `Added "${fm.title}" to today's plan.`);
+                setTimeout(() => setFrequentNotice(null), 3500);
+              }}
+              onOpenAnalyze={(mode, text) => {
+                setAnalysisMode(mode);
+                if (text) setMealDescription(text);
+                openTab('analyze');
               }}
               onSaveAsRecipe={isGuest ? undefined : async (recipe) => {
                 await library.addCustom(recipe);
               }}
+              onOpenTastes={showTastes}
             />
-            </div>
-            {hideNumbers ? (
-              !isGuest && waterHabit && (
-                <TodayTargetsCard
-                  targets={nutritionTargets}
-                  calorieGoal={body.profile.calorieGoal}
-                  intake={dayIntake}
-                  waterGlasses={waterGlasses}
-                  onAddWater={() => setWater(waterGlasses + 1)}
-                  onRemoveWater={() => setWater(waterGlasses - 1)}
-                  hideNumbers
+            {!isGuest && <DailyNutritionTip checkin={checkin} lang={lang} />}
+            {!hideNumbers && (
+              <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)] gap-4 items-start">
+                <TargetsWhyCard targets={nutritionTargets} plan={mealPlan} weightKg={userWeightKg} showPmos={showPmos} language={language} />
+                <WeightCard
+                  weightKg={userWeightKg}
+                  onWeightChange={handleWeightChange}
+                  heightCm={userHeightCm}
+                  onHeightChange={handleHeightChange}
+                  referenceKg={nutritionTargets.usesAdjustedWeight ? nutritionTargets.proteinReferenceKg : null}
+                  lastLogged={lastLogged ?? null}
+                  canSave={!isGuest && body.signedIn}
+                  saving={bodyData.saving}
+                  saved={weightSaved}
+                  error={bodyData.error}
+                  today={todayIso}
+                  onSave={handleLogWeight}
+                  onOpenProgress={isGuest ? undefined : () => router.push('/progress')}
                   language={language}
                 />
-              )
-            ) : (
-              <>
-                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] gap-4 sm:gap-6 items-stretch">
-                  <TodayTargetsCard
-                    targets={nutritionTargets}
-                    calorieGoal={body.profile.calorieGoal}
-                    intake={dayIntake}
-                    waterGlasses={waterHabit ? waterGlasses : null}
-                    onAddWater={() => setWater(waterGlasses + 1)}
-                    onRemoveWater={() => setWater(waterGlasses - 1)}
-                    language={language}
-                  />
-                  <WeightCard
-                    weightKg={userWeightKg}
-                    onWeightChange={handleWeightChange}
-                    heightCm={userHeightCm}
-                    onHeightChange={handleHeightChange}
-                    referenceKg={nutritionTargets.usesAdjustedWeight ? nutritionTargets.proteinReferenceKg : null}
-                    lastLogged={lastLogged ?? null}
-                    canSave={!isGuest && body.signedIn}
-                    saving={bodyData.saving}
-                    saved={weightSaved}
-                    error={bodyData.error}
-                    today={todayIso}
-                    onSave={handleLogWeight}
-                    onOpenProgress={isGuest ? undefined : () => router.push('/progress')}
-                    language={language}
-                  />
-                </div>
-                <details className="group bg-card rounded-3xl">
-                  <summary className="flex items-center justify-between gap-3 px-5 sm:px-8 py-5 min-h-14 cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-3xl focus-visible:outline-2 focus-visible:outline-primary">
-                    <div className="min-w-0">
-                      <span className="block text-foreground text-base sm:text-lg font-semibold tracking-tight">
-                        {isEs ? '¿Cómo calculamos estos objetivos?' : 'How do we calculate these targets?'}
-                      </span>
-                      <span className="block text-sm text-muted-foreground">
-                        {isEs ? 'Base científica (ISSN y McMaster) para proteína, agua y energía' : 'Scientific basis (ISSN & McMaster) for protein, water and energy'}
-                      </span>
-                    </div>
-                    <Icon name="expand_more" size={22} weight="bold" className="text-muted-foreground shrink-0 transition-transform group-open:rotate-180" />
-                  </summary>
-                  <div className="border-t border-border">
-                    <TargetsWhyCard targets={nutritionTargets} plan={mealPlan} weightKg={userWeightKg} showPmos={showPmos} language={language} />
-                  </div>
-                </details>
-              </>
+              </div>
             )}
           </section>
         )}
 
         {/* === MY TASTES TAB === */}
         {shownTab === 'tastes' && (
-          <div role="tabpanel" id="nutrition-panel-tastes" aria-labelledby="nutrition-tab-tastes" className="w-full flex flex-col gap-4 sm:gap-6">
+          <div role="tabpanel" id="nutrition-panel-tastes" aria-labelledby="nutrition-tab-tastes" className="w-full flex flex-col gap-4">
           <FoodSyncNotice language={language} unsynced={foodPrefs.unsynced} conflict={foodPrefs.conflict} onResolve={foodPrefs.resolveConflict} />
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,30rem)] gap-4 sm:gap-6 items-start">
-          <div className="flex flex-col gap-4 sm:gap-6 min-w-0 lg:sticky lg:top-6">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(20rem,1fr)] gap-4 items-start">
+          <div className="flex flex-col gap-4 min-w-0">
             {mealPlanCard}
             {ideasCard}
           </div>
@@ -785,9 +725,9 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                 skipAvoided: avoid.length > 0,
                 withLiked: likes.length > 0,
               });
-              setActiveTab('recipes');
+              openTab('recipes');
             }}
-            onGenerate={() => { setActiveTab('recipes'); setShowGenerator(true); }}
+            onGenerate={() => { openTab('recipes'); setShowGenerator(true); }}
           />
           </div>
           </div>
@@ -805,6 +745,16 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               isEs={isEs}
               isGuest={isGuest}
               onPromptSignup={promptSignup}
+              onSeeRecipes={(ingredients) => {
+                setInitialPantryOnly(!ingredients);
+                setInitialIngredients(ingredients ?? []);
+                setInitialMatchMode('any');
+                openTab('recipes');
+              }}
+              onGenerate={() => {
+                openTab('recipes');
+                setShowGenerator(true);
+              }}
             />
           </section>
         )}
@@ -812,7 +762,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
         {/* === SHOPPING TAB === */}
         {shownTab === 'shopping' && (
           <section role="tabpanel" id="nutrition-panel-shopping" aria-labelledby="nutrition-tab-shopping" className="w-full">
-            <ShoppingTab isEs={isEs} />
+            <ShoppingTab isEs={isEs} onChooseRecipes={() => openTab('recipes')} />
           </section>
         )}
 
@@ -833,6 +783,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
               pantryItems={activePantryItems}
               pantryStatus={kitchen.pantryStatus}
               onRetryPantry={() => void kitchen.refresh()}
+              onOpenKitchen={() => openTab('kitchen')}
               initialPantryOnly={initialPantryOnly}
               initialIngredients={initialIngredients}
               initialMatchMode={initialMatchMode}
@@ -913,53 +864,38 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
           const saveRecipe = isGuest ? undefined : (result: MealAnalysis) => async () => {
             await library.addCustom(mealAnalysisToRecipe(result, isEs ? 'es' : 'en', hideNumbers));
           };
-          const isToday = (iso: string) => {
-            const d = new Date(iso);
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` === todayIso;
-          };
           const removeSaved = (id: string) => { savedAnalyses.remove(id); setSelectedAnalysis(null); };
-          const segment = 'min-h-12 px-2 sm:px-3 w-full inline-flex items-center justify-center gap-2 rounded-full text-sm text-muted-foreground transition-colors peer-checked:bg-foreground peer-checked:text-background peer-checked:font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-primary';
-          const dropzone = 'w-full border-2 border-dashed border-border rounded-2xl p-6 sm:p-12 flex flex-col items-center gap-3 text-center hover:border-primary/50 hover:bg-primary/5 transition-all cursor-pointer disabled:cursor-default disabled:opacity-60';
-          const primaryBtn = 'w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold min-h-14 py-3 rounded-full transition-all flex items-center justify-center gap-2 disabled:opacity-40';
-          const panel = 'bg-card rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-7 flex flex-col';
+          const dropzone = 'w-full flex flex-col items-center gap-2 rounded-[26px] bg-secondary px-5 py-8 text-center font-semibold text-foreground hover:bg-segmented transition-colors cursor-pointer disabled:cursor-default disabled:opacity-60';
+          const dropIcon = 'size-16 rounded-full grid place-items-center bg-rosa-soft text-vino';
+          const panel = `${card} flex flex-col`;
 
           return (
-          <section role="tabpanel" id="nutrition-panel-analyze" aria-labelledby="nutrition-tab-analyze" tabIndex={0} className="w-full grid grid-cols-1 lg:grid-cols-2 lg:grid-rows-[auto_1fr] gap-4 sm:gap-6 items-start">
+          <section role="tabpanel" id="nutrition-panel-analyze" aria-labelledby="nutrition-tab-analyze" tabIndex={0} className="w-full grid grid-cols-1 lg:grid-cols-2 lg:grid-rows-[auto_1fr] gap-4 items-start">
             {/* Input: photo, barcode or text */}
             <div className="flex flex-col gap-4 min-w-0 lg:col-start-1 lg:row-start-1">
-              <div className={`${panel} gap-5`}>
-                <div>
-                  <h3 className="text-foreground text-lg sm:text-xl font-semibold text-balance">{isEs ? 'Analiza tu comida o producto' : 'Analyze your meal or product'}</h3>
-                  <p className="text-muted-foreground text-sm">{isEs ? 'Elige cómo quieres registrarla' : 'Choose how you want to log it'}</p>
-                </div>
+              <div className={`${panel} gap-4`}>
+                <h2 className="text-xl sm:text-[22px] font-semibold tracking-tight text-foreground text-balance">{isEs ? '¿Qué quieres analizar?' : 'What do you want to analyze?'}</h2>
 
-                <fieldset disabled={analysis.loading} className="grid grid-cols-3 gap-1 rounded-full bg-secondary p-1.5">
-                  <legend className="sr-only">{isEs ? 'Modo de registro' : 'Logging mode'}</legend>
-                  {([
-                    ['photo', 'photo_camera', isEs ? 'Foto' : 'Photo'],
-                    ['barcode', 'barcode', isEs ? 'Código de barras' : 'Barcode'],
-                    ['text', 'edit', isEs ? 'Escribir' : 'Write'],
-                  ] as const).map(([mode, icon, label]) => (
-                    <label key={mode} className="cursor-pointer min-w-0">
-                      <input type="radio" name="meal-mode" value={mode} checked={analysisMode === mode}
-                        onChange={() => setAnalysisMode(mode)} className="peer sr-only" />
-                      <span className={segment}>
-                        <Icon name={icon} size={18} className="hidden min-[400px]:inline-block" />
-                        <span className="truncate">{label}</span>
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
+                <SegmentedControl<'photo' | 'barcode' | 'text'>
+                  label={isEs ? 'Cómo registrarlo' : 'How to log it'}
+                  value={analysisMode}
+                  onChange={(mode) => { if (!analysis.loading) setAnalysisMode(mode); }}
+                  options={[
+                    { id: 'photo', label: isEs ? 'Foto' : 'Photo' },
+                    { id: 'barcode', label: isEs ? 'Código' : 'Barcode' },
+                    { id: 'text', label: isEs ? 'Escribir' : 'Write' },
+                  ]}
+                />
 
                 {analysisMode === 'text' && (
                   <form method="post" action="/api/food/text-analyze" onSubmit={handleTextAnalyze} aria-labelledby="meal-description-label" className="flex flex-col gap-3">
-                    <label id="meal-description-label" htmlFor="meal-description" className="text-sm font-semibold">{isEs ? '¿Qué comiste?' : 'What did you eat?'}</label>
+                    <label id="meal-description-label" htmlFor="meal-description" className="text-sm font-semibold text-foreground">{isEs ? '¿Qué comiste?' : 'What did you eat?'}</label>
                     <textarea id="meal-description" name="description" required maxLength={600} rows={4}
                       value={mealDescription} onChange={(event) => setMealDescription(event.target.value)}
-                      aria-describedby="meal-description-hint" className="rounded-2xl border border-border bg-background p-4 text-base"
-                      placeholder={isEs ? 'Ej. Pollo, brócoli al vapor y medio camote' : 'E.g. Chicken, steamed broccoli and half a sweet potato'} />
-                    <p id="meal-description-hint" className="text-sm text-muted-foreground">{isEs ? 'Incluye las porciones que recuerdes. También puedes usar el dictado de tu teclado.' : 'Include any portions you remember. You can also use your keyboard’s dictation.'}</p>
-                    <button type="submit" disabled={analysis.loading || !mealDescription.trim()} className={primaryBtn}>
+                      aria-describedby="meal-description-hint" className={`${field} py-3`}
+                      placeholder={isEs ? 'Por ejemplo, pollo, brócoli al vapor y medio camote' : 'For example, chicken, steamed broccoli and half a sweet potato'} />
+                    <p id="meal-description-hint" className="text-sm text-muted-foreground text-pretty">{isEs ? 'Incluye las porciones que recuerdes. También puedes usar el dictado de tu teclado.' : 'Include any portions you remember. You can also use your keyboard’s dictation.'}</p>
+                    <button type="submit" disabled={analysis.loading || !mealDescription.trim()} className={`${primaryBtn} min-h-12`}>
                       <Icon name={analysis.loading ? 'progress_activity' : 'auto_awesome'} size={20} className={analysis.loading ? 'animate-spin' : ''} />
                       {analysis.loading ? (isEs ? 'Analizando…' : 'Analyzing…') : (isEs ? 'Analizar comida' : 'Analyze meal')}
                     </button>
@@ -968,41 +904,40 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
 
                 {analysisMode === 'barcode' && (
                   <button type="button" onClick={() => setIsBarcodeOpen(true)} disabled={analysis.loading} className={dropzone}>
-                    <Icon name={analysis.loading ? 'progress_activity' : 'barcode'} size={44} className={`text-muted-foreground ${analysis.loading ? 'animate-spin' : ''}`} />
-                    <span className="text-foreground/80 font-medium">{analysis.loading ? (isEs ? 'Buscando el producto…' : 'Looking up the product…') : (isEs ? 'Toca para escanear el código de barras' : 'Tap to scan the barcode')}</span>
-                    <span className="text-muted-foreground text-sm">{isEs ? 'Usa la cámara de tu dispositivo' : 'Uses your device camera'}</span>
+                    <span className={dropIcon}><Icon name={analysis.loading ? 'progress_activity' : 'barcode'} size={28} className={analysis.loading ? 'animate-spin' : ''} /></span>
+                    {analysis.loading ? (isEs ? 'Buscando el producto…' : 'Looking up the product…') : (isEs ? 'Escanea el código de barras' : 'Scan the barcode')}
+                    <span className="text-sm font-normal text-muted-foreground">{isEs ? 'Usa la cámara de tu dispositivo' : 'Uses your device camera'}</span>
                   </button>
                 )}
 
-                <div hidden={analysisMode !== 'photo'} className={analysisMode === 'photo' ? 'flex flex-col gap-4' : ''}>
+                <div hidden={analysisMode !== 'photo'} className={analysisMode === 'photo' ? 'flex flex-col gap-3' : ''}>
                   <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
                   {previewImage ? (
-                    <div className="relative rounded-2xl overflow-hidden border border-border">
-                      <img src={previewImage} alt={isEs ? 'Vista previa de tu comida' : 'Meal preview'} className="w-full max-h-[400px] object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => { setPreviewImage(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
-                        aria-label={isEs ? 'Quitar foto' : 'Remove photo'}
-                        className="absolute top-3 right-3 bg-black/60 text-white size-11 inline-flex items-center justify-center rounded-full hover:bg-black/80 transition-colors"
-                      >
-                        <Icon name="close" size={20} />
-                      </button>
+                    <div className="flex items-center gap-4 rounded-[26px] bg-secondary p-3">
+                      <RoundPhoto src={previewImage} className="size-24" iconSize={30} />
+                      <div className="min-w-0 flex flex-wrap items-center gap-2">
+                        {analysis.loading ? (
+                          <p className="inline-flex items-center gap-2 text-sm font-semibold text-foreground"><Icon name="progress_activity" size={18} className="animate-spin" />{isEs ? 'Analizando tu foto…' : 'Analyzing your photo…'}</p>
+                        ) : (
+                          <>
+                            {analysis.error && <button type="button" onClick={() => analyzePhoto(previewImage)} className={primaryBtn}>{isEs ? 'Intentar de nuevo' : 'Try again'}</button>}
+                            <button type="button" onClick={() => fileInputRef.current?.click()} className={`${softBtn} !bg-card`}><Icon name="photo_camera" size={18} />{isEs ? 'Analizar otra foto' : 'Analyze another photo'}</button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   ) : (
-                    <button type="button" onClick={() => fileInputRef.current?.click()} className={dropzone}>
-                      <Icon name="add_a_photo" size={44} className="text-muted-foreground" />
-                      <span className="text-foreground/80 font-medium">{isEs ? 'Toca para subir una foto de tu comida' : 'Tap to upload a photo of your meal'}</span>
-                      <span className="text-muted-foreground text-sm">{isEs ? 'JPG o PNG de hasta 10 MB' : 'JPG or PNG up to 10 MB'}</span>
+                    <button type="button" onClick={() => fileInputRef.current?.click()} disabled={analysis.loading} className={dropzone}>
+                      <span className={dropIcon}><Icon name="photo_camera" size={28} /></span>
+                      {isEs ? 'Sube una foto de tu comida' : 'Upload a photo of your meal'}
+                      <span className="text-sm font-normal text-muted-foreground">{isEs ? 'JPG o PNG de hasta 10 MB' : 'JPG or PNG up to 10 MB'}</span>
                     </button>
                   )}
-                  <button type="button" onClick={handleAnalyze} disabled={!previewImage || analysis.loading} className={primaryBtn}>
-                    <Icon name={analysis.loading ? 'progress_activity' : 'auto_awesome'} size={20} className={analysis.loading ? 'animate-spin' : ''} />
-                    {analysis.loading ? (isEs ? 'Analizando con IA…' : 'Analyzing with AI…') : (isEs ? 'Analizar nutrición' : 'Analyze nutrition')}
-                  </button>
                 </div>
 
                 <p className="text-sm text-muted-foreground text-pretty">
-                  {isEs ? 'Es una estimación educativa basada en lo que se ve o escribes. Las respuestas de cada cuerpo varían.' : 'An educational estimate based on what is visible or what you write. Every body responds differently.'}
+                  {analysisMode === 'photo' && (isEs ? 'El análisis empieza al elegirla. ' : 'The analysis starts when you choose it. ')}
+                  {isEs ? 'Es una estimación educativa: las respuestas de cada cuerpo varían.' : 'It is an educational estimate: every body responds differently.'}
                 </p>
               </div>
 
@@ -1114,7 +1049,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
                   <p className="text-sm text-muted-foreground whitespace-pre-line text-pretty">{hideNumbers ? (isEs ? 'Vista previa no disponible' : 'Preview unavailable') : savedItem.raw}</p>
                 </div>
               ) : (
-                <div className="bg-card rounded-2xl sm:rounded-3xl border border-dashed border-border p-8 sm:p-12 flex flex-col items-center gap-3 text-center">
+                <div className="bg-card rounded-card p-8 sm:p-12 flex flex-col items-center gap-3 text-center">
                   <span className="size-14 rounded-full bg-secondary grid place-items-center">
                     <Icon name="meal_ideas" size={26} className="text-muted-foreground" />
                   </span>
@@ -1127,7 +1062,7 @@ const NutritionInner: React.FC<{ userId: string | null }> = ({ userId }) => {
             </div>
 
             {(history.length > 0 || (!isGuest && showPmos && !hideNumbers)) && (
-              <div className="min-w-0 lg:col-start-1 lg:row-start-2 flex flex-col gap-4 sm:gap-6">
+              <div className="min-w-0 lg:col-start-1 lg:row-start-2 flex flex-col gap-4">
                 {history.length > 0 && (
                   <SavedMealAnalyses
                     items={history}

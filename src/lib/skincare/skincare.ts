@@ -154,9 +154,9 @@ export function dayOfUse(p: SkinProduct, date: string): number | null {
   return daysBetweenISO(p.entry_date, date) + 1;
 }
 
-/** Products in use on a given date (started on or before it and not yet ended). Pauses are not dated. */
+/** Products in use on a given date: started by then, not yet ended and not in a pause that began by then. */
 export function productsOnDate(products: SkinProduct[], date: string): SkinProduct[] {
-  return products.filter((p) => p.entry_date && p.entry_date <= date && (!p.end_date || p.end_date >= date));
+  return products.filter((p) => p.entry_date && p.entry_date <= date && (!p.end_date || p.end_date >= date) && !(p.paused_at && p.paused_at <= date));
 }
 
 const positionOf = (p: SkinProduct, time: RoutineTime) => (time === 'morning' ? p.morning_position : p.evening_position);
@@ -256,6 +256,17 @@ export function buildRoutineStepSnapshot(
     label: productLabel(p),
     done: false,
   }));
+}
+
+/**
+ * Today's snapshot, which still follows the routine: products added today join as undone and undone
+ * ones that left the routine drop out. Steps already done stay, even if their product was removed.
+ */
+export function todayRoutineSnapshot(activeSteps: SkinProduct[], existing?: HabitStepDetail[] | null): HabitStepDetail[] {
+  const before = buildRoutineStepSnapshot(activeSteps, existing);
+  const current = activeSteps.map((p) => ({ id: p.id, label: productLabel(p), done: before.some((s) => s.id === p.id && s.done) }));
+  const removedButDone = before.filter((s) => s.done && !activeSteps.some((p) => p.id === s.id));
+  return [...current, ...removedButDone];
 }
 
 export interface RoutineStepOutcome {

@@ -25,6 +25,7 @@ import {
   type PlannedMealRow,
   type SkincareProgressSummary,
 } from '@/lib/summary/careProgress';
+import { buildCareTimeline, type CareTimeline } from '@/lib/summary/careTimeline';
 import type { MealIntakeRecord } from '@/lib/nutrition/mealIntake';
 import type { DailyLog, Habit, HabitLog } from '@/types';
 
@@ -103,6 +104,8 @@ export interface CareProgressData {
   nutrition: NutritionProgressSummary | null;
   skincare: SkincareProgressSummary | null;
   habits: HabitsProgressSummary | null;
+  /** The same records day by day, for the charts. */
+  timeline: CareTimeline | null;
   mealIntakes: MealIntakeRecord[];
   dailyLogs: DailyLog[];
   workoutDates: string[];
@@ -142,6 +145,7 @@ export function useCareProgress(
     nutrition: NutritionProgressSummary | null;
     skincare: SkincareProgressSummary | null;
     habits: HabitsProgressSummary | null;
+    timeline: CareTimeline | null;
     mealIntakes: MealIntakeRecord[];
     dailyLogs: DailyLog[];
     workoutDates: string[];
@@ -158,6 +162,7 @@ export function useCareProgress(
     nutrition: null,
     skincare: null,
     habits: null,
+    timeline: null,
     mealIntakes: [],
     dailyLogs: [],
     workoutDates: [],
@@ -188,6 +193,7 @@ export function useCareProgress(
           nutrition: null,
           skincare: null,
           habits: null,
+          timeline: null,
           mealIntakes: [],
           dailyLogs: [],
           workoutDates: [],
@@ -276,6 +282,9 @@ export function useCareProgress(
       const nutrition = computeNutritionProgress(mealIntakes, plannedMeals, cookMoves, range, isEn);
       const skincare = computeSkincareProgress(habitsList, habitLogs, range, today, isEn);
       const habits = computeHabitsProgress(habitsList, habitLogs, derivedSources, range, today, isEn);
+      const timeline = buildCareTimeline({
+        range, today, workouts: workoutLogs, intakes: mealIntakes, planned: plannedMeals, habits: habitsList, habitLogs, habitsProgress: habits,
+      });
 
       const hasPendingSync = workoutsRes.pendingCount > 0 || pendingHabitLocalCount > 0;
       const partial = Boolean(
@@ -291,6 +300,7 @@ export function useCareProgress(
         nutrition,
         skincare,
         habits,
+        timeline,
         mealIntakes,
         dailyLogs: dailyLogsRes.data as DailyLog[],
         workoutDates: workoutLogs.map((w) => w.date),

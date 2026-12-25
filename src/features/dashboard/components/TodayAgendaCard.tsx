@@ -17,32 +17,37 @@ import { TODAY_CHANGED_EVENT, useTodayCheckin } from '@/hooks/useTodayCheckin';
 import { useAppStore } from '@/stores/appStore';
 import { loadDay, setDone, type MealEntry, type WorkoutEntry } from '@/services/plannerService';
 import { weekStartOf } from '@/lib/planner/week';
+import { instructionLabel } from '@/lib/medications/schedule';
 import { readDailyLogs } from '@/lib/sync/readRecords';
 import {
   buildTodayAgenda,
   currentDaySlot,
   groupAgendaBySlot,
   type TodayAgendaItem,
+  type TodayAgendaSource,
   type TodayTimeSlot,
 } from '@/lib/today/todayAgenda';
+import { splitClock } from '../homeSummary';
 
 const COPY = {
   es: {
-    title: 'Tu día',
-    today: 'Hoy',
-    week: 'Mi semana',
-    progress: 'Mi progreso',
-    customize: 'Personalizar',
+    title: 'Lo siguiente',
+    count: (done: number, total: number) => `${done} de ${total} ${total === 1 ? 'hecha' : 'hechas'}`,
+    markTaken: 'Marcar tomada',
+    markDone: 'Marcar hecha',
+    logNow: 'Registrar',
+    showDone: 'Ver lo que ya hiciste',
+    hideDone: 'Ocultar lo que ya hiciste',
+    showMore: (n: number) => `Ver ${n} más`,
+    showLess: 'Ver menos',
     addActivity: 'Añadir actividad',
-    showDone: (n: number) => `Ver ${n} ${n === 1 ? 'hecha' : 'hechas'}`,
-    hideDone: (n: number) => `Ocultar ${n} ${n === 1 ? 'hecha' : 'hechas'}`,
     allDone: 'Todo al día',
-    progressCount: (done: number, total: number) => `${done}/${total}`,
+    allDoneBody: 'No te queda nada pendiente hoy.',
     undo: 'Deshacer',
     saved: 'Hecho',
     undone: 'Deshecho',
-    pendingOffline: 'Guardado en este dispositivo · pendiente de subir',
-    needsOnline: 'Esta acción requiere conexión para guardarse en tu plan.',
+    pendingOffline: 'Guardado en este dispositivo, pendiente de subir',
+    needsOnline: 'Necesita conexión',
     needsOnlineConfirm: 'Conéctate para marcar comidas o entrenos del plan.',
     actionError: 'No se pudo guardar el cambio.',
     retry: 'Reintentar',
@@ -50,31 +55,34 @@ const COPY = {
     emptyTitle: 'Tu día está despejado',
     emptyBody: 'Añade un hábito o una actividad rápida para empezar.',
     planDay: 'Planear mi día',
-    guestHint: 'Crea tu cuenta para organizar tu día por mañana, tarde y noche.',
-    difficultNote: 'Modo día difícil activo: solo lo esencial. Descansar también cuenta.',
+    difficultTitle: 'Lo único de hoy',
+    difficultEmpty: 'Nada pendiente',
+    difficultEmptyBody: 'No tienes tomas por marcar. Descansar también cuenta.',
     slots: {
-      morning: 'Mañana',
-      afternoon: 'Tarde',
-      evening: 'Noche',
+      morning: 'Por la mañana',
+      afternoon: 'Por la tarde',
+      evening: 'Por la noche',
       anytime: 'Cuando quieras',
     } as Record<TodayTimeSlot, string>,
   },
   en: {
-    title: 'Your day',
-    today: 'Today',
-    week: 'My week',
-    progress: 'My progress',
-    customize: 'Customize',
+    title: 'Up next',
+    count: (done: number, total: number) => `${done} of ${total} done`,
+    markTaken: 'Mark as taken',
+    markDone: 'Mark as done',
+    logNow: 'Log',
+    showDone: 'See what you have done',
+    hideDone: 'Hide what you have done',
+    showMore: (n: number) => `Show ${n} more`,
+    showLess: 'Show less',
     addActivity: 'Add activity',
-    showDone: (n: number) => `Show ${n} done`,
-    hideDone: (n: number) => `Hide ${n} done`,
     allDone: 'All caught up',
-    progressCount: (done: number, total: number) => `${done}/${total}`,
+    allDoneBody: 'Nothing left for today.',
     undo: 'Undo',
     saved: 'Done',
     undone: 'Undone',
-    pendingOffline: 'Saved on this device · pending upload',
-    needsOnline: 'This action requires a connection to update your plan.',
+    pendingOffline: 'Saved on this device, pending upload',
+    needsOnline: 'Needs a connection',
     needsOnlineConfirm: 'Go online to check off planned meals or workouts.',
     actionError: 'Could not save that change.',
     retry: 'Retry',
@@ -82,16 +90,46 @@ const COPY = {
     emptyTitle: 'Your day is open',
     emptyBody: 'Add a quick habit or activity to get started.',
     planDay: 'Plan my day',
-    guestHint: 'Create an account to organize your day into morning, afternoon, and evening.',
-    difficultNote: 'Tough day mode active: essentials only. Rest counts too.',
+    difficultTitle: 'The only thing today',
+    difficultEmpty: 'Nothing pending',
+    difficultEmptyBody: 'No doses left to mark. Rest counts too.',
     slots: {
-      morning: 'Morning',
-      afternoon: 'Afternoon',
-      evening: 'Evening',
+      morning: 'In the morning',
+      afternoon: 'In the afternoon',
+      evening: 'In the evening',
       anytime: 'Anytime',
     } as Record<TodayTimeSlot, string>,
   },
 } as const;
+
+const TONE: Record<TodayAgendaSource, string> = {
+  medication: 'bg-rosa-soft text-vino',
+  checkin: 'bg-rosa-soft text-vino',
+  meal: 'bg-durazno-soft text-durazno-ink',
+  workout: 'bg-verde-soft text-verde-ink',
+  habit: 'bg-lila-soft text-lila-ink',
+};
+
+/** Rows shown under the next item before "show more". */
+const VISIBLE_ROWS = 3;
+
+/** Example day for visitors without an account; the page header labels it as sample data. */
+function sampleItems(date: string, es: boolean, difficultDay: boolean): TodayAgendaItem[] {
+  const row = (refId: string, source: TodayAgendaSource, slot: TodayTimeSlot, icon: string, title: string, time: string, done = false, instruction?: string): TodayAgendaItem => ({
+    key: `${source}:${date}:${refId}`, source, date, refId, slot, icon, title, timeLabel: time, done,
+    status: done ? 'done' : 'pending', module: 'core', href: '/dashboard', requiresOnline: false,
+    ...(source === 'medication' ? { medication: { medId: refId, name: title, dose: '850 mg', time, taken: done, instruction } } : {}),
+  });
+  const dose = row('dose-2', 'medication', 'afternoon', 'medication', 'Metformina', '14:00', false, es ? 'Con la comida' : 'With lunch');
+  if (difficultDay) return [dose];
+  return [
+    row('dose-1', 'medication', 'morning', 'medication', 'Metformina', '08:00', true, es ? 'Con el desayuno' : 'With breakfast'),
+    row('breakfast', 'meal', 'morning', 'free_breakfast', es ? 'Desayuno con proteína' : 'Protein breakfast', '08:30', true),
+    dose,
+    row('walk', 'workout', 'afternoon', 'sneaker', es ? 'Caminar 20 minutos' : 'Walk for 20 minutes', '18:30'),
+    row('skin', 'habit', 'evening', 'bedtime', es ? 'Rutina de piel de noche' : 'Evening skin routine', '22:00'),
+  ];
+}
 
 type UndoAction = {
   label: string;
@@ -99,8 +137,7 @@ type UndoAction = {
   run: () => Promise<void>;
 };
 
-/** `hideCheckin`: leaves out the check-in row when the same screen already asks how you feel. */
-export const TodayAgendaCard: React.FC<{ difficultDay?: boolean; hideCheckin?: boolean }> = ({ difficultDay = false, hideCheckin = false }) => {
+export const TodayAgendaCard: React.FC<{ difficultDay?: boolean }> = ({ difficultDay = false }) => {
   const { language } = useLanguage();
   const lang = language === 'es' ? 'es' : 'en';
   const c = COPY[lang];
@@ -122,7 +159,8 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean; hideCheckin?: b
   const [planLoading, setPlanLoading] = useState(true);
   const [planError, setPlanError] = useState(false);
   const [online, setOnline] = useState(true);
-  const [expandedDone, setExpandedDone] = useState<Record<string, boolean>>({});
+  const [showDone, setShowDone] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'info' | 'error'; message: string; undo?: UndoAction; retry?: () => void } | null>(null);
   const [offlineConfirmItem, setOfflineConfirmItem] = useState<TodayAgendaItem | null>(null);
@@ -191,13 +229,15 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean; hideCheckin?: b
         dose: d.med.dose,
         time: d.time,
         taken: medsApi.isTaken(d.med.id, d.time),
+        instruction: instructionLabel(d.med.time_instructions?.[d.time], lang) ?? undefined,
       })),
-    [medsApi.todayDoses, medsApi.isTaken],
+    [medsApi.todayDoses, medsApi.isTaken, lang],
   );
 
   const items = useMemo(
-    () =>
-      buildTodayAgenda({
+    () => {
+      if (isGuest) return sampleItems(today, lang === 'es', difficultDay);
+      const agenda = buildTodayAgenda({
         date: today,
         lang,
         meals,
@@ -211,15 +251,21 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean; hideCheckin?: b
         difficultDay,
         hideTodayNumbersDuplicates: true,
         hideNumbers,
-      }).filter((item) => !hideCheckin || item.source !== 'checkin'),
-    [today, lang, meals, workout, habitsApi.habits, habitsApi.todayLogs, derivedSources, medications, checkinLogged, checkin.log.energyLevel, checkin.log.mood, care.prefs, difficultDay, hideNumbers, hideCheckin],
+      });
+      // On a difficult day the check-in already sits in the panel above.
+      return difficultDay ? agenda.filter((i) => i.source !== 'checkin') : agenda;
+    },
+    [isGuest, today, lang, meals, workout, habitsApi.habits, habitsApi.todayLogs, derivedSources, medications, checkinLogged, checkin.log.energyLevel, checkin.log.mood, care.prefs, difficultDay, hideNumbers],
   );
 
   const slotNow = currentDaySlot();
-  const { groups, completedCount, totalCount } = useMemo(
+  const { groups, nextItem, completedCount, totalCount } = useMemo(
     () => groupAgendaBySlot(items, slotNow),
     [items, slotNow],
   );
+  const queue = groups.flatMap((g) => g.pending).filter((i) => i !== nextItem);
+  const completed = items.filter((i) => i.done);
+  const visible = showAll ? queue : queue.slice(0, VISIBLE_ROWS);
 
   const runToggle = useCallback(
     async (item: TodayAgendaItem) => {
@@ -408,95 +454,107 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean; hideCheckin?: b
     [isGuest, promptSignup, habitsApi, today, online, hideNumbers, showFeedback, c],
   );
 
-  const loading = planLoading && habitsApi.loading;
-  const isEmpty = !isGuest && !loading && totalCount === 0;
+  const loading = !isGuest && (difficultDay ? medsApi.loading : planLoading && habitsApi.loading);
+  const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+  const primaryBtn = `${focus} w-full inline-flex items-center justify-center min-h-11 px-5 rounded-full bg-primary text-primary-foreground text-base font-semibold hover:bg-primary-hover transition-colors cursor-pointer`;
+  const quietBtn = `${focus} inline-flex items-center gap-1.5 min-h-11 rounded-full text-[15px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer`;
+
+  const nameOf = (item: TodayAgendaItem) =>
+    item.medication?.dose ? `${item.title} ${item.medication.dose}` : item.title;
+  const clockOf = (item: TodayAgendaItem) => splitClock(item.timeLabel, lang);
+  /** The hour when there is one, then whatever else describes the item. */
+  const detailOf = (item: TodayAgendaItem) => {
+    const clock = clockOf(item);
+    const extra = item.medication ? item.medication.instruction : item.subtitle;
+    return [clock ? `${clock.clock} ${clock.period}` : null, extra].filter(Boolean).join(', ') || c.slots[item.slot];
+  };
+
+  const renderRow = (item: TodayAgendaItem) => (
+    <li key={item.key} className="flex items-center gap-3">
+      <span className={`grid place-items-center size-11 shrink-0 rounded-full ${TONE[item.source]}`}>
+        <Icon name={item.icon} size={19} />
+      </span>
+      <Link href={item.href} className={`${focus} flex-1 min-w-0 rounded-lg hover:underline underline-offset-4 decoration-border`}>
+        <span className={`text-base font-semibold leading-snug line-clamp-2 ${item.done ? 'text-muted-foreground' : 'text-foreground'}`}>{nameOf(item)}</span>
+        <span className="block text-sm text-muted-foreground tabular-nums truncate">
+          {item.requiresOnline && !online ? c.needsOnline : detailOf(item)}
+        </span>
+      </Link>
+      {item.quantity && item.habit && !item.done && (
+        <button
+          type="button"
+          aria-label={`${item.title}: +1`}
+          onClick={() => void runIncrement(item, item.quantity!.step)}
+          className={`${focus} grid place-items-center size-11 shrink-0 rounded-full bg-muted text-foreground hover:bg-segmented cursor-pointer`}
+        >
+          <Icon name="add" size={18} />
+        </button>
+      )}
+      {item.quantity && item.habit && item.quantity.value > 0 && (
+        <button
+          type="button"
+          aria-label={`${item.title}: -1`}
+          onClick={() => void runIncrement(item, -item.quantity!.step)}
+          className={`${focus} grid place-items-center size-11 shrink-0 rounded-full bg-muted text-foreground hover:bg-segmented cursor-pointer`}
+        >
+          <Icon name="remove" size={18} />
+        </button>
+      )}
+      {item.source === 'checkin' ? (
+        <Link href={item.href} aria-label={`${item.title}: ${c.logNow}`} className={`${focus} grid place-items-center size-11 shrink-0 rounded-full text-muted-foreground hover:text-foreground`}>
+          <Icon name={item.done ? 'check_circle' : 'chevron_right'} size={item.done ? 28 : 20} weight={item.done ? 'fill' : 'regular'} className={item.done ? 'text-verde' : ''} />
+        </Link>
+      ) : (
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={item.done}
+          aria-label={nameOf(item)}
+          onClick={() => void runToggle(item)}
+          className={`${focus} grid place-items-center size-11 shrink-0 rounded-full cursor-pointer group`}
+        >
+          <span className={`grid place-items-center size-7 rounded-full border-2 transition-colors ${item.done ? 'border-verde bg-verde text-card' : 'border-muted-foreground group-hover:border-foreground'}`}>
+            {item.done && <Icon name="check" size={16} weight="bold" />}
+          </span>
+        </button>
+      )}
+    </li>
+  );
+
+  const restMessage = (title: string, body: string) => (
+    <div className="flex items-center gap-4 rounded-2xl bg-muted p-5">
+      <span className="grid place-items-center size-14 shrink-0 rounded-full bg-verde-soft text-verde-ink">
+        <Icon name="check" size={24} />
+      </span>
+      <div className="min-w-0">
+        <p className="text-lg font-semibold text-foreground">{title}</p>
+        <p className="text-[15px] text-muted-foreground">{body}</p>
+      </div>
+    </div>
+  );
+
+  const nextClock = nextItem ? clockOf(nextItem) : null;
 
   return (
-    <section
-      aria-labelledby="today-agenda-title"
-      className="bg-card rounded-[28px] p-4 sm:px-6 sm:py-5 flex flex-col gap-3"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <h2 id="today-agenda-title" className="text-foreground text-[16px] sm:text-[18px] font-semibold tracking-tight">
-            {c.title}
-          </h2>
-          {!isGuest && totalCount > 0 && !hideNumbers && (
-            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${completedCount === totalCount ? 'bg-leaf-soft text-leaf' : 'bg-muted text-muted-foreground'}`}>
-              {completedCount === totalCount ? c.allDone : c.progressCount(completedCount, totalCount)}
-            </span>
-          )}
-          {!isGuest && totalCount > 0 && hideNumbers && completedCount === totalCount && (
-            <span className="inline-flex items-center rounded-full bg-leaf-soft text-leaf px-2.5 py-0.5 text-xs font-semibold">
-              {c.allDone}
-            </span>
-          )}
-        </div>
-
-        {!difficultDay && (
-          <button
-            type="button"
-            onClick={() => (isGuest ? promptSignup() : setAddOpen(true))}
-            className="lg:order-last inline-flex items-center gap-1 min-h-9 px-3 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors cursor-pointer"
-          >
-            <Icon name="add" size={15} />
-            {c.addActivity}
-          </button>
+    <section aria-labelledby="today-agenda-title" className="h-full bg-card rounded-[28px] p-4 sm:p-5 flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="today-agenda-title" className="text-foreground text-xl tracking-tight">{difficultDay ? c.difficultTitle : c.title}</h2>
+        {!difficultDay && !loading && totalCount > 0 && !hideNumbers && (
+          <span className="text-[15px] text-muted-foreground tabular-nums">{c.count(completedCount, totalCount)}</span>
         )}
-        <nav aria-label={c.title} className="w-full lg:w-auto lg:ml-auto flex flex-wrap items-center gap-1.5">
-          <Link
-            href={`/planner?week=${weekStart}&layers=habits`}
-            className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full bg-muted text-foreground text-xs font-semibold hover:bg-segmented transition-colors"
-          >
-            <Icon name="calendar_month" size={15} className="max-sm:hidden" />
-            {c.week}
-          </Link>
-          <Link
-            href="/progress"
-            className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full bg-muted text-foreground text-xs font-semibold hover:bg-segmented transition-colors"
-          >
-            <Icon name="trending_up" size={15} className="max-sm:hidden" />
-            {c.progress}
-          </Link>
-          <Link
-            href="/settings#customize"
-            className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full text-muted-foreground text-xs font-semibold hover:text-foreground hover:bg-muted transition-colors"
-          >
-            <Icon name="tune" size={15} className="max-sm:hidden" />
-            {c.customize}
-          </Link>
-        </nav>
       </div>
 
-      {difficultDay && (
-        <p className="rounded-xl bg-lila-soft/60 text-foreground px-3.5 py-2.5 text-xs font-medium flex items-center gap-2">
-          <Icon name="bedtime" size={16} className="text-lila-ink shrink-0" />
-          {c.difficultNote}
-        </p>
-      )}
-
       {offlineConfirmItem && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-durazno-soft px-3.5 py-2.5 text-xs text-durazno-ink">
-          <span className="flex items-center gap-1.5">
-            <Icon name="cloud_off" size={15} />
-            {c.needsOnlineConfirm}
-          </span>
-          <button
-            type="button"
-            onClick={() => setOfflineConfirmItem(null)}
-            className="font-semibold underline cursor-pointer"
-          >
-            OK
-          </button>
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-durazno-soft px-4 py-2 text-sm text-durazno-ink">
+          <span className="flex items-center gap-2"><Icon name="wifi_off" size={16} />{c.needsOnlineConfirm}</span>
+          <button type="button" onClick={() => setOfflineConfirmItem(null)} className="min-h-10 font-semibold underline cursor-pointer">OK</button>
         </div>
       )}
 
       {feedback && (
         <div
           role={feedback.kind === 'error' ? 'alert' : 'status'}
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-xs font-medium ${
-            feedback.kind === 'error' ? 'bg-durazno-soft text-durazno-ink' : 'bg-muted text-foreground'
-          }`}
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-1.5 text-sm font-medium ${feedback.kind === 'error' ? 'bg-durazno-soft text-durazno-ink' : 'bg-muted text-foreground'}`}
         >
           <span>{feedback.message}</span>
           <div className="flex items-center gap-3">
@@ -508,7 +566,7 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean; hideCheckin?: b
                   setFeedback(null);
                   void action?.run();
                 }}
-                className="font-semibold text-primary hover:underline cursor-pointer"
+                className="min-h-10 font-semibold text-vino hover:underline cursor-pointer"
               >
                 {feedback.undo.label}
               </button>
@@ -521,7 +579,7 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean; hideCheckin?: b
                   setFeedback(null);
                   retry?.();
                 }}
-                className="font-semibold underline cursor-pointer"
+                className="min-h-10 font-semibold underline cursor-pointer"
               >
                 {c.retry}
               </button>
@@ -530,162 +588,84 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean; hideCheckin?: b
         </div>
       )}
 
-      {planError && !isGuest && (
-        <div role="alert" className="flex items-center justify-between gap-2 rounded-xl bg-durazno-soft px-3.5 py-2 text-xs text-durazno-ink">
+      {planError && !isGuest && !difficultDay && (
+        <div role="alert" className="flex items-center justify-between gap-2 rounded-2xl bg-durazno-soft px-4 py-1.5 text-sm text-durazno-ink">
           <span>{c.loadError}</span>
-          <button type="button" onClick={() => void loadTodayPlan()} className="font-semibold underline cursor-pointer">
-            {c.retry}
-          </button>
+          <button type="button" onClick={() => void loadTodayPlan()} className="min-h-10 font-semibold underline cursor-pointer">{c.retry}</button>
         </div>
       )}
 
-      {isGuest ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-3">
-          <p className="text-sm text-muted-foreground">{c.guestHint}</p>
-          <button
-            type="button"
-            onClick={promptSignup}
-            className="min-h-10 px-4 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 cursor-pointer"
-          >
-            {c.addActivity}
-          </button>
+      {loading ? (
+        <div className="flex flex-col gap-3 motion-safe:animate-pulse" aria-hidden="true">
+          <div className="h-32 rounded-2xl bg-muted" />
+          <div className="h-14 rounded-2xl bg-muted" />
+          <div className="h-14 rounded-2xl bg-muted" />
         </div>
-      ) : loading ? (
-        <div className="flex flex-col gap-2.5 animate-pulse">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-12 rounded-xl bg-muted" />
-          ))}
-        </div>
-      ) : isEmpty ? (
-        <div className="rounded-2xl bg-muted px-4 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      ) : totalCount === 0 && !difficultDay ? (
+        <div className="rounded-2xl bg-muted p-5 flex flex-col gap-4">
           <div>
-            <p className="text-sm font-semibold text-foreground">{c.emptyTitle}</p>
-            <p className="text-xs text-muted-foreground">{c.emptyBody}</p>
+            <p className="text-lg font-semibold text-foreground">{c.emptyTitle}</p>
+            <p className="text-[15px] text-muted-foreground">{c.emptyBody}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setAddOpen(true)}
-              className="min-h-10 px-4 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 cursor-pointer"
-            >
-              {c.addActivity}
-            </button>
-            <Link
-              href={`/planner?week=${weekStart}`}
-              className="inline-flex items-center min-h-10 px-3.5 rounded-full border border-border text-xs font-semibold text-foreground hover:bg-card"
-            >
-              {c.planDay}
-            </Link>
-          </div>
+          <button type="button" onClick={() => setAddOpen(true)} className={primaryBtn}>{c.addActivity}</button>
+          <Link href={`/planner?week=${weekStart}`} className={`${quietBtn} self-center`}>{c.planDay}</Link>
         </div>
       ) : (
-        // Several times of day sit side by side; a single one spreads its own items instead.
-        <div className={`grid grid-cols-1 gap-3 ${groups.length > 1 ? 'md:grid-cols-2' : ''} ${groups.length === 3 ? 'xl:grid-cols-3' : groups.length > 3 ? '2xl:grid-cols-4' : ''}`}>
-          {groups.map((group) => {
-            const showCompleted = Boolean(expandedDone[group.slot]);
-            return (
-              <div key={group.slot} className="min-w-0 flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold text-muted-foreground">
-                    {c.slots[group.slot]}
-                    {group.slot === slotNow && (
-                      <span className="ml-2 inline-block size-1.5 rounded-full bg-primary align-middle" aria-hidden="true" />
-                    )}
-                  </h3>
-                  {group.completed.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setExpandedDone((prev) => ({ ...prev, [group.slot]: !prev[group.slot] }))}
-                      className="text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-                    >
-                      {showCompleted ? c.hideDone(group.completed.length) : c.showDone(group.completed.length)}
-                    </button>
+        <>
+          {nextItem ? (
+            <div className={`rounded-2xl bg-muted p-3.5 flex flex-col gap-3 ${difficultDay && queue.length === 0 ? 'flex-1 justify-between' : ''}`}>
+              <div className="flex items-center gap-3.5">
+                <span className={`grid place-items-center size-14 shrink-0 rounded-full ${TONE[nextItem.source]}`}>
+                  <Icon name={nextItem.icon} size={25} />
+                </span>
+                <div className="min-w-0">
+                  {nextClock && (
+                    <p className="text-[26px] font-semibold leading-none tracking-[-0.03em] text-foreground tabular-nums mb-1">
+                      {nextClock.clock} <span className="text-base font-normal tracking-normal text-muted-foreground">{nextClock.period}</span>
+                    </p>
+                  )}
+                  <p className={`font-semibold text-foreground leading-snug line-clamp-2 ${nextClock ? 'text-base' : 'text-lg'}`}>{nameOf(nextItem)}</p>
+                  {(!nextClock || nextItem.medication?.instruction || (!nextItem.medication && nextItem.subtitle)) && (
+                    <p className="text-[15px] text-muted-foreground">
+                      {nextItem.medication ? nextItem.medication.instruction : nextItem.subtitle ?? c.slots[nextItem.slot]}
+                    </p>
                   )}
                 </div>
-
-                <ul className={`grid grid-cols-1 gap-1.5 ${groups.length === 1 && group.pending.length + (showCompleted ? group.completed.length : 0) > 1 ? 'md:grid-cols-2 xl:grid-cols-3' : ''}`}>
-                  {[...group.pending, ...(showCompleted ? group.completed : [])].map((item) => {
-                    const isOfflineBlocked = item.requiresOnline && !online;
-                    return (
-                      <li
-                        key={item.key}
-                        className={`flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 min-h-12 transition-colors ${
-                          item.done ? 'bg-leaf-soft/45' : 'bg-muted/70'
-                        }`}
-                      >
-                        {item.source === 'checkin' ? (
-                          <Link
-                            href={item.href}
-                            className="size-9 rounded-full flex items-center justify-center shrink-0 bg-card border border-border text-primary hover:bg-segmented"
-                            aria-label={item.title}
-                          >
-                            <Icon name={item.done ? 'check_circle' : item.icon} size={18} weight={item.done ? 'fill' : 'regular'} className={item.done ? 'text-leaf' : ''} />
-                          </Link>
-                        ) : (
-                          <button
-                            type="button"
-                            role="checkbox"
-                            aria-checked={item.done}
-                            aria-label={item.title}
-                            onClick={() => void runToggle(item)}
-                            className="size-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer hover:bg-card transition-colors"
-                          >
-                            <Icon
-                              name="check_circle"
-                              size={22}
-                              weight={item.done ? 'fill' : 'regular'}
-                              className={item.done ? 'text-leaf' : isOfflineBlocked ? 'text-muted-foreground/50' : 'text-muted-foreground'}
-                            />
-                          </button>
-                        )}
-
-                        <Link href={item.href} className="flex-1 min-w-0 hover:underline decoration-border underline-offset-2">
-                          <span className={`block text-sm font-medium truncate ${item.done ? 'text-muted-foreground line-through' : 'text-foreground'}`}>
-                            {item.title}
-                          </span>
-                          {(item.subtitle || isOfflineBlocked) && (
-                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground truncate">
-                              {item.subtitle}
-                              {isOfflineBlocked && (
-                                <span className="text-durazno-ink font-medium">· {c.needsOnline}</span>
-                              )}
-                            </span>
-                          )}
-                        </Link>
-
-                        {item.timeLabel && (
-                          <span className="text-xs text-muted-foreground tabular-nums shrink-0">{item.timeLabel}</span>
-                        )}
-
-                        {item.quantity && item.habit && (
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              aria-label={`${item.title}: -1`}
-                              onClick={() => void runIncrement(item, -item.quantity!.step)}
-                              disabled={item.quantity.value <= 0}
-                              className="size-8 rounded-full bg-card border border-border flex items-center justify-center text-foreground disabled:opacity-40 cursor-pointer"
-                            >
-                              <Icon name="remove" size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`${item.title}: +1`}
-                              onClick={() => void runIncrement(item, item.quantity!.step)}
-                              className="size-8 rounded-full bg-card border border-border flex items-center justify-center text-foreground cursor-pointer"
-                            >
-                              <Icon name="add" size={14} />
-                            </button>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
               </div>
-            );
-          })}
-        </div>
+              {nextItem.source === 'checkin' ? (
+                <Link href={nextItem.href} className={primaryBtn}>{c.logNow}</Link>
+              ) : (
+                <button type="button" onClick={() => void runToggle(nextItem)} className={primaryBtn}>
+                  {nextItem.source === 'medication' ? c.markTaken : c.markDone}
+                </button>
+              )}
+            </div>
+          ) : difficultDay ? restMessage(c.difficultEmpty, c.difficultEmptyBody) : restMessage(c.allDone, c.allDoneBody)}
+
+          {visible.length > 0 && <ul className="flex flex-col gap-2">{visible.map(renderRow)}</ul>}
+          {queue.length > VISIBLE_ROWS && (
+            <button type="button" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)} className={`${quietBtn} self-start`}>
+              {showAll ? c.showLess : c.showMore(queue.length - VISIBLE_ROWS)}
+            </button>
+          )}
+
+          {!difficultDay && (
+            <div className="mt-auto flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-4">
+                {completed.length > 0 ? (
+                  <button type="button" aria-expanded={showDone} aria-controls="agenda-done" onClick={() => setShowDone((v) => !v)} className={quietBtn}>
+                    {showDone ? c.hideDone : c.showDone}
+                    <Icon name={showDone ? 'expand_less' : 'expand_more'} size={18} />
+                  </button>
+                ) : <span />}
+                <button type="button" onClick={() => (isGuest ? promptSignup() : setAddOpen(true))} className={quietBtn}>
+                  <Icon name="add" size={18} />{c.addActivity}
+                </button>
+              </div>
+              {showDone && <ul id="agenda-done" className="flex flex-col gap-2">{completed.map(renderRow)}</ul>}
+            </div>
+          )}
+        </>
       )}
 
       {addOpen && (

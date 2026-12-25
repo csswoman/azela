@@ -10,6 +10,7 @@ import { formatNotesWithExerciseId } from '@/lib/exercise/trainingStats';
 import { toISODate } from '@/lib/cycle/cycleEngine';
 import { PostWorkoutFeelModal } from '@/features/planner/PostWorkoutFeelModal';
 import type { ExerciseItem } from './ProgramsExplorer';
+import { ExercisePicture, useReducedMotion } from './movement/ui';
 import { WorkoutPlayer, type FinishConfirm, type SetState } from './WorkoutPlayer';
 
 export interface RoutinePlay {
@@ -38,12 +39,14 @@ interface Props {
 export const RoutinePlayer: React.FC<Props> = ({ play, phaseKey, isGuest, lightMode, getLastSets, addLog, initialEnergyBefore = null, onClose, onSaved }) => {
   const { language } = useLanguage();
   const isEn = language === 'en';
+  const reduced = useReducedMotion();
   const [restOverrides, setRestOverrides] = useState<Record<number, number>>({});
   const items: ExerciseItem[] = useMemo(() => play.exercises.map((ex, i) => {
     const name = exerciseDisplayName(ex, language);
     return {
       id: ex.id, exerciseDbId: ex.id, name, nameEs: name, sets: ex.sets ?? 3, reps: ex.reps ?? '12', restSeconds: restOverrides[i] ?? ex.restSeconds ?? 60,
       formTip: ex.instructions?.[0], videoUrl: ex.videoUrl || (ex.gifUrl && !/\.(gif|webp)/.test(ex.gifUrl) ? ex.gifUrl : null),
+      imageUrl: ex.gifUrl || null,
     };
   }), [play, language, restOverrides]);
   const previousSets = useMemo(() => play.exercises.map((ex) => {
@@ -149,7 +152,7 @@ export const RoutinePlayer: React.FC<Props> = ({ play, phaseKey, isGuest, lightM
   return (
     <WorkoutPlayer
       programName={play.eyebrow}
-      eyebrowPrefix={play.source === 'free' ? null : undefined}
+      eyebrowPrefix={null}
       routineName={play.title}
       estimatedMinutes={estimated}
       exercises={items}
@@ -170,10 +173,10 @@ export const RoutinePlayer: React.FC<Props> = ({ play, phaseKey, isGuest, lightM
         const ex = play.exercises.find((x) => x.id === e.id);
         const src = ex?.gifUrl;
         return (
-          <div className={`absolute inset-0 flex items-center justify-center ${e.videoUrl ? 'bg-black' : 'bg-white dark:brightness-90'}`}>
+          <div className="absolute inset-0">
             {e.videoUrl
               ? <video key={e.videoUrl} src={e.videoUrl} autoPlay loop muted playsInline className="size-full object-cover" />
-              : src ? <img src={src} alt={e.name} className="size-full object-contain" /> : null}
+              : src ? <ExercisePicture key={e.id} exercise={{ gifUrl: src }} alt={e.name} animated={!reduced} contain /> : null}
           </div>
         );
       }}

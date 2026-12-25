@@ -16,18 +16,25 @@ export function fmtNumber(value: number, lang: Lang, digits = 1): string {
 /** Highest value on each metric's scale. */
 export const METRIC_MAX: Record<Metric, number> = { energy: 10, sleep: 12, mood: 5 };
 
-/** Short value with its unit, e.g. "6,5", "7,1 h", "4 / 5". */
-export function fmtMetric(metric: Metric, value: number, lang: Lang): string {
-  if (metric === 'sleep') return `${fmtNumber(value, lang)} h`;
-  if (metric === 'mood') return `${fmtNumber(value, lang)} / 5`;
-  return fmtNumber(value, lang);
-}
-
 /** Value for the selected-day row, e.g. "Energía 6 de 10", "Sueño 7,5 h", "Ánimo: Bien". */
 export function fmtDayValue(metric: Metric, value: number, lang: Lang, tx: PatternsText): string {
   if (metric === 'energy') return `${tx.metrics.energy} ${fmtNumber(value, lang)} ${tx.of(10)}`;
   if (metric === 'sleep') return `${tx.metrics.sleep} ${fmtNumber(value, lang)} h`;
   return `${tx.metrics.mood}: ${tx.moodNames[Math.round(value) - 1] ?? value}`;
+}
+
+/** Word instead of a number, for people who hide numbers. */
+export function qualitativeMetricValue(metric: Metric, value: number, lang: Lang, tx: PatternsText): string {
+  const es = lang === 'es';
+  if (metric === 'mood') return tx.moodNames[Math.min(5, Math.max(1, Math.round(value))) - 1];
+  if (metric === 'energy') return value >= 7 ? (es ? 'Alta' : 'High') : value >= 4 ? (es ? 'Media' : 'Medium') : (es ? 'Baja' : 'Low');
+  return value >= 7.5 ? (es ? 'Largo' : 'Long') : value >= 6 ? (es ? 'Medio' : 'Medium') : (es ? 'Corto' : 'Short');
+}
+
+/** Average as it is written inside a drawing: "6,5", "7,1 h", or a word without numbers. */
+export function shortMetric(metric: Metric, value: number, lang: Lang, tx: PatternsText, hideNumbers: boolean): string {
+  if (hideNumbers) return qualitativeMetricValue(metric, value, lang, tx);
+  return metric === 'sleep' ? `${fmtNumber(value, lang)} h` : fmtNumber(value, lang);
 }
 
 /** Catalog label, or the old quick-log label for symptoms without a catalog equivalent. */

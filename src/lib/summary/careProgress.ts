@@ -1,5 +1,6 @@
 import { addDays, parseISODate, toISODate, weekStartOf } from '@/lib/planner/week';
 import {
+  dedupeBuiltIns,
   evaluateHabitOnDate,
   isHabitArchived,
   isHabitPausedOn,
@@ -495,6 +496,25 @@ export function computeNutritionProgress(
 
 /* --------------------------------------------------------------- Skincare */
 
+export type RoutineDayStatus = 'done' | 'partial' | 'skipped' | 'unlogged' | 'pending';
+
+/** What happened with a skincare routine on a date; null when it was not planned that day. */
+export function routineStatusOn(habit: Habit, date: string, logs: HabitLog[], today: string): RoutineDayStatus | null {
+  if (date > today) return null;
+  if (habit.effective_from && date < habit.effective_from) return null;
+  if (isHabitPausedOn(habit, date)) return null;
+  if (habit.days_of_week && habit.days_of_week.length > 0 && !habit.days_of_week.includes(isoDayOfWeek(date))) return null;
+
+  const log = logs.find((l) => l.habit_id === habit.id && l.date === date);
+  if (log?.status === 'rest') return null;
+
+  const summary = summarizeRoutineLog(log);
+  if (summary.status === 'skipped') return 'skipped';
+  if (summary.completed || summary.status === 'done') return 'done';
+  if (summary.status === 'partial') return 'partial';
+  return date < today ? 'unlogged' : 'pending';
+}
+
 function summarizeSkincareSlot(
   time: RoutineTime,
   habit: Habit | null,
@@ -525,29 +545,14 @@ function summarizeSkincareSlot(
   let pending = 0;
 
   for (const date of dates) {
-    if (date > today) continue;
-    if (habit.effective_from && date < habit.effective_from) continue;
-    if (isHabitPausedOn(habit, date)) continue;
-    if (habit.days_of_week && habit.days_of_week.length > 0 && !habit.days_of_week.includes(isoDayOfWeek(date))) {
-      continue;
-    }
-
-    const log = logs.find((l) => l.habit_id === habit.id && l.date === date);
-    if (log?.status === 'rest') continue;
-
+    const status = routineStatusOn(habit, date, logs, today);
+    if (status == null) continue;
     scheduled += 1;
-    const summary = summarizeRoutineLog(log);
-    if (summary.status === 'skipped') {
-      skipped += 1;
-    } else if (summary.completed || summary.status === 'done') {
-      completed += 1;
-    } else if (summary.status === 'partial') {
-      partial += 1;
-    } else if (date < today) {
-      unlogged += 1;
-    } else {
-      pending += 1;
-    }
+    if (status === 'skipped') skipped += 1;
+    else if (status === 'done') completed += 1;
+    else if (status === 'partial') partial += 1;
+    else if (status === 'unlogged') unlogged += 1;
+    else pending += 1;
   }
 
   return {
@@ -771,7 +776,7 @@ export function computeHabitsProgress(
 ): HabitsProgressSummary {
   const curDates = enumerateDates(range.start, range.end);
   const prevDates = enumerateDates(range.prevStart, range.prevEnd);
-  const eligible = habits.filter((h) => !isHabitArchived(h));
+  const eligible = dedupeBuiltIns(habits.filter((h) => !isHabitArchived(h)));
 
   const items: HabitProgressItem[] = eligible.map((habit) => {
     const cur = evaluateHabitWindow(habit, curDates, logs, sources, today, isEn);

@@ -28,7 +28,7 @@ export function SaveVisitObservation({ userId, lang, symptom, from, to, hideNumb
   };
 
   return (
-    <form className="flex flex-col gap-3 border-t border-border pt-4" onSubmit={async (event) => {
+    <form className="flex flex-col gap-3" onSubmit={async (event) => {
       event.preventDefault();
       if (status === 'saving' || status === 'saved' || status === 'exists') return;
       setStatus('saving');

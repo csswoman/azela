@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import type { LibraryRecipe } from '@/types/recipes';
 import { EMPTY_RECIPE_FILTERS, type PmosAxisFilter, type RecipeFilters, type RecipeSortOption, type useRecipes } from '@/hooks/useRecipes';
 import { usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
@@ -21,6 +20,10 @@ import { todayLocal } from '@/features/health/pmos/shared';
 import type { FrequentMeal } from '@/services/plannerService';
 import type { PantryLoadStatus } from '@/hooks/usePantryData';
 import { Icon } from '@/components/ui/Icon';
+import { RoundPhoto } from '@/components/ui/RoundPhoto';
+import { card, field, linkBtn, primaryBtn, softBtn, softPill } from '@/components/ui/classes';
+import { mealPicture } from '@/lib/nutrition/dayMeals';
+import { foodImageFor } from '@/lib/planner/foodImage';
 import { RecipeCard, thumbOf, type RecipeAvailabilityBadge } from './RecipeCard';
 
 type Library = ReturnType<typeof useRecipes>;
@@ -44,6 +47,7 @@ interface Props {
   /** Loading status for the pantry items so empty and loading states never collide. */
   pantryStatus?: PantryLoadStatus;
   onRetryPantry?: () => void;
+  onOpenKitchen?: () => void;
   /** Opens the catalog pre-filtered by the user's pantry (without opening AI). */
   initialPantryOnly?: boolean;
   /** Opens the catalog pre-filtered by specific ingredients (e.g. from Kitchen). */
@@ -142,6 +146,7 @@ export const RecipesTab: React.FC<Props> = ({
   pantryItems = [],
   pantryStatus = 'idle',
   onRetryPantry,
+  onOpenKitchen,
   initialPantryOnly = false,
   initialIngredients = [],
   initialMatchMode = 'all',
@@ -226,8 +231,8 @@ export const RecipesTab: React.FC<Props> = ({
   const shownTags = showAllTags ? goalTags : goalTags.filter((tag, i) => i < TAGS_COLLAPSED || filters.tags.includes(tag.key));
   const hiddenTagCount = goalTags.length - shownTags.length;
 
-  // Highlights: one recipe for the coming meal, and three protein-rich ones to close the day's gap.
-  const { hero, extras } = useMemo(() => {
+  // Highlights: one recipe for the coming meal, and four protein-rich ones to close the day's gap.
+  const recommended = useMemo(() => {
     const safe = library.recipes.filter((r) => avoidedIn(r, avoid).length === 0 && allergensIn(r, allergies).length === 0);
     const byProtein = [...safe].sort((a, b) => protein(b) - protein(a));
     const withPhoto = byProtein.filter((r) => r.imageUrl);
@@ -236,12 +241,12 @@ export const RecipesTab: React.FC<Props> = ({
       ? withPhoto.filter((r) => (r.readyInMinutes ?? 99) <= 20 && keysOf(r).some((k) => k === 'snack' || k === 'desayuno' || k === 'postre'))
       : [];
     const heroPick = quickSnackPool[0] ?? slotPool.find((r) => slot !== 'snack' || (r.readyInMinutes ?? 99) <= 25) ?? slotPool[0] ?? withPhoto[0] ?? null;
-    return { hero: heroPick, extras: byProtein.filter((r) => r !== heroPick && protein(r) > 0).slice(0, 3) };
+    return { hero: heroPick, extras: byProtein.filter((r) => r !== heroPick && protein(r) > 0).slice(0, 4) };
   }, [library.recipes, avoid, allergies, slot]);
 
   const remaining = today ? Math.max(0, Math.round(proteinTarget - today.protein)) : null;
   const fmt = (v: number) => Math.round(v).toLocaleString(isEs ? 'es-CO' : 'en-US');
-  const showHighlights = !filtersActive && !library.loading && !!hero;
+
 
   const pantryMatchById = useMemo(() => {
     const map = new Map<string, ReturnType<typeof scorePantryMatch>>();
@@ -315,6 +320,26 @@ export const RecipesTab: React.FC<Props> = ({
     }
     return list;
   }, [library.filtered, lowEnergyMode, selectedIngredients, ingredientMatchMode, pantryOnlyMode, pantryFilterMode, pantryItems.length, pantryMatchById, avoid, allergies]);
+
+  // A quick mode or a search picks its own highlights, in the catalog's order.
+  const quickMode = lowEnergyMode || pantryOnlyMode || selectedIngredients.length > 0 || filters.maxMinutes === 20;
+  const resetQuickModes = () => {
+    setLowEnergyMode(false);
+    setPantryFilterMode('none');
+    setSelectedIngredients([]);
+    if (filters.maxMinutes === 20) set({ maxMinutes: undefined });
+  };
+  const { hero, extras } = useMemo(() => {
+    if (!quickMode && !filters.text) return recommended;
+    const safe = effectiveFiltered.filter((r) => avoidedIn(r, avoid).length === 0 && allergensIn(r, allergies).length === 0);
+    const first = safe.find((r) => r.imageUrl) ?? null;
+    return { hero: first, extras: safe.filter((r) => r !== first).slice(0, 4) };
+  }, [quickMode, filters.text, recommended, effectiveFiltered, avoid, allergies]);
+  const panelFilterCount = activeFilterCount - Number(lowEnergyMode) - Number(pantryOnlyMode) - Number(selectedIngredients.length > 0) - Number(filters.maxMinutes === 20);
+  const showHighlights = panelFilterCount === 0 && !library.loading && !!hero;
+  const pantryLoading = pantryStatus === 'loading' || pantryStatus === 'idle';
+  const chipRow = '-mx-5 sm:mx-0 px-5 sm:px-0 flex sm:flex-wrap gap-1.5 overflow-x-auto scrollbar-hide';
+  const chip = 'shrink-0 whitespace-nowrap';
 
   const badgeForRecipe = (av: RecipeAvailabilityResult | undefined): RecipeAvailabilityBadge | null => {
     if (!av || !av.hasEvaluableIngredients) return null;
@@ -638,394 +663,244 @@ export const RecipesTab: React.FC<Props> = ({
   );
 
   return (
-    <div className="w-full flex flex-col gap-4 sm:gap-6">
-      {/* Toolbar */}
-      <div className="bg-card rounded-[28px] p-2.5 sm:p-4 border border-border-separator/60 flex flex-wrap lg:flex-nowrap items-center gap-2 sm:gap-3">
-        <div className="relative basis-full lg:basis-auto lg:flex-1 min-w-0">
-          <Icon name="search" size={20} className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-          <input
-            ref={searchInputRef}
-            type="search"
-            value={filters.text}
-            onChange={(e) => set({ text: e.target.value })}
-            aria-label={t('Buscar recetas o ingredientes', 'Search recipes or ingredients')}
-            placeholder={t('Busca recetas o ingredientes (atajo /)', 'Search recipes or ingredients (/)')}
-            className="w-full min-h-11 sm:min-h-12 pl-11 sm:pl-[3.25rem] pr-10 rounded-full bg-secondary text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary [&::-webkit-search-cancel-button]:hidden"
-          />
-          {filters.text && (
-            <button
-              type="button"
-              onClick={() => set({ text: '' })}
-              aria-label={t('Borrar búsqueda', 'Clear search')}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 size-10 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              <Icon name="close" size={16} />
+    <div className="w-full flex flex-col gap-4">
+      <section aria-label={t('Buscar y elegir recetas', 'Search and pick recipes')} className={`${card} flex flex-col gap-4`}>
+        <div className="flex flex-wrap gap-2">
+          <div className="relative flex-[1_1_16rem] min-w-0">
+            <Icon name="search" size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={filters.text}
+              onChange={(e) => set({ text: e.target.value })}
+              aria-label={t('Buscar recetas o ingredientes', 'Search recipes or ingredients')}
+              placeholder={t('Busca recetas o ingredientes', 'Search recipes or ingredients')}
+              className={`${field} pl-11 pr-12 [&::-webkit-search-cancel-button]:hidden`}
+            />
+            {filters.text && (
+              <button
+                type="button"
+                onClick={() => set({ text: '' })}
+                aria-label={t('Borrar búsqueda', 'Clear search')}
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 size-11 grid place-items-center rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <Icon name="close" size={16} />
+              </button>
+            )}
+          </div>
+          <button type="button" onClick={onGenerate} className={`${softBtn} min-h-12 max-sm:flex-1 max-sm:!px-2`}>
+            <Icon name="auto_awesome" size={18} />
+            {t('Generar con IA', 'Generate with AI')}
+            {isGuest && <Icon name="lock" size={14} className="opacity-70" />}
+          </button>
+          {!isGuest && (
+            <button type="button" onClick={onNewRecipe} className={`${primaryBtn} min-h-12 max-sm:flex-1 max-sm:!px-2`}>
+              <Icon name="add" size={18} />
+              {t('Nueva receta', 'New recipe')}
             </button>
           )}
         </div>
 
-        <label className="relative flex-1 lg:flex-none min-w-0 flex items-center gap-2 min-h-11 sm:min-h-12 pl-4 sm:pl-5 pr-2 rounded-full bg-secondary cursor-pointer focus-within:ring-2 focus-within:ring-primary">
-          <span className="hidden sm:inline text-muted-foreground shrink-0">{t('Ordenar', 'Sort')}</span>
-          <select
-            value={filters.sortBy}
-            onChange={(e) => set({ sortBy: e.target.value as RecipeSortOption })}
-            aria-label={t('Ordenar recetas', 'Sort recipes')}
-            className="flex-1 min-w-0 min-h-11 rounded-full bg-transparent pr-9 font-semibold text-foreground focus:outline-none cursor-pointer"
-          >
-            <option value="recommended">{t('Recomendadas', 'Recommended')}</option>
-            <option value="protein">{t('Más proteína', 'Most protein')}</option>
-            <option value="time">{t('Más rápidas', 'Quickest')}</option>
-            <option value="calories">{t('Menos calorías', 'Lowest kcal')}</option>
-            <option value="alphabetical">A - Z</option>
-          </select>
-        </label>
-
-        <button
-          type="button"
-          onClick={onGenerate}
-          title={t('Crear receta personalizada con IA', 'Generate with AI')}
-          className="shrink-0 inline-flex items-center justify-center gap-2 min-h-12 px-4 sm:px-5 rounded-full bg-rosa-soft text-vino font-semibold hover:brightness-95 transition"
-        >
-          <Icon name="auto_awesome" size={20} />
-          <span className="sm:hidden">{t('IA', 'AI')}</span>
-          <span className="hidden sm:inline">{t('Generar con IA', 'Generate with AI')}</span>
-          {isGuest && <Icon name="lock" size={14} className="opacity-70" />}
-        </button>
-
-        {!isGuest && (
-          <button
-            type="button"
-            onClick={onNewRecipe}
-            title={t('Nueva receta', 'New recipe')}
-            className="shrink-0 inline-flex items-center justify-center gap-2 min-h-12 px-4 sm:px-5 rounded-full bg-vino text-primary-foreground font-semibold hover:opacity-90 transition"
-          >
-            <Icon name="add" size={18} weight="bold" />
-            <span className="max-sm:sr-only">{t('Nueva receta', 'New recipe')}</span>
+        {/* Real-life quick modes: low energy, cook with what you have, short on time */}
+        <div role="group" aria-label={t('Opciones rápidas', 'Quick options')} className={chipRow}>
+          <button type="button" aria-pressed={!quickMode} onClick={resetQuickModes} className={`${softPill(!quickMode)} ${chip}`}>
+            <Icon name="restaurant" size={18} />{t('Recomendadas', 'Recommended')}
           </button>
+          <button type="button" aria-pressed={lowEnergyMode} onClick={() => setLowEnergyMode((v) => !v)}
+            className={`${softPill(lowEnergyMode)} ${chip} ${lowEnergySuggested && !lowEnergyMode ? '!bg-durazno-soft !text-durazno-ink' : ''}`}>
+            <Icon name="battery_low" size={18} />{t('Hoy no tengo energía', 'No energy today')}
+          </button>
+          {!isGuest && (
+            <button type="button" aria-pressed={pantryOnlyMode} disabled={pantryLoading || pantryStatus === 'error' || pantryItems.length === 0}
+              onClick={() => setPantryFilterMode((m) => (m === 'none' ? 'any_match' : 'none'))}
+              className={`${softPill(pantryOnlyMode)} ${chip} disabled:opacity-50 disabled:cursor-default`}>
+              <Icon name={pantryLoading ? 'progress_activity' : 'kitchen'} size={18} className={pantryLoading ? 'animate-spin' : undefined} />
+              {pantryLoading ? t('Cargando tu cocina…', 'Loading your kitchen…') : t('Cocina con lo que tienes', 'Cook with what you have')}
+            </button>
+          )}
+          <button type="button" aria-pressed={filters.maxMinutes === 20} onClick={() => set({ maxMinutes: filters.maxMinutes === 20 ? undefined : 20 })} className={`${softPill(filters.maxMinutes === 20)} ${chip}`}>
+            <Icon name="schedule" size={18} />{t('20 minutos o menos', '20 minutes or less')}
+          </button>
+        </div>
+
+        {pantryOnlyMode && pantryStatus === 'ready' && (
+          <div role="group" aria-label={t('Según lo que tienes', 'By what you have')} className={chipRow}>
+            {([
+              { id: 'any_match', label: t('Con algo de tu cocina', 'Uses something you have'), count: null },
+              { id: 'cookable', label: t('Puedo preparar ahora', 'Ready to cook'), count: pantryModeCounts.cookable },
+              { id: 'review', label: t('Tengo todo, revisar cantidades', 'Have it all, check amounts'), count: pantryModeCounts.review },
+              { id: 'missing_one', label: t('Me falta uno', 'Missing one'), count: pantryModeCounts.missingOne },
+              { id: 'use_soon', label: t('Usar pronto', 'Use soon'), count: pantryModeCounts.useSoon },
+            ] satisfies { id: PantryFilterMode; label: string; count: number | null }[]).filter((m) => m.count !== 0 || m.id === pantryFilterMode).map((m) => (
+              <button key={m.id} type="button" aria-pressed={pantryFilterMode === m.id} onClick={() => setPantryFilterMode(m.id)}
+                className={`inline-flex items-center gap-1.5 min-h-11 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer ${chip} ${pantryFilterMode === m.id ? 'bg-verde-soft text-verde-ink' : 'text-foreground hover:bg-secondary'}`}>
+                {pantryFilterMode === m.id && <Icon name="check" size={16} />}
+                {m.label}{m.count !== null && <span className="tabular-nums">{m.count}</span>}
+              </button>
+            ))}
+          </div>
         )}
-      </div>
 
-      {/* Highlights */}
-      {/* Real-life quick modes: low energy, cook with what you have, frequent meals */}
-      {!isGuest && (
-        <section
-          aria-label={t('Opciones rápidas', 'Quick options')}
-          className="bg-card rounded-[28px] p-4 sm:p-5 border border-border-separator/60 flex flex-col gap-3"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setLowEnergyMode((v) => !v)}
-              aria-pressed={lowEnergyMode}
-              className={`inline-flex items-center gap-2 min-h-10 px-4 rounded-full border text-sm font-medium transition-colors cursor-pointer ${
-                lowEnergyMode
-                  ? 'bg-durazno-soft border-[1.5px] border-durazno text-durazno-ink font-semibold'
-                  : lowEnergySuggested
-                    ? 'bg-durazno-soft/60 border-durazno/60 text-durazno-ink hover:bg-durazno-soft'
-                    : 'bg-secondary border-transparent text-foreground hover:bg-accent'
-              }`}
-            >
-              <Icon name="battery_low" size={18} />
-              {t('Hoy no tengo energía para cocinar', "No energy to cook today")}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setPantryFilterMode((m) => (m === 'any_match' ? 'none' : 'any_match'))}
-              aria-pressed={pantryFilterMode === 'any_match'}
-              disabled={pantryStatus === 'loading' || pantryStatus === 'idle' || pantryStatus === 'error' || pantryItems.length === 0}
-              className={`inline-flex items-center gap-2 min-h-10 px-4 rounded-full border text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default ${
-                pantryFilterMode === 'any_match'
-                  ? 'bg-verde-soft border-[1.5px] border-verde text-verde-ink font-semibold'
-                  : 'bg-secondary border-transparent text-foreground hover:bg-accent'
-              }`}
-            >
-              <Icon
-                name={pantryStatus === 'loading' || pantryStatus === 'idle' ? 'progress_activity' : 'kitchen'}
-                size={18}
-                className={pantryStatus === 'loading' || pantryStatus === 'idle' ? 'animate-spin' : undefined}
-              />
-              {pantryStatus === 'loading' || pantryStatus === 'idle'
-                ? t('Cargando despensa…', 'Loading pantry…')
-                : t('Cocina con lo que tienes', 'Cook with what you have')}
-              {pantryStatus === 'ready' && pantryItems.length > 0 && (
-                <span className="text-xs opacity-80 tabular-nums">({pantryItems.length})</span>
-              )}
-            </button>
-
-            {pantryStatus === 'ready' && pantryItems.length > 0 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setPantryFilterMode((m) => (m === 'cookable' ? 'none' : 'cookable'))}
-                  aria-pressed={pantryFilterMode === 'cookable'}
-                  className={`inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
-                    pantryFilterMode === 'cookable'
-                      ? 'bg-verde-soft border-[1.5px] border-verde text-verde-ink font-semibold'
-                      : 'bg-secondary border-transparent text-foreground hover:bg-accent'
-                  }`}
-                >
-                  <Icon name="check_circle" size={16} />
-                  {t('Puedo preparar ahora', 'Ready to cook')}
-                  <span className="text-xs opacity-75 tabular-nums">({pantryModeCounts.cookable})</span>
-                </button>
-
-                {pantryModeCounts.review > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setPantryFilterMode((m) => (m === 'review' ? 'none' : 'review'))}
-                    aria-pressed={pantryFilterMode === 'review'}
-                    className={`inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
-                      pantryFilterMode === 'review'
-                        ? 'bg-agua-soft border-[1.5px] border-agua text-agua-ink font-semibold'
-                        : 'bg-secondary border-transparent text-foreground hover:bg-accent'
-                    }`}
-                  >
-                    {t('Tengo los ingredientes · revisar', 'Have ingredients · check')}
-                    <span className="text-xs opacity-75 tabular-nums">({pantryModeCounts.review})</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setPantryFilterMode((m) => (m === 'missing_one' ? 'none' : 'missing_one'))}
-                  aria-pressed={pantryFilterMode === 'missing_one'}
-                  className={`inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
-                    pantryFilterMode === 'missing_one'
-                      ? 'bg-durazno-soft border-[1.5px] border-durazno text-durazno-ink font-semibold'
-                      : 'bg-secondary border-transparent text-foreground hover:bg-accent'
-                  }`}
-                >
-                  {t('Me falta uno', 'Missing one')}
-                  <span className="text-xs opacity-75 tabular-nums">({pantryModeCounts.missingOne})</span>
-                </button>
-
-                {pantryModeCounts.useSoon > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setPantryFilterMode((m) => (m === 'use_soon' ? 'none' : 'use_soon'))}
-                    aria-pressed={pantryFilterMode === 'use_soon'}
-                    className={`inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full border text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
-                      pantryFilterMode === 'use_soon'
-                        ? 'bg-durazno-soft border-[1.5px] border-durazno text-durazno-ink font-semibold'
-                        : 'bg-secondary border-transparent text-foreground hover:bg-accent'
-                    }`}
-                  >
-                    <Icon name="schedule" size={16} />
-                    {t('Usar pronto', 'Use soon')}
-                    <span className="text-xs opacity-75 tabular-nums">({pantryModeCounts.useSoon})</span>
-                  </button>
-                )}
-              </>
+        {selectedIngredients.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted-foreground">{t('Con estos ingredientes:', 'With these ingredients:')}</span>
+            {selectedIngredients.map((ing) => (
+              <button key={ing} type="button" onClick={() => setSelectedIngredients((prev) => prev.filter((x) => x !== ing))} aria-label={t(`Quitar ${ing}`, `Remove ${ing}`)}
+                className="inline-flex items-center gap-2 min-h-11 pl-1 pr-3.5 rounded-full bg-rosa-soft text-vino font-semibold cursor-pointer">
+                <RoundPhoto src={foodImageFor(ing)} className="size-9" iconSize={18} />
+                {ing}
+                <Icon name="close" size={14} />
+              </button>
+            ))}
+            {selectedIngredients.length > 1 && (
+              <button type="button" onClick={() => setIngredientMatchMode((m) => (m === 'all' ? 'any' : 'all'))} className={softBtn}>
+                {ingredientMatchMode === 'all' ? t('Con todos', 'With all') : t('Con cualquiera', 'With any')}
+                <Icon name="sync_alt" size={16} />
+              </button>
             )}
           </div>
+        )}
 
-          {selectedIngredients.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-              <span className="font-semibold text-muted-foreground">
-                {t('Con estos ingredientes:', 'With these ingredients:')}
-              </span>
-              {selectedIngredients.map((ing) => (
-                <button
-                  key={ing}
-                  type="button"
-                  onClick={() => setSelectedIngredients((prev) => prev.filter((x) => x !== ing))}
-                  className="inline-flex items-center gap-1 min-h-8 px-2.5 rounded-full bg-rosa-soft text-vino font-semibold cursor-pointer"
-                >
-                  <span>{ing}</span>
-                  <Icon name="close" size={13} />
-                </button>
-              ))}
-              {selectedIngredients.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setIngredientMatchMode((m) => (m === 'all' ? 'any' : 'all'))}
-                  className="min-h-8 px-2.5 rounded-full border border-border-separator bg-card text-foreground font-semibold hover:bg-secondary cursor-pointer"
-                >
-                  {ingredientMatchMode === 'all' ? t('Modo: todos', 'Mode: all') : t('Modo: cualquiera', 'Mode: any')}
-                </button>
-              )}
-            </div>
-          )}
+        {!isGuest && pantryStatus === 'error' && (
+          <div role="alert" className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+            {t('No se pudo cargar tu cocina.', 'Could not load your kitchen.')}
+            {onRetryPantry && <button type="button" onClick={onRetryPantry} className={linkBtn}>{t('Reintentar', 'Retry')}</button>}
+          </div>
+        )}
+        {!isGuest && pantryStatus === 'ready' && pantryItems.length === 0 && (
+          <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+            {t('Tu cocina está vacía.', 'Your kitchen is empty.')}
+            {onOpenKitchen && <button type="button" onClick={onOpenKitchen} className={linkBtn}>{t('Añade lo que tienes', 'Add what you have')}</button>}
+          </p>
+        )}
+        {lowEnergySuggested && !lowEnergyMode && (
+          <p className="text-sm text-muted-foreground text-pretty">
+            {t(
+              'Tu registro de hoy muestra poca energía. «Hoy no tengo energía» reúne comidas sencillas de 15 minutos o menos.',
+              "Today's check-in shows low energy. “No energy today” gathers simple meals ready in 15 minutes or less.",
+            )}
+          </p>
+        )}
+        {(lowEnergyMode || pantryOnlyMode) && (
+          <p role="status" className="text-sm text-muted-foreground text-pretty">
+            {pantryFilterMode !== 'none' ? `${PANTRY_MODE_LABEL[pantryFilterMode][isEs ? 'descEs' : 'descEn']} ` : ''}
+            {t(
+              `Hay ${effectiveFiltered.length} ${effectiveFiltered.length === 1 ? 'opción' : 'opciones'}${allergies.length > 0 ? ' que respetan tus alergias.' : '.'}`,
+              `${effectiveFiltered.length} ${effectiveFiltered.length === 1 ? 'option' : 'options'}${allergies.length > 0 ? ' that respect your allergies.' : '.'}`,
+            )}
+          </p>
+        )}
 
-          {pantryStatus === 'error' && (
-            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span>{t('No se pudo cargar tu despensa.', 'Could not load your pantry.')}</span>
-              {onRetryPantry && (
-                <button
-                  type="button"
-                  onClick={onRetryPantry}
-                  className="min-h-9 px-3 rounded-full bg-secondary text-foreground font-semibold hover:bg-accent cursor-pointer"
-                >
-                  {t('Reintentar', 'Retry')}
-                </button>
-              )}
-            </div>
-          )}
-
-          {pantryStatus === 'ready' && pantryItems.length === 0 && (
-            <p className="text-xs text-muted-foreground">
-              {t('Tu despensa está vacía. ', 'Your pantry is empty. ')}
-              <Link href="/planner" className="font-semibold text-vino hover:underline underline-offset-4">
-                {t('Añade lo que tienes en tu plan semanal', 'Add what you have in your weekly plan')}
-              </Link>
-              .
-            </p>
-          )}
-
-          {lowEnergySuggested && !lowEnergyMode && (
-            <p className="text-xs text-muted-foreground">
-              {t(
-                'Tu registro de hoy muestra poca energía. Activa el modo rápido para ver comidas sencillas de 15 min o menos.',
-                "Today's check-in shows low energy. Turn on quick mode for simple meals ready in 15 min or less.",
-              )}
-            </p>
-          )}
-          {(lowEnergyMode || pantryFilterMode !== 'none') && (
-            <p className="text-xs text-muted-foreground">
-              {pantryFilterMode !== 'none'
-                ? `${PANTRY_MODE_LABEL[pantryFilterMode][isEs ? 'descEs' : 'descEn']} `
-                : ''}
-              {t(
-                `Mostrando ${effectiveFiltered.length} ${effectiveFiltered.length === 1 ? 'opción' : 'opciones'}${allergies.length > 0 ? ' (respetando tus alergias).' : '.'}`,
-                `Showing ${effectiveFiltered.length} ${effectiveFiltered.length === 1 ? 'option' : 'options'}${allergies.length > 0 ? ' (respecting your allergies).' : '.'}`,
-              )}
-            </p>
-          )}
-
-          {frequentMeals.length > 0 && onUseFrequentMeal && (
-            <div className="pt-2 border-t border-border-separator/60 flex flex-col gap-2">
-              <span className="text-xs font-semibold tracking-[0.1em] uppercase text-muted-foreground">
-                {t('Comidas habituales', 'Frequent meals')}
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {frequentMeals.slice(0, 6).map((fm) => (
-                  <div key={fm.id} className="inline-flex items-center rounded-full bg-secondary overflow-hidden">
-                    <button
-                      type="button"
-                      onClick={() => onUseFrequentMeal(fm)}
-                      className="inline-flex items-center gap-1.5 min-h-9 pl-3.5 pr-2.5 text-xs font-medium text-foreground hover:bg-rosa-soft hover:text-vino transition-colors cursor-pointer"
-                    >
-                      <Icon name="add" size={14} />
-                      <span className="truncate max-w-[160px]">{fm.title}</span>
+        {!isGuest && frequentMeals.length > 0 && onUseFrequentMeal && (
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold text-foreground">{t('Añade una comida habitual al plan de hoy', "Add a usual meal to today's plan")}</h3>
+            <ul className="flex flex-wrap gap-2">
+              {frequentMeals.slice(0, 6).map((fm) => (
+                <li key={fm.id} className="inline-flex items-center max-w-full rounded-full bg-secondary">
+                  <button type="button" onClick={() => onUseFrequentMeal(fm)} className="min-w-0 inline-flex items-center gap-2 min-h-11 pl-1 pr-2 rounded-full text-sm font-medium text-foreground hover:text-vino transition-colors cursor-pointer">
+                    <RoundPhoto src={mealPicture(fm, library.recipes)} className="size-9" iconSize={18} />
+                    <span className="truncate max-w-[180px]">{fm.title}</span>
+                  </button>
+                  {onDeleteFrequentMeal && (
+                    <button type="button" onClick={() => onDeleteFrequentMeal(fm.id)} aria-label={t(`Quitar ${fm.title}`, `Remove ${fm.title}`)}
+                      className="size-11 shrink-0 grid place-items-center rounded-full text-muted-foreground hover:text-destructive transition-colors cursor-pointer">
+                      <Icon name="close" size={15} />
                     </button>
-                    {onDeleteFrequentMeal && (
-                      <button
-                        type="button"
-                        onClick={() => onDeleteFrequentMeal(fm.id)}
-                        aria-label={t(`Quitar ${fm.title}`, `Remove ${fm.title}`)}
-                        className="min-h-9 px-2 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
-                      >
-                        <Icon name="close" size={14} />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-      )}
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
 
       {showHighlights && hero && (
-        <section aria-label={t('Recomendadas para hoy', 'Recommended for today')} className="bg-card rounded-[28px] p-3 sm:p-6 border border-border-separator/60 grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-4 sm:gap-6">
+        <section aria-label={t('Recomendadas para hoy', 'Recommended for today')} className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <button
             type="button"
             onClick={() => onOpen(hero)}
-            className="group relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:min-h-[26rem] rounded-2xl overflow-hidden text-left motion-safe:active:scale-[0.99] transition-transform duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+            className="group relative w-full min-h-[340px] sm:min-h-[380px] rounded-[30px] overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={hero.imageUrl!}
-              alt=""
-              loading="eager"
-              decoding="async"
-              className="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
-            />
-            <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-            <span className="absolute inset-x-0 bottom-0 p-5 sm:p-7 flex flex-col gap-2">
-              <span className="self-start text-xs font-semibold tracking-[0.12em] uppercase text-rosa-light bg-black/45 backdrop-blur-sm px-2.5 py-1 rounded-full">
-                {t(`Recomendada para ${SLOT_LABEL[slot].es}`, `Recommended for ${SLOT_LABEL[slot].en}`)}
+            <img src={hero.imageUrl!} alt="" loading="eager" decoding="async" className="absolute inset-0 w-full h-full object-cover" />
+            <span className="absolute inset-x-0 bottom-0 top-[30%] bg-gradient-to-t from-black/90 via-black/55 to-transparent" />
+            <span className="absolute inset-x-0 bottom-0 p-5 sm:p-6 flex flex-col gap-1.5 text-white">
+              <span className="text-[15px]">
+                {pantryOnlyMode || selectedIngredients.length > 0
+                  ? t('La que más aprovecha tu cocina', 'Makes the most of your kitchen')
+                  : lowEnergyMode
+                    ? t('La más fácil para hoy', 'The easiest for today')
+                    : filters.text
+                      ? t('Mejor resultado', 'Best match')
+                      : t(`Para ${SLOT_LABEL[slot].es}`, `For ${SLOT_LABEL[slot].en}`)}
               </span>
-              <span className="text-2xl sm:text-3xl font-semibold leading-tight text-white text-balance">{recipeTitle(hero, language)}</span>
-              <span className="text-sm sm:text-base text-white/85 tabular-nums">
+              <span className="max-w-[20ch] text-[28px] font-semibold leading-tight tracking-tight text-balance">{recipeTitle(hero, language)}</span>
+              <span className="text-[15px] tabular-nums">
                 {[
                   !hideNumbers && hero.nutrition?.protein != null && t(`${Math.round(hero.nutrition.protein)} g de proteína`, `${Math.round(hero.nutrition.protein)} g protein`),
                   !hideNumbers && hero.nutrition?.calories != null && `${Math.round(hero.nutrition.calories)} kcal`,
                   hero.readyInMinutes && `${hero.readyInMinutes} min`,
-                ].filter(Boolean).join(' · ')}
+                ].filter(Boolean).join(', ')}
               </span>
             </span>
           </button>
 
-          <div className="flex flex-col gap-4 lg:py-1 min-w-0">
+          <section className={`${card} flex flex-col gap-4 min-w-0`}>
             <div>
-              <h3 className="text-xl font-semibold text-foreground">{t('Para completar tu día', 'To round out your day')}</h3>
-              <p className="text-sm text-muted-foreground mt-0.5 text-pretty">
+              <h2 className="text-xl sm:text-[22px] font-semibold tracking-tight text-foreground text-balance">
+                {!hideNumbers && remaining !== null && remaining > 0
+                  ? t(`Te faltan ${remaining} g de proteína`, `${remaining} g of protein to go`)
+                  : t('Para completar tu día', 'To round out your day')}
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground text-pretty tabular-nums">
                 {hideNumbers
-                  ? t('Opciones altas en proteína para tu día.', 'High-protein options for your day.')
-                  : remaining === null
-                    ? <>{t('Meta diaria: ', 'Daily goal: ')}<strong className="font-semibold text-vino">~{proteinTarget} g {t('de proteína', 'protein')}</strong></>
-                    : remaining > 0
-                      ? <>{t('Te faltan ', 'Remaining: ')}<strong className="font-semibold text-vino">~{remaining} g</strong>{t(` para tu meta de ${proteinTarget} g`, ` of ${proteinTarget} g goal`)}</>
-                      : t(`Meta de ${proteinTarget} g cubierta hoy.`, `${proteinTarget} g goal reached today.`)}
+                  ? t('Ideas que combinan con tu día.', 'Ideas that go well with your day.')
+                  : !today
+                    ? t(`Tu meta diaria es de ${proteinTarget} g de proteína.`, `Your daily goal is ${proteinTarget} g of protein.`)
+                    : remaining
+                      ? t(`Llevas ${fmt(today.protein)} de ${proteinTarget} g y ${fmt(today.kcal)} kcal. Estas ayudan a completar tu día.`, `You have had ${fmt(today.protein)} of ${proteinTarget} g and ${fmt(today.kcal)} kcal. These help round out your day.`)
+                      : t(`Ya cubriste tu meta de ${proteinTarget} g y llevas ${fmt(today.kcal)} kcal.`, `You reached your ${proteinTarget} g goal and have had ${fmt(today.kcal)} kcal.`)}
               </p>
             </div>
-
-            {!hideNumbers && today && (
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-3xl bg-rosa-soft px-4 py-3 sm:px-5 sm:py-4">
-                  <p className="text-sm text-vino">{t('Proteína de hoy', "Today's protein")}</p>
-                  <p className="text-vino tabular-nums mt-1">
-                    <span className="text-3xl sm:text-4xl font-semibold tracking-tight">{fmt(today.protein)}</span>
-                    <span className="text-sm ml-0.5">{t(`de ${proteinTarget} g`, `of ${proteinTarget} g`)}</span>
-                  </p>
-                </div>
-                <div className="rounded-3xl bg-durazno-soft px-4 py-3 sm:px-5 sm:py-4">
-                  <p className="text-sm text-durazno-ink">{t('Energía de hoy', "Today's energy")}</p>
-                  <p className="text-durazno-ink tabular-nums mt-1">
-                    <span className="text-3xl sm:text-4xl font-semibold tracking-tight">{fmt(today.kcal)}</span>
-                    <span className="text-sm ml-0.5">kcal</span>
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {extras.length > 0 && (
-              <ul className="flex flex-col gap-3">
+            {extras.length > 0 ? (
+              <ul className="flex flex-col gap-2.5">
                 {extras.map((r) => {
                   const img = r.imageUrl ? thumbOf(r.imageUrl) ?? r.imageUrl : null;
+                  const covered = pantryOnlyMode ? pantryMatchById.get(r.id)?.availability : undefined;
                   return (
                     <li key={r.id}>
                       <button
                         type="button"
                         onClick={() => onOpen(r)}
-                        className="group w-full flex items-center gap-4 p-2 pr-4 rounded-3xl bg-secondary hover:bg-accent text-left transition-[transform,background-color] duration-200 ease-out motion-safe:hover:translate-x-1 motion-safe:active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="w-full flex items-center gap-3.5 p-2.5 pr-4 rounded-[26px] bg-secondary hover:bg-segmented text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
                       >
-                        <span className="size-16 sm:size-20 shrink-0 rounded-2xl overflow-hidden bg-card flex items-center justify-center">
+                        <span className="w-[88px] h-[76px] shrink-0 rounded-[20px] overflow-hidden bg-card grid place-items-center">
                           {img
                             // eslint-disable-next-line @next/next/no-img-element
                             ? <img src={img} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
-                            : <Icon name="restaurant" size={24} className="text-primary/40" />}
+                            : <Icon name="restaurant" size={24} className="text-muted-foreground" />}
                         </span>
                         <span className="flex-1 min-w-0">
-                          <span className="block font-semibold text-foreground leading-snug text-balance">{recipeTitle(r, language)}</span>
-                          <span className="block text-sm mt-1 tabular-nums">
-                            {!hideNumbers && r.nutrition?.protein != null && (
-                              <span className="font-semibold text-vino">{t(`${Math.round(r.nutrition.protein)} g de proteína`, `${Math.round(r.nutrition.protein)} g protein`)}</span>
-                            )}
-                            {!hideNumbers && r.nutrition?.protein != null && r.readyInMinutes ? <span className="text-muted-foreground"> · </span> : null}
-                            {r.readyInMinutes ? <span className="text-muted-foreground">{r.readyInMinutes} min</span> : null}
+                          <span className="block text-[15px] font-semibold text-foreground leading-snug text-balance">{recipeTitle(r, language)}</span>
+                          <span className="mt-0.5 block text-sm text-muted-foreground tabular-nums">
+                            {covered
+                              ? badgeForRecipe(covered)?.label
+                              : [
+                                  !hideNumbers && r.nutrition?.protein != null && <span key="p" className="font-semibold text-vino">{t(`${Math.round(r.nutrition.protein)} g de proteína`, `${Math.round(r.nutrition.protein)} g protein`)}</span>,
+                                  r.readyInMinutes ? <span key="m">{!hideNumbers && r.nutrition?.protein != null && ', '}{r.readyInMinutes} min</span> : null,
+                                ]}
                           </span>
                         </span>
-                        <Icon name="chevron_right" size={18} className="shrink-0 text-muted-foreground transition-transform duration-200 motion-safe:group-hover:translate-x-0.5" />
+                        <Icon name="chevron_right" size={18} className="shrink-0 text-muted-foreground" />
                       </button>
                     </li>
                   );
                 })}
               </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t('No hay más recetas con esta búsqueda.', 'No more recipes for this search.')}</p>
             )}
-          </div>
+          </section>
         </section>
       )}
 
@@ -1034,13 +909,27 @@ export const RecipesTab: React.FC<Props> = ({
       {/* Catalog + filters */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem] gap-4 sm:gap-6 items-start">
         <section aria-labelledby="recipes-catalog-title" className="flex flex-col gap-4 min-w-0">
-          <div className="flex items-center justify-between gap-3 px-1 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1 pt-1">
             <h2 id="recipes-catalog-title" className="text-xl font-semibold text-foreground">{t('Catálogo', 'Catalog')}</h2>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center sm:justify-end gap-x-2 sm:gap-x-3 gap-y-2">
               <span className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
                 {effectiveFiltered.length}{' '}
                 {effectiveFiltered.length === 1 ? t('receta', 'recipe') : t('recetas', 'recipes')}
               </span>
+              <label className="flex items-center min-h-11 rounded-full bg-card pl-4 pr-1 text-sm focus-within:ring-2 focus-within:ring-primary">
+                <span className="max-sm:sr-only text-muted-foreground">{t('Ordenar', 'Sort')}</span>
+                <select
+                  value={filters.sortBy}
+                  onChange={(e) => set({ sortBy: e.target.value as RecipeSortOption })}
+                  className="min-h-11 rounded-full bg-transparent sm:pl-2 pr-8 font-semibold text-foreground focus:outline-none cursor-pointer"
+                >
+                  <option value="recommended">{t('Recomendadas', 'Recommended')}</option>
+                  <option value="protein">{t('Más proteína', 'Most protein')}</option>
+                  <option value="time">{t('Más rápidas', 'Quickest')}</option>
+                  <option value="calories">{t('Menos calorías', 'Lowest kcal')}</option>
+                  <option value="alphabetical">A - Z</option>
+                </select>
+              </label>
               <button
                 type="button"
                 onClick={() => setShowFilters((v) => !v)}
@@ -1091,7 +980,7 @@ export const RecipesTab: React.FC<Props> = ({
             <p className="text-muted-foreground text-center py-12">{t('Cargando tus recetas...', 'Loading your recipes...')}</p>
           ) : effectiveFiltered.length > 0 ? (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 min-[1440px]:grid-cols-3 gap-4 sm:gap-5">
                 {shown.map((r, index) => (
                   <RecipeCard
                     key={r.id}

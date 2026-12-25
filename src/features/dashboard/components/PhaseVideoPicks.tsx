@@ -1,13 +1,16 @@
 'use client';
-import React, { useMemo } from 'react';
-import Link from 'next/link';
+import React, { useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { Icon } from '@/components/ui/Icon';
 import workoutVideos from '@/data/workoutVideos.json';
 import { parseYouTubeId, youtubeThumbnailUrl } from '@/lib/youtube';
 import { displayVideoTitle } from '@/data/videoTitleOverrides';
-import { PROGRAMS } from '@/lib/planner/programs';
 import type { PhaseKey } from '@/lib/cycle/phaseSuggestions';
 import type { Effort } from '@/lib/exercise/weeklyActivity';
+import type { VideoCategory, VideoPhase, WorkoutVideo } from '@/types/exercises';
+
+// The player is only downloaded when someone opens a video.
+const HomeVideoDialog = dynamic(() => import('./HomeVideoDialog'), { ssr: false });
 
 interface RawVideo {
     url: string;
@@ -18,6 +21,7 @@ interface RawVideo {
     duration_minutes: number;
     intensity: 'low' | 'medium' | 'high';
 }
+type Pick = RawVideo & { id: string };
 
 const CATEGORY: Record<string, { es: string; en: string }> = {
     yoga: { es: 'Yoga', en: 'Yoga' },
@@ -39,26 +43,7 @@ function dayIndex(): number {
     return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86_400_000);
 }
 
-const TILE_BG = ['var(--rosa)', 'var(--vino)', 'var(--verde)'];
-const PROGRAMS_COPY = {
-    es: { title: 'Programas', weeks: 'sem', routines: 'rutinas', home: 'En casa', gym: 'Gimnasio' },
-    en: { title: 'Programs', weeks: 'wk', routines: 'routines', home: 'At home', gym: 'Gym' },
-};
-
-/** One program at home and one at the gym per day; a sedentary profile only gets beginner ones. */
-function pickPrograms(lowActivity: boolean) {
-    const day = dayIndex();
-    const out = [];
-    for (const category of ['home', 'gym'] as const) {
-        let pool = PROGRAMS.filter((p) => p.category === category && p.routines.length > 0);
-        if (lowActivity) {
-            const easy = pool.filter((p) => p.difficulty.toLowerCase() === 'principiante');
-            if (easy.length > 0) pool = easy;
-        }
-        if (pool.length > 0) out.push(pool[day % pool.length]);
-    }
-    return out;
-}
+const COUNT = 3;
 
 const EFFORT_INTENSITY: Record<Effort, Array<RawVideo['intensity']>> = {
     gentle: ['low'],
@@ -67,12 +52,12 @@ const EFFORT_INTENSITY: Record<Effort, Array<RawVideo['intensity']>> = {
 };
 
 /**
- * A few catalog videos for the phase (or effort level when phase is unknown), with YouTube
- * thumbnails, read from the bundled list so it works for guests and offline.
+ * Three catalog classes for the phase (or the effort level when the phase is unknown): one large
+ * and two in a list, each opening its
+ * video in a dialog. Read from the bundled catalog, so it works for guests and offline.
  */
-export const PhaseVideoPicks: React.FC<{ phase?: PhaseKey | null; effort?: Effort | null; lang: 'es' | 'en'; lowActivity?: boolean; count?: number; showPrograms?: boolean; carousel?: boolean }> = ({ phase = null, effort = null, lang, lowActivity = false, count = 3, showPrograms = true, carousel = false }) => {
-    const listRef = React.useRef<HTMLUListElement>(null);
-    const [activeIdx, setActiveIdx] = React.useState(0);
+export const PhaseVideoPicks: React.FC<{ phase?: PhaseKey | null; effort?: Effort | null; lang: 'es' | 'en'; lowActivity?: boolean; /** Phase saved with a finished video; differs from `phase` while previewing another one. */ logPhase?: PhaseKey | null }> = ({ phase = null, effort = null, lang, lowActivity = false, logPhase = null }) => {
+    const [playing, setPlaying] = useState<WorkoutVideo | null>(null);
     const picks = useMemo(() => {
         const all = workoutVideos as RawVideo[];
         const targetIntensity = phase ? PHASE_INTENSITY[phase] : EFFORT_INTENSITY[effort ?? 'moderate'];
@@ -93,119 +78,60 @@ export const PhaseVideoPicks: React.FC<{ phase?: PhaseKey | null; effort?: Effor
         const out: typeof pool = [];
         const seen = new Set<string>();
         for (const v of rotated) {
-            if (out.length >= count) break;
+            if (out.length >= COUNT) break;
             if (!seen.has(v.category)) { out.push(v); seen.add(v.category); }
         }
         for (const v of rotated) {
-            if (out.length >= count) break;
+            if (out.length >= COUNT) break;
             if (!out.includes(v)) out.push(v);
         }
         return out;
-    }, [phase, effort, lowActivity, count]);
+    }, [phase, effort, lowActivity]);
 
-    const programs = useMemo(() => (showPrograms ? pickPrograms(lowActivity) : []), [lowActivity, showPrograms]);
-    const pc = PROGRAMS_COPY[lang];
-    const single = picks.length === 1;
-    const scrollTo = (idx: number) => {
-        const el = listRef.current;
-        if (!el) return;
-        const clamped = Math.max(0, Math.min(idx, picks.length - 1));
-        el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' });
-        setActiveIdx(clamped);
-    };
-    if (picks.length === 0 && programs.length === 0) return null;
+    if (picks.length === 0) return null;
+    const [lead, ...others] = picks;
+    const metaOf = (v: Pick, withMinutes: boolean) =>
+        [withMinutes ? `${v.duration_minutes} min` : '', v.channel_name || CATEGORY[v.category]?.[lang] || ''].filter(Boolean).join(', ');
+    const play = (v: Pick) => setPlaying({
+        id: v.id, videoId: v.id, url: v.url, title: displayVideoTitle(v.title), channelName: v.channel_name ?? '',
+        category: v.category as VideoCategory, phases: v.phases as VideoPhase[], durationMinutes: v.duration_minutes, intensity: v.intensity,
+    });
+    const thumb = (v: Pick) => <img src={youtubeThumbnailUrl(v.id)} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />;
+    const button = 'group w-full text-left cursor-pointer rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary';
+    const title = 'text-base font-semibold text-foreground leading-snug line-clamp-2 group-hover:underline underline-offset-4';
     return (
         <>
-        {picks.length > 0 && (
-        <div className="relative">
-        <ul
-            ref={listRef}
-            onScroll={carousel ? (e) => {
-                const el = e.currentTarget;
-                if (el.clientWidth > 0) setActiveIdx(Math.round(el.scrollLeft / el.clientWidth));
-            } : undefined}
-            className={carousel
-                ? 'flex overflow-x-auto snap-x snap-mandatory scrollbar-hide sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible'
-                : single
-                    ? 'grid grid-cols-1'
-                    : 'flex gap-2.5 overflow-x-auto snap-x snap-mandatory scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:grid sm:grid-cols-3 sm:gap-4'}
-        >
-            {picks.map((v, i) => (
-                <li key={v.id} className={carousel ? 'w-full shrink-0 snap-start sm:w-auto' : single ? 'min-w-0' : 'max-sm:w-[58%] max-sm:shrink-0 snap-start'}>
-                    <Link href="/routines?tab=phase" className="group w-full h-full flex flex-col gap-2">
-                        {/* Flat tinted tile instead of the YouTube frame, whose burned-in text clashed with ours. */}
-                        <div className="relative w-full aspect-video shrink-0 rounded-lg overflow-hidden grid place-items-center" style={{ background: TILE_BG[i % TILE_BG.length] }}>
-                            <img src={youtubeThumbnailUrl(v.id)} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
-                            <div
-                                aria-hidden="true"
-                                className="pointer-events-none absolute inset-0"
-                                style={{
-                                    background: `linear-gradient(160deg, color-mix(in srgb, ${TILE_BG[i % TILE_BG.length]} 26%, transparent) 0%, color-mix(in srgb, var(--foreground) 32%, transparent) 100%)`,
-                                }}
-                            />
-                            <span className="absolute top-1.5 left-1.5 z-10 text-xs font-semibold bg-card text-foreground px-2 py-0.5 rounded-full tabular-nums">{v.duration_minutes} min</span>
-                            <span aria-hidden className="relative z-10 grid place-items-center size-8 rounded-full bg-card text-foreground group-hover:scale-110 transition-transform"><Icon name="play_arrow" size={16} weight="fill" /></span>
-                        </div>
-                        <p className="text-sm font-semibold text-foreground leading-snug line-clamp-2 text-pretty">{displayVideoTitle(v.title, lang)}</p>
-                        <p className="text-xs text-muted-foreground truncate -mt-1">
-                            {CATEGORY[v.category]?.[lang] ?? v.category}<span className="max-sm:hidden">{v.channel_name ? ` · ${v.channel_name}` : ''}</span>
-                        </p>
-                    </Link>
-                </li>
-            ))}
-        </ul>
-        {carousel && picks.length > 1 && (
-            <div className="flex sm:hidden items-center justify-between gap-2 mt-2">
-                <span className="text-xs font-medium text-muted-foreground tabular-nums">{activeIdx + 1} / {picks.length}</span>
-                <div className="flex items-center gap-1.5">
-                    <button
-                        type="button"
-                        onClick={() => scrollTo(activeIdx - 1)}
-                        disabled={activeIdx === 0}
-                        aria-label={lang === 'es' ? 'Clase anterior' : 'Previous class'}
-                        className="grid place-items-center size-11 rounded-full bg-muted text-foreground hover:bg-segmented disabled:opacity-40 cursor-pointer disabled:cursor-default transition-colors"
-                    >
-                        <Icon name="chevron_left" size={20} />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => scrollTo(activeIdx + 1)}
-                        disabled={activeIdx >= picks.length - 1}
-                        aria-label={lang === 'es' ? 'Siguiente clase' : 'Next class'}
-                        className="grid place-items-center size-11 rounded-full bg-muted text-foreground hover:bg-segmented disabled:opacity-40 cursor-pointer disabled:cursor-default transition-colors"
-                    >
-                        <Icon name="chevron_right" size={20} />
-                    </button>
-                </div>
-            </div>
-        )}
-        </div>
-        )}
-        {programs.length > 0 && (
-            <div className={carousel ? 'hidden sm:block' : undefined}>
-                <p className="text-sm font-semibold text-foreground mt-2">{pc.title}</p>
-                <ul className="flex gap-2 overflow-x-auto snap-x scrollbar-hide -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:grid sm:grid-cols-2 sm:gap-3 mt-2">
-                    {programs.map((p) => (
-                        <li key={p.id} className="max-sm:shrink-0 max-sm:max-w-[70%] snap-start flex">
-                            <Link
-                                href="/routines?tab=programs"
-                                className="group w-full flex items-center gap-2 sm:gap-3 rounded-full bg-muted hover:bg-segmented transition-colors px-3 py-2 sm:py-2.5 min-h-11 sm:min-h-12"
-                            >
-                                <span className="max-sm:hidden size-9 rounded-full bg-lila-soft text-lila-ink flex items-center justify-center shrink-0">
-                                    <Icon name={p.category === 'home' ? 'home' : 'fitness_center'} size={18} weight="regular" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <button type="button" aria-haspopup="dialog" onClick={() => play(lead)} className={`${button} flex flex-col gap-2.5 min-w-0`}>
+                    <span className="relative block w-full max-sm:h-40 sm:aspect-video sm:max-h-40 rounded-2xl overflow-hidden bg-muted">
+                        {thumb(lead)}
+                        <span className="absolute left-2.5 bottom-2.5 inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full bg-card text-[15px] font-semibold text-foreground tabular-nums">
+                            <Icon name="play_arrow" size={15} weight="fill" />{lead.duration_minutes} min
+                        </span>
+                    </span>
+                    <span className="block min-w-0">
+                        <span className={title}>{displayVideoTitle(lead.title, lang)}</span>
+                        <span className="block text-sm text-muted-foreground">{metaOf(lead, false)}</span>
+                    </span>
+                </button>
+                <ul className="flex flex-col justify-center gap-4">
+                    {others.map((v) => (
+                        <li key={v.id}>
+                            <button type="button" aria-haspopup="dialog" onClick={() => play(v)} className={`${button} flex items-center gap-3`}>
+                                <span className="relative block w-28 xl:max-2xl:w-24 aspect-video shrink-0 rounded-xl overflow-hidden bg-muted">
+                                    {thumb(v)}
+                                    <span className="absolute inset-0 m-auto grid place-items-center size-8 rounded-full bg-card text-foreground"><Icon name="play_arrow" size={15} weight="fill" /></span>
                                 </span>
-                                <span className="min-w-0 flex-1">
-                                    <span className="block text-foreground text-sm font-semibold leading-snug line-clamp-2">{p.name}</span>
-                                    <span className="max-sm:hidden block text-sm text-muted-foreground truncate">
-                                        {p.category === 'home' ? pc.home : pc.gym} · {p.durationWeeks} {pc.weeks} · {p.routines.length} {p.routines.length === 1 ? (lang === 'es' ? 'rutina' : 'routine') : pc.routines}
-                                    </span>
+                                <span className="min-w-0">
+                                    <span className={title}>{displayVideoTitle(v.title, lang)}</span>
+                                    <span className="block text-sm text-muted-foreground tabular-nums">{metaOf(v, true)}</span>
                                 </span>
-                            </Link>
+                            </button>
                         </li>
                     ))}
                 </ul>
             </div>
-        )}
+            {playing && <HomeVideoDialog video={playing} phase={logPhase} onClose={() => setPlaying(null)} />}
         </>
     );
 };

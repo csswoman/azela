@@ -100,7 +100,7 @@ export const TRACKING_TEMPLATES: TrackingTemplate[] = [
     defaultDurationUnit: 'weeks',
     symptomKeys: ['acne', 'oily_skin', 'skin_irritation', 'post_acne_marks'],
     dataSources: ['symptoms', 'photos', 'skincare'],
-    icon: 'face_retouching_natural',
+    icon: 'dermatology',
   },
   {
     id: 'fatigue',
@@ -113,7 +113,7 @@ export const TRACKING_TEMPLATES: TrackingTemplate[] = [
     defaultDurationUnit: 'days',
     symptomKeys: ['fatigue', 'sleep_difficulty', 'brain_fog'],
     dataSources: ['symptoms', 'energy', 'sleep', 'activity'],
-    icon: 'bolt',
+    icon: 'battery_low',
   },
   {
     id: 'bloating',
@@ -126,7 +126,7 @@ export const TRACKING_TEMPLATES: TrackingTemplate[] = [
     defaultDurationUnit: 'days',
     symptomKeys: ['bloating', 'constipation', 'diarrhea', 'cravings'],
     dataSources: ['symptoms', 'meals'],
-    icon: 'restaurant',
+    icon: 'bowl_food',
   },
   {
     id: 'treatment',
@@ -165,7 +165,7 @@ export const TRACKING_TEMPLATES: TrackingTemplate[] = [
     defaultDurationUnit: 'weeks',
     symptomKeys: ['hirsutism'],
     dataSources: ['symptoms', 'photos'],
-    icon: 'face',
+    icon: 'body_hair',
   },
   {
     id: 'hair_loss',
@@ -178,7 +178,7 @@ export const TRACKING_TEMPLATES: TrackingTemplate[] = [
     defaultDurationUnit: 'weeks',
     symptomKeys: ['hair_loss'],
     dataSources: ['symptoms', 'photos'],
-    icon: 'spa',
+    icon: 'hair',
   },
   {
     id: 'cravings',
@@ -243,7 +243,7 @@ export const TRACKING_TEMPLATES: TrackingTemplate[] = [
     defaultDurationUnit: 'cycles',
     symptomKeys: ['cramps', 'pelvic_pain'],
     dataSources: ['bleeding', 'symptoms', 'medications'],
-    icon: 'calendar_month',
+    icon: 'event',
   },
 ];
 

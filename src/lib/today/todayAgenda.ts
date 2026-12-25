@@ -25,6 +25,8 @@ export interface TodayMedicationDose {
   dose?: string | null;
   time: string;
   taken: boolean;
+  /** How to take it, already in the user's language ("Con el desayuno"). */
+  instruction?: string;
 }
 
 export interface TodayAgendaItem {
