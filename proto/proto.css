@@ -1,0 +1,6 @@
+/* The support tints are translucent in dark mode; over a coloured stage they need the card behind. */
+.bg-rosa-soft-solid { background: linear-gradient(var(--rosa-soft), var(--rosa-soft)), var(--card); }
+.bg-durazno-soft-solid { background: linear-gradient(var(--durazno-soft), var(--durazno-soft)), var(--card); }
+.bg-agua-soft-solid { background: linear-gradient(var(--agua-soft), var(--agua-soft)), var(--card); }
+body { margin: 0; overflow-x: clip; }
+html { scroll-padding-top: 88px; }
