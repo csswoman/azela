@@ -30,7 +30,9 @@ export interface ChartPoint {
   /** Its own color instead of the line's. */
   tone?: Tone;
 }
-export interface ChartSeries { id: string; tone: Tone; points: ChartPoint[]; filled?: boolean; dashed?: boolean }
+export interface ChartSeries { id: string; tone: Tone; points: ChartPoint[]; filled?: boolean; dashed?: boolean;
+  /** The last point is still in progress: its stretch is dotted and left out of the fill. */
+  openEnd?: boolean }
 
 interface PointChartProps {
   label: string;
@@ -72,9 +74,7 @@ export const PointChart: React.FC<PointChartProps> = ({ label, min, max, height 
     <div role="group" aria-label={label} className={`relative ${ticks.length ? 'ml-8' : 'mx-2'} ${marks.length ? 'mt-10' : 'mt-7'} ${className}`}>
       <div className="relative" style={{ height }}>
         {band && (
-          <div className="absolute -left-1.5 right-0 rounded-xl bg-verde-soft-alt" style={{ top: `${y(Math.min(band.to, max))}%`, bottom: `${100 - y(Math.max(band.from, min))}%` }}>
-            <span className="absolute left-3 bottom-0.5 text-[13px] text-verde-ink whitespace-nowrap">{band.text}</span>
-          </div>
+          <div className="absolute -left-1.5 right-0 rounded-xl bg-verde-soft-alt" style={{ top: `${y(Math.min(band.to, max))}%`, bottom: `${100 - y(Math.max(band.from, min))}%` }} />
         )}
         {threshold && (
           <div className="absolute inset-x-0 border-t-2 border-dashed border-durazno" style={{ top: `${y(threshold.at)}%` }}>
@@ -91,15 +91,19 @@ export const PointChart: React.FC<PointChartProps> = ({ label, min, max, height 
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full overflow-visible" fill="none">
           {series.map((s) => {
             if (s.points.length < 2) return null;
-            const line = s.points.map((p) => `${p.x * 100} ${y(p.y)}`).join('L');
+            const solid = s.openEnd ? s.points.slice(0, -1) : s.points;
+            const draw = (points: ChartPoint[]) => points.map((p) => `${p.x * 100} ${y(p.y)}`).join('L');
+            const line = draw(solid);
             return (
               <g key={s.id}>
-                {s.filled && <path d={`M${s.points[0].x * 100} 100L${line}L${s.points.at(-1)!.x * 100} 100Z`} fill={TONES[s.tone].softColor} opacity={0.7} />}
+                {s.filled && solid.length > 1 && <path d={`M${solid[0].x * 100} 100L${line}L${solid.at(-1)!.x * 100} 100Z`} fill={TONES[s.tone].softColor} opacity={0.7} />}
+                {s.openEnd && <path d={`M${draw(s.points.slice(-2))}`} vectorEffect="non-scaling-stroke" stroke={TONES[s.tone].color} strokeWidth={2.5} strokeLinecap="round" strokeDasharray="1 7" opacity={0.7} />}
                 <path d={`M${line}`} vectorEffect="non-scaling-stroke" stroke={TONES[s.tone].color} strokeWidth={2.5} strokeLinejoin="round" strokeDasharray={s.dashed ? '7 5' : undefined} />
               </g>
             );
           })}
         </svg>
+        {band && <span className="pointer-events-none absolute left-1.5 -translate-y-full pb-0.5 text-[13px] text-verde-ink whitespace-nowrap" style={{ top: `${y(Math.max(band.from, min))}%` }}>{band.text}</span>}
         {series.map((s) => s.points.map((p, i) => {
           const neighbours = [s.points[i - 1], s.points[i + 1]].flatMap((n) => (n ? [Math.abs(n.x - p.x)] : []));
           const on = !!onSelect && (Array.isArray(selected) ? selected.includes(i) : selected === i);

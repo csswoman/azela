@@ -26,9 +26,9 @@ export const FlowQuickEditor: React.FC<{
     if (ok) onClose(); else setStatus('error');
   };
   return (
-    <div className="rounded-2xl border border-border bg-secondary p-4 flex flex-col gap-3">
+    <div className="rounded-[20px] bg-secondary p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-foreground capitalize">{label}</h4>
+        <h4 className="text-sm font-semibold text-foreground first-letter:uppercase">{label}</h4>
         <button
           type="button"
           onClick={onClose}

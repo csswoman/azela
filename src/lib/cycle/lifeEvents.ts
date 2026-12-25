@@ -28,13 +28,13 @@ export const LIFE_EVENT_CATEGORIES: LifeEventCategory[] = [
 
 export const LIFE_EVENT_LABELS: Record<LifeEventCategory, { es: string; en: string; icon: string }> = {
   travel: { es: 'Viaje', en: 'Travel', icon: 'flight' },
-  illness: { es: 'Enfermedad', en: 'Illness', icon: 'sick' },
-  stress: { es: 'Estrés', en: 'Stress', icon: 'psychology' },
+  illness: { es: 'Enfermedad', en: 'Illness', icon: 'thermometer' },
+  stress: { es: 'Estrés', en: 'Stress', icon: 'bolt' },
   schedule: { es: 'Horarios', en: 'Schedule', icon: 'schedule' },
-  move: { es: 'Mudanza', en: 'Moving', icon: 'home_work' },
+  move: { es: 'Mudanza', en: 'Moving', icon: 'home' },
   nutrition: { es: 'Alimentación', en: 'Nutrition', icon: 'restaurant' },
   medication: { es: 'Medicación', en: 'Medication', icon: 'medication' },
-  exercise: { es: 'Ejercicio', en: 'Exercise', icon: 'directions_run' },
+  exercise: { es: 'Ejercicio', en: 'Exercise', icon: 'sneaker' },
   rest: { es: 'Descanso', en: 'Rest', icon: 'bedtime' },
 };
 

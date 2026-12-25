@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { readDailyLogs } from '@/lib/sync/readRecords';
@@ -10,24 +11,39 @@ import { useSymptomDetails } from '@/features/health/pmos/useConfiguredSymptoms'
 import { useAppStore } from '@/stores/appStore';
 import { Icon } from '@/components/ui/Icon';
 import type { DailyLog, PMOSSymptomEntry } from '@/types';
-import { interferenceLabel } from '@/lib/pmos/symptomTracking';
+import { INTERFERENCE_OPTIONS } from '@/lib/pmos/symptomTracking';
+import type { Pregnancy } from '@/lib/cycle/pregnancy';
+import type { CycleInterval } from '@/lib/cycle/patternsView';
+import { Mood } from '@/types';
+import { ProgressRing } from '@/components/ui/ProgressRing';
+import { card, primaryBtn, roundBtn } from '@/components/ui/classes';
+import { TONES, type Tone } from '@/features/health/pmos/visuals';
+import { MoodFace, PainFace } from './components/logVisuals';
+import { MOOD_LABELS } from './components/MoodSelector';
+import { symptomName } from './patterns/format';
+import { daysText, fmtDay, fmtNum, IconDisc, signed, sub, Tile, title } from './view/shared';
 
 interface LastCycleSummaryCardProps {
   periods: PeriodInput[];
   signs: BleedingSign[];
+  pregnancies: Pregnancy[];
+  /** Completed cycles the arrows move through, oldest first. */
+  cycles: CycleInterval[];
+  /** Start of the cycle to read; the one in progress is also valid. */
+  picked: string | null;
+  onPick: (start: string) => void;
+  /** Goes to the calendar at a date, to add a period that was not logged. */
+  onAddMissing: (cycle: CycleInterval) => void;
   lang: 'es' | 'en';
 }
 
-const fmtDate = (iso: string, es: boolean) =>
-  parseLocalDate(iso).toLocaleDateString(es ? 'es-ES' : 'en-US', { day: 'numeric', month: 'short' }).replace('.', '');
+/** An interval this long may hide a period that was not logged. */
+const LONG_GAP = 120;
 
-const fmtDelta = (val: number | null, unit = '') => {
-  if (val == null) return null;
-  if (val === 0) return `= 0${unit}`;
-  return `${val > 0 ? '+' : ''}${val}${unit}`;
-};
+interface Signal { id: string; tone: Tone; face: React.ReactNode; name: string; value: string | null; note: string | null }
 
-export const LastCycleSummaryCard: React.FC<LastCycleSummaryCardProps> = ({ periods, signs, lang }) => {
+/** One cycle at a time: how long it was, how it compares with the ones before and how it felt. */
+export const LastCycleSummaryCard: React.FC<LastCycleSummaryCardProps> = ({ periods, signs, pregnancies, cycles, picked, onPick, onAddMissing, lang }) => {
   const es = lang === 'es';
   const userId = useAppStore((s) => s.user?.id ?? null);
   const { details: symptomDetails } = useSymptomDetails();
@@ -40,11 +56,18 @@ export const LastCycleSummaryCard: React.FC<LastCycleSummaryCardProps> = ({ peri
     setStates(readDiscoveryStates(userId));
   }, [userId]);
 
+  // Far enough back for the oldest cycle in the chart and the three before it.
+  const since = useMemo(() => {
+    const starts = Array.from(new Set(periods.map((p) => p.start_date.slice(0, 10)))).sort();
+    const recent = toISODate(addDays(new Date(), -240));
+    const oldest = starts[Math.max(0, starts.indexOf(cycles[0]?.start ?? '') - 3)] ?? recent;
+    return oldest < recent ? oldest : recent;
+  }, [periods, cycles]);
+
   useEffect(() => {
     let active = true;
     async function load() {
       if (!userId || periods.length === 0) return;
-      const since = toISODate(addDays(new Date(), -240));
       const today = toISODate(new Date());
       const [logsRes, symRes] = await Promise.all([
         readDailyLogs(userId, since, today),
@@ -61,257 +84,171 @@ export const LastCycleSummaryCard: React.FC<LastCycleSummaryCardProps> = ({ peri
     }
     void load();
     return () => { active = false; };
-  }, [userId, periods]);
+  }, [userId, periods, since]);
 
+  const at = cycles.findIndex((c) => c.start === picked);
+  const cycle = at >= 0 ? cycles[at] : null;
   const summary = useMemo(
-    () =>
-      buildLastCycleSummary({
-        periods,
-        signs,
-        dailyLogs,
-        symptomEntries,
-        symptomDetails,
-        lang,
-      }),
-    [periods, signs, dailyLogs, symptomEntries, symptomDetails, lang],
+    // Leaving out what came later makes the chosen cycle the last closed one.
+    () => buildLastCycleSummary({
+      periods: cycle ? periods.filter((p) => p.start_date.slice(0, 10) <= cycle.next) : periods,
+      signs, dailyLogs, symptomEntries, symptomDetails, pregnancies, lang,
+    }),
+    [periods, cycle, signs, dailyLogs, symptomEntries, symptomDetails, pregnancies, lang],
   );
+  const open = useMemo(() => buildLastCycleSummary({ periods, signs: [], dailyLogs: [], lang }).openCycle, [periods, lang]);
+  if (!open) return null;
 
-  if (!summary.openCycle && !summary.closedCycle) return null;
+  const closed = cycle ? summary.closedCycle : null;
+  const { comparison } = summary;
+  const patterns = closed ? summary.patterns : [];
+  const isLast = at === cycles.length - 1;
+  const order = [...cycles.map((c) => c.start), open.startDate];
+  const position = cycle ? at : order.length - 1;
 
-  const { closedCycle, openCycle, comparison, patterns } = summary;
-
-  const toggleSave = (id: string) => {
-    const cur = states[id]?.saved;
-    setStates(updateDiscoveryState(userId, id, { saved: !cur, dismissed: false }));
-  };
-
-  const toggleDismiss = (id: string) => {
-    const cur = states[id]?.dismissed;
-    setStates(updateDiscoveryState(userId, id, { dismissed: !cur }));
-  };
-
-  const visiblePatterns = showDismissed
-    ? patterns
-    : patterns.filter((p) => !states[p.id]?.dismissed);
+  const toggleSave = (id: string) => setStates(updateDiscoveryState(userId, id, { saved: !states[id]?.saved, dismissed: false }));
+  const toggleDismiss = (id: string) => setStates(updateDiscoveryState(userId, id, { dismissed: !states[id]?.dismissed }));
   const dismissedCount = patterns.filter((p) => states[p.id]?.dismissed).length;
+  const visible = showDismissed ? patterns : patterns.filter((p) => !states[p.id]?.dismissed);
+
+  const inDays = (n: number) => (n ? (es ? `en ${daysText(n, lang)}` : `on ${daysText(n, lang)}`) : null);
+  const versus = (delta: number | null | undefined, unit = '') => (delta == null ? '' : signed(delta, lang) === '0' ? (es ? ', igual' : ', same') : `, ${signed(delta, lang)}${unit}`);
+  const bleedNow = periods.find((p) => p.start_date.slice(0, 10) === (closed?.startDate ?? open.startDate));
+  const bleeding = closed ? closed.bleedingDays : bleedNow?.end_date ? Math.round((parseLocalDate(bleedNow.end_date).getTime() - parseLocalDate(bleedNow.start_date).getTime()) / 86400000) + 1 : null;
+  const length = closed?.lengthDays ?? open.dayCount;
+  const mood = closed?.mood.topMood as Mood | null | undefined;
+  const signals: Signal[] = closed ? [
+    { id: 'pain', tone: 'rosa', face: <PainFace pain={closed.pain.max} className="size-9" />, name: es ? 'Dolor máximo' : 'Peak pain', value: closed.pain.max === null ? null : `${closed.pain.max}/10`, note: (inDays(closed.pain.evaluatedDays) ?? '') + versus(comparison?.painMaxDelta) },
+    { id: 'interference', tone: 'durazno', face: <Icon name="pause" size={22} />, name: es ? 'Interferencia' : 'Interference', value: closed.interference.max === null ? null : INTERFERENCE_OPTIONS.find((o) => o.value === closed.interference.max)?.[lang] ?? null, note: inDays(closed.interference.evaluatedDays) },
+    { id: 'mood', tone: 'agua', face: mood && Object.values(Mood).includes(mood) ? <MoodFace mood={mood} filled className="size-9" /> : <Icon name="mood" size={22} />, name: es ? 'Ánimo frecuente' : 'Most common mood', value: mood ? MOOD_LABELS[lang][mood] ?? mood : null, note: inDays(closed.mood.evaluatedDays) },
+    { id: 'energy', tone: 'verde', face: <Icon name="bolt" size={22} />, name: es ? 'Energía media' : 'Average energy', value: closed.energy.avg === null ? null : `${fmtNum(closed.energy.avg, lang)}/10`, note: (inDays(closed.energy.evaluatedDays) ?? '') + versus(comparison?.energyDelta) },
+    { id: 'sleep', tone: 'lila', face: <Icon name="bedtime" size={22} />, name: es ? 'Sueño medio' : 'Average sleep', value: closed.sleep.avg === null ? null : `${fmtNum(closed.sleep.avg, lang)} h`, note: (inDays(closed.sleep.evaluatedDays) ?? '') + versus(comparison?.sleepDelta, ' h') },
+  ] : [];
+  const longer = (comparison?.lengthDelta ?? 0) > 0;
 
   return (
-    <section
-      aria-label={es ? 'Mi último ciclo' : 'My last cycle'}
-      className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-4"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <span className="size-9 rounded-full bg-rosa-soft text-vino flex items-center justify-center shrink-0">
-            <Icon name="history" size={19} />
-          </span>
-          <div>
-            <h2 className="text-foreground font-semibold text-lg leading-tight">
-              {es ? 'Mi último ciclo' : 'My last cycle'}
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {closedCycle
-                ? `${fmtDate(closedCycle.startDate, es)} – ${fmtDate(closedCycle.endDate, es)} · ${es ? 'Ciclo cerrado' : 'Closed cycle'}`
-                : es
-                  ? 'Solo cuentas con un ciclo abierto todavía'
-                  : 'You only have an open cycle so far'}
-            </p>
-          </div>
+    <section aria-labelledby="cycle-summary-title" className={`${card} flex flex-col gap-4`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="cycle-summary-title" className={title} aria-live="polite">
+            {!closed ? (es ? 'Ciclo actual' : 'Current cycle') : isLast ? (es ? 'Mi último ciclo' : 'My last cycle') : es ? `Ciclo del ${fmtDay(closed.startDate, lang)}` : `Cycle from ${fmtDay(closed.startDate, lang)}`}
+          </h2>
+          <p className={sub}>
+            {closed
+              ? `${fmtDay(closed.startDate, lang)} ${es ? 'al' : 'to'} ${fmtDay(closed.endDate, lang)}, ${es ? 'ciclo cerrado' : 'closed cycle'}`
+              : es ? `Empezó el ${fmtDay(open.startDate, lang)}` : `Started on ${fmtDay(open.startDate, lang)}`}
+          </p>
         </div>
-        {openCycle && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">
-            <Icon name="schedule" size={14} />
-            {es ? `Actual abierto · día ${openCycle.dayCount}` : `Current open · day ${openCycle.dayCount}`}
-          </span>
+        <div className="flex items-center gap-1.5">
+          {closed && (
+            <button type="button" onClick={() => onPick(open.startDate)} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-secondary px-4 text-sm font-medium text-foreground transition-colors hover:bg-segmented">
+              <Icon name="schedule" size={18} />{es ? `Actual, día ${open.dayCount}` : `Current, day ${open.dayCount}`}
+            </button>
+          )}
+          {order.length > 1 && (
+            <>
+              <button type="button" disabled={position === 0} onClick={() => onPick(order[position - 1])} aria-label={es ? 'Ciclo anterior' : 'Previous cycle'} className={roundBtn}><Icon name="chevron_left" size={18} /></button>
+              <button type="button" disabled={position === order.length - 1} onClick={() => onPick(order[position + 1])} aria-label={es ? 'Ciclo siguiente' : 'Next cycle'} className={roundBtn}><Icon name="chevron_right" size={18} /></button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="grid items-center gap-5 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:gap-8">
+        <div className="flex items-center gap-4">
+          <ProgressRing value={bleeding ?? 0} goal={length} stroke="stroke-rosa" track="stroke-rosa-soft" className="size-[136px]">
+            {!closed && <span className="text-sm text-muted-foreground">{es ? 'Día' : 'Day'}</span>}
+            <b className="text-[42px] font-semibold leading-none tracking-[-0.04em] text-foreground tabular-nums">{length}</b>
+            <span className="mt-0.5 text-sm text-muted-foreground">{closed ? (es ? 'días' : 'days') : es ? 'en curso' : 'so far'}</span>
+          </ProgressRing>
+          <dl className="grid min-w-0 flex-1 gap-2">
+            <Tile tone="rosa" icon="water_drop" value={bleeding === null ? (es ? 'Sin fecha de fin' : 'No end date') : es ? `${daysText(bleeding, lang)} de regla` : `${daysText(bleeding, lang)} of period`}>
+              {!closed || comparison?.bleedingDaysDelta == null ? (es ? 'Sangrado' : 'Bleeding') : comparison.bleedingDaysDelta === 0 ? (es ? 'igual que antes' : 'same as before') : es ? `${signed(comparison.bleedingDaysDelta, lang)} días que antes` : `${signed(comparison.bleedingDaysDelta, lang)} days than before`}
+            </Tile>
+            {!closed ? <Tile tone="lila" icon="calendar" value={es ? 'Sigue abierto' : 'Still open'}>{es ? 'Se compara al cerrar' : 'Compared once it closes'}</Tile> : comparison?.lengthDelta != null && (
+              <Tile tone="lila" icon={longer ? 'trending_up' : comparison.lengthDelta < 0 ? 'trending_down' : 'check_circle'} value={comparison.lengthDelta === 0 ? (es ? 'Igual' : 'Same') : es ? `${daysText(Math.abs(comparison.lengthDelta), lang)} ${longer ? 'más' : 'menos'}` : `${daysText(Math.abs(comparison.lengthDelta), lang)} ${longer ? 'longer' : 'shorter'}`}>
+                {comparison.comparableCount === 1 ? (es ? 'que el previo' : 'than the one before') : es ? `que los ${comparison.comparableCount} previos` : `than the ${comparison.comparableCount} before`}
+              </Tile>
+            )}
+          </dl>
+        </div>
+
+        {closed ? (
+          <div className="min-w-0">
+            <h3 className="mb-2 text-[15px] font-semibold text-foreground">{es ? 'Cómo estuviste en este ciclo' : 'How you were in this cycle'}</h3>
+            <dl className="grid grid-cols-6 gap-2 sm:grid-cols-5">
+              {signals.map((s, i) => (
+                <div key={s.id} className={`flex min-w-0 flex-col items-center rounded-[20px] px-1 py-3 text-center sm:col-span-1 ${i < 3 ? 'col-span-2' : 'col-span-3'} ${s.value ? TONES[s.tone].soft : 'bg-secondary'}`}>
+                  <span aria-hidden="true" className={`mb-1.5 grid size-11 place-items-center rounded-full bg-card ${s.value ? TONES[s.tone].ink : 'text-muted-foreground'}`}>{s.face}</span>
+                  <dt className="text-[13px] leading-tight text-muted-foreground">{s.name}</dt>
+                  <dd className={`mt-0.5 leading-tight tabular-nums ${s.value ? 'text-base font-semibold text-foreground' : 'text-sm text-muted-foreground'}`}>{s.value ?? (es ? 'Sin datos' : 'No data')}</dd>
+                  {s.value && s.note && <dd className="mt-0.5 text-[13px] leading-tight text-muted-foreground">{s.note}</dd>}
+                </div>
+              ))}
+            </dl>
+            {closed.topSymptoms.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 text-sm">
+                <span className="mr-1 text-muted-foreground">{es ? 'Síntomas frecuentes' : 'Frequent symptoms'}</span>
+                {closed.topSymptoms.map((s) => (
+                  <span key={s.key} className="rounded-full bg-rosa-soft px-3 py-1.5 font-medium text-vino">{symptomName(s.key, lang)} <span className="font-normal text-muted-foreground tabular-nums">{s.count} {es ? 'de' : 'of'} {s.evaluatedDays}</span></span>
+                ))}
+              </div>
+            )}
+            {signals.every((s) => !s.value) && (
+              <p className={`${sub} mt-3`}>
+                {es ? 'Estos datos salen de tu registro diario. ' : 'These come from your daily log. '}
+                <Link href="/log" className="font-semibold text-vino underline-offset-4 hover:underline">{es ? 'Registrar cómo estoy hoy' : 'Log how I am today'}</Link>
+              </p>
+            )}
+            {comparison?.coverageCaveat && <p className="mt-3 rounded-2xl bg-durazno-soft px-4 py-3 text-sm text-durazno-ink">{comparison.coverageCaveat}</p>}
+          </div>
+        ) : (
+          <p className={sub}>{es
+            ? 'Cuando registres el inicio de tu siguiente regla verás aquí el resumen completo y los cambios respecto a tus ciclos anteriores.'
+            : 'When you log the start of your next period you will see the full summary here, and what changed from your earlier cycles.'}</p>
         )}
       </div>
 
-      {!closedCycle && openCycle && (
-        <p className="rounded-2xl bg-secondary px-4 py-3 text-sm text-muted-foreground leading-relaxed">
-          {es
-            ? `Tu ciclo iniciado el ${fmtDate(openCycle.startDate, true)} sigue abierto (no se presenta como completo). Cuando registres el inicio del siguiente periodo verás el resumen completo y podrás comparar cambios.`
-            : `Your cycle started on ${fmtDate(openCycle.startDate, false)} is still open (it is not shown as completed). When you log the start of your next period, you will see the full summary and comparisons.`}
-        </p>
+      {cycle && cycle.length > LONG_GAP && (
+        <div className="flex flex-wrap items-center gap-3 rounded-[20px] bg-durazno-soft p-4">
+          <IconDisc tone="durazno" icon="help" onTint />
+          <p className="min-w-0 flex-[1_1_220px] text-sm text-foreground"><b className="block text-[15px] font-semibold">{es ? '¿Faltó registrar una regla?' : 'Is a period missing?'}</b>{es ? `Un intervalo de ${cycle.length} días puede ser más de un ciclo. No lo usamos para estimar tus fechas.` : `A gap of ${cycle.length} days can be more than one cycle. We leave it out of your estimates.`}</p>
+          <button type="button" onClick={() => onAddMissing(cycle)} className={primaryBtn}>{es ? 'Añadirla en el calendario' : 'Add it on the calendar'}</button>
+        </div>
       )}
 
-      {closedCycle && (
-        <>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="rounded-2xl bg-secondary p-3.5">
-              <p className="text-[11px] font-medium text-muted-foreground">{es ? 'Duración' : 'Length'}</p>
-              <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">
-                {closedCycle.lengthDays} {es ? 'días' : 'days'}
-              </p>
-              {comparison?.lengthDelta != null && (
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  {fmtDelta(comparison.lengthDelta, es ? ' d' : ' d')} {es ? 'vs previos' : 'vs prior'}
-                </p>
-              )}
-            </div>
-
-            <div className="rounded-2xl bg-secondary p-3.5">
-              <p className="text-[11px] font-medium text-muted-foreground">{es ? 'Sangrado' : 'Bleeding'}</p>
-              <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">
-                {closedCycle.bleedingDays != null
-                  ? `${closedCycle.bleedingDays} ${es ? 'días' : 'days'}`
-                  : es ? 'Sin fin' : 'No end date'}
-              </p>
-              {comparison?.bleedingDaysDelta != null && (
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  {fmtDelta(comparison.bleedingDaysDelta, ' d')}
-                </p>
-              )}
-            </div>
-
-            <div className="rounded-2xl bg-secondary p-3.5">
-              <p className="text-[11px] font-medium text-muted-foreground">{es ? 'Dolor máx.' : 'Peak pain'}</p>
-              <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">
-                {closedCycle.pain.max != null ? `${closedCycle.pain.max}/10` : '—'}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {closedCycle.pain.evaluatedDays > 0
-                  ? (es ? `${closedCycle.pain.evaluatedDays} d evaluados` : `${closedCycle.pain.evaluatedDays} d evaluated`)
-                  : (es ? 'Sin evaluar' : 'Not evaluated')}
-              </p>
-            </div>
-
-            <div className="rounded-2xl bg-secondary p-3.5">
-              <p className="text-[11px] font-medium text-muted-foreground">{es ? 'Interferencia' : 'Interference'}</p>
-              <p className="text-lg font-semibold text-foreground mt-0.5 leading-tight">
-                {closedCycle.interference.max != null
-                  ? interferenceLabel(closedCycle.interference.max, lang)
-                  : '—'}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {closedCycle.interference.evaluatedDays > 0
-                  ? (es ? `${closedCycle.interference.evaluatedDays} d evaluados` : `${closedCycle.interference.evaluatedDays} d evaluated`)
-                  : (es ? 'Sin evaluar' : 'Not evaluated')}
-              </p>
-            </div>
+      {patterns.length > 0 && (
+        <div className="rounded-[20px] bg-lila-soft p-4">
+          <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-3">
+            <h3 className="text-[15px] font-semibold text-foreground">{es ? 'Patrones de este ciclo' : 'Patterns from this cycle'}</h3>
+            {dismissedCount > 0 && (
+              <button type="button" onClick={() => setShowDismissed((v) => !v)} className="-my-2.5 min-h-11 cursor-pointer text-sm font-semibold text-lila-ink underline-offset-4 hover:underline">
+                {showDismissed ? (es ? 'Ocultar descartados' : 'Hide dismissed') : es ? `Ver descartados (${dismissedCount})` : `Show dismissed (${dismissedCount})`}
+              </button>
+            )}
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-sm">
-            <div className="rounded-2xl bg-secondary px-3.5 py-2.5 flex items-center justify-between gap-2">
-              <span className="text-muted-foreground">{es ? 'Ánimo frecuente' : 'Top mood'}</span>
-              <span className="font-semibold text-foreground truncate">{closedCycle.mood.topMood ?? '—'}</span>
-            </div>
-            <div className="rounded-2xl bg-secondary px-3.5 py-2.5 flex items-center justify-between gap-2">
-              <span className="text-muted-foreground">{es ? 'Energía' : 'Energy'}</span>
-              <span className="font-semibold text-foreground tabular-nums">
-                {closedCycle.energy.avg != null ? `${closedCycle.energy.avg}/5` : '—'}
-                {comparison?.energyDelta != null && (
-                  <span className="ml-1 text-xs font-normal text-muted-foreground">({fmtDelta(comparison.energyDelta)})</span>
-                )}
-              </span>
-            </div>
-            <div className="rounded-2xl bg-secondary px-3.5 py-2.5 flex items-center justify-between gap-2">
-              <span className="text-muted-foreground">{es ? 'Sueño' : 'Sleep'}</span>
-              <span className="font-semibold text-foreground tabular-nums">
-                {closedCycle.sleep.avg != null ? `${closedCycle.sleep.avg} h` : '—'}
-                {comparison?.sleepDelta != null && (
-                  <span className="ml-1 text-xs font-normal text-muted-foreground">({fmtDelta(comparison.sleepDelta, 'h')})</span>
-                )}
-              </span>
-            </div>
-          </div>
-
-          {closedCycle.topSymptoms.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground mr-1">
-                {es ? 'Síntomas frecuentes:' : 'Frequent symptoms:'}
-              </span>
-              {closedCycle.topSymptoms.map((s) => (
-                <span
-                  key={s.key}
-                  className="inline-flex items-center gap-1 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-foreground"
-                >
-                  {s.label}
-                  <span className="text-muted-foreground tabular-nums">
-                    {s.count}/{s.evaluatedDays}
-                  </span>
-                </span>
-              ))}
-            </div>
+          {visible.length === 0 ? <p className={sub}>{es ? 'Descartaste los patrones de este ciclo.' : 'You dismissed the patterns from this cycle.'}</p> : (
+            <ul className="mt-2 grid gap-x-8 gap-y-3 lg:grid-cols-2">
+              {visible.map((p) => {
+                const st = states[p.id];
+                return (
+                  <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <IconDisc tone="lila" onTint icon={{ duration: longer ? 'trending_up' : 'trending_down', pain: 'bolt', interference: 'pause', symptom: 'grain', energy: 'bolt', sleep: 'bedtime' }[p.category]} />
+                    <p className="min-w-0 flex-[1_1_180px] text-[15px] font-semibold leading-snug text-foreground">{p.text}<span className="block text-[13px] font-normal text-muted-foreground">{p.detail}</span></p>
+                    <span className="flex items-center gap-1">
+                      <button type="button" aria-pressed={!!st?.saved} onClick={() => toggleSave(p.id)} className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors ${st?.saved ? 'bg-foreground text-background' : 'bg-card text-foreground hover:bg-segmented'}`}>
+                        {st?.saved && <Icon name="check" size={16} />}{st?.saved ? (es ? 'Guardado' : 'Saved') : es ? 'Guardar' : 'Save'}
+                      </button>
+                      <button type="button" onClick={() => toggleDismiss(p.id)} className="min-h-11 cursor-pointer rounded-full px-3 text-sm font-semibold text-lila-ink underline-offset-4 hover:underline">{st?.dismissed ? (es ? 'Restaurar' : 'Restore') : es ? 'Descartar' : 'Dismiss'}</button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-
-          {comparison?.coverageCaveat && (
-            <p className="text-xs text-durazno-ink bg-durazno-soft rounded-2xl px-3.5 py-2.5">
-              {comparison.coverageCaveat}
-            </p>
-          )}
-
-          {patterns.length > 0 && (
-            <div className="flex flex-col gap-2 pt-1">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {es ? 'Patrones de este ciclo' : 'Patterns from this cycle'}
-                </h3>
-                {dismissedCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowDismissed((v) => !v)}
-                    className="text-xs font-semibold text-vino hover:underline cursor-pointer"
-                  >
-                    {showDismissed
-                      ? (es ? 'Ocultar descartados' : 'Hide dismissed')
-                      : (es ? `Ver descartados (${dismissedCount})` : `Show dismissed (${dismissedCount})`)}
-                  </button>
-                )}
-              </div>
-
-              {visiblePatterns.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  {es ? 'Descartaste los patrones de este ciclo.' : 'You dismissed the patterns from this cycle.'}
-                </p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {visiblePatterns.map((p) => {
-                    const st = states[p.id];
-                    return (
-                      <li
-                        key={p.id}
-                        className="rounded-2xl border border-border bg-secondary/60 px-3.5 py-3 flex flex-wrap items-start justify-between gap-2"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-foreground">{p.text}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">{p.detail}</p>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => toggleSave(p.id)}
-                            aria-pressed={Boolean(st?.saved)}
-                            className={`min-h-8 px-3 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                              st?.saved
-                                ? 'bg-primary text-primary-foreground'
-                                : 'bg-card border border-border text-foreground hover:bg-segmented'
-                            }`}
-                          >
-                            {st?.saved ? (es ? 'Guardado' : 'Saved') : (es ? 'Guardar' : 'Save')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => toggleDismiss(p.id)}
-                            className="min-h-8 px-2.5 rounded-full text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-card transition-colors cursor-pointer"
-                          >
-                            {st?.dismissed ? (es ? 'Restaurar' : 'Restore') : (es ? 'Descartar' : 'Dismiss')}
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          )}
-
-          <p className="text-[11px] text-muted-foreground">
-            {es
-              ? 'Si editas las fechas de cualquier regla, este resumen se recalcula automáticamente.'
-              : 'If you edit any period dates, this summary recalculates automatically.'}
-          </p>
-        </>
+        </div>
       )}
+      {closed && <p className="text-[13px] text-muted-foreground">{es ? 'Si editas las fechas de cualquier regla, este resumen se recalcula solo.' : 'If you edit any period dates, this summary recalculates by itself.'}</p>}
     </section>
   );
 };
