@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 360" role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<title id="t">1,211 automated tests, by area</title><desc id="d">Bar chart. Cycle, PMOS and body logic: 386; Food, movement and planning: 309; Privacy, AI and access control: 150; API routes and services: 139; Offline storage and sync: 124; Interface, navigation and content: 103.</desc>
+<rect width="920" height="360" rx="24" fill="#fff"/><rect x=".5" y=".5" width="919" height="359" rx="24" fill="none" stroke="#EADDE2"/>
+<text x="36" y="48" font-size="21" font-weight="600" fill="#2A1A22">1,211 automated tests, by area</text>
+<text x="36" y="73" font-size="14" fill="#6E5A64">Vitest run of December 25, 2026. All tests passed</text>
+<text x="36" y="121" font-size="14" fill="#2A1A22">Cycle, PMOS and body logic</text><path d="M300 104h497.8a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4h-497.8z" fill="#D4386B"/><text x="811.8" y="121" font-size="14" font-weight="600" fill="#2A1A22">386</text>
+<text x="36" y="161" font-size="14" fill="#2A1A22">Food, movement and planning</text><path d="M300 144h397.7a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4h-397.7z" fill="#D4386B"/><text x="711.7" y="161" font-size="14" font-weight="600" fill="#2A1A22">309</text>
+<text x="36" y="201" font-size="14" fill="#2A1A22">Privacy, AI and access control</text><path d="M300 184h191.0a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4h-191.0z" fill="#D4386B"/><text x="505.0" y="201" font-size="14" font-weight="600" fill="#2A1A22">150</text>
+<text x="36" y="241" font-size="14" fill="#2A1A22">API routes and services</text><path d="M300 224h176.7a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4h-176.7z" fill="#D4386B"/><text x="490.7" y="241" font-size="14" font-weight="600" fill="#2A1A22">139</text>
+<text x="36" y="281" font-size="14" fill="#2A1A22">Offline storage and sync</text><path d="M300 264h157.2a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4h-157.2z" fill="#D4386B"/><text x="471.2" y="281" font-size="14" font-weight="600" fill="#2A1A22">124</text>
+<text x="36" y="321" font-size="14" fill="#2A1A22">Interface, navigation and content</text><path d="M300 304h129.9a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4h-129.9z" fill="#D4386B"/><text x="443.9" y="321" font-size="14" font-weight="600" fill="#2A1A22">103</text>
+<line x1="300" x2="300" y1="96" y2="336" stroke="#EADDE2"/></svg>
