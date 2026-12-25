@@ -1,15 +1,17 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
+import sharp from 'sharp';
 import { SITE_URL } from '@/lib/site';
 
 // Social share card (WhatsApp, iMessage, X, LinkedIn, Facebook, Slack…).
 // Rendered once at build time. Assets live in ./_og as PNG/WOFF because the
-// image renderer cannot read WebP or WOFF2.
+// image renderer cannot read WebP or WOFF2. ImageResponse only outputs PNG (~480 KB
+// here); WhatsApp skips images over its size limit, so the card is served as a light JPEG.
 
 export const alt = 'Azela — Tu SOMP, un día a la vez. Síntomas, ciclo y rutinas en un mismo lugar.';
 export const size = { width: 1200, height: 630 };
-export const contentType = 'image/png';
+export const contentType = 'image/jpeg';
 
 const asset = (file: string) => readFile(join(process.cwd(), 'src/app/_og', file));
 const toDataUrl = (png: Buffer) => `data:image/png;base64,${png.toString('base64')}`;
@@ -37,7 +39,7 @@ export default async function Image() {
   const host = new URL(SITE_URL).hostname;
   const showHost = host !== 'localhost' && !host.endsWith('.vercel.app');
 
-  return new ImageResponse(
+  const png = new ImageResponse(
     (
       <div
         style={{
@@ -155,4 +157,11 @@ export default async function Image() {
       ],
     },
   );
+
+  const jpeg = await sharp(Buffer.from(await png.arrayBuffer()))
+    .flatten({ background: colors.cream })
+    .jpeg({ quality: 88, mozjpeg: true })
+    .toBuffer();
+
+  return new Response(new Uint8Array(jpeg), { headers: { 'Content-Type': contentType } });
 }

@@ -3,7 +3,7 @@ import { Instrument_Sans } from 'next/font/google';
 import Providers from './providers';
 import { SerwistProvider } from './serwist-provider';
 import { ThemeScript } from '@/lib/theme';
-import { OPEN_GRAPH_BASE, SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE, SITE_URL, TWITTER_BASE } from '@/lib/site';
+import { OPEN_GRAPH_BASE, SHARE_DESCRIPTION, SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE, SITE_URL, TWITTER_BASE } from '@/lib/site';
 import '@/styles/globals.css';
 
 const instrumentSans = Instrument_Sans({
@@ -29,13 +29,13 @@ export const metadata: Metadata = {
   openGraph: {
     ...OPEN_GRAPH_BASE,
     title: SITE_TITLE,
-    description: SITE_DESCRIPTION,
+    description: SHARE_DESCRIPTION,
     url: '/',
   },
   twitter: {
     ...TWITTER_BASE,
     title: SITE_TITLE,
-    description: SITE_DESCRIPTION,
+    description: SHARE_DESCRIPTION,
   },
   robots: {
     index: true,
