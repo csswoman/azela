@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
-import type { Insight, PhaseKey } from '@/lib/cycle/patterns';
-import type { SymptomStat } from '@/lib/cycle/patterns';
-import { PhaseIcon } from './PhaseIcon';
+import { card, linkBtn } from '@/components/ui/classes';
+import type { CycleBar, Insight, PhaseKey, SymptomStat } from '@/lib/cycle/patterns';
+import { PHASE_STYLE } from './phaseStyle';
 import { fmtNumber, symptomName } from './format';
 import type { Lang, PatternsText } from './patternsText';
 import { SaveVisitObservation } from './SaveVisitObservation';
@@ -11,35 +11,22 @@ interface RecordInsightsProps {
   tx: PatternsText;
   lang: Lang;
   insights: Insight[];
-  symptoms?: SymptomStat[];
+  symptoms: SymptomStat[];
+  cycles: CycleBar[];
+  /** Opens the cycle lengths. */
+  onCycles: () => void;
   /** Cycles vary a lot, so phases are approximate. */
   irregular: boolean;
-  hideNumbers?: boolean;
-  userId?: string;
-  from?: string;
-  to?: string;
-}
-
-const iconStyle = (kind: 'sleep' | 'cycles') =>
-  kind === 'sleep' ? 'bg-lila-soft text-lila' : 'bg-durazno-soft text-durazno-ink';
-
-function minimalSymptom(key: string): SymptomStat {
-  return {
-    key,
-    days: 0,
-    evaluatedDays: 0,
-    bySeverity: { 0: 0, 1: 0, 2: 0, 3: 0 },
-    topPhase: null,
-    phases: { menstrual: 0, follicular: 0, ovulation: 0, luteal: 0 },
-    cycleDays: [],
-  };
+  hideNumbers: boolean;
+  userId: string;
+  from: string;
+  to: string;
+  className?: string;
 }
 
 /** "Lo que muestran tus registros": short observations, each with its phase symbol. */
-export const RecordInsights: React.FC<RecordInsightsProps> = ({ tx, lang, insights, symptoms = [], irregular, hideNumbers = false, userId, from, to }) => {
+export const RecordInsights: React.FC<RecordInsightsProps> = ({ tx, lang, insights, symptoms, cycles, onCycles, irregular, hideNumbers, userId, from, to, className = '' }) => {
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const canSave = !!(userId && from && to);
-  const symptomByKey = new Map(symptoms.map((s) => [s.key, s]));
 
   const describe = (i: Insight): { phase?: PhaseKey; icon?: { name: string; tone: 'sleep' | 'cycles' }; title: string; body: string; symptomKey?: string } => {
     switch (i.kind) {
@@ -91,59 +78,40 @@ export const RecordInsights: React.FC<RecordInsightsProps> = ({ tx, lang, insigh
   };
 
   return (
-    <section className="bg-card rounded-[28px] p-5 sm:p-7 flex flex-col gap-4" aria-labelledby="patterns-insights-title">
+    <section className={`${card} flex flex-col gap-4 min-w-0 ${className}`} aria-labelledby="patterns-insights-title">
       <h2 id="patterns-insights-title" className="text-foreground text-xl font-semibold tracking-tight">{tx.insightTitle}</h2>
-      {insights.length > 0 ? (
-        <ul className="flex flex-col gap-3">
-          {insights.map((insight, n) => {
+      {insights.length > 0 && (
+        <ul className="flex flex-col gap-2.5">
+          {insights.map((insight) => {
             const d = describe(insight);
-            const itemKey = d.symptomKey ? `${insight.kind}:${d.symptomKey}` : String(n);
+            const itemKey = `${insight.kind}:${d.symptomKey ?? ''}`;
             return (
-              <li key={n} className="rounded-2xl bg-secondary p-4 flex items-start gap-3.5">
-                {d.phase ? <PhaseIcon phase={d.phase} size={40} /> : d.icon && (
-                  <span
-                    aria-hidden="true"
-                    className={`size-10 shrink-0 rounded-full inline-flex items-center justify-center ${iconStyle(d.icon.tone)}`}
-                  >
-                    <Icon name={d.icon.name} size={20} weight="bold" />
+              <li key={itemKey} data-phase={d.phase} className={`flex items-start gap-3 rounded-3xl p-3.5 ${d.phase ? 'bg-phase-soft' : d.icon?.tone === 'sleep' ? 'bg-lila-soft' : 'bg-durazno-soft'}`}>
+                {insight.kind !== 'cycles' && (
+                  <span aria-hidden="true" className={`grid size-11 shrink-0 place-items-center rounded-full bg-card ${d.phase ? 'text-phase' : 'text-lila-ink'}`}>
+                    <Icon name={d.phase ? PHASE_STYLE[d.phase].icon : d.icon!.name} size={22} weight="bold" />
                   </span>
                 )}
-                <div className="flex flex-col gap-1 min-w-0 w-full">
-                  <p className="text-base font-semibold text-foreground text-pretty">{d.title}</p>
-                  <p className="text-sm text-muted-foreground text-pretty">{d.body}</p>
-                  {canSave && d.symptomKey && (
-                    <>
-                      <button
-                        type="button"
-                        aria-expanded={openKey === itemKey}
-                        onClick={() => setOpenKey((cur) => cur === itemKey ? null : itemKey)}
-                        className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-primary hover:underline self-start"
-                      >
-                        <Icon name="bookmark_add" size={18} />
-                        {tx.saveForVisit}
-                      </button>
-                      {openKey === itemKey && (
-                        <SaveVisitObservation
-                          userId={userId!}
-                          lang={lang}
-                          symptom={symptomByKey.get(d.symptomKey!) ?? minimalSymptom(d.symptomKey!)}
-                          from={from!}
-                          to={to!}
-                          hideNumbers={hideNumbers}
-                          onCancel={() => setOpenKey(null)}
-                        />
-                      )}
-                    </>
+                <div className="min-w-0 flex-1">
+                  {insight.kind === 'cycles' && (
+                    <div aria-hidden="true" className="mb-2 flex gap-1.5">
+                      {cycles.map((c) => <i key={c.start} className={`size-4 rounded-full ${c.status === 'typical' ? 'bg-verde' : 'bg-durazno'}`} />)}
+                    </div>
                   )}
+                  <p className="text-[15px] font-semibold leading-snug text-foreground text-pretty">{d.title}</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground text-pretty">{d.body}</p>
+                  {insight.kind === 'cycles' && <button type="button" onClick={onCycles} className={linkBtn}>{tx.seeCycles}</button>}
+                  {d.symptomKey && (openKey === itemKey
+                    ? <div className="mt-3"><SaveVisitObservation userId={userId} lang={lang} symptom={symptoms.find((s) => s.key === d.symptomKey)!} from={from} to={to} hideNumbers={hideNumbers} onCancel={() => setOpenKey(null)} /></div>
+                    : <button type="button" onClick={() => setOpenKey(itemKey)} className={linkBtn}><Icon name="bookmark_add" size={18} />{tx.saveForVisit}</button>)}
                 </div>
               </li>
             );
           })}
         </ul>
-      ) : (
-        <p className="rounded-2xl bg-secondary p-4 text-sm text-muted-foreground text-pretty">{tx.insightNeed}</p>
       )}
-      <p className="text-xs text-text-tertiary text-pretty">
+      {!insights.some((i) => i.kind !== 'cycles') && <p className="text-sm text-muted-foreground text-pretty">{tx.insightNeed}</p>}
+      <p className="mt-auto text-[13px] text-muted-foreground text-pretty">
         {irregular && <>{tx.insightIrregular} </>}{tx.insightFoot}
       </p>
     </section>

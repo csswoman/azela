@@ -27,6 +27,8 @@ export interface ChartPoint {
   show?: boolean;
   /** Hollow point: still in progress. */
   open?: boolean;
+  /** Its own color instead of the line's. */
+  tone?: Tone;
 }
 export interface ChartSeries { id: string; tone: Tone; points: ChartPoint[]; filled?: boolean; dashed?: boolean }
 
@@ -42,7 +44,7 @@ interface PointChartProps {
   marks?: { id: string; x: number; text: string; tone: Tone }[];
   ticks?: number[];
   xLabels?: { x: number; text: string }[];
-  selected?: number | null;
+  selected?: number | number[] | null;
   onSelect?: (index: number) => void;
   className?: string;
 }
@@ -100,7 +102,7 @@ export const PointChart: React.FC<PointChartProps> = ({ label, min, max, height 
         </svg>
         {series.map((s) => s.points.map((p, i) => {
           const neighbours = [s.points[i - 1], s.points[i + 1]].flatMap((n) => (n ? [Math.abs(n.x - p.x)] : []));
-          const on = !!onSelect && selected === i;
+          const on = !!onSelect && (Array.isArray(selected) ? selected.includes(i) : selected === i);
           const style: React.CSSProperties = {
             left: `${p.x * 100}%`, top: `${y(p.y)}%`,
             // Points close together share the room, so each one stays reachable.
@@ -111,7 +113,7 @@ export const PointChart: React.FC<PointChartProps> = ({ label, min, max, height 
             <>
               <span className={`absolute bottom-[34px] left-1/2 -translate-x-1/2 text-sm font-semibold whitespace-nowrap tabular-nums text-foreground transition-opacity ${p.show || on ? '' : 'opacity-0 group-hover/pt:opacity-100 group-focus-visible/pt:opacity-100'}`}>{p.text}</span>
               <span className={`rounded-full border-[3px] border-card box-content ${p.open ? 'size-3.5' : 'size-3'} group-focus-visible/pt:outline group-focus-visible/pt:outline-2 group-focus-visible/pt:outline-primary ${on ? 'outline outline-2 outline-offset-1 outline-foreground' : ''}`}
-                style={p.open ? { background: 'var(--card)', boxShadow: `inset 0 0 0 4px ${TONES[s.tone].color}` } : { background: TONES[s.tone].color }} />
+                style={p.open ? { background: 'var(--card)', boxShadow: `inset 0 0 0 4px ${TONES[p.tone ?? s.tone].color}` } : { background: TONES[p.tone ?? s.tone].color }} />
             </>
           );
           return onSelect

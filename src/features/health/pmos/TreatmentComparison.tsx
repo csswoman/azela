@@ -124,10 +124,12 @@ function useComparisonWindowPref(): [ComparisonWindow, (next: ComparisonWindow) 
   return [days, setDays];
 }
 
-export function TreatmentComparisonPanel({ lang, data, initialAnchor }: {
+export function TreatmentComparisonPanel({ lang, data, initialAnchor, grouped = false }: {
   lang: 'es' | 'en';
   data: ReturnType<typeof useTreatmentAnchors>;
   initialAnchor?: string;
+  /** Compares everything that started the same day as the anchor, on a white card. */
+  grouped?: boolean;
 }) {
   const { anchors, loading, error } = data;
   const heading = useId();
@@ -150,9 +152,9 @@ export function TreatmentComparisonPanel({ lang, data, initialAnchor }: {
   const moments = useMemo(() => groupMoments(anchors), [anchors]);
   const moment = moments.find((m) => m.changes.some((c) => c.id === requested)) ?? moments[0];
   // Inside a medication's own page the comparison stays on that medication.
-  const anchor = embedded ? anchors.find((a) => a.id === requested) ?? moment?.anchor : moment?.anchor;
+  const anchor = embedded && !grouped ? anchors.find((a) => a.id === requested) ?? moment?.anchor : moment?.anchor;
   const comparison = anchor ? compareTreatment(entries, anchor, anchors, today, days) : null;
-  const others = (comparison?.concurrent ?? []).filter((c) => embedded || !moment?.changes.some((m) => m.id === c.id));
+  const others = (comparison?.concurrent ?? []).filter((c) => (embedded && !grouped) || !moment?.changes.some((m) => m.id === c.id));
   const rows = comparison?.rows ?? [];
 
   useEffect(() => {
@@ -221,7 +223,7 @@ export function TreatmentComparisonPanel({ lang, data, initialAnchor }: {
     return kinds.size > 1 ? (es ? 'Varios cambios' : 'Several changes') : kind(m.changes[0]);
   };
   const list = (names: string[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(names);
-  const surface = embedded ? 'bg-card' : 'bg-secondary';
+  const surface = embedded && !grouped ? 'bg-card' : 'bg-secondary';
   const link = (href: string, text: string) => <Link href={href} className={linkBtn}>{text}</Link>;
   const logSymptoms = link('/log?tab=symptoms', es ? 'Registrar síntomas' : 'Log symptoms');
   /** Many symptoms take the full width in short rows; one or two sit beside the change. */
@@ -266,7 +268,7 @@ export function TreatmentComparisonPanel({ lang, data, initialAnchor }: {
     <section aria-labelledby={heading} className={`flex flex-col gap-5 ${embedded ? '' : card}`}>
       <div className={`grid gap-5 ${embedded || wide ? '' : 'xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] xl:gap-8'}`}>
         <div className="flex min-w-0 flex-col gap-3">
-          <h2 id={heading} className={`font-semibold tracking-tight text-foreground ${embedded ? 'text-lg' : 'text-xl'}`}>{es ? 'Antes y después del cambio' : 'Before and after this change'}</h2>
+          <h2 id={heading} className={`font-semibold tracking-tight text-foreground ${embedded && !grouped ? 'text-lg' : 'text-xl'}`}>{es ? 'Antes y después del cambio' : 'Before and after this change'}</h2>
           {failed && <p role="alert" className="text-sm text-destructive">{es ? 'No pudimos cargar todos los datos. Revisa tu conexión.' : 'Could not load all data. Check your connection.'}</p>}
           {busy && <p role="status" className="text-sm text-muted-foreground">{es ? 'Cargando comparación…' : 'Loading comparison…'}</p>}
           {!busy && !failed && !anchors.length && (
@@ -313,7 +315,7 @@ export function TreatmentComparisonPanel({ lang, data, initialAnchor }: {
             {comparison && (
               <div className="flex flex-wrap gap-2">
                 {missing && <Link href="/log?tab=symptoms" className={`${primaryBtn} flex-1`}>{es ? 'Registrar síntomas' : 'Log symptoms'}</Link>}
-                <button type="button" aria-expanded={byPhase} onClick={() => setByPhase((v) => !v)} className={`${softBtn} flex-1 ${embedded ? '!bg-card' : ''}`}>{byPhase ? (es ? 'Ocultar fases del ciclo' : 'Hide cycle phases') : (es ? 'Ver por fase del ciclo' : 'View by cycle phase')}</button>
+                <button type="button" aria-expanded={byPhase} onClick={() => setByPhase((v) => !v)} className={`${softBtn} flex-1 ${embedded && !grouped ? '!bg-card' : ''}`}>{byPhase ? (es ? 'Ocultar fases del ciclo' : 'Hide cycle phases') : (es ? 'Ver por fase del ciclo' : 'View by cycle phase')}</button>
               </div>
             )}
           </div>
