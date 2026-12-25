@@ -123,11 +123,11 @@ Stories pair a `.65fr / 1.35fr` text/photo split. Everyday moments use a `1.2fr 
 
 ## Elevation & Depth
 
-Hero atmosphere comes from one photographic sky and translucent airbrush bloom raster, with fine analog grain and feathered organic edges. A secondary cloud layer and warm light vary gently; none capture pointer events. The separate final CTA decoration retains its existing CSS bloom. Preserve a clear copy layer above the art. The dashboard preview uses one ambient shadow (`0 24px 64px #690c3014`); the report preview uses a softer moss tint. Avoid turning every section into another floating card.
+Hero atmosphere comes from one photographic sky and translucent airbrush bloom raster, with fine analog grain and feathered organic edges. A secondary cloud layer and warm light vary gently; none capture pointer events. Preserve a clear copy layer above the art. The dashboard preview uses one ambient shadow (`0 24px 64px #690c3014`); the report preview uses a softer moss tint. Avoid turning every section into another floating card.
 
 ## Shapes
 
-Pill CTA links and circular utility buttons contrast with softly rectangular product previews and images. Editorial images use 16px corners; the kitchen image has an enlarged top-left corner (160px desktop, 90px mobile). The five decorative petals rotate at 72-degree intervals. Keep the bloom abstract and atmospheric.
+Pill CTA links and circular utility buttons contrast with softly rectangular product previews and images. Editorial images use 16px corners; the kitchen image has an enlarged top-left corner (160px desktop, 90px mobile).
 
 ## Components
 
@@ -141,15 +141,15 @@ The hero renders the `hero-women` ambient video (`hero-women.webm` primary, `her
 
 ### Page sections below the hero
 
-- **BodiesBand** (`#for-you`): headline + intro, a five-portrait lineup on a soft stage, four audience profile cards ("¿Dónde estás hoy?": PMOS diagnosis, looking for answers, irregular cycles, no PMOS) with tinted top accents, and a quiet trust line plus the photo disclosure. Keep the fuller-figured portraits (lilac, rose) at positions 2 and 4, mirrored around the centre, so they never sit side by side and both remain when mobile hides the outer pair.
-- **ProductExplorer**: text-only tab bar with `--blush` active pill and subtle bottom border; stage pairing a `72%` flat-color visual block (`--wash`) with a `40%` overlapping interactive preview card (`min-width: 250px`), stacking below `900px`.
-- **HowItWorks**: `--surface` band with three `--card` step cards (`01` energy/mood pills, `02` pattern bar mini-chart, `03` PDF summary chip).
-- **PrivacyBento**: two-row bento grid combining flat-color editorial placeholders (`64px` corner accent), interactive partner permission switches (`role="switch"`), offline logging summary (`offline-card`), non-interactive account control rows, and selectable PDF report section chips.
+- **ForYou** (`#for-you`): headline + intro, the five-portrait lineup on a blush stage, and "¿Dónde estás hoy?" as four pressable profiles whose answer links to the features to start with. Keep the fuller-figured portraits (lilac, rose) at positions 2 and 4, mirrored around the centre, so both remain when mobile hides the outer pair.
+- **FeatureBento** (`#dashboard-preview`): seven small tiles, all in sight on desktop, each with one graphic made for the landing (`FeatureGraphics.tsx`). Energy, cycle, symptoms and movement share the chosen day. Do not copy whole app cards here: they read as too large. All values come from `landingSample.ts` and are labelled as sample data. On mobile the last five tiles slide sideways.
+- **Moments** (`#how-it-works`): four photos (today, this week, first cycle, appointment), each with a different small detail. No charts, so it does not repeat the tiles above.
+- **PrivacySharing** (`#privacy`): partner permission switches (`role="switch"`, all off at the start) next to a live "what your partner sees" panel, then offline, photos and export/delete.
 - **FaqSection**: two-column layout with help card (`Explorar sin cuenta` and `Escríbenos` linking to `/privacy#contacto`) on the left and native `<details>` items with `+`/`-` indicators on the right.
 
 ### Scroll reveal
 
-Sections below the hero enter once with `useReveal` (one IntersectionObserver plus a MutationObserver for re-keyed nodes). Elements opt in with `data-reveal` (`up` default, `scale`, `left`, `right`, `rise`, `fade`) and `stagger(i)` (90ms steps). Content is hidden only after the hook sets `data-motion="on"` on the landing root, so SSR, no-JS, print and `prefers-reduced-motion: reduce` always show everything. Reveals animate the `translate`/`scale` properties so hover lifts can keep using `transform`. Secondary motion follows the reveal: HowItWorks bars grow, pills pop, the offline sync dot pings four times, FAQ items expand via `::details-content` where supported. Continuous motion stays inside the hero, where the pause control stops it.
+Sections below the hero enter once with `useReveal` (one IntersectionObserver plus a MutationObserver for re-keyed nodes). Elements opt in with `data-reveal` (`up` default, `scale`, `left`, `right`, `rise`, `fade`) and `stagger(i)` (90ms steps). Content is hidden only after the hook sets `data-motion="on"` on the landing root, so SSR, no-JS, print and `prefers-reduced-motion: reduce` always show everything. Reveals animate the `translate`/`scale` properties so hover lifts can keep using `transform`. Continuous motion stays inside the hero, where the pause control stops it.
 
 ### Interactive examples
 

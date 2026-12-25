@@ -9,13 +9,13 @@ import { Icon } from '@/components/ui/Icon';
 import { Logo } from '@/components/ui/Logo';
 import { landingContent } from './landingContent';
 import styles from './Landing.module.css';
-import { ProductExplorer } from './ProductExplorer';
+import sections from './Sections.module.css';
+import { FeatureBento } from './FeatureBento';
 import { EditorialHero } from './EditorialHero';
-import { HowItWorks } from './HowItWorks';
-import { PrivacyBento } from './PrivacyBento';
+import { Moments } from './Moments';
+import { PrivacySharing } from './PrivacySharing';
 import { FaqSection } from './FaqSection';
-import { AirbrushBloom } from './AirbrushBloom';
-import { BodiesBand } from './BodiesBand';
+import { ForYou } from './ForYou';
 import { useReveal, stagger } from './useReveal';
 
 const anchors = ['for-you', 'dashboard-preview', 'how-it-works', 'privacy', 'faq'];
@@ -80,12 +80,6 @@ export default function Landing() {
     return () => window.removeEventListener('keydown', close);
   }, [menuOpen]);
 
-  const action = (href: string, label: string, primary = false) => (
-    <Link href={href} className={primary ? styles.primary : styles.secondary}>
-      {label}<Icon name="arrow_forward" size={18} />
-    </Link>
-  );
-
   return (
     <div ref={rootRef} className={styles.landing} id="top" data-appearance={theme}>
       <a href="#main-content" className={styles.skip}>{t.skip}</a>
@@ -115,24 +109,23 @@ export default function Landing() {
       <main id="main-content">
         <EditorialHero language={language} />
 
-        <BodiesBand language={language} />
+        <ForYou language={language} />
 
-        <ProductExplorer language={language} />
+        <FeatureBento language={language} />
 
-        <HowItWorks language={language} />
+        <Moments language={language} />
 
-        <PrivacyBento language={language} />
+        <PrivacySharing language={language} />
 
         <FaqSection language={language} />
-        <section className={styles.final}>
-          <AirbrushBloom className={styles.finalBloom} />
-          <Image src="/landing/final-yoga.webp" alt="" width={600} height={1349} sizes="260px" className={`${styles.finalPhoto} ${styles.finalPhotoLeft}`} data-reveal="rise" style={stagger(1)} />
-          <Image src="/landing/final-stretch.webp" alt="" width={440} height={1137} sizes="210px" className={`${styles.finalPhoto} ${styles.finalPhotoRight}`} data-reveal="rise" style={stagger(3)} />
-          <div className={styles.container}>
-            <div data-reveal="scale"><Logo size={56} className={styles.finalLogo} /></div>
-            <h2 data-reveal style={stagger(1)}>{t.final.title}</h2>
-            <p data-reveal style={stagger(2)}>{t.final.body}</p>
-            <div className={styles.actions} data-reveal style={stagger(3)}>{action('/register', t.start, true)}{action('/dashboard', t.explore)}</div>
+        <section className={sections.final}>
+          <Image src="/landing/final-yoga.webp" alt="" width={600} height={1349} sizes="200px" className={sections.finalLeft} data-reveal="rise" style={stagger(1)} />
+          <Image src="/landing/final-stretch.webp" alt="" width={440} height={1137} sizes="160px" className={sections.finalRight} data-reveal="rise" style={stagger(3)} />
+          <h2 data-reveal>{t.final.title}</h2>
+          <p data-reveal style={stagger(1)}>{t.final.body}</p>
+          <div className={sections.actions} data-reveal style={stagger(2)}>
+            <Link href="/register" className={sections.primary}>{t.start}</Link>
+            <Link href="/dashboard" className={sections.secondary}>{t.explore}</Link>
           </div>
         </section>
       </main>
