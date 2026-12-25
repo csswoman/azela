@@ -37,8 +37,11 @@ export async function removeFolder(admin: SupabaseClient, bucket: string, prefix
   await removeInBatches(admin, bucket, files);
 }
 
-/** Avatars are flat files named "<user_id>-<random>.<ext>". `search` is only a prefilter; the prefix check is exact. */
-export async function removeAvatars(admin: SupabaseClient, userId: string): Promise<void> {
+/**
+ * Avatars are flat files named "<user_id>-<random>.<ext>". `search` is only a prefilter; the prefix check is exact.
+ * `keep` is the file name of the picture in use, when only the replaced ones should go.
+ */
+export async function removeAvatars(admin: SupabaseClient, userId: string, keep?: string): Promise<void> {
   const items = await listAll(admin, 'avatars', '', userId);
-  await removeInBatches(admin, 'avatars', items.filter((f) => f.name.startsWith(`${userId}-`)).map((f) => f.name));
+  await removeInBatches(admin, 'avatars', items.filter((f) => f.name.startsWith(`${userId}-`) && f.name !== keep).map((f) => f.name));
 }

@@ -5,6 +5,7 @@ import { StepCycleDetails } from './components/StepCycleDetails';
 import { StepPreferences } from './components/StepPreferences';
 import { StepProfileFinalize } from './components/StepProfileFinalize';
 import { supabase } from '@/lib/supabase';
+import { uploadAvatar } from '@/lib/photos/avatar';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { onboardingText } from '@/i18n/onboardingText';
 import {
@@ -126,27 +127,7 @@ const CycleSetup: React.FC<CycleSetupProps> = ({ onNavigate }) => {
         if (!file) return;
 
         try {
-            const { data: { user } } = await supabase.auth.getUser();
-            if (!user) return;
-
-            const fileExt = file.name.split('.').pop();
-            const fileName = `${user.id}-${Math.random()}.${fileExt}`;
-            const filePath = `${fileName}`;
-
-            const { error: uploadError } = await supabase.storage
-                .from('avatars')
-                .upload(filePath, file);
-
-            if (uploadError) throw uploadError;
-
-            const { data: { publicUrl } } = supabase.storage
-                .from('avatars')
-                .getPublicUrl(filePath);
-
-            await supabase.auth.updateUser({
-                data: { avatar_url: publicUrl }
-            });
-
+            const publicUrl = await uploadAvatar(supabase, file);
             setProfilePic(publicUrl);
         } catch (err) {
             console.error('Error uploading image:', err);

@@ -2,8 +2,16 @@ const INPUT_LIMIT = 12 * 1024 * 1024;
 const OUTPUT_LIMIT = 5 * 1024 * 1024;
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
+/** Longest side of a profile picture; it is never shown larger than a small circle. */
+export const AVATAR_MAX_SIDE = 512;
+
+export const prepareProgressPhoto = (file: File): Promise<Blob> => rasterize(file, 1600);
+
+/** Profile pictures live in a public bucket, so the original (with its EXIF location) must never be uploaded. */
+export const prepareAvatar = (file: File): Promise<Blob> => rasterize(file, AVATAR_MAX_SIDE);
+
 /** Always rasterize: never fall back to uploading a source file that may contain GPS/EXIF. */
-export async function prepareProgressPhoto(file: File): Promise<Blob> {
+async function rasterize(file: File, maxSide: number): Promise<Blob> {
   if (!TYPES.includes(file.type) || file.size > INPUT_LIMIT || !file.size) throw new Error('invalid-image');
   let source: ImageBitmap | HTMLImageElement;
   let objectUrl: string | undefined;
@@ -22,7 +30,7 @@ export async function prepareProgressPhoto(file: File): Promise<Blob> {
       const width = source instanceof HTMLImageElement ? source.naturalWidth : source.width;
       const height = source instanceof HTMLImageElement ? source.naturalHeight : source.height;
       if (!width || !height || width * height > 40_000_000) throw new Error('image-dimensions');
-      const scale = Math.min(1, 1600 / Math.max(width, height));
+      const scale = Math.min(1, maxSide / Math.max(width, height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(width * scale)); canvas.height = Math.max(1, Math.round(height * scale));
       const context = canvas.getContext('2d');
