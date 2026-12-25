@@ -11,6 +11,8 @@ import {
   summarizePerimenopause,
   type PerimenopauseEntry,
 } from '@/lib/cycle/perimenopause';
+import { card, linkBtn, primaryBtn } from '@/components/ui/classes';
+import { box, boxField, DeleteButton, fmtDay, fmtNum, IconDisc, optionPill, Options, Scale5, sub, Tile, title, Toggle } from './view/shared';
 import { readPhase7Extensions, savePhase7Extensions } from '@/lib/phase7/extensions';
 
 const newId = () => `pm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -84,257 +86,85 @@ export const PerimenopauseCard: React.FC<{
     setEntries(deletePerimenopauseEntry(userId, id));
   };
 
-  const scaleBtn = (active: boolean) =>
-    `min-h-10 min-w-10 px-3 rounded-full text-sm border-[1.5px] transition-colors cursor-pointer ${
-      active
-        ? 'bg-rosa-soft border-rosa text-vino font-semibold'
-        : 'bg-card border-border text-foreground font-medium'
-    }`;
+  const none = es ? 'Sin datos' : 'No data';
+  const outOf5 = (avg: number | null) => (avg === null ? none : `${fmtNum(avg, lang)} ${es ? 'de' : 'of'} 5`);
+  const count = hotFlashes === '' ? null : Number(hotFlashes);
+  const days = (n: number) => (es ? (n === 1 ? 'día' : 'días') : n === 1 ? 'day' : 'days');
 
   return (
-    <section className="bg-card rounded-card p-5 sm:p-6 flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <Icon name="thermostat" size={20} className="text-durazno-ink dark:text-durazno" />
-            <h3 className="text-base sm:text-[17px] font-semibold text-foreground tracking-tight">
-              {es ? 'Perimenopausia (vista opcional)' : 'Perimenopause (optional view)'}
-            </h3>
-          </div>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            {es
-              ? 'Vista de observación: variabilidad, sofocos, sueño y bienestar emocional.'
-              : 'Observation view: variability, hot flashes, sleep and emotional wellbeing.'}
+    <section className={`${card} flex flex-col gap-4`} aria-labelledby="perimenopause-title">
+      <div className="flex items-center gap-3.5">
+        <IconDisc tone="durazno" icon="thermometer_hot" className="size-[52px]" />
+        <div className="min-w-0 flex-1">
+          <h2 id="perimenopause-title" className={title}>{es ? 'Vista de perimenopausia' : 'Perimenopause view'}</h2>
+          <p className={sub}>
+            {enabled
+              ? (es ? 'Observa tu variabilidad, sofocos, sueño y bienestar emocional.' : 'Observe variability, hot flashes, sleep and emotional wellbeing.')
+              : entries.length > 0
+                ? (es ? `Desactivada. Tu historial (${entries.length}) se conserva intacto.` : `Off. Your history (${entries.length}) is preserved.`)
+                : es ? 'Opcional y en fase de diseño. Añade sofocos, sueño y bienestar emocional.' : 'Optional and in beta. Adds hot flashes, sleep and emotional wellbeing.'}
           </p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
-          onClick={toggleExtension}
-          className={`shrink-0 min-h-10 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer ${
-            enabled
-              ? 'bg-rosa-soft border-[1.5px] border-rosa text-vino'
-              : 'bg-muted text-foreground hover:bg-segmented'
-          }`}
-        >
-          {enabled ? (es ? 'Activo' : 'On') : (es ? 'Activar' : 'Enable')}
-        </button>
+        <Toggle on={enabled} onChange={toggleExtension} label={es ? 'Vista de perimenopausia' : 'Perimenopause view'} />
       </div>
 
-      {!enabled ? (
-        <p className="text-xs text-muted-foreground">
-          {entries.length > 0
-            ? es
-              ? `Vista desactivada. Tu historial (${entries.length}) se conserva intacto y el registro básico sigue igual.`
-              : `View off. Your history (${entries.length}) is preserved and basic logging is unchanged.`
-            : es
-              ? 'En fase de diseño con usuarias. Actívala si deseas registrar sofocos, sueño y bienestar.'
-              : 'In beta design with users. Enable it if you want to log hot flashes, sleep and wellbeing.'}
-        </p>
-      ) : (
+      {enabled && (
         <>
-          <div className="rounded-2xl bg-durazno-soft p-3 text-xs text-durazno-ink dark:text-durazno">
-            {es
-              ? 'Contenido pendiente de revisión profesional antes de su publicación clínica. No diagnostica ni clasifica etapas.'
-              : 'Content pending professional review before clinical publication. It does not diagnose or classify stages.'}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted px-3.5 py-2.5">
-            <span className="text-xs sm:text-sm text-foreground">
-              {es ? 'Ocultar predicciones de ciclo' : 'Hide cycle predictions'}
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={hidePredictions}
-              onClick={() => void updateDisplayPrefs({ hidePredictions: !hidePredictions })}
-              className={`min-h-10 px-4 rounded-full text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
-                hidePredictions
-                  ? 'bg-rosa-soft border-[1.5px] border-rosa text-vino'
-                  : 'bg-card border border-border text-foreground'
-              }`}
-            >
-              {hidePredictions ? (es ? 'Ocultas' : 'Hidden') : (es ? 'Visibles' : 'Visible')}
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div className="rounded-2xl bg-muted p-3">
-              <p className="text-xs text-muted-foreground">{es ? 'Variabilidad' : 'Variability'}</p>
-              <p className="text-base font-semibold text-foreground tabular-nums">
-                {summary.variability.spreadDays != null
-                  ? `${summary.variability.minDays}–${summary.variability.maxDays} d`
-                  : '—'}
-              </p>
-            </div>
-            <div className="rounded-2xl bg-muted p-3">
-              <p className="text-xs text-muted-foreground">{es ? 'Sofocos' : 'Hot flashes'}</p>
-              <p className="text-base font-semibold text-foreground tabular-nums">
-                {summary.hotFlashes.daysEvaluated > 0
-                  ? `${summary.hotFlashes.daysWithEpisodes}/${summary.hotFlashes.daysEvaluated} ${es ? 'días' : 'days'}`
-                  : '—'}
-              </p>
-            </div>
-            <div className="rounded-2xl bg-muted p-3">
-              <p className="text-xs text-muted-foreground">{es ? 'Sueño' : 'Sleep'}</p>
-              <p className="text-base font-semibold text-foreground tabular-nums">
-                {summary.sleepQuality.avg != null
-                  ? `${summary.sleepQuality.avg}/5 (n=${summary.sleepQuality.n})`
-                  : '—'}
-              </p>
-            </div>
-            <div className="rounded-2xl bg-muted p-3">
-              <p className="text-xs text-muted-foreground">{es ? 'Bienestar' : 'Wellbeing'}</p>
-              <p className="text-base font-semibold text-foreground tabular-nums">
-                {summary.emotionalWellbeing.avg != null
-                  ? `${summary.emotionalWellbeing.avg}/5 (n=${summary.emotionalWellbeing.n})`
-                  : '—'}
-              </p>
-            </div>
-          </div>
+          <p className="flex items-center gap-2.5 rounded-[20px] bg-durazno-soft px-4 py-3 text-sm text-durazno-ink">
+            <Icon name="info" size={20} />
+            {es ? 'Contenido pendiente de revisión profesional. No diagnostica ni clasifica etapas.' : 'Content pending professional review. It does not diagnose or classify stages.'}
+          </p>
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Tile tone="verde" icon="swap_horiz" value={summary.variability.spreadDays != null ? `${summary.variability.minDays} ${es ? 'a' : 'to'} ${summary.variability.maxDays} ${es ? 'días' : 'days'}` : none}>{es ? 'Variabilidad' : 'Variability'}</Tile>
+            <Tile tone="durazno" icon="thermometer_hot" value={summary.hotFlashes.daysEvaluated > 0 ? `${summary.hotFlashes.daysWithEpisodes} ${es ? 'de' : 'of'} ${summary.hotFlashes.daysEvaluated} ${days(summary.hotFlashes.daysEvaluated)}` : none}>{es ? 'Con sofocos' : 'With hot flashes'}</Tile>
+            <Tile tone="lila" icon="bedtime" value={outOf5(summary.sleepQuality.avg)}>{es ? 'Calidad del sueño' : 'Sleep quality'}{summary.sleepQuality.avg !== null && `, ${summary.sleepQuality.n} ${days(summary.sleepQuality.n)}`}</Tile>
+            <Tile tone="rosa" icon="favorite" value={outOf5(summary.emotionalWellbeing.avg)}>{es ? 'Bienestar emocional' : 'Emotional wellbeing'}{summary.emotionalWellbeing.avg !== null && `, ${summary.emotionalWellbeing.n} ${days(summary.emotionalWellbeing.n)}`}</Tile>
+          </dl>
+          <Toggle on={!hidePredictions} onChange={(on) => void updateDisplayPrefs({ hidePredictions: !on })}>{es ? 'Mostrar estimaciones del ciclo' : 'Show cycle estimates'}</Toggle>
 
           {!formOpen ? (
-            <button
-              type="button"
-              onClick={() => setFormOpen(true)}
-              className="self-start min-h-10 px-4 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <Icon name="add" size={18} />
-              {es ? 'Añadir registro' : 'Add entry'}
-            </button>
+            <button type="button" onClick={() => setFormOpen(true)} className={`${primaryBtn} self-start`}><Icon name="add" size={18} />{es ? 'Añadir registro' : 'Add entry'}</button>
           ) : (
-            <div className="rounded-2xl bg-muted p-4 flex flex-col gap-3">
-              <label className="flex flex-col gap-1 text-xs font-semibold text-foreground">
-                {es ? 'Sofocos hoy (0 = ninguno, vacío = omitir)' : 'Hot flashes today (0 = none, blank = skip)'}
-                <input
-                  type="number"
-                  min={0}
-                  max={50}
-                  value={hotFlashes}
-                  onChange={(e) => setHotFlashes(e.target.value)}
-                  className="min-h-10 px-3 rounded-xl bg-card border border-border text-sm text-foreground"
-                />
-              </label>
-
-              <div>
-                <p className="text-xs font-semibold text-foreground mb-1.5">
-                  {es ? 'Sudores nocturnos' : 'Night sweats'}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    aria-pressed={nightSweats === true}
-                    onClick={() => setNightSweats(nightSweats === true ? null : true)}
-                    className={scaleBtn(nightSweats === true)}
-                  >
-                    {es ? 'Sí' : 'Yes'}
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={nightSweats === false}
-                    onClick={() => setNightSweats(nightSweats === false ? null : false)}
-                    className={scaleBtn(nightSweats === false)}
-                  >
-                    {es ? 'No' : 'No'}
-                  </button>
+            <div className={`${box} flex flex-col gap-5`}>
+              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                <div role="group" aria-label={es ? 'Sofocos hoy' : 'Hot flashes today'}>
+                  <p className="mb-2 text-sm font-semibold text-foreground">{es ? 'Sofocos hoy' : 'Hot flashes today'}</p>
+                  <div className="flex items-center gap-1.5">
+                    <button type="button" aria-label={es ? 'Quitar un sofoco' : 'One less'} disabled={count === null} onClick={() => setHotFlashes(count ? String(count - 1) : '')} className="grid size-11 cursor-pointer place-items-center rounded-full bg-card text-foreground hover:bg-segmented disabled:opacity-40"><Icon name="remove" size={18} /></button>
+                    <output className="min-w-11 text-center text-xl font-semibold text-foreground tabular-nums">{count ?? '–'}</output>
+                    <button type="button" aria-label={count === null ? (es ? 'Anotar cero sofocos' : 'Log zero hot flashes') : es ? 'Sumar un sofoco' : 'One more'} disabled={count === 50} onClick={() => setHotFlashes(count === null ? '0' : String(count + 1))} className="grid size-11 cursor-pointer place-items-center rounded-full bg-card text-foreground hover:bg-segmented disabled:opacity-40"><Icon name="add" size={18} /></button>
+                  </div>
                 </div>
+                <Options label={es ? 'Sudores nocturnos' : 'Night sweats'}>
+                  {([[true, es ? 'Sí' : 'Yes'], [false, 'No']] as const).map(([v, text]) => <button key={text} type="button" aria-pressed={nightSweats === v} onClick={() => setNightSweats(nightSweats === v ? null : v)} className={optionPill(nightSweats === v, true)}>{text}</button>)}
+                </Options>
+                <Scale5 label={es ? 'Calidad del sueño' : 'Sleep quality'} value={sleepQuality} onChange={setSleepQuality} />
+                <Scale5 label={es ? 'Bienestar emocional' : 'Emotional wellbeing'} value={emotionalWellbeing} onChange={setEmotionalWellbeing} />
               </div>
-
-              <div>
-                <p className="text-xs font-semibold text-foreground mb-1.5">
-                  {es ? 'Calidad del sueño (1–5)' : 'Sleep quality (1–5)'}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      aria-pressed={sleepQuality === n}
-                      onClick={() => setSleepQuality(sleepQuality === n ? null : n)}
-                      className={scaleBtn(sleepQuality === n)}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold text-foreground mb-1.5">
-                  {es ? 'Bienestar emocional (1–5)' : 'Emotional wellbeing (1–5)'}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      aria-pressed={emotionalWellbeing === n}
-                      onClick={() => setEmotionalWellbeing(emotionalWellbeing === n ? null : n)}
-                      className={scaleBtn(emotionalWellbeing === n)}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <label className="flex flex-col gap-1 text-xs font-semibold text-foreground">
-                {es ? 'Nota breve (opcional)' : 'Short note (optional)'}
-                <input
-                  type="text"
-                  maxLength={300}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  className="min-h-10 px-3 rounded-xl bg-card border border-border text-sm text-foreground"
-                />
-              </label>
-
-              <div className="flex flex-wrap gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={handleSave}
-                  className="min-h-10 px-5 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold transition-colors cursor-pointer"
-                >
-                  {es ? 'Guardar' : 'Save'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFormOpen(false)}
-                  className="min-h-10 px-4 rounded-full bg-card border border-border text-sm font-medium text-foreground cursor-pointer"
-                >
-                  {es ? 'Cancelar' : 'Cancel'}
-                </button>
+              <label className="text-sm font-semibold text-foreground">{es ? 'Nota breve, opcional' : 'Short note, optional'}<input type="text" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} className={boxField} /></label>
+              <div className="flex flex-wrap items-center gap-x-4">
+                <button type="button" onClick={handleSave} className={primaryBtn}>{es ? 'Guardar' : 'Save'}</button>
+                <button type="button" onClick={() => setFormOpen(false)} className={linkBtn}>{es ? 'Cancelar' : 'Cancel'}</button>
               </div>
             </div>
           )}
 
           {entries.length > 0 && (
-            <ul className="flex flex-col gap-2">
-              {entries.slice(0, 5).map((item) => (
-                <li
-                  key={item.id}
-                  className="rounded-2xl bg-muted px-3.5 py-2.5 flex items-center justify-between gap-3 text-sm"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold text-foreground">{item.date}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {item.hotFlashes != null ? `${es ? 'Sofocos' : 'Hot flashes'}: ${item.hotFlashes}` : (es ? 'Sofocos: omitido' : 'Hot flashes: skipped')}
-                      {item.nightSweats != null ? ` · ${es ? 'Sudores' : 'Sweats'}: ${item.nightSweats ? (es ? 'Sí' : 'Yes') : 'No'}` : ''}
-                      {item.sleepQuality != null ? ` · ${es ? 'Sueño' : 'Sleep'}: ${item.sleepQuality}/5` : ''}
-                      {item.emotionalWellbeing != null ? ` · ${es ? 'Bienestar' : 'Wellbeing'}: ${item.emotionalWellbeing}/5` : ''}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(item.id)}
-                    aria-label={es ? 'Eliminar registro' : 'Delete entry'}
-                    className="size-10 shrink-0 rounded-full text-muted-foreground hover:text-destructive hover:bg-card flex items-center justify-center cursor-pointer"
-                  >
-                    <Icon name="delete" size={18} />
-                  </button>
-                </li>
-              ))}
+            <ul className="grid gap-2 md:grid-cols-2">
+              {entries.slice(0, 5).map((e) => {
+                const facts = [
+                  e.hotFlashes != null ? `${e.hotFlashes} ${es ? (e.hotFlashes === 1 ? 'sofoco' : 'sofocos') : e.hotFlashes === 1 ? 'hot flash' : 'hot flashes'}` : (es ? 'Sofocos sin anotar' : 'Hot flashes not logged'),
+                  ...(e.nightSweats != null ? [e.nightSweats ? (es ? 'con sudores' : 'night sweats') : es ? 'sin sudores' : 'no night sweats'] : []),
+                  ...(e.sleepQuality != null ? [`${es ? 'sueño' : 'sleep'} ${e.sleepQuality}/5`] : []),
+                  ...(e.emotionalWellbeing != null ? [`${es ? 'bienestar' : 'wellbeing'} ${e.emotionalWellbeing}/5`] : []),
+                ];
+                return (
+                  <li key={e.id} className="flex items-center gap-3 rounded-[20px] bg-secondary py-2.5 pl-4 pr-1.5">
+                    <div className="min-w-0 flex-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"><p className="font-semibold text-foreground">{fmtDay(e.date, lang)}</p><p>{facts.join(', ')}</p>{e.note && <p>{e.note}</p>}</div>
+                    <DeleteButton label={`${es ? 'Eliminar registro' : 'Delete entry'}: ${fmtDay(e.date, lang)}`} onClick={() => handleDelete(e.id)} />
+                  </li>
+                );
+              })}
             </ul>
           )}
         </>

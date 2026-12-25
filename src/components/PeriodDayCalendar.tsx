@@ -13,6 +13,11 @@ interface PeriodDayCalendarProps {
   /** Predicted ovulation / fertile days to highlight (YYYY-MM-DD). */
   fertileDays?: string[];
   ovulationDays?: string[];
+  /**
+   * Days on which the next period could start. Passing it (even empty) turns on the full-page look:
+   * larger cells, solid saved days and a dot on the estimated ovulation.
+   */
+  possibleDays?: string[];
   /** First month displayed (defaults to the current month). */
   initialMonth?: Date;
   /**
@@ -44,7 +49,7 @@ const MAX_RANGE_DAYS = 10;
  * range between them, click a marked day to unmark it. Future days can be viewed (predictions) but not marked.
  */
 export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
-  selected, onChange, saved = [], fertileDays = [], ovulationDays = [], initialMonth,
+  selected, onChange, saved = [], fertileDays = [], ovulationDays = [], possibleDays, initialMonth,
   mode = 'period', onMarkerToggle, onSavedDayClick, flowByDay = {}, spottingDays = [], uncertainDays = [], sexDays = [], confirmedOvulationDays = [],
   className = 'max-w-[360px]',
 }) => {
@@ -65,6 +70,8 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
   const savedSet = useMemo(() => new Set(saved), [saved]);
   const fertileSet = useMemo(() => new Set(fertileDays), [fertileDays]);
   const ovulationSet = useMemo(() => new Set(ovulationDays), [ovulationDays]);
+  const possibleSet = useMemo(() => new Set(possibleDays), [possibleDays]);
+  const page = possibleDays !== undefined;
   const spottingSet = useMemo(() => new Set(spottingDays), [spottingDays]);
   const uncertainSet = useMemo(() => new Set(uncertainDays), [uncertainDays]);
   const sexSet = useMemo(() => new Set(sexDays), [sexDays]);
@@ -92,7 +99,8 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
   const isCurrentMonth = month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth();
 
   const isBleeding = (iso: string | null | undefined) => !!iso && (savedSet.has(iso) || selectedSet.has(iso));
-  const isFertileish = (iso: string | null | undefined) => !!iso && !isBleeding(iso) && (fertileSet.has(iso) || ovulationSet.has(iso));
+  const isPossible = (iso: string | null | undefined) => !!iso && !isBleeding(iso) && possibleSet.has(iso);
+  const isFertileish = (iso: string | null | undefined) => !!iso && !isBleeding(iso) && !isPossible(iso) && (fertileSet.has(iso) || ovulationSet.has(iso));
 
   const handleDay = (iso: string) => {
     if (mode !== 'period') {
@@ -124,7 +132,7 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
     setAnchor(iso);
   };
 
-  const navBtn = 'size-10 inline-flex items-center justify-center rounded-full bg-secondary text-foreground hover:bg-border-separator transition-colors disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  const navBtn = 'size-11 inline-flex items-center justify-center rounded-full bg-secondary text-foreground hover:bg-border-separator transition-colors disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
   return (
     <div className={`w-full ${className}`}>
@@ -143,7 +151,7 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
             <button
               type="button"
               onClick={() => setMonth(new Date(today.getFullYear(), today.getMonth(), 1))}
-              className="text-xs font-semibold text-vino hover:underline"
+              className="min-h-6 px-2 text-[13px] font-semibold text-vino hover:underline"
             >
               {es ? 'Volver a hoy' : 'Back to today'}
             </button>
@@ -162,10 +170,10 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
 
       <div className="grid grid-cols-7 gap-y-1 text-foreground">
         {weekdays.map((d, i) => (
-          <div key={i} className="text-center text-xs font-medium text-text-tertiary pb-2">{d}</div>
+          <div key={i} className="text-center text-[13px] font-medium text-muted-foreground pb-2">{d}</div>
         ))}
         {cells.map((iso, i) => {
-          if (!iso) return <div key={`b${i}`} className="h-12" />;
+          if (!iso) return <div key={`b${i}`} />;
           const col = i % 7;
           const future = parseLocalDate(iso) > today;
           const isToday = iso === todayIso;
@@ -181,33 +189,41 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
 
           // Connected range band behind consecutive days in the same week row.
           const bleeding = isSaved || isSelected;
-          const fertileish = !bleeding && (isFertile || isOvulation);
+          const possible = isPossible(iso);
+          const fertileish = isFertileish(iso);
           const prev = col > 0 ? cells[i - 1] : null;
           const next = col < 6 ? cells[i + 1] : null;
           // Selected days join only each other so new days read as one solid run.
-          const joinPrev = isSelected ? selectedSet.has(prev ?? '') : isSaved ? savedSet.has(prev ?? '') : fertileish && isFertileish(prev);
-          const joinNext = isSelected ? selectedSet.has(next ?? '') : isSaved ? savedSet.has(next ?? '') : fertileish && isFertileish(next);
+          const joinPrev = isSelected ? selectedSet.has(prev ?? '') : isSaved ? savedSet.has(prev ?? '') : possible ? isPossible(prev) : fertileish && isFertileish(prev);
+          const joinNext = isSelected ? selectedSet.has(next ?? '') : isSaved ? savedSet.has(next ?? '') : possible ? isPossible(next) : fertileish && isFertileish(next);
 
           // The band is the day's background; its ends round off where the run stops.
           let band = '';
-          if (isSelected) band = 'bg-rosa';
-          else if (isSaved) band = 'bg-rosa-soft';
+          if (isSelected) band = page ? 'bg-foreground' : 'bg-rosa';
+          else if (isSaved) band = page ? 'bg-primary' : 'bg-rosa-soft';
           else if (hasUncertain) band = 'bg-durazno-soft border border-dashed border-durazno/70';
-          else if (fertileish) band = 'bg-verde-soft';
+          else if (possible) band = 'bg-rosa-soft';
+          else if (fertileish) band = page ? 'bg-verde-soft-alt' : 'bg-verde-soft';
           const bandShape = band ? `${joinPrev ? '' : 'rounded-l-full'} ${joinNext ? '' : 'rounded-r-full'}` : '';
 
           let cls = 'text-foreground hover:bg-secondary';
-          if (isSelected) cls = 'text-white font-semibold';
+          if (isSelected) cls = page ? 'text-background font-semibold' : 'text-white font-semibold';
+          else if (isSaved && page) cls = `text-primary-foreground font-semibold ${mode === 'period' ? 'hover:bg-foreground/10' : ''}`;
           else if (isSaved) cls = `text-vino font-semibold ${mode === 'period' ? 'hover:bg-rosa/15' : ''}`;
           else if (hasUncertain) cls = 'text-durazno-ink font-semibold';
+          else if (possible && !isConfirmed) cls = 'text-vino font-medium';
           else if (isConfirmed) cls = 'text-verde-ink font-bold ring-2 ring-verde';
           else if (isOvulation) cls = 'text-verde-ink font-bold';
           else if (isFertile) cls = 'text-verde-ink font-medium';
           if (future) cls += ' cursor-not-allowed';
-          const todayCls = isToday && !isSelected ? 'ring-2 ring-vino font-bold text-vino' : '';
+          const todayCls = !isToday || isSelected ? '' : page ? `ring-2 font-bold ${isSaved ? 'ring-card' : 'ring-foreground'}` : 'ring-2 ring-vino font-bold text-vino';
+          const onDark = page ? isSelected || isSaved : isSelected;
+          const mark = isSelected && page ? 'bg-background' : onDark ? (page ? 'bg-primary-foreground' : 'bg-white') : 'bg-vino';
+          const seen = page && isOvulation && !bleeding && !hasSpotting;
 
           return (
-            <div key={iso} className={`relative h-12 flex items-center justify-center ${band} ${bandShape}`}>
+            <div key={iso} className={`relative flex items-center justify-center ${page ? 'h-12 lg:h-14' : 'h-12'}`}>
+              {band && <span aria-hidden="true" className={`absolute inset-x-0 ${page ? 'inset-y-0.5 lg:inset-y-1.5' : 'inset-y-0'} ${band} ${bandShape}`} />}
               <button
                 type="button"
                 disabled={future}
@@ -217,33 +233,37 @@ export const PeriodDayCalendar: React.FC<PeriodDayCalendarProps> = ({
                   iso,
                   isToday ? (es ? 'hoy' : 'today') : '',
                   isSaved ? (es ? 'regla guardada' : 'saved period') : isSelected ? (es ? 'marcado' : 'marked') : '',
+                  possible ? (es ? 'posible regla' : 'possible period') : '',
                   hasSpotting ? (es ? 'manchado' : 'spotting') : '',
                   hasUncertain ? (es ? 'sangrado incierto' : 'uncertain bleeding') : '',
                   hasSex ? (es ? 'relación sexual' : 'sexual activity') : '',
                   isConfirmed ? (es ? 'cambio de temperatura compatible con posible ovulación' : 'temperature shift compatible with possible ovulation') : isOvulation ? (es ? 'ovulación estimada' : 'estimated ovulation') : isFertile ? (es ? 'ventana fértil' : 'fertile window') : '',
                 ].filter(Boolean).join(', ')}
-                className={`relative z-10 size-11 flex items-center justify-center rounded-full text-[15px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${cls} ${todayCls} ${future && !fertileish && !isToday ? 'text-text-tertiary/70' : ''} ${anchor === iso ? 'ring-2 ring-vino ring-offset-2 ring-offset-card' : ''}`}
+                className={`relative z-10 size-11 flex items-center justify-center rounded-full text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${cls} ${todayCls} ${future && !fertileish && !possible && !isToday ? 'text-text-tertiary/70' : ''} ${anchor === iso ? 'ring-2 ring-vino ring-offset-2 ring-offset-card' : ''}`}
               >
                 {Number(iso.slice(8))}
-                {flow && <span className={`absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full ${isSelected ? 'bg-white' : 'bg-vino'} ${flow === 'very_heavy' ? 'w-4 h-1' : flow === 'heavy' ? 'w-3 h-1' : flow === 'medium' ? 'size-1' : 'size-1 opacity-60'}`} />}
+                {flow && <span className={`absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full ${mark} ${flow === 'very_heavy' ? 'w-4 h-1' : flow === 'heavy' ? 'w-3 h-1' : flow === 'medium' ? 'size-1' : 'size-1 opacity-60'}`} />}
                 {hasSpotting && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 size-1.5 rounded-full bg-rosa" />}
-                {hasSex && <Icon name="favorite" weight="fill" size={9} className="absolute top-1 left-1/2 -translate-x-1/2 text-vino" />}
+                {seen && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 size-1.5 rounded-full bg-lila" />}
+                {hasSex && <Icon name="favorite" weight="fill" size={9} className={`absolute top-1 left-1/2 -translate-x-1/2 ${onDark ? '' : 'text-vino'}`} />}
               </button>
             </div>
           );
         })}
       </div>
 
-      <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4 text-xs text-muted-foreground">
-        {saved.length > 0 && <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-rosa-soft" />{es ? 'Regla guardada' : 'Saved period'}</span>}
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-rosa" />{es ? 'Nueva' : 'New'}</span>
-        {fertileDays.length > 0 && <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-verde-soft" />{t.legendFertile}</span>}
+      <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4 text-[13px] text-muted-foreground">
+        {saved.length > 0 && <span className="flex items-center gap-1.5"><span className={`h-2.5 w-4 rounded-full ${page ? 'bg-primary' : 'bg-rosa-soft'}`} />{page ? (es ? 'Regla' : 'Period') : es ? 'Regla guardada' : 'Saved period'}</span>}
+        {(!page || selected.length > 0) && <span className="flex items-center gap-1.5"><span className={`h-2.5 w-4 rounded-full ${page ? 'bg-foreground' : 'bg-rosa'}`} />{es ? 'Nueva' : 'New'}</span>}
+        {possibleSet.size > 0 && <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-rosa-soft" />{es ? 'Posible regla' : 'Possible period'}</span>}
+        {fertileDays.length > 0 && <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-verde-soft-alt" />{t.legendFertile}</span>}
+        {page && ovulationDays.length > 0 && <span className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-lila" />{t.ovulationLabel}</span>}
         {confirmedOvulationDays.length > 0 && <span className="flex items-center gap-1.5"><span className="size-3 rounded-full ring-2 ring-verde" />{es ? 'Cambio de temperatura compatible con una posible ovulación' : 'Temp. shift compatible with possible ovulation'}</span>}
         {Object.keys(flowByDay).length > 0 && <span className="flex items-center gap-1.5"><span className="h-1 w-3 rounded-full bg-vino" />{es ? 'Intensidad' : 'Intensity'}</span>}
         {spottingDays.length > 0 && <span className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-rosa" />{es ? 'Manchado' : 'Spotting'}</span>}
         {uncertainDays.length > 0 && <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full bg-durazno-soft border border-dashed border-durazno" />{es ? 'Sangrado incierto' : 'Uncertain bleeding'}</span>}
         {sexDays.length > 0 && <span className="flex items-center gap-1.5"><Icon name="favorite" weight="fill" size={11} className="text-vino" />{es ? 'Intimidad' : 'Sex'}</span>}
-        <span className="flex items-center gap-1.5"><span className="size-3 rounded-full ring-2 ring-vino" />{es ? 'Hoy' : 'Today'}</span>
+        <span className="flex items-center gap-1.5"><span className={`size-3 rounded-full ring-2 ${page ? 'ring-foreground' : 'ring-vino'}`} />{es ? 'Hoy' : 'Today'}</span>
       </div>
     </div>
   );

@@ -1,6 +1,10 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
+import { card, linkBtn, primaryBtn } from '@/components/ui/classes';
+import { CheckPill } from './components/logVisuals';
+import { ProductIcon } from './view/ProductIcon';
+import { box, boxField, DeleteButton, fmtDay, optionPill, Options, sub, Tile, title, Toggle } from './view/shared';
 import { useAppStore } from '@/stores/appStore';
 import { toISODate } from '@/lib/cycle/cycleEngine';
 import {
@@ -21,19 +25,12 @@ import { readPhase7Extensions, savePhase7Extensions } from '@/lib/phase7/extensi
 
 const newId = () => `mp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
-const chipClass = (active: boolean) =>
-  `min-h-10 px-3.5 rounded-full text-sm border-[1.5px] transition-colors cursor-pointer ${
-    active
-      ? 'bg-rosa-soft border-rosa text-vino font-semibold'
-      : 'bg-muted border-transparent text-foreground font-medium hover:bg-segmented'
-  }`;
-
 /**
  * Optional menstrual products log (Phase 7 · P3).
  * Never auto-converts product counts into milliliters.
  * Disabling the toggle hides the form/list while keeping all saved history intact.
  */
-export const MenstrualProductsCard: React.FC<{ date?: string; lang: 'es' | 'en' }> = ({ date, lang }) => {
+export const MenstrualProductsCard: React.FC<{ date?: string; lang: 'es' | 'en'; className?: string }> = ({ date, lang, className = '' }) => {
   const es = lang === 'es';
   const userId = useAppStore((s) => s.user?.id ?? null);
   const entryDate = date ?? toISODate(new Date());
@@ -93,234 +90,65 @@ export const MenstrualProductsCard: React.FC<{ date?: string; lang: 'es' | 'en' 
     setEntries(deleteMenstrualProductEntry(userId, id));
   };
 
+  const name = es ? 'Productos menstruales' : 'Menstrual products';
   return (
-    <section className="bg-card rounded-card p-5 sm:p-6 flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <Icon name="water_drop" size={20} className="text-rosa" />
-            <h3 className="text-base sm:text-[17px] font-semibold text-foreground tracking-tight">
-              {es ? 'Productos menstruales' : 'Menstrual products'}
-            </h3>
-          </div>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            {es
-              ? 'Opcional. Los productos no se convierten automáticamente en mililitros.'
-              : 'Optional. Product counts are never automatically converted to milliliters.'}
+    <section className={`${card} flex min-w-0 flex-col justify-center gap-4 ${className}`} aria-labelledby="products-title">
+      <div className="flex items-center gap-3.5">
+        <span className="grid size-[52px] shrink-0 place-items-center rounded-full bg-rosa-soft text-vino"><ProductIcon product="pads" className="size-8" /></span>
+        <div className="min-w-0 flex-1">
+          <h2 id="products-title" className={title}>{name}</h2>
+          <p className={sub}>
+            {!enabled && entries.length > 0
+              ? (es ? `Desactivado. Tu historial (${entries.length}) se conserva intacto.` : `Off. Your history (${entries.length}) is preserved.`)
+              : es ? 'Anota cambios, saturación, fugas o comodidad. No se convierten en mililitros.' : 'Log changes, saturation, leaks or comfort. They are never converted to milliliters.'}
           </p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
-          onClick={toggleExtension}
-          className={`shrink-0 min-h-10 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer ${
-            enabled
-              ? 'bg-rosa-soft border-[1.5px] border-rosa text-vino'
-              : 'bg-muted text-foreground hover:bg-segmented'
-          }`}
-        >
-          {enabled ? (es ? 'Activo' : 'On') : (es ? 'Activar' : 'Enable')}
-        </button>
+        <Toggle on={enabled} onChange={toggleExtension} label={name} />
       </div>
-
-      {!enabled ? (
-        <p className="text-xs text-muted-foreground">
-          {entries.length > 0
-            ? es
-              ? `Módulo desactivado. Tu historial (${entries.length}) se conserva intacto y el registro básico sigue igual.`
-              : `Module off. Your history (${entries.length}) is preserved and basic logging is unchanged.`
-            : es
-              ? 'Actívalo si deseas anotar cambios, saturación, fugas, comodidad o volumen medido.'
-              : 'Enable it if you want to log changes, saturation, leaks, comfort or measured volume.'}
-        </p>
-      ) : (
+      {enabled && (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div className="rounded-2xl bg-muted p-3">
-              <p className="text-xs text-muted-foreground">{es ? 'Registros' : 'Entries'}</p>
-              <p className="text-lg font-semibold text-foreground tabular-nums">{summary.totalEntries}</p>
-            </div>
-            <div className="rounded-2xl bg-muted p-3">
-              <p className="text-xs text-muted-foreground">{es ? 'Cambios' : 'Changes'}</p>
-              <p className="text-lg font-semibold text-foreground tabular-nums">
-                {summary.totalChanges ?? '—'}
-              </p>
-            </div>
-            <div className="rounded-2xl bg-muted p-3">
-              <p className="text-xs text-muted-foreground">{es ? 'Fugas' : 'Leaks'}</p>
-              <p className="text-lg font-semibold text-foreground tabular-nums">{summary.leaksCount}</p>
-            </div>
-            <div className="rounded-2xl bg-muted p-3">
-              <p className="text-xs text-muted-foreground">{es ? 'Volumen medido' : 'Measured volume'}</p>
-              <p className="text-lg font-semibold text-foreground tabular-nums">
-                {summary.totalMeasuredMl != null ? `${summary.totalMeasuredMl} mL` : '—'}
-              </p>
-            </div>
-          </div>
-
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Tile tone="rosa" icon="edit_note" value={summary.totalEntries}>{es ? 'Registros' : 'Entries'}</Tile>
+            <Tile tone="verde" icon="sync" value={summary.totalChanges ?? '–'}>{es ? 'Cambios' : 'Changes'}</Tile>
+            <Tile tone="durazno" icon="water_drop" value={summary.leaksCount}>{es ? 'Fugas' : 'Leaks'}</Tile>
+            <Tile tone="lila" icon="science" value={summary.totalMeasuredMl != null ? `${summary.totalMeasuredMl} mL` : '–'}>{es ? 'Volumen medido' : 'Measured volume'}</Tile>
+          </dl>
           {!formOpen ? (
-            <button
-              type="button"
-              onClick={() => setFormOpen(true)}
-              className="self-start min-h-10 px-4 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <Icon name="add" size={18} />
-              {es ? 'Registrar producto' : 'Log product'}
-            </button>
+            <button type="button" onClick={() => setFormOpen(true)} className={`${primaryBtn} self-start`}><Icon name="add" size={18} />{es ? 'Registrar producto' : 'Log product'}</button>
           ) : (
-            <div className="rounded-2xl bg-muted p-4 flex flex-col gap-3">
-              <div>
-                <p className="text-xs font-semibold text-foreground mb-2">
-                  {es ? 'Tipo de producto' : 'Product type'}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {MENSTRUAL_PRODUCT_TYPES.map((type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      aria-pressed={product === type}
-                      onClick={() => setProduct(type)}
-                      className={chipClass(product === type)}
-                    >
-                      {MENSTRUAL_PRODUCT_LABELS[type][lang]}
-                    </button>
-                  ))}
-                </div>
+            <div className={`${box} flex flex-col gap-4`}>
+              <Options label={es ? 'Tipo de producto' : 'Product type'}>
+                {MENSTRUAL_PRODUCT_TYPES.map((type) => <button key={type} type="button" aria-pressed={product === type} onClick={() => setProduct(type)} className={optionPill(product === type, true)}>{MENSTRUAL_PRODUCT_LABELS[type][lang]}</button>)}
+              </Options>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="min-w-0 text-sm font-semibold text-foreground">{es ? 'Cambios' : 'Changes'}<input type="number" min={1} max={40} value={changes} onChange={(e) => setChanges(e.target.value)} className={boxField} /></label>
+                <label className="min-w-0 text-sm font-semibold text-foreground">{es ? 'Volumen en mL, opcional' : 'Volume in mL, optional'}<input type="number" min={0} step="0.5" placeholder={es ? 'Solo si lo mediste' : 'Only if measured'} value={measuredMl} onChange={(e) => setMeasuredMl(e.target.value)} className={boxField} /></label>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1 text-xs font-semibold text-foreground">
-                  {es ? 'Cambios' : 'Changes'}
-                  <input
-                    type="number"
-                    min={1}
-                    max={40}
-                    value={changes}
-                    onChange={(e) => setChanges(e.target.value)}
-                    className="min-h-10 px-3 rounded-xl bg-card border border-border text-sm text-foreground"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-xs font-semibold text-foreground">
-                  {es ? 'Volumen medido (mL, opcional)' : 'Measured volume (mL, optional)'}
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.5"
-                    placeholder={es ? 'Solo si lo mediste' : 'Only if measured'}
-                    value={measuredMl}
-                    onChange={(e) => setMeasuredMl(e.target.value)}
-                    className="min-h-10 px-3 rounded-xl bg-card border border-border text-sm text-foreground"
-                  />
-                </label>
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold text-foreground mb-2">
-                  {es ? 'Saturación' : 'Saturation'}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {(['light', 'medium', 'full', 'overflow'] as SaturationLevel[]).map((level) => (
-                    <button
-                      key={level}
-                      type="button"
-                      aria-pressed={saturation === level}
-                      onClick={() => setSaturation(saturation === level ? null : level)}
-                      className={chipClass(saturation === level)}
-                    >
-                      {SATURATION_LABELS[level][lang]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold text-foreground mb-2">
-                  {es ? 'Comodidad' : 'Comfort'}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {(['comfortable', 'neutral', 'uncomfortable'] as ComfortLevel[]).map((level) => (
-                    <button
-                      key={level}
-                      type="button"
-                      aria-pressed={comfort === level}
-                      onClick={() => setComfort(comfort === level ? null : level)}
-                      className={chipClass(comfort === level)}
-                    >
-                      {COMFORT_LABELS[level][lang]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2.5 min-h-10 text-sm text-foreground cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={leaks}
-                  onChange={(e) => setLeaks(e.target.checked)}
-                  className="size-4 accent-primary"
-                />
-                {es ? 'Hubo fuga' : 'There was a leak'}
-              </label>
-
-              <label className="flex flex-col gap-1 text-xs font-semibold text-foreground">
-                {es ? 'Nota breve (opcional)' : 'Short note (optional)'}
-                <input
-                  type="text"
-                  maxLength={300}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  className="min-h-10 px-3 rounded-xl bg-card border border-border text-sm text-foreground"
-                />
-              </label>
-
-              <div className="flex flex-wrap gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={handleSave}
-                  className="min-h-10 px-5 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold transition-colors cursor-pointer"
-                >
-                  {es ? 'Guardar' : 'Save'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFormOpen(false)}
-                  className="min-h-10 px-4 rounded-full bg-card border border-border text-sm font-medium text-foreground cursor-pointer"
-                >
-                  {es ? 'Cancelar' : 'Cancel'}
-                </button>
+              <Options label={es ? 'Saturación' : 'Saturation'}>
+                {(['light', 'medium', 'full', 'overflow'] as SaturationLevel[]).map((l) => <button key={l} type="button" aria-pressed={saturation === l} onClick={() => setSaturation(saturation === l ? null : l)} className={optionPill(saturation === l, true)}>{SATURATION_LABELS[l][lang]}</button>)}
+              </Options>
+              <Options label={es ? 'Comodidad' : 'Comfort'}>
+                {(['comfortable', 'neutral', 'uncomfortable'] as ComfortLevel[]).map((l) => <button key={l} type="button" aria-pressed={comfort === l} onClick={() => setComfort(comfort === l ? null : l)} className={optionPill(comfort === l, true)}>{COMFORT_LABELS[l][lang]}</button>)}
+              </Options>
+              <div className="[&>button]:!bg-card aria-[pressed=true]:[&>button]:!bg-foreground"><CheckPill on={leaks} onChange={setLeaks}>{es ? 'Hubo fuga' : 'There was a leak'}</CheckPill></div>
+              <label className="text-sm font-semibold text-foreground">{es ? 'Nota breve, opcional' : 'Short note, optional'}<input type="text" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} className={boxField} /></label>
+              <div className="flex flex-wrap items-center gap-x-4">
+                <button type="button" onClick={handleSave} className={primaryBtn}>{es ? 'Guardar' : 'Save'}</button>
+                <button type="button" onClick={() => setFormOpen(false)} className={linkBtn}>{es ? 'Cancelar' : 'Cancel'}</button>
               </div>
             </div>
           )}
-
           {entries.length > 0 && (
             <ul className="flex flex-col gap-2">
-              {entries.slice(0, 5).map((item) => (
-                <li
-                  key={item.id}
-                  className="rounded-2xl bg-muted px-3.5 py-2.5 flex items-center justify-between gap-3 text-sm"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold text-foreground">
-                      {MENSTRUAL_PRODUCT_LABELS[item.product][lang]}
-                      {item.changes != null ? ` · ${item.changes} ${es ? (item.changes === 1 ? 'cambio' : 'cambios') : (item.changes === 1 ? 'change' : 'changes')}` : ''}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {item.date}
-                      {item.saturation ? ` · ${SATURATION_LABELS[item.saturation][lang]}` : ''}
-                      {item.comfort ? ` · ${COMFORT_LABELS[item.comfort][lang]}` : ''}
-                      {item.leaks ? (es ? ' · Fuga' : ' · Leak') : ''}
-                      {item.measuredVolumeMl != null ? ` · ${item.measuredVolumeMl} mL` : ''}
-                    </p>
+              {entries.slice(0, 5).map((e) => (
+                <li key={e.id} className="flex items-center gap-3 rounded-[20px] bg-secondary py-2 pl-3 pr-1.5">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-vino"><ProductIcon product={e.product} className="size-6" /></span>
+                  <div className="min-w-0 flex-1 text-[13px] text-muted-foreground [overflow-wrap:anywhere]">
+                    <p className="text-[15px] font-semibold text-foreground">{MENSTRUAL_PRODUCT_LABELS[e.product][lang]}{e.changes != null && `, ${e.changes} ${es ? (e.changes === 1 ? 'cambio' : 'cambios') : e.changes === 1 ? 'change' : 'changes'}`}</p>
+                    <p>{[fmtDay(e.date, lang), e.saturation && SATURATION_LABELS[e.saturation][lang].toLowerCase(), e.comfort && COMFORT_LABELS[e.comfort][lang].toLowerCase(), e.leaks && (es ? 'con fuga' : 'leak'), e.measuredVolumeMl != null && `${e.measuredVolumeMl} mL`].filter(Boolean).join(', ')}</p>
+                    {e.note && <p>{e.note}</p>}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(item.id)}
-                    aria-label={es ? 'Eliminar registro' : 'Delete entry'}
-                    className="size-10 shrink-0 rounded-full text-muted-foreground hover:text-destructive hover:bg-card flex items-center justify-center cursor-pointer"
-                  >
-                    <Icon name="delete" size={18} />
-                  </button>
+                  <DeleteButton label={`${es ? 'Eliminar registro' : 'Delete entry'}: ${MENSTRUAL_PRODUCT_LABELS[e.product][lang]}, ${fmtDay(e.date, lang)}`} onClick={() => handleDelete(e.id)} />
                 </li>
               ))}
             </ul>

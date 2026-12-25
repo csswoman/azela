@@ -1,5 +1,6 @@
 import { daysBetween, parseLocalDate, toISODate, addDays, type PeriodInput } from './cycleEngine';
 import type { BleedingSign } from './bleeding';
+import { spansPregnancy, type Pregnancy } from './pregnancy';
 import type { DailyLog, PMOSSymptomEntry } from '@/types';
 import { scoresFromEntry, symptomLabel, SYMPTOM_KEYS, type SymptomKey } from '@/lib/pmos/symptomCatalog';
 import type { InterferenceLevel, SymptomDetailsByDate } from '@/lib/pmos/symptomTracking';
@@ -81,6 +82,8 @@ export interface LastCycleInput {
   dailyLogs: Pick<DailyLog, 'date' | 'mood' | 'energy_level' | 'sleep_hours' | 'symptoms'>[];
   symptomEntries?: Partial<PMOSSymptomEntry>[];
   symptomDetails?: SymptomDetailsByDate;
+  /** Pregnancy intervals: the gap around them is not a cycle. */
+  pregnancies?: Pregnancy[];
   todayIso?: string;
   lang: 'es' | 'en';
 }
@@ -258,6 +261,7 @@ export function buildLastCycleSummary(input: LastCycleInput): LastCycleSummaryRe
     dailyLogs,
     symptomEntries = [],
     symptomDetails = {},
+    pregnancies = [],
     todayIso = toISODate(new Date()),
     lang,
   } = input;
@@ -281,6 +285,7 @@ export function buildLastCycleSummary(input: LastCycleInput): LastCycleSummaryRe
 
   const closedList: ClosedCycleMetrics[] = [];
   for (let i = 0; i < sorted.length - 1; i++) {
+    if (spansPregnancy(sorted[i].start_date, sorted[i + 1].start_date, pregnancies)) continue;
     closedList.push(
       computeWindowMetrics(
         sorted[i],
@@ -294,6 +299,7 @@ export function buildLastCycleSummary(input: LastCycleInput): LastCycleSummaryRe
     );
   }
 
+  if (!closedList.length) return { closedCycle: null, openCycle, comparison: null, patterns: [] };
   const closedCycle = closedList[closedList.length - 1];
   const prior = closedList.slice(Math.max(0, closedList.length - 4), closedList.length - 1);
 
@@ -394,8 +400,8 @@ export function buildLastCycleSummary(input: LastCycleInput): LastCycleSummaryRe
       id: `last-cycle-energy-${closedCycle.startDate}`,
       category: 'energy',
       text: es
-        ? `Energía media ${up ? 'más alta' : 'más baja'} (${closedCycle.energy.avg}/5, ${up ? '+' : ''}${comparison.energyDelta}).`
-        : `Average energy was ${up ? 'higher' : 'lower'} (${closedCycle.energy.avg}/5, ${up ? '+' : ''}${comparison.energyDelta}).`,
+        ? `Energía media ${up ? 'más alta' : 'más baja'} (${closedCycle.energy.avg}/10, ${up ? '+' : ''}${comparison.energyDelta}).`
+        : `Average energy was ${up ? 'higher' : 'lower'} (${closedCycle.energy.avg}/10, ${up ? '+' : ''}${comparison.energyDelta}).`,
       detail: es
         ? `${closedCycle.energy.evaluatedDays} días evaluados.`
         : `${closedCycle.energy.evaluatedDays} evaluated days.`,

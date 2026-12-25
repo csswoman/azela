@@ -1,7 +1,6 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  buildReliefLibrary,
   deletePainReliefEpisode,
   isEpisodePending,
   PERCEIVED_RELIEF_LABELS,
@@ -262,122 +261,6 @@ export const PainReliefLoggerCard: React.FC<PainReliefLoggerProps> = ({
             </button>
           </div>
         </div>
-      )}
-    </section>
-  );
-};
-
-/** Personal Relief Library showing occasions, evaluated vs pending responses, and combined measures. */
-export const ReliefLibraryCard: React.FC<{ lang: 'es' | 'en' }> = ({ lang }) => {
-  const es = lang === 'es';
-  const userId = useAppStore((s) => s.user?.id ?? null);
-  const [episodes, setEpisodes] = useState<PainReliefEpisode[]>([]);
-
-  useEffect(() => {
-    setEpisodes(readPainReliefEpisodes(userId));
-  }, [userId]);
-
-  const lib = useMemo(() => buildReliefLibrary(episodes), [episodes]);
-
-  return (
-    <section
-      aria-label={es ? 'Biblioteca personal de alivio' : 'Personal relief library'}
-      className="bg-card rounded-card p-5 sm:p-7 flex flex-col gap-4"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <span className="size-9 rounded-full bg-secondary text-primary flex items-center justify-center shrink-0">
-            <Icon name="local_pharmacy" size={19} />
-          </span>
-          <div>
-            <h2 className="text-foreground font-semibold text-lg leading-tight">
-              {es ? 'Biblioteca personal de alivio' : 'Personal relief library'}
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {es
-                ? 'Ocasiones registradas, respuestas posteriores y medidas combinadas.'
-                : 'Logged occasions, follow-up responses, and combined measures.'}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {lib.totalEpisodes === 0 ? (
-        <p className="rounded-2xl bg-secondary px-4 py-3 text-sm text-muted-foreground">
-          {es
-            ? 'Aún no has registrado episodios de dolor con medidas de alivio. Puedes añadirlos desde tu registro diario en «Qué me ayuda».'
-            : 'No pain relief episodes logged yet. You can add them from your daily log under "What helps".'}
-        </p>
-      ) : (
-        <>
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-2xl bg-secondary p-3">
-              <p className="text-[11px] font-medium text-muted-foreground">{es ? 'Episodios' : 'Episodes'}</p>
-              <p className="text-lg font-semibold text-foreground tabular-nums">{lib.totalEpisodes}</p>
-            </div>
-            <div className="rounded-2xl bg-secondary p-3">
-              <p className="text-[11px] font-medium text-muted-foreground">{es ? 'Evaluados' : 'Evaluated'}</p>
-              <p className="text-lg font-semibold text-foreground tabular-nums">{lib.respondedEpisodes}</p>
-            </div>
-            <div className="rounded-2xl bg-secondary p-3">
-              <p className="text-[11px] font-medium text-muted-foreground">{es ? 'Pendientes' : 'Pending'}</p>
-              <p className="text-lg font-semibold text-durazno-ink tabular-nums">{lib.pendingEpisodes}</p>
-            </div>
-          </div>
-
-          <ul className="flex flex-col gap-2">
-            {lib.byMeasure.map((item) => (
-              <li key={item.measure} className="rounded-2xl bg-secondary/70 px-3.5 py-2.5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Icon name={RELIEF_MEASURE_LABELS[item.measure].icon} size={17} className="text-primary shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground truncate">
-                      {RELIEF_MEASURE_LABELS[item.measure][lang]}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {es
-                        ? `${item.respondedCount} evaluadas · ${item.pendingCount} pendientes`
-                        : `${item.respondedCount} evaluated · ${item.pendingCount} pending`}
-                      {item.combinedCount > 0 && (
-                        <span> · {es ? `${item.combinedCount} en combinación` : `${item.combinedCount} combined`}</span>
-                      )}
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-sm font-semibold text-foreground tabular-nums">
-                    {item.helpfulCount}/{item.respondedCount}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {es ? 'con alivio' : 'helpful'}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          {lib.combinations.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {es ? 'Medidas combinadas' : 'Combined measures'}
-              </h3>
-              <ul className="flex flex-col gap-1.5">
-                {lib.combinations.map((c) => (
-                  <li key={c.key} className="rounded-2xl border border-border bg-secondary/40 px-3.5 py-2 text-xs text-foreground flex items-center justify-between gap-2">
-                    <span className="font-medium">
-                      {c.measures.map((m) => RELIEF_MEASURE_LABELS[m][lang]).join(' + ')}
-                    </span>
-                    <span className="text-muted-foreground tabular-nums shrink-0">
-                      {es
-                        ? `${c.occasions} ${c.occasions === 1 ? 'vez' : 'veces'} · ${c.helpfulCount}/${c.respondedCount} con alivio`
-                        : `${c.occasions}× · ${c.helpfulCount}/${c.respondedCount} helpful`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </>
       )}
     </section>
   );
