@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { MoodFace } from '@/features/cycle/components/logVisuals';
@@ -260,24 +260,5 @@ export function VisitGraph() {
         <li><Icon name="chat" size={17} />2 preguntas guardadas</li>
       </ul>
     </div>
-  );
-}
-
-/* ----------------------------------------------- One graph that fills up */
-
-/** The same energy line with 1 day, 7 days and a whole cycle, and then on paper. */
-export function Growing({ days, paper = false }: { days: number; paper?: boolean }) {
-  const id = useId();
-  const pts = ENERGY.map((e, i) => [16 + (i / (DAYS - 1)) * 208, 104 - ((e - 1) / 9) * 84] as const);
-  const shown = pts.slice(0, days);
-  const last = shown[shown.length - 1];
-  return (
-    <svg viewBox="0 0 240 120" aria-hidden="true" style={{ '--stage': paper ? '#fff' : 'transparent' } as CSSProperties}>
-      <defs><linearGradient id={id} gradientUnits="userSpaceOnUse" x1="16" x2="224" y1="0" y2="0"><PhaseStops /></linearGradient></defs>
-      {pts.map(([x], i) => i >= days && <circle key={i} cx={x} cy="104" r="1.3" className={s.empty} />)}
-      {days > 1 && <path d={smooth(shown)} fill="none" stroke={`url(#${id})`} strokeWidth="3" strokeLinecap="round" />}
-      {days <= 7 && shown.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={days === 1 ? 8 : 4} style={{ fill: phaseOf(i + 1).color }} />)}
-      {days === DAYS && !paper && <circle cx={last[0]} cy={last[1]} r="6" style={{ fill: 'var(--durazno)' }} />}
-    </svg>
   );
 }

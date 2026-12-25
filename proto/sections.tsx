@@ -3,10 +3,12 @@ import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
+import { MoodFace } from '@/features/cycle/components/logVisuals';
+import { Mood } from '@/types';
 import { landingContent } from '@/features/landing/landingContent';
 import { FEATURES, type FeatureId } from './features';
-import { CycleBeads, EffortDial, EnergyLine, Growing, Plates, Shelf, SymptomDots, Tile, VisitGraph } from './graphics';
-import { DAYS, TODAY } from './sample';
+import { CycleBeads, EffortDial, EnergyLine, Plates, Shelf, SymptomDots, Tile, VisitGraph } from './graphics';
+import { TODAY } from './sample';
 import s from './landing.module.css';
 
 const t = landingContent.es;
@@ -82,19 +84,36 @@ export function Features() {
 /* ----------------------------------------------------------- Over time */
 
 const STEPS = [
-  { title: 'Hoy', body: 'Anotas cómo te sientes. Un solo dato ya cuenta, y el registro diario funciona sin conexión.', days: 1 },
-  { title: 'Esta semana', body: 'Los días se unen en una línea. Las ideas de comida y movimiento se ajustan a tu energía.', days: 7 },
-  { title: 'En tu primer ciclo', body: 'Cada fase toma su color. Azela solo las compara cuando hay al menos tres días anotados en cada una.', days: DAYS },
-  { title: 'En tu consulta', body: 'Llevas un PDF con las partes que tú elijas y las preguntas que fuiste guardando.', days: DAYS, paper: true },
+  { title: 'Hoy', body: 'Anotas cómo te sientes. Un solo dato ya cuenta, y el registro diario funciona sin conexión.',
+    photo: 'pmos', focus: '50% 24%', alt: 'Mujer de cabello rubio ondulado, sentada con las piernas cruzadas, mirando su teléfono.',
+    detail: <span className={s.faces}>{[Mood.ROUGH, Mood.DOWN, Mood.OKAY, Mood.GOOD, Mood.GREAT].map((m) => <MoodFace key={m} mood={m} filled={m === Mood.GOOD} className={m === Mood.GOOD ? 'size-9' : 'size-6'} />)}</span> },
+  { title: 'Esta semana', body: 'Las ideas de comida y movimiento se ajustan a la energía que vas anotando.',
+    photo: 'habitos', focus: '50% 12%', alt: 'Mujer con chaqueta granate, una toalla al hombro y una botella de agua.',
+    detail: <><i data-tone="verde"><Icon name="eco" size={19} /></i><span><b>Hoy, algo suave</b><small>15 min de movilidad</small></span></> },
+  { title: 'En tu primer ciclo', body: 'Ves qué se repite en cada fase. Azela las compara cuando hay al menos tres días anotados en cada una.',
+    photo: 'ciclo', focus: '50% 50%', alt: 'Mujer de cabello afro con sudadera rosa y una manta, abrazando sus rodillas con los ojos cerrados.',
+    detail: <><i data-tone="durazno"><Icon name="nightlight" size={19} /></i><span><b>Más antojos</b><small>en tu fase lútea</small></span></> },
+  { title: 'En tu consulta', body: 'Llevas un PDF con las partes que tú elijas y las preguntas que fuiste guardando.',
+    photo: 'consulta', focus: '50% 24%', alt: 'Mujer con lentes y suéter granate, sentada en el suelo escribiendo en un cuaderno.',
+    detail: <><i data-tone="rosa"><Icon name="description" size={19} /></i><span><b>Informe de 3 meses</b><small>PDF con 2 preguntas</small></span></> },
 ];
 
 export function OverTime() {
   return (
     <section id="how-it-works" className={s.time} aria-labelledby="time-title">
       <div className={s.wrap}>
-        <h2 id="time-title">Empieza con un dato.<br />El resto se va dibujando.</h2>
+        <h2 id="time-title">Empieza con un dato.<br />El resto llega con los días.</h2>
         <ol className={s.timeline}>
-          {STEPS.map((x) => <li key={x.title}><div className={s.scene} data-paper={x.paper}><Growing days={x.days} paper={x.paper} /></div><h3>{x.title}</h3><p>{x.body}</p></li>)}
+          {STEPS.map((x) => (
+            <li key={x.title}>
+              <div className={s.moment}>
+                <figure><Image src={`/landing/explorer/${x.photo}.webp`} alt={x.alt} fill style={{ objectPosition: x.focus }} /></figure>
+                <div className={s.detail} aria-hidden="true">{x.detail}</div>
+              </div>
+              <h3>{x.title}</h3>
+              <p>{x.body}</p>
+            </li>
+          ))}
         </ol>
       </div>
     </section>
