@@ -3,6 +3,9 @@
 import React, { useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
+import { RoundPhoto } from '@/components/ui/RoundPhoto';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { field, linkBtn, primaryBtn, softBtn } from '@/components/ui/classes';
 import { getFoodImageUrl } from '@/data/nutritionFoods';
 import {
   ALLERGEN_CATALOG,
@@ -12,12 +15,12 @@ import {
   foodLabel,
   foodState,
   getCatalogFood,
-  nextFoodState,
   type ActivityLevel,
   type FoodPreferences,
   type FoodState,
   type SunExposure,
 } from '@/lib/nutrition/foodPreferences';
+import { PREFERENCE_PHOTO as PHOTO, preferenceImage } from '@/lib/nutrition/foodPhotos';
 import { getDishTips } from '@/lib/nutrition/dishTips';
 import {
   MEASURE_GUIDE,
@@ -40,7 +43,7 @@ interface Props {
 
 const TIPS_PREVIEW = 5;
 /** Liked foods shown before the "+N more" chip. */
-const LIKES_PREVIEW = 12;
+const LIKES_PREVIEW = 8;
 
 /** Drops parenthetical asides so amounts fit one or two lines; the full text goes in a tooltip. */
 const shortAmount = (a: string) => a.replace(/\s*\([^)]*\)/g, '');
@@ -57,20 +60,6 @@ const ACTIVITY_OPTIONS: { id: ActivityLevel; es: string; en: string }[] = [
   { id: 'active', es: 'Activa', en: 'Active' },
 ];
 
-/** Catalog id -> photo id in /public/foods. Entries without a photo get an icon tile. */
-const PHOTO: Record<string, string> = {
-  pollo: 'pechuga-pollo', res: 'ternera-magra', pescado: 'salmon-cocinado', mariscos: 'camaron-gamba', huevo: 'huevo-cocido',
-  tofu: 'tofu-firme', lentejas: 'lentejas-cocidas', garbanzos: 'garbanzos-cocidos', frijoles: 'frijoles-negros',
-  yogur: 'yogur-griego', queso: 'queso-cottage', espinaca: 'espinaca-cruda', brocoli: 'brocoli-cocido', coliflor: 'coliflor',
-  zanahoria: 'zanahoria', tomate: 'tomate', cebolla: 'cebolla', calabacin: 'calabacin', berenjena: 'berenjena',
-  champinones: 'champinones', aguacate: 'aguacate', remolacha: 'remolacha', banano: 'platano-banana', manzana: 'manzana',
-  'frutos-rojos': 'frambuesa', mango: 'mango', citricos: 'naranja', 'papaya-pina': 'pina', avena: 'avena', arroz: 'arroz-blanco',
-  quinoa: 'quinoa', 'papa-camote': 'camote-batata', pan: 'pan-integral', almendras: 'almendras', nueces: 'nueces',
-  chia: 'semillas-chia', linaza: 'semillas-lino', 'semillas-calabaza': 'semillas-calabaza', mani: 'cacahuetes', cacao: 'chocolate-negro',
-  arepa: 'arepa', cachapa: 'cachapa', empanada: 'empanada', tequenos: 'tequenos', patacon: 'patacon',
-  pabellon: 'pabellon', taco: 'taco', pizza: 'pizza', hamburguesa: 'hamburguesa', panqueques: 'panqueques',
-  cerdo: 'cerdo',
-};
 const FoodPhoto: React.FC<{ id: string; dish: boolean }> = ({ id, dish }) => {
   const [failed, setFailed] = useState(false);
   const photo = PHOTO[id];
@@ -142,6 +131,8 @@ export const FoodPreferencesPanel: React.FC<Props> = ({
     if (editingChoice === null) setEditing(editing);
     onSetFood(entry, state);
   };
+  // What a tap means while editing.
+  const [mark, setMark] = useState<'like' | 'avoid'>('like');
   const [allLikes, setAllLikes] = useState(false);
   const [allTips, setAllTips] = useState(false);
 
@@ -152,225 +143,130 @@ export const FoodPreferencesPanel: React.FC<Props> = ({
   const shownLikes = allLikes ? prefs.likes : prefs.likes.slice(0, LIKES_PREVIEW);
   const hiddenLikes = prefs.likes.length - shownLikes.length;
 
-  const addCustom = (state: 'like' | 'avoid') => {
+  const addCustom = () => {
     const value = custom.trim().slice(0, 40);
     if (!value) return;
-    setFood(value, state);
+    setFood(value, mark);
     setCustom('');
   };
 
   const stateLabel = (state: FoodState) =>
     state === 'like' ? t('me gusta', 'liked') : state === 'avoid' ? t('evito', 'avoided') : t('sin elegir', 'not set');
 
-  /** Summary chip: photo plus name. Tapping it moves the food to its next state. */
-  const renderChip = (entry: string) => {
+  /** Round photo of a food, marked as liked or avoided. While editing, tapping it sets or clears the mark. */
+  const renderFood = (entry: string, interactive: boolean) => {
     const state = foodState(prefs, entry);
     const dish = getCatalogFood(entry)?.category === 'dish';
-    return (
-      <button
-        key={entry}
-        type="button"
-        onClick={() => setFood(entry, nextFoodState(state))}
-        aria-label={`${foodLabel(entry, language)}: ${stateLabel(state)}`}
-        className={`inline-flex items-center gap-2 min-h-10 pl-1 pr-3.5 rounded-full text-sm font-semibold transition-colors ${
-          state === 'like'
-            ? 'bg-rosa-soft text-vino hover:brightness-95'
-            : 'bg-secondary text-muted-foreground line-through hover:text-foreground'
-        }`}
-      >
-        <span className={`size-8 shrink-0 rounded-full overflow-hidden ${state === 'avoid' ? 'grayscale opacity-60' : ''}`}>
-          <FoodPhoto id={entry} dish={dish} />
+    const name = foodLabel(entry, language);
+    const cls = 'w-full flex flex-col items-center gap-1.5 rounded-[18px] px-0.5 py-1.5 text-center text-[13px] font-medium leading-tight';
+    const content = (
+      <>
+        <span className="relative">
+          <RoundPhoto src={preferenceImage(entry)} icon={dish ? 'restaurant' : 'plant'}
+            className={`size-[60px] ${state === 'like' ? 'ring-[3px] ring-rosa ring-offset-[3px] ring-offset-card' : state === 'avoid' ? 'grayscale opacity-50' : ''}`} />
+          {state !== 'none' && (
+            <span className={`absolute -right-1.5 -bottom-1.5 size-6 rounded-full grid place-items-center ${state === 'like' ? 'bg-primary text-primary-foreground' : 'bg-muted-foreground text-card'}`}>
+              <Icon name={state === 'like' ? 'favorite' : 'block'} size={14} weight={state === 'like' ? 'fill' : 'bold'} />
+            </span>
+          )}
         </span>
-        {foodLabel(entry, language)}
-      </button>
+        <span className={`max-w-full break-words ${state === 'avoid' ? 'line-through text-muted-foreground' : 'text-foreground'}`}>{name}</span>
+      </>
     );
-  };
-
-  /** Catalog tile shown while editing. */
-  const renderTile = (id: string, dish: boolean) => {
-    const state = foodState(prefs, id);
     return (
-      <button
-        key={id}
-        type="button"
-        onClick={() => setFood(id, nextFoodState(state))}
-        aria-label={`${foodLabel(id, language)}: ${stateLabel(state)}`}
-        className={`flex items-center gap-2 text-left rounded-2xl p-1.5 pr-2.5 min-h-12 border-2 transition-colors ${
-          state === 'like' ? 'border-rosa bg-rosa-soft' : state === 'avoid' ? 'border-destructive/40 bg-secondary' : 'border-transparent bg-secondary hover:border-border'
-        }`}
-      >
-        <span className={`block size-9 shrink-0 rounded-xl overflow-hidden ${state === 'avoid' ? 'grayscale opacity-50' : ''}`}>
-          <FoodPhoto id={id} dish={dish} />
-        </span>
-        <span className={`flex-1 min-w-0 text-sm font-medium text-balance leading-tight ${state === 'avoid' ? 'text-destructive line-through' : state === 'like' ? 'text-vino' : 'text-foreground'}`}>
-          {foodLabel(id, language)}
-        </span>
-        {state !== 'none' && (
-          <Icon
-            name={state === 'like' ? 'favorite' : 'close'}
-            size={14}
-            weight={state === 'like' ? 'fill' : 'bold'}
-            className={`shrink-0 ${state === 'like' ? 'text-rosa' : 'text-destructive'}`}
-          />
+      <li key={entry}>
+        {interactive ? (
+          <button type="button" onClick={() => setFood(entry, state === mark ? 'none' : mark)} aria-label={`${name}: ${stateLabel(state)}`} className={`${cls} hover:bg-secondary transition-colors cursor-pointer`}>{content}</button>
+        ) : (
+          <span className={cls}>{content}</span>
         )}
-      </button>
+      </li>
     );
   };
+  const foodGrid = 'grid grid-cols-[repeat(auto-fill,minmax(78px,1fr))] gap-x-0.5 gap-y-2';
 
-  const card = 'bg-card rounded-3xl p-5 sm:p-7 flex flex-col gap-5';
+  const card = 'bg-card rounded-card p-5 sm:p-6 flex flex-col gap-5';
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-6 min-w-0">
+    <div className="flex flex-col gap-4 min-w-0">
       {/* Tastes */}
       <section aria-labelledby="tastes-title" className={card}>
-        <div>
-          <h3 id="tastes-title" className="text-foreground text-xl font-semibold tracking-tight">{t('Mis gustos', 'My tastes')}</h3>
-          <p className="text-muted-foreground text-sm mt-1 text-pretty">
-            {t(
-              'Toca un alimento una vez si te gusta, dos si lo evitas y una tercera para quitarlo. Se guarda en este dispositivo.',
-              'Tap a food once if you like it, twice if you avoid it and a third time to clear it. Saved on this device.'
-            )}
-          </p>
-        </div>
-
-        {hasFoods && (
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setEditing(!editing)}
-              aria-expanded={editing}
-              className="inline-flex items-center gap-2 min-h-11 px-5 rounded-full bg-foreground text-background text-sm font-semibold hover:opacity-90 transition-opacity"
-            >
-              <Icon name={editing ? 'check' : 'edit'} size={16} weight="bold" />
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="tastes-title" className="text-xl sm:text-[22px] font-semibold tracking-tight text-foreground">{t('Mis gustos', 'My tastes')}</h2>
+          {hasFoods && (
+            <button type="button" onClick={() => setEditing(!editing)} aria-expanded={editing} className={editing ? primaryBtn : softBtn}>
+              {!editing && <Icon name="edit" size={17} />}
               {editing ? t('Listo', 'Done') : t('Editar', 'Edit')}
             </button>
-            <button
-              type="button"
-              onClick={onClearFoods}
-              className="inline-flex items-center min-h-11 px-5 rounded-full bg-secondary hover:bg-accent text-foreground text-sm font-semibold transition-colors"
-            >
-              {t('Borrar todo', 'Clear all')}
-            </button>
-          </div>
-        )}
-
-        {hasFoods && (
-          <dl className="grid grid-cols-2 gap-3" aria-live="polite">
-            <div className="rounded-3xl bg-rosa-soft p-4 flex items-center gap-3">
-              <Icon name="favorite" size={26} weight="fill" className="text-rosa shrink-0" />
-              <div className="min-w-0">
-                <dd className="text-3xl font-semibold text-vino tabular-nums leading-none">{prefs.likes.length}</dd>
-                <dt className="text-sm text-muted-foreground mt-1">{t('te gustan', 'liked')}</dt>
-              </div>
-            </div>
-            <div className="rounded-3xl bg-secondary p-4 flex items-center gap-3">
-              <Icon name="block" size={26} weight="regular" className="text-muted-foreground shrink-0" />
-              <div className="min-w-0">
-                <dd className="text-3xl font-semibold text-foreground tabular-nums leading-none">{prefs.avoid.length}</dd>
-                <dt className="text-sm text-muted-foreground mt-1">{t('evitas', 'avoided')}</dt>
-              </div>
-            </div>
-          </dl>
-        )}
+          )}
+        </div>
 
         {editing ? (
-          <div className="flex flex-col gap-5">
-            {FOOD_CATEGORIES.map((cat) => (
-              <div key={cat}>
-                <h4 className="text-sm font-semibold text-foreground mb-2.5">{FOOD_CATEGORY_LABELS[cat][language]}</h4>
-                <div className="grid grid-cols-2 gap-2">
-                  {FOOD_CATALOG.filter((f) => f.category === cat).map((f) => renderTile(f.id, cat === 'dish'))}
+          <>
+            <div className="flex flex-col gap-2.5">
+              <SegmentedControl<'like' | 'avoid'> label={t('Qué quieres marcar', 'What to mark')} value={mark} onChange={setMark} className="self-start"
+                options={[{ id: 'like', label: t('Me gusta', 'I like it') }, { id: 'avoid', label: t('Lo evito', 'I avoid it') }]} />
+              <p className="text-sm text-muted-foreground text-pretty">
+                {mark === 'like'
+                  ? t('Toca los alimentos que te gustan. Toca otra vez para quitar la marca.', 'Tap the foods you like. Tap again to clear the mark.')
+                  : t('Toca los alimentos que evitas. Toca otra vez para quitar la marca.', 'Tap the foods you avoid. Tap again to clear the mark.')}
+              </p>
+            </div>
+            <div className="-mr-2 pr-2 max-h-[34rem] overflow-y-auto overscroll-contain flex flex-col gap-5">
+              {FOOD_CATEGORIES.map((cat) => (
+                <div key={cat}>
+                  <h3 className="mb-1.5 text-sm font-semibold text-foreground">{FOOD_CATEGORY_LABELS[cat][language]}</h3>
+                  <ul className={foodGrid}>{FOOD_CATALOG.filter((f) => f.category === cat).map((f) => renderFood(f.id, true))}</ul>
                 </div>
+              ))}
+              {customEntries.length > 0 && (
+                <div>
+                  <h3 className="mb-1.5 text-sm font-semibold text-foreground">{t('Los que añadiste', 'Added by you')}</h3>
+                  <ul className={foodGrid}>{customEntries.map((e) => renderFood(e, true))}</ul>
+                </div>
+              )}
+            </div>
+            <form onSubmit={(e) => { e.preventDefault(); addCustom(); }} className="flex flex-col gap-2">
+              <label htmlFor="custom-food" className="text-sm font-semibold text-foreground">{t('¿Falta alguno?', 'Is one missing?')}</label>
+              <div className="flex gap-2">
+                <input id="custom-food" value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={40} aria-describedby="custom-food-hint" className={field}
+                  placeholder={t('Pescado hervido, hígado, coco', 'Boiled fish, liver, coconut')} />
+                <button type="submit" disabled={!custom.trim()} className={`${softBtn} min-h-12`}>{t('Añadir', 'Add')}</button>
               </div>
-            ))}
-            <div>
-              <label htmlFor="custom-food" className="block text-sm font-semibold text-foreground mb-2.5">
-                {t('Otros alimentos o preparaciones', 'Other foods or dishes')}
-              </label>
-              <input
-                id="custom-food"
-                value={custom}
-                onChange={(e) => setCustom(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && addCustom('like')}
-                maxLength={40}
-                aria-describedby="custom-food-hint"
-                className="w-full px-4 min-h-11 bg-secondary rounded-full text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                placeholder={t('Ej: pescado hervido, hígado, coco...', 'E.g. boiled fish, liver, coconut...')}
-              />
-              <div className="grid grid-cols-2 gap-2 mt-2">
-                <button
-                  type="button"
-                  onClick={() => addCustom('like')}
-                  disabled={!custom.trim()}
-                  className="min-h-11 rounded-full bg-rosa-soft text-vino text-sm font-semibold disabled:opacity-50"
-                >
-                  {t('Me gusta', 'I like it')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => addCustom('avoid')}
-                  disabled={!custom.trim()}
-                  className="min-h-11 rounded-full bg-secondary text-destructive text-sm font-semibold disabled:opacity-50"
-                >
-                  {t('Lo evito', 'Avoid it')}
-                </button>
-              </div>
-              {customEntries.length > 0 && <div className="flex flex-wrap gap-2 mt-3">{customEntries.map(renderChip)}</div>}
-              <p id="custom-food-hint" className="text-sm text-muted-foreground mt-2 text-pretty">
+              <p id="custom-food-hint" className="text-sm text-muted-foreground text-pretty">
                 {t(
                   'Si escribes dos palabras, como "pescado hervido", solo se descartan las recetas que mencionen las dos.',
                   'If you type two words, like "boiled fish", only recipes that mention both are filtered out.'
                 )}
               </p>
-            </div>
-          </div>
+            </form>
+            {hasFoods && <button type="button" onClick={onClearFoods} className={`${linkBtn} self-start`}>{t('Borrar todo', 'Clear all')}</button>}
+          </>
         ) : (
           <>
-            {prefs.likes.length > 0 && (
-              <div className="flex flex-col gap-2.5">
-                <h4 className="text-sm font-semibold text-foreground">{t('Te gustan', 'You like')}</h4>
-                <div className="flex flex-wrap gap-2">
-                  {shownLikes.map(renderChip)}
-                  {(hiddenLikes > 0 || allLikes) && prefs.likes.length > LIKES_PREVIEW && (
-                    <button
-                      type="button"
-                      onClick={() => setAllLikes((v) => !v)}
-                      aria-expanded={allLikes}
-                      className="inline-flex items-center min-h-10 px-4 rounded-full bg-secondary text-sm font-semibold text-foreground hover:bg-accent"
-                    >
-                      {allLikes ? t('Ver menos', 'Show less') : `+${hiddenLikes} ${t('más', 'more')}`}
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-            {prefs.avoid.length > 0 && (
-              <div className="flex flex-col gap-2.5">
-                <h4 className="text-sm font-semibold text-foreground">{t('Evitas', 'You avoid')}</h4>
-                <div className="flex flex-wrap gap-2">{prefs.avoid.map(renderChip)}</div>
-              </div>
-            )}
+            <div>
+              <h3 className="mb-2 font-semibold text-foreground tabular-nums">{t(`Te gustan ${prefs.likes.length}`, `You like ${prefs.likes.length}`)}</h3>
+              {prefs.likes.length > 0
+                ? <ul className={foodGrid}>{shownLikes.map((e) => renderFood(e, false))}</ul>
+                : <p className="text-sm text-muted-foreground">{t('Aún no has marcado ninguno.', 'You have not marked any yet.')}</p>}
+              {prefs.likes.length > LIKES_PREVIEW && (
+                <button type="button" onClick={() => setAllLikes((v) => !v)} aria-expanded={allLikes} className={linkBtn}>
+                  {allLikes ? t('Ver menos', 'Show less') : t(`Ver ${hiddenLikes} más`, `See ${hiddenLikes} more`)}
+                </button>
+              )}
+            </div>
+            <div>
+              <h3 className="mb-2 font-semibold text-foreground tabular-nums">{t(`Evitas ${prefs.avoid.length}`, `You avoid ${prefs.avoid.length}`)}</h3>
+              {prefs.avoid.length > 0
+                ? <ul className={foodGrid}>{prefs.avoid.map((e) => renderFood(e, false))}</ul>
+                : <p className="text-sm text-muted-foreground">{t('Ninguno.', 'None.')}</p>}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={onGenerate} className={`${primaryBtn} flex-1`}><Icon name="auto_awesome" size={18} />{t('Crear recetas con mis gustos', 'Create recipes with my tastes')}</button>
+              <button type="button" onClick={onSeeRecipes} className={`${softBtn} flex-1`}><Icon name="menu_book" size={18} />{t('Ver recetas', 'See recipes')}</button>
+            </div>
           </>
         )}
-
-        <div className="flex flex-col gap-3">
-          <button
-            type="button"
-            onClick={onSeeRecipes}
-            className="w-full min-h-14 rounded-full bg-secondary hover:bg-accent text-foreground font-semibold transition-colors inline-flex items-center justify-center gap-2.5"
-          >
-            <Icon name="menu_book" size={20} weight="regular" />
-            {t('Ver recetas con mis gustos', 'See recipes with my tastes')}
-          </button>
-          <button
-            type="button"
-            onClick={onGenerate}
-            className="w-full min-h-14 rounded-full bg-vino text-card font-semibold hover:opacity-90 transition-opacity inline-flex items-center justify-center gap-2.5"
-          >
-            <Icon name="sparkle" size={20} weight="bold" />
-            {t('Crear recetas con mis gustos', 'Create recipes with my tastes')}
-          </button>
-        </div>
       </section>
 
       {/* Allergies & intolerances (hard exclusions) */}

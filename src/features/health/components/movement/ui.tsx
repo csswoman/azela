@@ -6,13 +6,10 @@ import type { HistoryItem } from '@/lib/exercise/trainingStats';
 import { activityCategory } from '@/lib/exercise/activityCategory';
 import { BODY_ZONES, stillOf, zoneImage, type BodyZone } from '@/lib/exercise/bodyParts';
 
-export const card = 'bg-card rounded-card p-5 sm:p-6';
-export const primaryBtn = 'inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-full bg-primary text-primary-foreground text-sm font-semibold whitespace-nowrap hover:bg-primary-hover transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default';
-export const softBtn = 'inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-full bg-secondary text-foreground text-sm font-semibold whitespace-nowrap hover:bg-segmented transition-colors cursor-pointer disabled:opacity-50';
-export const roundBtn = 'size-11 shrink-0 rounded-full grid place-items-center bg-secondary text-foreground hover:bg-segmented transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default';
-export const linkBtn = 'inline-flex items-center gap-1 min-h-11 text-sm font-semibold text-vino hover:underline underline-offset-4 cursor-pointer';
+export { card, primaryBtn, softBtn, roundBtn, linkBtn, softPill } from '@/components/ui/classes';
+export { ProgressRing } from '@/components/ui/ProgressRing';
+
 export const pill = (on: boolean) => `inline-flex items-center gap-1.5 min-h-11 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer ${on ? 'bg-foreground text-background' : 'bg-card text-foreground hover:bg-segmented'}`;
-export const softPill = (on: boolean) => `inline-flex items-center gap-1.5 min-h-11 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer ${on ? 'bg-foreground text-background' : 'bg-secondary text-foreground hover:bg-segmented'}`;
 export const selectCls = 'min-h-11 rounded-full bg-card pl-4 pr-3 text-sm font-semibold text-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-primary';
 /** Exercise pictures have a white background; on this pink, in both themes, they blend in. */
 export const stage = 'bg-[#F8DCE5] dark:bg-[#E9CBD6]';
@@ -38,23 +35,6 @@ export const Glyph: React.FC<{ name: string; className?: string }> = ({ name, cl
 export const TintIcon: React.FC<{ icon: string; tint: Tint; className?: string }> = ({ icon, tint, className = 'size-12' }) => (
   <span aria-hidden className={`shrink-0 rounded-full grid place-items-center ${TINT[tint].soft} ${TINT[tint].ink} ${className}`}><Glyph name={icon} className="!text-2xl" /></span>
 );
-
-/** Progress ring with content in the middle. `extra` previews what would be added. */
-export const ProgressRing: React.FC<{ value: number; goal: number; extra?: number; stroke?: string; width?: number; className?: string; children?: React.ReactNode }> = ({ value, goal, extra = 0, stroke = 'stroke-rosa', width = 9, className = 'size-28', children }) => {
-  const r = 50 - width / 2;
-  const pct = (n: number) => Math.min(100, Math.max(0, (n / goal) * 100));
-  const arc = (n: number, cls: string) => (n > 0 ? <circle cx="50" cy="50" r={r} fill="none" strokeWidth={width} strokeLinecap="round" pathLength={100} strokeDasharray={`${n} 100`} className={cls} /> : null);
-  return (
-    <span className={`relative grid place-items-center shrink-0 ${className}`}>
-      <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90">
-        <circle cx="50" cy="50" r={r} fill="none" strokeWidth={width} className="stroke-border-separator" />
-        {extra > 0 && arc(pct(value + extra), `${stroke} opacity-40`)}
-        {arc(pct(value), stroke)}
-      </svg>
-      <span className="relative flex flex-col items-center text-center leading-none">{children}</span>
-    </span>
-  );
-};
 
 /** True while the person asked their device for less motion. */
 export function useReducedMotion(): boolean {

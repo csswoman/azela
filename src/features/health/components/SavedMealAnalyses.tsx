@@ -2,10 +2,11 @@
 
 import React from 'react';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
-import { Icon } from '@/components/ui/Icon';
+import { RoundPhoto } from '@/components/ui/RoundPhoto';
+import { card } from '@/components/ui/classes';
 import { parseMealAnalysis, shortFoodName, type MealAnalysis } from '@/lib/nutrition/mealAnalysis';
 import type { SavedMealAnalysis } from '@/hooks/useMealAnalyses';
-import { scoreTone } from './MealAnalysisResult';
+import { ScoreRing } from './MealAnalysisResult';
 
 interface SavedMealAnalysesProps {
   items: SavedMealAnalysis[];
@@ -30,16 +31,12 @@ export const SavedMealAnalyses: React.FC<SavedMealAnalysesProps> = ({ items, isE
   const count = items.length;
 
   return (
-    <section aria-labelledby="saved-analyses-title" className="bg-card rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-7 flex flex-col gap-4">
+    <section aria-labelledby="saved-analyses-title" className={`${card} flex flex-col gap-2`}>
       <div className="flex items-baseline justify-between gap-3">
-        <h3 id="saved-analyses-title" className="text-foreground text-lg sm:text-xl font-semibold text-balance">
+        <h2 id="saved-analyses-title" className="text-xl sm:text-[22px] font-semibold tracking-tight text-foreground text-balance">
           {isEs ? 'Mis análisis guardados' : 'My saved analyses'}
-        </h3>
-        {count > 0 && (
-          <span className="text-sm text-muted-foreground whitespace-nowrap">
-            {isEs ? `${count} análisis` : `${count} ${count === 1 ? 'analysis' : 'analyses'}`}
-          </span>
-        )}
+        </h2>
+        {count > 0 && <span className="text-sm text-muted-foreground tabular-nums">{count}</span>}
       </div>
 
       {count === 0 ? (
@@ -47,12 +44,12 @@ export const SavedMealAnalyses: React.FC<SavedMealAnalysesProps> = ({ items, isE
           {isEs ? 'Tus análisis de comidas y productos aparecen aquí.' : 'Your meal and product analyses appear here.'}
         </p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="-mx-2 flex flex-col gap-1">
           {items.map((item) => {
             const r = savedResult(item);
             const title = r?.foods.length
-              ? r.foods.map((f) => shortFoodName(f.name)).join(' · ')
-              : hideNumbers ? (isEs ? 'Análisis guardado' : 'Saved analysis') : r?.summary || item.raw || '';
+              ? r.foods.map((f) => shortFoodName(f.name)).join(', ')
+              : hideNumbers ? (isEs ? 'Análisis guardado' : 'Saved analysis') : r?.summary || item.raw || item.title || '';
             const selected = item.id === selectedId;
             return (
               <li key={item.id}>
@@ -60,26 +57,14 @@ export const SavedMealAnalyses: React.FC<SavedMealAnalysesProps> = ({ items, isE
                   type="button"
                   onClick={() => onSelect(item.id)}
                   aria-current={selected ? 'true' : undefined}
-                  className={`w-full text-left flex items-center gap-3 sm:gap-4 p-2.5 rounded-2xl border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-primary ${
-                    selected ? 'border-foreground' : 'border-border hover:border-foreground/40'
-                  }`}
+                  className={`w-full text-left flex items-center gap-3.5 p-2 pr-3 rounded-[26px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'bg-secondary' : 'hover:bg-secondary/60'}`}
                 >
-                  {item.thumbnail ? (
-                    <img src={item.thumbnail} alt="" className="size-16 sm:size-20 rounded-xl object-cover shrink-0 bg-secondary" />
-                  ) : (
-                    <span className="size-16 sm:size-20 rounded-xl bg-secondary inline-flex items-center justify-center shrink-0">
-                      <Icon name="meal_ideas" size={24} className="text-muted-foreground" />
-                    </span>
-                  )}
+                  <RoundPhoto src={item.thumbnail} className="size-16" iconSize={24} />
                   <span className="flex-1 min-w-0">
+                    <span className="block text-[15px] font-semibold leading-snug text-foreground line-clamp-2 text-pretty">{title}</span>
                     <span className="block text-sm text-muted-foreground">{formatAnalysisWhen(item.created_at, isEs)}</span>
-                    <span className="block text-sm sm:text-base font-semibold text-foreground line-clamp-2 text-pretty">{title}</span>
                   </span>
-                  {!hideNumbers && r?.score && (
-                    <span className={`shrink-0 text-sm font-semibold tabular-nums rounded-full px-3 py-1.5 ${scoreTone(r.score.value).chip}`}>
-                      {r.score.value}/10
-                    </span>
-                  )}
+                  {!hideNumbers && r?.score && <ScoreRing value={r.score.value} label={isEs ? 'Puntaje' : 'Score'} />}
                 </button>
               </li>
             );
