@@ -29,11 +29,11 @@ export const MoodFace: React.FC<{ mood: Mood; filled?: boolean; color?: string; 
   </svg>
 );
 
-/** The face that matches a pain level from 0 to 10. */
-export const PainFace: React.FC<{ pain: number | null; className?: string }> = ({ pain, className }) => {
+/** The face that matches a pain level from 0 to 10. `filled={false}` draws its outline only. */
+export const PainFace: React.FC<{ pain: number | null; filled?: boolean; className?: string }> = ({ pain, filled = true, className }) => {
   if (pain == null) return <MoodFace mood={Mood.OKAY} className={className} />;
   const [mood, color] = pain < 2 ? [Mood.GOOD, 'var(--verde)'] : pain < 5 ? [Mood.OKAY, 'var(--durazno)'] : pain < 8 ? [Mood.DOWN, 'var(--rosa)'] : [Mood.ROUGH, 'var(--lila)'];
-  return <MoodFace mood={mood} filled color={color} className={className} />;
+  return <MoodFace mood={mood} filled={filled} color={color} className={className} />;
 };
 
 /** 0 to 10 slider. Touching it without moving records the level it shows, so 0 can be logged. */

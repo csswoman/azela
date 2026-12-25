@@ -185,6 +185,7 @@ import {
   Wind,
   ArrowDownRight,
   ArrowUpRight,
+  AirplaneTilt,
 } from '@phosphor-icons/react';
 
 export type { IconWeight };
@@ -443,6 +444,7 @@ const ICON_MAP: Record<string, IconComponent> = {
   wind: Wind,
   trend_better: ArrowDownRight,
   trend_worse: ArrowUpRight,
+  flight: AirplaneTilt,
 };
 
 export interface IconProps extends Omit<PhosphorBaseProps, 'weight'> {
