@@ -22,6 +22,11 @@ describe('removeAvatars', () => {
     await removeAvatars(f.admin, 'u1');
     expect(f.removed.sort()).toEqual(mine.map((m) => m.name).sort());
   });
+  it('keeps the picture in use when asked', async () => {
+    const f = fake({ '': [file('u1-old.png'), file('u1-now.jpg'), file('u2-old.png')] });
+    await removeAvatars(f.admin, 'u1', 'u1-now.jpg');
+    expect(f.removed).toEqual(['u1-old.png']);
+  });
   it('propagates a failure in the second batch', async () => {
     const f = fake({ '': Array.from({ length: 150 }, (_, i) => file(`u1-${i}.png`)) }, 2);
     await expect(removeAvatars(f.admin, 'u1')).rejects.toBeTruthy();

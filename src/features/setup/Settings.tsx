@@ -2,6 +2,7 @@ import Link from 'next/link';
 import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { supabase } from '@/lib/supabase';
+import { uploadAvatar } from '@/lib/photos/avatar';
 import { useTheme } from '@/lib/theme';
 import { getAiConsents, AI_CONSENT_CHANGED_EVENT, AI_CONSENT_REVOKED_EVENT } from '@/lib/ai/consent';
 import { AI_CONSENT_SCOPES, type AiConsentState } from '@/lib/ai/consentKey';
@@ -171,15 +172,7 @@ const Settings: React.FC = () => {
         setBusy('avatar');
         setProfileMsg(null);
         try {
-            const { data: { user } } = await supabase.auth.getUser();
-            if (!user) throw new Error('User not found');
-            const fileExt = file.name.split('.').pop();
-            const filePath = `${user.id}-${Math.random()}.${fileExt}`;
-            const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, file);
-            if (uploadError) throw uploadError;
-            const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(filePath);
-            const { error: updateError } = await supabase.auth.updateUser({ data: { avatar_url: publicUrl } });
-            if (updateError) throw updateError;
+            const publicUrl = await uploadAvatar(supabase, file);
             setAvatarUrl(publicUrl);
             setProfileMsg({ type: 'success', text: es ? 'Foto de perfil actualizada.' : 'Profile picture updated.' });
         } catch (err: any) {

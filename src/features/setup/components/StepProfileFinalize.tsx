@@ -34,7 +34,7 @@ export const StepProfileFinalize: React.FC<StepProfileFinalizeProps> = ({
                         ></div>
                         <label className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
                             <span className="material-symbols-outlined text-white text-3xl">photo_camera</span>
-                            <input type="file" className="hidden" accept="image/*" onChange={onImageUpload} />
+                            <input type="file" className="hidden" accept="image/png,image/jpeg,image/webp" onChange={onImageUpload} />
                         </label>
                     </div>
                     <p className="text-sm text-muted-foreground">{text.changePhoto}</p>
