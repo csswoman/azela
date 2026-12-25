@@ -26,6 +26,10 @@ export const SITE_TITLE = 'Azela · Tu SOMP, un día a la vez';
 export const SITE_DESCRIPTION =
   'Registra síntomas, piel, ánimo y medicación en un mismo lugar. Mira cómo cambian junto a tu ciclo y tus rutinas, y llega a tu consulta con un informe que tú eliges.';
 
+/** Link previews show one or two lines, so the social text is kept to about 80 characters. */
+export const SHARE_DESCRIPTION =
+  'Registra síntomas, ciclo y rutinas, y lleva un informe claro a tu consulta.';
+
 export const SITE_KEYWORDS = [
   'SOMP',
   'SOP',
@@ -37,6 +41,15 @@ export const SITE_KEYWORDS = [
   'seguimiento de salud',
   'app de salud femenina',
   'informe para consulta médica',
+];
+
+/**
+ * The opengraph-image file does not reach nested pages that define their own
+ * `openGraph` or `twitter`, so those pages must set it. Leave it out of the bases:
+ * on `/` it would replace the file's own URL, whose hash refreshes cached previews.
+ */
+export const SHARE_IMAGES = [
+  { url: '/opengraph-image', width: 1200, height: 630, type: 'image/jpeg', alt: SITE_TITLE },
 ];
 
 /**

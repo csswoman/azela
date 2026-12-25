@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { OPEN_GRAPH_BASE, TWITTER_BASE } from '@/lib/site';
+import { OPEN_GRAPH_BASE, SHARE_IMAGES, TWITTER_BASE } from '@/lib/site';
 import { PrivacyContent } from './PrivacyContent';
 
 const description =
@@ -11,12 +11,14 @@ export const metadata: Metadata = {
   alternates: { canonical: '/privacy' },
   openGraph: {
     ...OPEN_GRAPH_BASE,
+    images: SHARE_IMAGES,
     title: 'Política de privacidad · Privacy Policy · Azela',
     description,
     url: '/privacy',
   },
   twitter: {
     ...TWITTER_BASE,
+    images: SHARE_IMAGES,
     title: 'Política de privacidad · Privacy Policy · Azela',
     description,
   },

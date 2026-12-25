@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import Landing from '@/features/landing/Landing';
-import { OPEN_GRAPH_BASE, SITE_NAME, SITE_TITLE, SITE_URL, TWITTER_BASE } from '@/lib/site';
+import { OPEN_GRAPH_BASE, SHARE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL, TWITTER_BASE } from '@/lib/site';
 
 const title = 'Azela · App de seguimiento de SOMP: síntomas, ciclo y consultas';
 const description =
@@ -12,8 +12,8 @@ export const metadata: Metadata = {
   title: { absolute: title },
   description,
   alternates: { canonical: '/' },
-  openGraph: { ...OPEN_GRAPH_BASE, title: SITE_TITLE, description, url: '/' },
-  twitter: { ...TWITTER_BASE, title: SITE_TITLE, description },
+  openGraph: { ...OPEN_GRAPH_BASE, title: SITE_TITLE, description: SHARE_DESCRIPTION, url: '/' },
+  twitter: { ...TWITTER_BASE, title: SITE_TITLE, description: SHARE_DESCRIPTION },
 };
 
 const jsonLd = {
