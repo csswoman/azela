@@ -1,50 +1,194 @@
+<p align="center">
+  <a href="https://csswoman-azela.vercel.app/"><img src="docs/readme/banner.webp" alt="Azela on desktop and phone, showing a history of irregular cycles and the current cycle day" width="100%"></a>
+</p>
+
 # Azela
 
-**Azela te ayuda a conocer tu cuerpo, entender tus cambios y cuidar de ti, sea cual sea tu ciclo.**
+**A women's health journal for cycles that don't follow the calendar.**
 
-Azela es un diario de salud femenina especializado en el acompañamiento del síndrome ovárico metabólico poliendocrino (SOMP). Puedes usarlo con ciclos regulares o irregulares, tanto si tienes un diagnóstico como si estás buscando respuestas o simplemente quieres conocer mejor tu cuerpo.
+With PMOS (polyendocrine metabolic ovarian syndrome, formerly called PCOS), cycles can be long, uneven or missing, so a fixed 28-day calendar is little help. Azela lets you log how you feel, see what changes over time, and arrive prepared at your next medical appointment, whether or not your cycle is regular.
 
-[Conoce Azela](https://csswoman-azela.vercel.app/)
+**[Open the live app](https://csswoman-azela.vercel.app/)** and choose *Try without an account* to look around. It runs in the browser, installs as an app, and is available in English and Spanish.
 
-## ¿Qué quieres entender de tu cuerpo?
+| | |
+| --- | --- |
+| **Product** | Bilingual, installable web app with 19 app screens |
+| **Stack** | Next.js 16, React 19, TypeScript, Tailwind CSS, Supabase (Postgres), Dexie, Serwist, Google Gemini |
+| **Data layer** | 53 Postgres tables, all with row-level security |
+| **Tests** | 1,211 automated tests in 158 files |
 
-**¿Qué suele pasar antes de mi regla?** Consulta tu calendario, compara la duración de tus ciclos y revisa qué síntomas se repiten antes de menstruar. Cuando hay información suficiente, puedes consultar un intervalo estimado para tu próxima regla.
+**Contents:** [What it does](#what-it-does) · [How it works](#how-it-works) · [Privacy](#privacy-and-security) · [Testing](#testing) · [Run it locally](#run-it-locally)
 
-**¿Y si todavía no me ha llegado?** Puedes seguir registrando energía, descanso, dolor o cambios en la piel aunque desconozcas tu fase. También puedes anotar un sangrado dudoso sin cambiar tus predicciones hasta que lo confirmes.
+## What it does
 
-**¿Qué ha cambiado desde mi última consulta?** Revisa tus registros junto con las tomas, los efectos secundarios y los resultados de laboratorio. Guarda tus preguntas y elige qué incluir en el informe que llevarás a consulta.
+Every screenshot below is the real app with made-up sample data.
 
-## Tu salud, en contexto
+### Understand an irregular cycle
 
-- **Ciclo y bienestar.** Registra periodos, intensidad del sangrado, ánimo, energía y sueño. Anota cuánto interfiere el dolor en tu día.
-- **Seguimientos personales.** Elige qué observar durante varios días, semanas o ciclos, desde el acné y el cansancio hasta la hinchazón, el dolor menstrual o un nuevo tratamiento.
-- **Seguimiento del SOMP.** Registra síntomas, resultados de laboratorio, medicación y efectos secundarios. Revisa correlaciones entre síntomas, fase del ciclo y medicación, y compara observaciones antes y después de cambios, sin interpretarlas como prueba de causalidad.
-- **Gráficas de laboratorio.** Visualiza la evolución de marcadores como glucosa, andrógenos e índice HOMA-IR en el tiempo para llegar mejor preparada a tus consultas con especialistas.
-- **Consultas médicas.** Guarda preguntas y observaciones estructuradas por tipo (diagnóstico, ajuste de tratamiento, resultado de examen, entre otros), y genera un informe PDF con las secciones que elijas para compartirlo cuando quieras.
-- **Nutrición y movimiento.** Explora recetas, consulta tendencias de glucosa después de las comidas, organiza comidas y entrenamientos, y lleva un registro de tus hábitos.
-- **Cuidado personal.** Registra, de forma opcional, rutinas y productos, cambios en la piel y fotos privadas de progreso.
-- **Compartir con tu pareja.** Elige si quieres compartir una tarjeta de bienestar, periodos desde una fecha determinada o fechas íntimas seleccionadas. Puedes retirar el acceso.
-- **Asistente con IA.** Elige qué categorías de datos autorizas para consultar sobre tus registros.
-- **Modo sin números.** Puedes ocultar calorías, macronutrientes, peso y cintura en la aplicación y el informe.
-- **Mi jardín.** Revisa tu semana y cuida un jardín opcional que conserva tu progreso aunque te tomes un descanso.
+The app shows the current cycle day, the estimated phase and a date range for the next period. It states how confident it is and why. If the period is late, the day count keeps going instead of silently starting a new cycle.
 
-Azela está disponible en español e inglés, se puede instalar como aplicación web y permite guardar algunos registros sin conexión para sincronizarlos después. Algunas funciones requieren conexión.
+![Cycle screen: day 20, a fertile window, and the next period expected between January 8 and 17](docs/readme/cycle.webp)
 
-Azela no ofrece diagnósticos ni sustituye la atención de un profesional de salud. Las sugerencias y estimaciones sirven para acompañar el registro personal.
+### Log a day, then see the pattern
 
-## Privacidad y control
+<table>
+  <tr>
+    <td width="50%"><img src="docs/readme/log.webp" alt="Daily log with mood, energy, sleep and stress controls"></td>
+    <td width="50%"><img src="docs/readme/patterns.webp" alt="Patterns screen comparing energy across the four cycle phases, with the most frequent symptoms"></td>
+  </tr>
+  <tr>
+    <td><b>Daily log.</b> Mood, energy, sleep, stress, symptoms, medication and bleeding. An answer you skip is stored as missing, never as zero.</td>
+    <td><b>Patterns.</b> Energy, sleep, mood and symptoms compared across cycle phases.</td>
+  </tr>
+</table>
 
-Puedes activar un bloqueo con PIN en tu dispositivo, descargar tus registros en JSON o exportar categorías en CSV y eliminar tu cuenta. Tú eliges qué compartir con tu pareja y puedes retirar el acceso. Las funciones de IA solicitan consentimiento antes de enviar datos.
+### Prepare for the doctor
 
-Las fotos de progreso son privadas y no se incluyen en los informes médicos ni en la información compartida con la pareja. Más detalles en [fotos privadas](docs/fotos-privadas.md) y [compartir con tu pareja](docs/parejas.md).
+<table>
+  <tr>
+    <td width="50%"><img src="docs/readme/labs.webp" alt="Lab results screen with total testosterone, its reference range and its trend"></td>
+    <td width="50%"><img src="docs/readme/visit.webp" alt="Visit screen with an upcoming appointment, prepared questions and a report outline"></td>
+  </tr>
+  <tr>
+    <td><b>Lab results.</b> 27 markers with reference ranges and trends. HOMA-IR and the free androgen index are calculated from same-day results.</td>
+    <td><b>Visits.</b> Questions, appointments and a PDF report where you choose each section.</td>
+  </tr>
+</table>
 
-## Tecnología
+### Look after yourself between visits
 
-Azela está construida con [Next.js](https://nextjs.org/), [React](https://react.dev/) y [TypeScript](https://www.typescriptlang.org/). Utiliza [Supabase](https://supabase.com/) para autenticación, base de datos y almacenamiento; [Dexie](https://dexie.org/) para almacenamiento local; [Serwist](https://serwist.pages.dev/) para la aplicación web instalable; y [Google Gemini](https://ai.google.dev/) para las funciones opcionales de IA.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/readme/planner.webp" alt="Weekly plan with workouts and meals for each day"></td>
+    <td width="50%"><img src="docs/readme/garden.webp" alt="Botanical garden where each plant grows with a kind of record"></td>
+  </tr>
+  <tr>
+    <td><b>Weekly plan.</b> Meals, workouts, pantry and shopping list in one place.</td>
+    <td><b>Garden.</b> Logging makes it grow. Taking a break never kills a plant.</td>
+  </tr>
+</table>
 
-## Desarrollo local
+There is also medication tracking, before-and-after comparisons for treatments, time-boxed symptom tracking, skincare routines, movement, articles, partner sharing, and a mode that hides calories and weight.
 
-Necesitas Node.js 20.9 o posterior, un proyecto de Supabase y la [CLI de Supabase](https://supabase.com/docs/guides/cli). Para usar las funciones de IA también necesitas una clave de Gemini.
+### Designed for the phone too
+
+![Four phone screens: cycle, daily log, nutrition, and patterns in dark mode](docs/readme/phones.webp)
+
+## How it works
+
+```mermaid
+flowchart TB
+  subgraph Device["Browser or installed app"]
+    direction LR
+    Logic["Health logic<br/>pure TypeScript"] --- UI["React screens"] --- Local[("IndexedDB<br/>saves records offline")]
+  end
+  subgraph Server["Next.js server"]
+    direction LR
+    Proxy["Session check"] --- API["API routes"]
+  end
+  subgraph Supabase["Supabase"]
+    direction LR
+    Auth["Auth"] --- DB[("Postgres<br/>row-level security")] --- Files["Private photo storage"]
+  end
+  Gemini["Google Gemini"]
+
+  Device -->|"records, synced when online"| Supabase
+  Device -->|"pages, photos, AI"| Server
+  Server -->|"queries and files"| Supabase
+  Server -->|"only with consent"| Gemini
+```
+
+Most calculations live in `src/lib` as plain functions that don't depend on React or the database. That keeps the rules that matter most easy to test and shared by every screen.
+
+### Predicting an irregular period
+
+The engine uses the median of up to six recent cycles, so one very long cycle doesn't distort the rest. With three or more cycles it returns a range based on how much they vary. With fewer, it widens the margin and lowers its confidence.
+
+![Dot plot of six sample cycles from 33 to 47 days. The next period is expected between day 33 and day 42, while a fixed 28-day guess falls outside all of them](docs/readme/forecast.svg)
+
+See [`cycleEngine.ts`](src/lib/cycle/cycleEngine.ts).
+
+### Logging without a connection
+
+Daily records are saved on the device first and uploaded when there is a connection.
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant App
+  participant Device as IndexedDB
+  participant DB as Postgres
+  User->>App: Logs energy, offline
+  App->>Device: Save entry, list changed fields
+  Note over App,Device: The entry shows immediately
+  App-->>App: Connection returns
+  App->>DB: Send only the changed fields
+  DB->>DB: Check the account matches the entry's owner
+  DB-->>App: Saved
+  App->>Device: Mark as synced, unless edited again meanwhile
+```
+
+Sending only the changed fields means a phone and a laptop can each edit a different part of the same day without overwriting each other. Preferences use a three-way merge and ask you when both sides changed the same value. Reports, photos and AI features need a connection.
+
+See [`useOfflineSync.ts`](src/hooks/useOfflineSync.ts) and [`configSync.ts`](src/lib/sync/configSync.ts).
+
+### Using AI without letting it invent numbers
+
+For questions about your own records, the assistant has a verified mode. The server calculates every figure. Gemini only chooses the order of those facts and one approved note, and the app writes the answer from templates.
+
+```mermaid
+flowchart LR
+  Q["Question"] --> C{"Consent and<br/>daily limit"}
+  C -->|"not met"| Stop["Request stops"]
+  C -->|"met"| F["Server calculates facts<br/>from chosen records"]
+  F --> G["Gemini orders fact IDs"]
+  G --> V{"Reply valid?"}
+  V -->|"yes"| T["Answer built from templates"]
+  V -->|"no, or timeout"| D["Same facts,<br/>default order"]
+```
+
+You preview the records first. If they change before you send, the request is rejected and you review them again. The open chat is separate: it writes free text, and it only sees the categories you attach.
+
+See [`verifiableFacts.ts`](src/lib/ai/verifiableFacts.ts).
+
+## Privacy and security
+
+Health data is sensitive, so these rules are part of the design:
+
+- **Isolation in the database.** Row-level security is enabled on every table, so access doesn't rely on interface code alone.
+- **No health data in the web cache.** The service worker stores only public files and fonts. API responses, pages and private images are never cached.
+- **Consent for each AI use.** Food, labs, media, chat and wellbeing are approved separately, and the server checks before calling Gemini.
+- **Sharing starts switched off.** A partner sees only what you turn on, and you can disconnect at any time.
+- **Your data stays yours.** Export to JSON or CSV, or delete the account together with its photos.
+
+The optional PIN hides the screen on a shared device; it does not encrypt stored data. Azela does not diagnose or replace medical care.
+
+## Testing
+
+![Bar chart of 1,211 tests by area. Cycle, PMOS and body logic has the most, with 386](docs/readme/tests.svg)
+
+Beyond unit tests, `scripts/` contains checks for private caching, separation between accounts on one device, AI data minimization and photo deletion.
+
+## Project structure
+
+```text
+src/
+  app/          Routes, API endpoints and service worker
+  features/     Screens, grouped by area
+  lib/          Health logic, sync, privacy and AI
+  hooks/        Data loading and offline sync
+  components/   Shared interface pieces
+  data/         Recipes, exercises, foods and articles
+supabase/
+  migrations/   Database schema and access policies
+docs/           Product and design notes, in Spanish
+```
+
+[PRODUCT.md](PRODUCT.md) covers product decisions and [DESIGN.md](DESIGN.md) the visual system. Both are in Spanish.
+
+## Run it locally
+
+You need Node.js 22.12 or later, a [Supabase](https://supabase.com/) project and, for AI features, a [Gemini API key](https://aistudio.google.com/apikey).
 
 ```bash
 git clone https://github.com/csswoman/azela.git
@@ -53,22 +197,20 @@ npm install
 cp .env.example .env.local
 ```
 
-Completa las variables de `.env.local` con las credenciales de tu proyecto. Después, vincula la CLI con tu proyecto de Supabase y aplica las migraciones antes de iniciar la aplicación:
+Fill in `.env.local`, then create the database tables and start the app:
 
 ```bash
-npx supabase link --project-ref TU_PROJECT_REF
+npx supabase link --project-ref YOUR_PROJECT_REF
 npx supabase db push
 npm run dev
 ```
 
-La aplicación estará disponible en `http://localhost:3000`. Las variables de entorno y las integraciones opcionales están documentadas en [.env.example](.env.example). Las claves de servicio deben permanecer en el servidor.
+Open `http://localhost:3000`. [.env.example](.env.example) explains each variable. Keep the service role key on the server.
 
-| Comando | Función |
+| Command | What it does |
 | --- | --- |
-| `npm run dev` | Inicia el servidor de desarrollo |
-| `npm run build` | Genera la compilación de producción |
-| `npm start` | Inicia el servidor de producción |
-| `npm run lint` | Comprueba los tipos de TypeScript |
-| `npm test` | Ejecuta las pruebas con Vitest |
-
-El código fuente describe las capacidades del proyecto; su disponibilidad depende de la configuración y las migraciones del entorno donde se despliegue.
+| `npm run dev` | Start the development server |
+| `npm run build` | Build for production |
+| `npm start` | Serve the production build |
+| `npm run lint` | Check TypeScript types |
+| `npm test` | Run the tests |
