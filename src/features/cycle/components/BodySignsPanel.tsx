@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { addDays, parseLocalDate, toISODate } from '@/lib/cycle/cycleEngine';
 import { db } from '@/lib/offlineDb';
@@ -20,9 +21,14 @@ import {
 import { useCycleSigns } from '@/hooks/useCycleSigns';
 import { usePregnancies } from '@/hooks/usePregnancies';
 import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
-import { FlowFields } from './FlowFields';
+import { flowCopy } from './FlowFields';
 import { BBTChart } from './BBTChart';
+import { Dialog } from '@/components/ui/Dialog';
+import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
+import { primaryBtn, roundBtn, softBtn } from '@/components/ui/classes';
+import { FLOW_LEVELS } from '@/lib/cycle/bleeding';
+import { cardTitle, CheckPill, Choice, focusRing, onSolid, PainFace, PainSlider, TestStrip } from './logVisuals';
 
 type Lang = 'es' | 'en';
 export type BodySectionKey = 'flow' | 'bbt' | 'mucus' | 'tests' | 'sex';
@@ -47,25 +53,20 @@ const copy = {
     modeConfirm: 'Entiendo que es solo una referencia',
     modeCancel: 'Cancelar',
     hormonal: 'Con anticoncepción hormonal no hay ovulación natural, así que la temperatura basal y el flujo no reflejan tu fertilidad.',
-    tiles: {
-      flow: { label: 'Sangrado', empty: 'Sin registrar' },
-      bbt: { label: 'Temperatura', empty: 'Opcional' },
-      mucus: { label: 'Moco cervical', empty: 'Sin registrar' },
-      tests: { label: 'Pruebas', empty: 'Sin registrar' },
-      sex: { label: 'Intimidad', empty: 'Privado' },
-    },
+    tabs: { flow: 'Sangrado', bbt: 'Temp.', mucus: 'Moco', tests: 'Pruebas', sex: 'Intimidad' } as Record<BodySectionKey, string>,
+    tabsLabel: 'Señales',
+    open: 'Abrir',
+    hide: 'Ocultar',
+    clearDay: 'Borrar',
+    retry: 'Reintentar',
+    lhShort: 'Ovulación (LH)',
+    pregShort: 'Embarazo',
+    modeLabel: 'Modo',
     flowSectionTitle: 'Sangrado y dolor',
-    flowSectionHelp: 'Para los días de regla. El sangrado muy abundante o con coágulos es útil comentarlo en consulta.',
-    bleedToday: 'Hoy tengo sangrado',
-    bleedThatDay: 'Ese día tuve sangrado',
-    spottingTitle: 'Manchado (spotting)',
-    spottingHelp: 'Sangrado leve fuera de la regla: unas gotas, rosado o marrón, sin necesitar compresa. No cuenta como regla ni cambia tus predicciones.',
-    spottingToggle: 'Tuve manchado este día',
     spottingShort: 'Manchado',
-    painShort: 'Dolor',
     bbtTitle: 'Temperatura basal',
     bbtHelp: 'Al despertar, antes de levantarte, a la misma hora y tras al menos 3 horas de sueño. Acepta °C o °F.',
-    bbtDisturbed: 'Lectura alterada (dormí poco, enfermedad, alcohol, otra hora)',
+    bbtDisturbed: 'Lectura alterada',
     bbtInvalid: 'Escribe una temperatura entre 34 y 40 °C.',
     tempMinus: 'Bajar 0,05 °C',
     tempPlus: 'Subir 0,05 °C',
@@ -91,12 +92,12 @@ const copy = {
     protected: 'Preservativo',
     unprotected: 'Ninguna',
     sexPrivate: 'Solo tú puedes ver este dato. No se incluye en informes ni en el asistente.',
-    timesShort: (n: number) => `${n} ${n === 1 ? 'vez' : 'veces'}`,
-    save: 'Guardar signos',
+    timesUnit: (n: number) => (n === 1 ? 'vez' : 'veces'),
     saving: 'Guardando…',
     saved: 'Guardado',
     savedOffline: 'Guardado sin conexión',
     saveError: 'No pudimos guardar estos signos. Intenta de nuevo.',
+    loadError: 'No pudimos cargar lo que ya registraste. Reintenta antes de anotar.',
     close: 'Cerrar',
     chartTitle: 'Tu temperatura en este ciclo',
     coverline: 'Línea base',
@@ -115,14 +116,12 @@ const copy = {
     chartOv: 'Cambio compatible',
     chartDisturbed: 'Alterada',
     guideBtn: 'Cómo leerlo',
-    guideClose: 'Cerrar guía',
     guideHow: 'Cómo medir',
     guideHowItems: ['Siempre a la misma hora.', 'Antes de levantarte, sin moverte mucho.', 'Tras al menos 3 horas de sueño seguido.'],
     guidePattern: 'Cómo se ve un patrón con ovulación',
     guidePatternText: 'Muestra dos niveles: temperaturas más bajas antes de ovular y unas 0,2 a 0,5 °C más altas después. Con ciclos variables o SOMP, este cambio puede ocurrir más tarde.',
     guideAlters: 'Qué lo altera',
     guideAltersItems: ['Enfermedad o fiebre.', 'Alcohol.', 'Poco sueño o sueño interrumpido.', 'Cambios de horario o de lugar.'],
-    guideMore: 'Más sobre los métodos',
     refLower: ['Cambio de temperatura compatible', 'Días posteriores a un cambio de temperatura (referencia). No confirma ovulación por sí solo ni es una garantía.'],
     refHigher: ['Flujo de tipo fértil', 'Días con mayor probabilidad de fertilidad.'],
     refUnknown: ['Aún sin cambio detectado', 'Todavía no se observa un cambio de temperatura compatible.'],
@@ -147,25 +146,20 @@ const copy = {
     modeConfirm: 'I understand it is only a reference',
     modeCancel: 'Cancel',
     hormonal: 'With hormonal contraception there is no natural ovulation, so basal temperature and mucus do not reflect your fertility.',
-    tiles: {
-      flow: { label: 'Bleeding', empty: 'Not logged' },
-      bbt: { label: 'Temperature', empty: 'Optional' },
-      mucus: { label: 'Cervical mucus', empty: 'Not logged' },
-      tests: { label: 'Tests', empty: 'Not logged' },
-      sex: { label: 'Intimacy', empty: 'Private' },
-    },
+    tabs: { flow: 'Bleeding', bbt: 'Temp.', mucus: 'Mucus', tests: 'Tests', sex: 'Intimacy' } as Record<BodySectionKey, string>,
+    tabsLabel: 'Signs',
+    open: 'Open',
+    hide: 'Hide',
+    clearDay: 'Clear',
+    retry: 'Retry',
+    lhShort: 'Ovulation (LH)',
+    pregShort: 'Pregnancy',
+    modeLabel: 'Mode',
     flowSectionTitle: 'Bleeding and pain',
-    flowSectionHelp: 'For period days. Very heavy bleeding or clots are worth mentioning at your appointment.',
-    bleedToday: 'I have bleeding today',
-    bleedThatDay: 'I had bleeding that day',
-    spottingTitle: 'Spotting',
-    spottingHelp: 'Light bleeding outside your period: a few drops, pink or brown, no pad needed. It does not count as a period or change your predictions.',
-    spottingToggle: 'I had spotting this day',
     spottingShort: 'Spotting',
-    painShort: 'Pain',
     bbtTitle: 'Basal body temperature',
     bbtHelp: 'On waking, before getting up, at the same time and after at least 3 hours of sleep. °C or °F.',
-    bbtDisturbed: 'Disturbed reading (short sleep, illness, alcohol, different time)',
+    bbtDisturbed: 'Disturbed reading',
     bbtInvalid: 'Enter a temperature between 34 and 40 °C.',
     tempMinus: 'Lower by 0.05 °C',
     tempPlus: 'Raise by 0.05 °C',
@@ -191,12 +185,12 @@ const copy = {
     protected: 'Condom',
     unprotected: 'None',
     sexPrivate: 'Only you can see this. It is not included in reports or the assistant.',
-    timesShort: (n: number) => `${n} ${n === 1 ? 'time' : 'times'}`,
-    save: 'Save signs',
+    timesUnit: (n: number) => (n === 1 ? 'time' : 'times'),
     saving: 'Saving…',
     saved: 'Saved',
     savedOffline: 'Saved offline',
     saveError: 'Could not save these signs. Try again.',
+    loadError: 'Could not load what you already logged. Retry before adding more.',
     close: 'Close',
     chartTitle: 'Your temperature this cycle',
     coverline: 'Coverline',
@@ -215,14 +209,12 @@ const copy = {
     chartOv: 'Compatible shift',
     chartDisturbed: 'Disturbed',
     guideBtn: 'How to read it',
-    guideClose: 'Close guide',
     guideHow: 'How to measure',
     guideHowItems: ['Always at the same time.', 'Before getting up, without moving much.', 'After at least 3 hours of continuous sleep.'],
     guidePattern: 'What an ovulatory pattern looks like',
     guidePatternText: 'Two levels: lower temperatures before ovulation and about 0.2 to 0.5 °C higher after. With variable cycles or PMOS, this shift can occur later.',
     guideAlters: 'What alters it',
     guideAltersItems: ['Illness or fever.', 'Alcohol.', 'Little or interrupted sleep.', 'Schedule or location changes.'],
-    guideMore: 'More about the methods',
     refLower: ['Compatible temperature shift', 'Days after a temperature shift (reference). Does not confirm ovulation on its own and is not a guarantee.'],
     refHigher: ['Fertile-type mucus', 'Days with higher fertility probability.'],
     refUnknown: ['No shift detected yet', 'No compatible temperature shift has been observed yet.'],
@@ -258,58 +250,8 @@ const Tip: React.FC<{ label: string; paras: string[]; className?: string }> = ({
   </InfoTooltip>
 );
 
-const pill = (active: boolean) =>
-  `min-h-10 px-4 rounded-full text-sm font-medium border-[1.5px] transition-colors cursor-pointer ${
-    active
-      ? 'bg-rosa-soft border-rosa text-vino font-semibold'
-      : 'bg-card border-transparent text-foreground hover:bg-segmented'
-  }`;
-
-const inputClass =
-  'w-full min-h-11 rounded-xl border border-border bg-card px-3 text-base sm:text-sm text-foreground placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-ring';
-
 const FERT_MODE_KEY = 'fertility_mode';
 const BBT_NEEDED = BBT_LOW_READINGS + BBT_HIGH_READINGS;
-
-const Switch: React.FC<{ on: boolean; onChange: (v: boolean) => void; label: string }> = ({ on, onChange, label }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={on}
-    aria-label={label}
-    onClick={() => onChange(!on)}
-    className={`relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer ${on ? 'bg-primary' : 'bg-muted-foreground/40'}`}
-  >
-    <span className={`absolute top-0.5 left-0.5 size-6 rounded-full bg-white transition-transform ${on ? 'translate-x-5' : ''}`} />
-  </button>
-);
-
-const Tri: React.FC<{
-  value: 'negative' | 'positive' | null | undefined;
-  onChange: (v: 'negative' | 'positive' | null) => void;
-  labels: { none: string; negative: string; positive: string };
-  label: string;
-}> = ({ value, onChange, labels, label }) => (
-  <div role="radiogroup" aria-label={label} className="inline-flex self-start rounded-full bg-segmented p-1">
-    {([[null, labels.none], ['negative', labels.negative], ['positive', labels.positive]] as const).map(([v, text]) => {
-      const active = (value ?? null) === v;
-      return (
-        <button
-          key={String(v)}
-          type="button"
-          role="radio"
-          aria-checked={active}
-          onClick={() => onChange(v)}
-          className={`min-h-10 px-3 sm:px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer ${
-            active ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          {text}
-        </button>
-      );
-    })}
-  </div>
-);
 
 interface Props {
   lang: Lang;
@@ -341,16 +283,16 @@ const BodySignsPanel: React.FC<Props> = ({
     const ninety = toISODate(addDays(new Date(), -90));
     return cycleStart && cycleStart < ninety ? cycleStart : ninety;
   }, [cycleStart]);
-  const { signs, signFor, saveSign, error } = useCycleSigns(fromDate);
+  const { signs, signFor, saveSign, error, reload } = useCycleSigns(fromDate);
 
   const date = selectedDate ?? (initialDate && initialDate <= todayIso ? initialDate : todayIso);
   const [draft, setDraft] = useState<CycleSign>(() => signFor(date));
   const [tempText, setTempText] = useState('');
   const [dirty, setDirty] = useState(false);
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'offline' | 'error'>('idle');
-  const [activeTile, setActiveTile] = useState<BodySectionKey | null>(null);
+  const [activeTile, setActiveTile] = useState<BodySectionKey>('flow');
   const [showGuide, setShowGuide] = useState(false);
-  const [bleedOpen, setBleedOpen] = useState(false);
+  const [sexOpen, setSexOpen] = useState(false);
   const [fertMode, setFertMode] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const { active: activePreg, start: startPregnancy } = usePregnancies();
@@ -385,7 +327,7 @@ const BodySignsPanel: React.FC<Props> = ({
     setDirty(false);
     if (dateChanged) {
       setStatus('idle');
-      setBleedOpen(false);
+      setSexOpen(false);
     }
   }, [date, signFor]);
 
@@ -474,12 +416,6 @@ const BodySignsPanel: React.FC<Props> = ({
   const useMode = fertMode && !hormonal;
   const reference = fertilityReference(date, draft.cervicalMucus, shift, cycleStart);
 
-  const flowLabel = {
-    light: es ? 'Ligero' : 'Light',
-    medium: es ? 'Medio' : 'Medium',
-    heavy: es ? 'Abundante' : 'Heavy',
-    very_heavy: es ? 'Muy abundante' : 'Very heavy',
-  };
   const done: Record<BodySectionKey, boolean> = {
     flow: !!(draft.flow || draft.clots || draft.pain != null || draft.spotting),
     bbt: tempValue != null,
@@ -487,33 +423,11 @@ const BodySignsPanel: React.FC<Props> = ({
     tests: !!(draft.lhTest || draft.pregnancyTest),
     sex: draft.sexCount > 0,
   };
-  const join = (parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' · ') || null;
-  const summary: Record<BodySectionKey, string | null> = {
-    flow: join([
-      draft.flow && flowLabel[draft.flow],
-      draft.pain != null && `${c.painShort} ${draft.pain}`,
-      draft.clots && (es ? 'Coágulos' : 'Clots'),
-      draft.spotting && c.spottingShort,
-    ]),
-    bbt: tempValue != null ? join([`${fmtTemp(tempValue)} °C`, draft.bbtDisturbed && (es ? 'alterada' : 'disturbed')]) : null,
-    mucus: draft.cervicalMucus ? c.mucus[draft.cervicalMucus] : null,
-    tests: join([
-      !hormonal && draft.lhTest && `LH ${c.lh[draft.lhTest].toLowerCase()}`,
-      draft.pregnancyTest && `${es ? 'Embarazo' : 'Pregnancy'} ${c.preg[draft.pregnancyTest].toLowerCase()}`,
-    ]),
-    sex: draft.sexCount > 0 ? join([c.timesShort(draft.sexCount), draft.sexProtection && c[draft.sexProtection].toLowerCase()]) : null,
-  };
-
-  const flowOn = done.flow || bleedOpen;
-  const setBleeding = (on: boolean) => {
-    if (!on && done.flow) {
-      const confirmMsg = es
-        ? '¿Quieres desactivar el registro de sangrado y descartar los datos ingresados para este día?'
-        : 'Do you want to turn off bleeding and discard the data entered for this day?';
-      if (typeof window !== 'undefined' && !window.confirm(confirmMsg)) return;
-    }
-    setBleedOpen(on);
-    if (!on) update({ flow: null, clots: false, pain: null, spotting: false });
+  const clearBleeding = () => {
+    const confirmMsg = es
+      ? '¿Quieres borrar el sangrado, el dolor y el manchado de este día?'
+      : 'Do you want to clear the bleeding, pain and spotting for this day?';
+    if (window.confirm(confirmMsg)) update({ flow: null, clots: false, pain: null, spotting: false });
   };
 
   const chartCopy = {
@@ -527,498 +441,278 @@ const BodySignsPanel: React.FC<Props> = ({
     disturbed: c.chartDisturbed,
   };
 
-  const tileConfigs: { key: BodySectionKey; icon: string }[] = [
-    { key: 'flow', icon: 'water_drop' },
-    { key: 'bbt', icon: 'thermometer' },
-    { key: 'mucus', icon: 'opacity' },
-    { key: 'tests', icon: 'science' },
-    { key: 'sex', icon: 'lock' },
+  const tabs: { key: BodySectionKey; icon: string; tone: string }[] = [
+    { key: 'flow', icon: 'water_drop', tone: 'rosa' },
+    { key: 'bbt', icon: 'thermometer', tone: 'durazno' },
+    { key: 'mucus', icon: 'drop_half', tone: 'agua' },
+    { key: 'tests', icon: 'science', tone: 'verde' },
+    { key: 'sex', icon: 'lock', tone: 'lila' },
   ];
 
+  const fc = flowCopy[lang];
+  const failed = (status === 'error' || error) && status !== 'saved';
+  /** Phones show one sign at a time; wider screens show them all. */
+  const panel = (key: BodySectionKey, className: string) =>
+    `${activeTile === key ? 'flex' : 'hidden'} min-w-0 flex-col gap-4 rounded-card p-5 sm:p-6 lg:flex ${className}`;
+  const cardHead = 'text-inherit text-lg font-semibold tracking-[-0.015em]';
+  const onDark = `grid size-11 cursor-pointer place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 ${focusRing} focus-visible:outline-white`;
+  const testLabels = [{ id: 'none', label: c.notDone }, { id: 'negative', label: c.lh.negative }, { id: 'positive', label: c.lh.positive }] as const;
+  const testValue = (v: string) => (v === 'none' ? null : (v as 'negative' | 'positive'));
+
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="log-body-title">
-      {/* Header + Mode Segmented Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h2 id="log-body-title" className="text-lg font-semibold text-foreground tracking-[-0.015em]">
-            {c.title}
-          </h2>
-          {status !== 'idle' && (
-            <span
-              role="status"
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${
-                status === 'error'
-                  ? 'bg-destructive/10 text-destructive'
-                  : status === 'offline'
-                    ? 'bg-durazno-soft text-durazno-ink'
-                    : status === 'saved'
-                      ? 'bg-verde-soft text-verde-ink'
-                      : 'bg-muted text-text-tertiary'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                {status === 'error' ? 'warning' : status === 'offline' ? 'wifi_off' : status === 'saved' ? 'check_circle' : 'sync'}
-              </span>
-              {status === 'error' ? c.saveError : status === 'offline' ? c.savedOffline : status === 'saved' ? c.saved : c.saving}
+    <section className="flex flex-col gap-3 lg:gap-4" aria-labelledby="log-body-title">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-1">
+        <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+          <h2 id="log-body-title" className={cardTitle}>{c.title}</h2>
+          <InfoTooltip label={c.infoTitle}>{c.info.map((p, i) => <p key={i}>{p}</p>)}</InfoTooltip>
+          {status !== 'idle' && !failed && (
+            <span role="status" className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${status === 'offline' ? 'bg-durazno-soft text-durazno-ink' : status === 'saved' ? 'bg-verde-soft text-verde-ink' : 'bg-card text-muted-foreground'}`}>
+              <Icon name={status === 'offline' ? 'wifi_off' : status === 'saved' ? 'check_circle' : 'sync'} size={14} />
+              {status === 'offline' ? c.savedOffline : status === 'saved' ? c.saved : c.saving}
             </span>
           )}
         </div>
         {!hormonal && (
-          <div className="inline-flex items-center rounded-full bg-segmented p-1 gap-1" role="radiogroup" aria-label={c.title}>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={!fertMode && !confirming}
-              onClick={() => setMode(false)}
-              className={`min-h-10 px-4 rounded-full text-sm font-medium transition-colors cursor-pointer ${
-                !fertMode && !confirming
-                  ? 'bg-foreground text-background font-semibold'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {c.modeTrack}
-            </button>
-            <div className="inline-flex items-center pr-2">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={fertMode || confirming}
-                onClick={() => (fertMode ? undefined : setConfirming(true))}
-                className={`min-h-10 px-4 rounded-full text-sm font-medium transition-colors cursor-pointer ${
-                  fertMode || confirming
-                    ? 'bg-foreground text-background font-semibold'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {c.modeFert}
-              </button>
-              <InfoTooltip label={c.infoTitle} className="ml-0.5">
-                {c.info.map((p, i) => <p key={i}>{p}</p>)}
-              </InfoTooltip>
-            </div>
-          </div>
+          <Choice label={c.modeLabel} className="w-full bg-border-separator sm:w-auto sm:min-w-[340px]" value={fertMode || confirming ? 'fert' : 'track'}
+            options={[{ id: 'track', label: c.modeTrack }, { id: 'fert', label: c.modeFert }]}
+            onChange={(v) => { if (v === 'track') setMode(false); else if (!fertMode) setConfirming(true); }} />
         )}
       </div>
 
-      {hormonal && (
-        <p className="text-sm text-durazno-ink bg-durazno-soft rounded-2xl px-4 py-3">{c.hormonal}</p>
+      {failed && (
+        <p role="alert" className="flex flex-wrap items-center gap-x-3 rounded-3xl bg-destructive/10 px-4 py-1.5 text-sm font-medium text-destructive">
+          <span>{status === 'error' ? c.saveError : c.loadError}</span>
+          {(dirty || status !== 'error') && <button type="button" onClick={() => void (status === 'error' ? onSave() : reload())} className={`min-h-11 cursor-pointer font-semibold underline underline-offset-4 ${focusRing}`}>{c.retry}</button>}
+        </p>
       )}
 
+      {hormonal && <p className="rounded-3xl bg-durazno-soft px-4 py-3 text-sm text-durazno-ink">{c.hormonal}</p>}
+
       {!hormonal && confirming && (
-        <div role="alertdialog" aria-label={c.modeConfirmTitle} className="flex flex-col gap-3 rounded-2xl bg-durazno-soft p-4 sm:p-5">
-          <p className="text-sm font-semibold text-durazno-ink">{c.modeConfirmTitle}</p>
-          <ul className="flex flex-col gap-1.5 text-sm text-foreground list-disc pl-5">
+        <div role="alertdialog" aria-label={c.modeConfirmTitle} className="flex flex-col gap-3 rounded-card bg-durazno-soft p-5">
+          <h3 className="text-base font-semibold text-durazno-ink">{c.modeConfirmTitle}</h3>
+          <ul className="flex max-w-[75ch] list-disc flex-col gap-1.5 pl-5 text-sm text-foreground">
             {c.modeWarn.map((w) => <li key={w}>{w}</li>)}
           </ul>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setMode(true)}
-              className="px-5 min-h-10 rounded-full bg-primary text-primary-foreground text-sm font-semibold cursor-pointer"
-            >
-              {c.modeConfirm}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirming(false)}
-              className="px-5 min-h-10 rounded-full text-sm font-semibold text-foreground hover:bg-card cursor-pointer"
-            >
-              {c.modeCancel}
-            </button>
+            <button type="button" onClick={() => setMode(true)} className={`${primaryBtn} max-sm:whitespace-normal`}>{c.modeConfirm}</button>
+            <button type="button" onClick={() => setConfirming(false)} className="min-h-11 cursor-pointer rounded-full px-5 text-sm font-semibold text-foreground hover:bg-card">{c.modeCancel}</button>
           </div>
         </div>
       )}
 
-      {/* 5 Compact Sign Tiles */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-        {tileConfigs.map(({ key, icon }) => {
-          const isOpen = activeTile === key;
-          const isLogged = done[key];
-          const text = summary[key] ?? c.tiles[key].empty;
+      {useMode && (
+        <div role="status" className={`flex items-center gap-3 rounded-3xl px-4 py-3 ${reference === 'lower' ? 'bg-verde-soft' : reference === 'higher' ? 'bg-rosa-soft' : 'bg-card'}`}>
+          <span className={`grid size-11 shrink-0 place-items-center rounded-full ${reference === 'lower' ? 'bg-card text-verde-ink' : reference === 'higher' ? 'bg-card text-vino' : 'bg-secondary text-muted-foreground'}`}>
+            <Icon name={reference === 'lower' ? 'verified' : reference === 'higher' ? 'water_drop' : 'hourglass_empty'} size={22} />
+          </span>
+          <p className="min-w-0 text-sm text-muted-foreground">
+            <b className="block text-[15px] font-semibold text-foreground">{(reference === 'lower' ? c.refLower : reference === 'higher' ? c.refHigher : c.refUnknown)[0]}</b>
+            {(reference === 'lower' ? c.refLower : reference === 'higher' ? c.refHigher : c.refUnknown)[1]}
+          </p>
+        </div>
+      )}
+
+      <div className="grid grid-cols-5 lg:hidden" role="group" aria-label={c.tabsLabel}>
+        {tabs.map(({ key, icon, tone }) => {
+          const on = activeTile === key;
           return (
-            <button
-              key={key}
-              type="button"
-              aria-expanded={isOpen}
-              onClick={() => setActiveTile(isOpen ? null : key)}
-              className={`min-h-[96px] rounded-2xl p-4 text-left flex flex-col items-start justify-between gap-2 border-[1.5px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                isOpen
-                  ? 'bg-rosa-soft border-rosa'
-                  : isLogged
-                    ? 'bg-card border-rosa/60 hover:border-rosa'
-                    : 'bg-muted border-transparent hover:bg-segmented'
-              }`}
-            >
-              <span
-                className={`material-symbols-outlined text-[20px] leading-none ${
-                  isOpen || isLogged ? 'text-rosa' : 'text-foreground/80'
-                }`}
-                aria-hidden="true"
-              >
-                {icon}
-              </span>
-              <span className="flex flex-col gap-0.5 min-w-0 w-full">
-                <span className={`text-sm font-semibold truncate ${isOpen ? 'text-vino' : 'text-foreground'}`}>
-                  {c.tiles[key].label}
-                </span>
-                <span className={`text-xs truncate ${isLogged ? 'text-vino font-medium' : 'text-text-tertiary'}`}>
-                  {text}
-                </span>
-              </span>
+            <button key={key} type="button" aria-pressed={on} onClick={() => setActiveTile(key)} style={{ '--c': `var(--${tone})` } as React.CSSProperties}
+              className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl py-1 text-[13px] tracking-[-0.02em] ${focusRing} ${on ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
+              <span className={`grid size-[50px] place-items-center rounded-full ${done[key] ? `bg-[var(--c)] ${onSolid}` : 'bg-card'} ${on ? 'outline outline-[2.5px] outline-offset-2 outline-foreground' : ''}`}><Icon name={icon} size={22} /></span>
+              {c.tabs[key]}
             </button>
           );
         })}
       </div>
 
-      {/* Inline Fertility Reference Banner when mode is active */}
-      {useMode && (
-        <div className="flex items-start gap-3 rounded-2xl bg-muted px-4 py-3" role="status">
-          <span
-            className={`material-symbols-outlined text-[20px] mt-0.5 ${
-              reference === 'lower' ? 'text-verde' : reference === 'higher' ? 'text-rosa' : 'text-text-tertiary'
-            }`}
-            aria-hidden="true"
-          >
-            {reference === 'lower' ? 'verified' : reference === 'higher' ? 'water_drop' : 'hourglass_empty'}
-          </span>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-foreground">
-              {(reference === 'lower' ? c.refLower : reference === 'higher' ? c.refHigher : c.refUnknown)[0]}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {(reference === 'lower' ? c.refLower : reference === 'higher' ? c.refHigher : c.refUnknown)[1]}
-            </p>
+      <div className="grid gap-3 lg:grid-cols-12 lg:gap-4">
+        {/* Bleeding and pain */}
+        <div className={panel('flow', 'bg-[#A3164F] text-white dark:bg-rosa-soft lg:col-span-6')}>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className={`flex items-center gap-1 ${cardHead}`}>
+              {c.flowSectionTitle}
+              <InfoTooltip label={c.flowSectionTitle} className="!text-white hover:!bg-white/15">
+                <p>{fc.veryHeavyHelp}</p>
+                <p>{es ? 'Los coágulos grandes (más que una moneda) o que se repiten ciclo tras ciclo son útiles de comentar en consulta.' : 'Large clots (bigger than a coin) or clots that repeat cycle after cycle are worth mentioning to your doctor.'}</p>
+                {tips[lang].spotting.map((p) => <p key={p}>{p}</p>)}
+                <p>{es ? 'En el dolor, 0 es sin dolor y 10 el peor que has sentido. Si limita tus actividades o no mejora con el tiempo, coméntalo en consulta.' : 'For pain, 0 is no pain and 10 is the worst you have felt. If it limits your activities or does not improve, mention it to your doctor.'}</p>
+              </InfoTooltip>
+            </h3>
+            {done.flow && <button type="button" onClick={clearBleeding} className={`-my-2 min-h-11 cursor-pointer text-sm font-semibold underline underline-offset-4 ${focusRing} focus-visible:outline-white`}>{c.clearDay}</button>}
           </div>
-        </div>
-      )}
-
-      {/* Inline Editor Drawer */}
-      {activeTile && (
-        <div className="rounded-2xl bg-muted border border-border p-4 sm:p-5 flex flex-col gap-4">
-          {activeTile === 'flow' && (
-            <>
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-semibold text-foreground">{c.flowSectionTitle}</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">{c.flowSectionHelp}</p>
-                </div>
-                <Switch on={flowOn} onChange={setBleeding} label={date === todayIso ? c.bleedToday : c.bleedThatDay} />
-              </div>
-              {flowOn && (
-                <>
-                  <FlowFields lang={lang} value={draft} onChange={update} />
-                  <div className="flex flex-col gap-2 border-t border-border-separator pt-3">
-                    <h4 className="text-sm font-semibold text-foreground flex items-center gap-1">
-                      {c.spottingTitle}
-                      <Tip label={c.spottingTitle} paras={tips[lang].spotting} />
-                    </h4>
-                    <label className="flex items-center gap-3 min-h-10 text-sm font-medium text-foreground cursor-pointer">
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-primary"
-                        checked={draft.spotting}
-                        onChange={(e) => update({ spotting: e.target.checked })}
-                      />
-                      {c.spottingToggle}
-                    </label>
-                  </div>
-                </>
-              )}
-            </>
-          )}
-
-          {activeTile === 'bbt' && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-1.5">
-                  <h3 className="text-base font-semibold text-foreground">{c.bbtTitle}</h3>
-                  <Tip label={c.bbtTitle} paras={tips[lang].bbt} />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowGuide((v) => !v)}
-                  aria-expanded={showGuide}
-                  className="min-h-10 px-3 rounded-full text-sm font-medium text-vino hover:bg-rosa-soft flex items-center gap-1 cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">help</span>
-                  {showGuide ? c.guideClose : c.guideBtn}
+          <div className="my-auto grid grid-cols-4 items-end" role="group" aria-label={fc.flowTitle}>
+            {FLOW_LEVELS.map((f, i) => {
+              const on = draft.flow === f;
+              return (
+                <button key={f} type="button" aria-pressed={on} onClick={() => update({ flow: on ? null : f })}
+                  className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl pt-1 text-sm leading-[1.15] ${focusRing} focus-visible:outline-white ${on ? 'font-bold' : 'font-medium'}`}>
+                  <Icon name="water_drop" size={40 + i * 12} weight={on ? 'fill' : 'light'} />
+                  <span className="min-h-[33px]">{fc.flow[f]}</span>
                 </button>
-              </div>
-              <p className="text-xs text-muted-foreground">{c.bbtHelp}</p>
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="flex items-center gap-1.5">
-                  <input
-                    className={`${inputClass} tabular-nums w-24 min-h-10 text-center`}
-                    inputMode="decimal"
-                    placeholder="36,__"
-                    aria-label={c.bbtTitle}
-                    value={tempText}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      const validNext = next.trim() === '' || parseTemperature(next) != null;
-                      setTempText(next);
-                      setDirty(true);
-                      setStatus(validNext ? 'saving' : 'idle');
-                    }}
-                    aria-invalid={tempInvalid}
-                  />
-                  <span className="text-sm font-semibold text-muted-foreground">°C</span>
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    aria-label={c.tempMinus}
-                    onClick={() => stepTemp(-0.05)}
-                    className="size-10 rounded-full border border-border-separator bg-card hover:bg-segmented flex items-center justify-center cursor-pointer"
-                  >
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={c.tempPlus}
-                    onClick={() => stepTemp(0.05)}
-                    className="size-10 rounded-full border border-border-separator bg-card hover:bg-segmented flex items-center justify-center cursor-pointer"
-                  >
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-                  </button>
-                </div>
-                {lastTemp != null && (
-                  <p className="text-xs text-muted-foreground tabular-nums">{c.tempLast}: {fmtTemp(lastTemp)} °C</p>
-                )}
-              </div>
-              <label className="flex items-center gap-2.5 min-h-10 text-sm text-muted-foreground cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary shrink-0"
-                  checked={draft.bbtDisturbed}
-                  onChange={(e) => update({ bbtDisturbed: e.target.checked })}
-                />
-                <span>{c.bbtDisturbed}</span>
-                <Tip label={c.bbtDisturbed} paras={tips[lang].disturbed} />
-              </label>
-              {tempInvalid && <p className="text-sm font-semibold text-destructive">{c.bbtInvalid}</p>}
-
-              <div className="rounded-2xl bg-card border border-border p-4 flex flex-col gap-3">
-                <p className="text-sm font-semibold text-foreground">{c.chartTitle}</p>
-                <BBTChart
-                  readings={readings}
-                  signs={signs}
-                  cycleStart={cycleStart}
-                  shift={shift}
-                  label={c.chartTitle}
-                  copy={chartCopy}
-                  ghost={readings.length < 2}
-                />
-                {validCount < BBT_NEEDED && (
-                  <p className="text-xs font-medium text-muted-foreground tabular-nums">
-                    {c.readingsCount(validCount, BBT_NEEDED)}
-                  </p>
-                )}
-                {shift && (
-                  <p className="text-xs text-foreground tabular-nums">{c.coverline}: {shift.coverline.toFixed(2)} °C</p>
-                )}
-                {!hormonal && readings.length >= 2 && (
-                  <p className={`text-xs ${pattern === 'monophasic' ? 'text-durazno-ink' : 'text-muted-foreground'}`}>
-                    {pattern === 'shift' && shift ? c.pattern.shift(fmt(shift.ovulationDate)) : pattern === 'shift' ? '' : c.pattern[pattern]}
-                  </p>
-                )}
-                <p className="text-xs text-text-tertiary">{c.chartNote}</p>
-              </div>
-
-              {showGuide && (
-                <div className="rounded-2xl bg-card border border-border p-4 flex flex-col gap-3">
-                  <div>
-                    <h4 className="text-sm font-semibold text-foreground mb-1">{c.guideHow}</h4>
-                    <ul className="list-disc pl-5 text-xs text-muted-foreground flex flex-col gap-1">
-                      {c.guideHowItems.map((t) => <li key={t}>{t}</li>)}
-                    </ul>
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-semibold text-foreground mb-1">{c.guidePattern}</h4>
-                    <BBTChart readings={[]} signs={[]} cycleStart={null} label={c.guidePattern} copy={chartCopy} ghost compact />
-                    <p className="text-xs text-muted-foreground">{c.guidePatternText}</p>
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-semibold text-foreground mb-1">{c.guideAlters}</h4>
-                    <ul className="list-disc pl-5 text-xs text-muted-foreground flex flex-col gap-1">
-                      {c.guideAltersItems.map((t) => <li key={t}>{t}</li>)}
-                    </ul>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-
-          {activeTile === 'mucus' && (
-            <>
-              <h3 className="text-base font-semibold text-foreground">{c.mucusTitle}</h3>
-              <div className="flex flex-wrap gap-2">
-                {MUCUS_ORDER.map((m, i) => {
-                  const active = draft.cervicalMucus === m;
-                  return (
-                    <button
-                      key={m}
-                      type="button"
-                      aria-pressed={active}
-                      className={`${pill(active)} inline-flex items-center gap-1.5`}
-                      onClick={() => update({ cervicalMucus: active ? null : m })}
-                    >
-                      <span className="flex" aria-hidden="true">
-                        {Array.from({ length: i + 1 }, (_, k) => (
-                          <span key={k} className="material-symbols-outlined text-[14px] -mx-px">water_drop</span>
-                        ))}
-                      </span>
-                      {c.mucus[m]}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-xs text-text-tertiary">{c.mucusScale}</p>
-              {isFertileMucus(draft.cervicalMucus) && (
-                <p className="text-sm font-medium text-vino">{c.mucusFertile}</p>
-              )}
-            </>
-          )}
-
-          {activeTile === 'tests' && (
-            <>
-              <h3 className="text-base font-semibold text-foreground">{c.testsTitle}</h3>
-              <div className={`grid grid-cols-1 gap-5 ${hormonal ? '' : 'md:grid-cols-2'}`}>
-                {!hormonal && (
-                  <div className="flex flex-col gap-2">
-                    <h4 className="text-sm font-semibold text-foreground flex items-center gap-1">
-                      {c.lhTitle}
-                      <Tip label={c.lhTitle} paras={tips[lang].lh} />
-                    </h4>
-                    <Tri
-                      label={c.lhTitle}
-                      value={draft.lhTest}
-                      onChange={(v) => update({ lhTest: v })}
-                      labels={{ none: c.notDone, ...c.lh }}
-                    />
-                  </div>
-                )}
-                <div className="flex flex-col gap-2">
-                  <h4 className="text-sm font-semibold text-foreground flex items-center gap-1">
-                    {c.pregTitle}
-                    <Tip label={c.pregTitle} paras={tips[lang].preg} />
-                  </h4>
-                  <Tri
-                    label={c.pregTitle}
-                    value={draft.pregnancyTest}
-                    onChange={(v) => update({ pregnancyTest: v })}
-                    labels={{ none: c.notDone, ...c.preg }}
-                  />
-                </div>
-              </div>
-              {draft.pregnancyTest === 'positive' && (
-                activePreg ? (
-                  <p className="text-sm font-semibold text-durazno-ink">{c.pregActive}</p>
-                ) : (
-                  <div className="flex flex-col gap-3 rounded-2xl bg-card p-4 border border-border">
-                    <p className="text-sm text-foreground">{c.pregOffer}</p>
-                    <button
-                      type="button"
-                      className="self-start px-5 min-h-10 rounded-full bg-primary text-primary-foreground text-sm font-semibold cursor-pointer"
-                      onClick={async () => {
-                        setPregState((await startPregnancy(cycleStart ?? date, date)) ? 'idle' : 'error');
-                      }}
-                    >
-                      {c.pregActivate}
-                    </button>
-                    {pregState === 'error' && <p role="alert" className="text-sm text-destructive">{c.pregError}</p>}
-                  </div>
-                )
-              )}
-            </>
-          )}
-
-          {activeTile === 'sex' && (
-            <>
-              <div>
-                <h3 className="text-base font-semibold text-foreground">{c.sexTitle}</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">{c.sexPrivate}</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-foreground">{c.sexCount}</span>
-                  <button
-                    type="button"
-                    aria-label={`${c.sexCount}: -1`}
-                    className="size-10 rounded-full border border-border-separator bg-card hover:bg-segmented flex items-center justify-center cursor-pointer"
-                    onClick={() => update({ sexCount: Math.max(0, draft.sexCount - 1) })}
-                  >
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
-                  </button>
-                  <span className="w-8 text-center text-base font-semibold text-foreground tabular-nums" aria-live="polite">
-                    {draft.sexCount}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`${c.sexCount}: +1`}
-                    className="size-10 rounded-full border border-border-separator bg-card hover:bg-segmented flex items-center justify-center cursor-pointer"
-                    onClick={() => update({ sexCount: Math.min(10, draft.sexCount + 1) })}
-                  >
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-                  </button>
-                </div>
-                {draft.sexCount > 0 && (
-                  <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={c.protection}>
-                    <span className="text-sm font-semibold text-foreground">{c.protection}</span>
-                    {(['protected', 'unprotected'] as const).map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        role="radio"
-                        aria-checked={draft.sexProtection === p}
-                        className={pill(draft.sexProtection === p)}
-                        onClick={() => update({ sexProtection: draft.sexProtection === p ? null : p })}
-                      >
-                        {c[p]}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-
-          {/* Drawer footer */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-separator pt-3">
-            {(status === 'error' || error) && status !== 'saved' ? (
-              <p className="text-xs font-medium text-destructive" role="alert">{c.saveError}</p>
-            ) : (
-              <span className="text-xs text-text-tertiary">
-                {status === 'saved'
-                  ? c.saved
-                  : status === 'offline'
-                    ? c.savedOffline
-                    : status === 'saving'
-                      ? c.saving
-                      : dirty
-                        ? (es ? 'Cambios sin guardar' : 'Unsaved changes')
-                        : ''}
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <CheckPill solid on={!!draft.spotting} onChange={(v) => update({ spotting: v })}>{c.spottingShort}</CheckPill>
+            <CheckPill solid on={!!draft.clots} onChange={(v) => update({ clots: v })}>{fc.clots}</CheckPill>
+          </div>
+          <div className="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-x-3 text-sm">
+            <PainFace pain={draft.pain ?? null} className="row-span-2 size-[52px]" />
+            <div className="flex min-h-8 items-center justify-between gap-2 font-semibold">
+              <label htmlFor="log-pain">{fc.painTitle}</label>
+              <span className="flex items-center gap-3 tabular-nums">
+                {draft.pain == null ? fc.painNone : `${draft.pain}/10`}
+                {draft.pain != null && <button type="button" onClick={() => update({ pain: null })} aria-label={es ? 'Quitar dolor' : 'Clear pain'} className={`-my-2 min-h-11 cursor-pointer underline underline-offset-4 ${focusRing} focus-visible:outline-white`}>{fc.painClear}</button>}
               </span>
-            )}
-            <div className="flex items-center gap-2 ml-auto">
-              <button
-                type="button"
-                onClick={() => setActiveTile(null)}
-                className="min-h-10 px-4 rounded-full text-sm font-medium text-muted-foreground hover:bg-card cursor-pointer"
-              >
-                {c.close}
-              </button>
-              <button
-                type="button"
-                onClick={() => void onSave()}
-                disabled={status === 'saving' || tempInvalid || !dirty}
-                className="min-h-10 px-5 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                {status === 'saving' ? c.saving : c.save}
-              </button>
             </div>
+            <PainSlider id="log-pain" value={draft.pain ?? null} onChange={(v) => update({ pain: v })}
+              className="[&::-webkit-slider-runnable-track]:!bg-white/45 [&::-webkit-slider-thumb]:!bg-white [&::-moz-range-track]:bg-white/45" />
+          </div>
+          {(draft.flow === 'heavy' || draft.flow === 'very_heavy') && (
+            <p className="text-sm text-inherit">{fc.iron}{' '}<Link href="/nutrition?tab=tastes" className="font-semibold underline underline-offset-4">{fc.ironLink}</Link></p>
+          )}
+        </div>
+
+        {/* Basal temperature */}
+        <div className={panel('bbt', 'bg-card lg:col-span-6 lg:row-span-2')}>
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <h3 className={`flex items-center gap-1 ${cardHead}`}>{c.bbtTitle}<Tip label={c.bbtTitle} paras={[c.bbtHelp, ...tips[lang].bbt, ...tips[lang].disturbed]} /></h3>
+            {lastTemp != null && <span className="text-sm text-muted-foreground tabular-nums">{c.tempLast}: {fmtTemp(lastTemp)} °C</span>}
+          </div>
+          <div className="flex items-center justify-center gap-2">
+            <button type="button" aria-label={c.tempMinus} onClick={() => stepTemp(-0.05)} className={roundBtn}><Icon name="remove" size={20} /></button>
+            <span className="flex items-baseline gap-1">
+              <input
+                className="w-[126px] rounded-2xl border-0 bg-transparent p-0 text-center text-[44px] font-semibold leading-tight tracking-[-0.045em] text-foreground tabular-nums placeholder:text-muted-foreground/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                inputMode="decimal" placeholder={es ? '36,5' : '36.5'} aria-label={c.bbtTitle} aria-invalid={tempInvalid} value={tempText}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  const validNext = next.trim() === '' || parseTemperature(next) != null;
+                  setTempText(next);
+                  setDirty(true);
+                  setStatus(validNext ? 'saving' : 'idle');
+                }}
+              />
+              <span className="text-lg font-semibold text-muted-foreground">°C</span>
+            </span>
+            <button type="button" aria-label={c.tempPlus} onClick={() => stepTemp(0.05)} className={roundBtn}><Icon name="add" size={20} /></button>
+          </div>
+          {tempInvalid && <p role="alert" className="text-center text-sm font-semibold text-destructive">{c.bbtInvalid}</p>}
+          <div className="flex justify-center"><CheckPill on={!!draft.bbtDisturbed} onChange={(v) => update({ bbtDisturbed: v })}>{c.bbtDisturbed}</CheckPill></div>
+          <div className="mt-auto flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-semibold text-foreground">{c.chartTitle}</p>
+              <button type="button" aria-haspopup="dialog" onClick={() => setShowGuide(true)} className={`min-h-11 cursor-pointer text-sm font-semibold text-vino underline-offset-4 hover:underline ${focusRing}`}>{c.guideBtn}</button>
+            </div>
+            <BBTChart readings={readings} signs={signs} cycleStart={cycleStart} shift={shift} label={c.chartTitle} copy={chartCopy} ghost={readings.length < 2} />
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {[
+                validCount < BBT_NEEDED && `${c.readingsCount(validCount, BBT_NEEDED)}.`,
+                shift && `${c.coverline}: ${fmtTemp(shift.coverline)} °C.`,
+                !hormonal && readings.length >= 2 && (pattern === 'shift' ? shift && c.pattern.shift(fmt(shift.ovulationDate)) : c.pattern[pattern]),
+                c.chartNote,
+              ].filter(Boolean).join(' ')}
+            </p>
           </div>
         </div>
+
+        {/* Cervical mucus */}
+        <div className={panel('mucus', 'bg-agua-soft lg:col-span-6')}>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <h3 className={cardHead}>{c.mucusTitle}</h3>
+            <span className="text-sm text-muted-foreground">{c.mucusScale}</span>
+          </div>
+          <div className="my-auto grid grid-cols-5" role="group" aria-label={c.mucusTitle}>
+            {MUCUS_ORDER.map((m, i) => {
+              const on = draft.cervicalMucus === m;
+              return (
+                <button key={m} type="button" aria-pressed={on} onClick={() => update({ cervicalMucus: on ? null : m })}
+                  className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl px-0.5 py-2 text-[13px] leading-[1.15] tracking-[-0.02em] transition-colors ${focusRing} ${on ? 'bg-foreground font-semibold text-background' : 'font-medium text-foreground hover:bg-card/60'}`}>
+                  <span className="relative text-agua">
+                    <Icon name="drop_simple" size={48} weight="light" />
+                    <Icon name="drop_simple" size={48} weight="fill" className="absolute inset-0" style={{ clipPath: `inset(${88 - i * 20}% 0 0 0)` }} />
+                  </span>
+                  {c.mucus[m]}
+                </button>
+              );
+            })}
+          </div>
+          {isFertileMucus(draft.cervicalMucus) && <p className="text-sm font-medium text-agua-ink">{c.mucusFertile}</p>}
+        </div>
+
+        {/* Tests */}
+        <div className={panel('tests', 'bg-verde-soft lg:col-span-6 xl:col-span-7')}>
+          <h3 className={`flex items-center gap-1 ${cardHead}`}>{c.testsTitle}<Tip label={c.testsTitle} paras={hormonal ? tips[lang].preg : [...tips[lang].lh, ...tips[lang].preg]} /></h3>
+          {!hormonal && (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-semibold text-foreground">{c.lhShort}</p>
+              <TestStrip value={draft.lhTest} color="var(--agua)" />
+              <Choice label={c.lhTitle} className="bg-card" value={draft.lhTest ?? 'none'} options={[...testLabels]} onChange={(v) => update({ lhTest: testValue(v) })} />
+            </div>
+          )}
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-semibold text-foreground">{c.pregShort}</p>
+            <TestStrip value={draft.pregnancyTest} color="var(--rosa)" />
+            <Choice label={c.pregTitle} className="bg-card" value={draft.pregnancyTest ?? 'none'} options={[...testLabels]} onChange={(v) => update({ pregnancyTest: testValue(v) })} />
+          </div>
+          {draft.pregnancyTest === 'positive' && (
+            activePreg ? <p className="text-sm font-semibold text-verde-ink">{c.pregActive}</p> : (
+              <div className="flex flex-col items-start gap-3">
+                <p className="text-sm text-foreground">{c.pregOffer}</p>
+                <button type="button" className={primaryBtn}
+                  onClick={async () => { setPregState((await startPregnancy(cycleStart ?? date, date)) ? 'idle' : 'error'); }}>
+                  {c.pregActivate}
+                </button>
+                {pregState === 'error' && <p role="alert" className="text-sm font-medium text-destructive">{c.pregError}</p>}
+              </div>
+            )
+          )}
+        </div>
+
+        {/* Intimacy: closed until asked for */}
+        <div className={panel('sex', 'bg-[#2A1A22] text-white dark:bg-lila-soft lg:col-span-6 xl:col-span-5')}>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className={`flex items-center gap-2 ${cardHead}`}><Icon name="lock" size={20} />{c.sexTitle}</h3>
+            <button type="button" aria-expanded={sexOpen} onClick={() => setSexOpen((v) => !v)}
+              className={`min-h-11 cursor-pointer rounded-full bg-white/15 px-5 text-sm font-semibold transition-colors hover:bg-white/25 ${focusRing} focus-visible:outline-white`}>{sexOpen ? c.hide : c.open}</button>
+          </div>
+          {sexOpen && (
+            <div className="flex flex-wrap items-center gap-x-10 gap-y-4">
+              <div className="flex items-center gap-3.5" role="group" aria-label={c.sexCount}>
+                <button type="button" aria-label={`${c.sexCount}: -1`} className={onDark} onClick={() => update({ sexCount: Math.max(0, draft.sexCount - 1) })}><Icon name="remove" size={20} /></button>
+                <span aria-live="polite" className="min-w-16 text-center text-[34px] font-semibold leading-none tracking-[-0.03em] tabular-nums">{draft.sexCount} <small className="text-sm font-medium tracking-normal text-inherit">{c.timesUnit(draft.sexCount)}</small></span>
+                <button type="button" aria-label={`${c.sexCount}: +1`} className={onDark} onClick={() => update({ sexCount: Math.min(10, draft.sexCount + 1) })}><Icon name="add" size={20} /></button>
+              </div>
+              {draft.sexCount > 0 && (
+                <div className="flex min-w-[240px] flex-1 flex-col gap-1.5 sm:max-w-sm">
+                  <p className="text-sm font-semibold text-inherit">{c.protection}</p>
+                  <Choice onDark label={c.protection} className="bg-white/15" value={draft.sexProtection}
+                    options={[{ id: 'protected', label: c.protected }, { id: 'unprotected', label: c.unprotected }]}
+                    onChange={(v) => update({ sexProtection: draft.sexProtection === v ? null : v })} />
+                </div>
+              )}
+            </div>
+          )}
+          <p className="mt-auto text-sm text-white/85">{c.sexPrivate}</p>
+        </div>
+      </div>
+
+      {showGuide && (
+        <Dialog onClose={() => setShowGuide(false)} title={c.guideBtn} description={c.chartNote}
+          footer={<button type="button" onClick={() => setShowGuide(false)} className={`${softBtn} w-full sm:w-auto`}>{c.close}</button>}>
+          {([[c.guideHow, c.guideHowItems], [c.guideAlters, c.guideAltersItems]] as const).map(([title, items], i) => (
+            <div key={title} className={i ? 'order-2' : ''}>
+              <h3 className="mb-1.5 text-base font-semibold text-foreground">{title}</h3>
+              <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground">{items.map((t) => <li key={t}>{t}</li>)}</ul>
+            </div>
+          ))}
+          <div className="order-1">
+            <h3 className="mb-1.5 text-base font-semibold text-foreground">{c.guidePattern}</h3>
+            <BBTChart readings={[]} signs={[]} cycleStart={null} label={c.guidePattern} copy={chartCopy} ghost compact />
+            <p className="text-sm text-muted-foreground">{c.guidePatternText}</p>
+          </div>
+        </Dialog>
       )}
     </section>
   );

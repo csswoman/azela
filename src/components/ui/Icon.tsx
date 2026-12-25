@@ -174,6 +174,17 @@ import {
   Link,
   MapPin,
   Scissors,
+  Brain,
+  DropSimple,
+  HeadCircuit,
+  Thermometer,
+  ThermometerHot,
+  Toilet,
+  ToiletPaper,
+  WaveSine,
+  Wind,
+  ArrowDownRight,
+  ArrowUpRight,
 } from '@phosphor-icons/react';
 
 export type { IconWeight };
@@ -387,6 +398,7 @@ const ICON_MAP: Record<string, IconComponent> = {
   hand_palm: HandPalm,
   person_simple: PersonSimple,
   drop_half: DropHalfBottom,
+  drop_simple: DropSimple,
   compare: SquareSplitHorizontal,
   face: Smiley,
   neck: UserCircle,
@@ -421,6 +433,16 @@ const ICON_MAP: Record<string, IconComponent> = {
   body_hair: Scissors,
   vital_signs: Heartbeat,
   dermatology: DotsNine,
+  brain: Brain,
+  head: HeadCircuit,
+  thermometer: Thermometer,
+  thermometer_hot: ThermometerHot,
+  toilet: Toilet,
+  toilet_paper: ToiletPaper,
+  wave_sine: WaveSine,
+  wind: Wind,
+  trend_better: ArrowDownRight,
+  trend_worse: ArrowUpRight,
 };
 
 export interface IconProps extends Omit<PhosphorBaseProps, 'weight'> {
