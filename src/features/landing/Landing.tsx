@@ -119,8 +119,8 @@ export default function Landing() {
 
         <FaqSection language={language} />
         <section className={sections.final}>
-          <Image src="/landing/final-yoga.webp" alt="" width={600} height={1349} sizes="200px" className={sections.finalLeft} data-reveal="rise" style={stagger(1)} />
-          <Image src="/landing/final-stretch.webp" alt="" width={440} height={1137} sizes="160px" className={sections.finalRight} data-reveal="rise" style={stagger(3)} />
+          <Image src="/landing/final-yoga.webp" alt={language === 'es' ? 'Mujer practicando yoga' : 'Woman practicing yoga'} width={600} height={1349} sizes="200px" className={sections.finalLeft} data-reveal="rise" style={stagger(1)} />
+          <Image src="/landing/final-stretch.webp" alt={language === 'es' ? 'Mujer estirando con calma' : 'Woman stretching calmly'} width={440} height={1137} sizes="160px" className={sections.finalRight} data-reveal="rise" style={stagger(3)} />
           <h2 data-reveal>{t.final.title}</h2>
           <p data-reveal style={stagger(1)}>{t.final.body}</p>
           <div className={sections.actions} data-reveal style={stagger(2)}>

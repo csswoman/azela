@@ -4,9 +4,9 @@ import { createClient } from '@/lib/supabase/server';
 import Landing from '@/features/landing/Landing';
 import { OPEN_GRAPH_BASE, SHARE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL, TWITTER_BASE } from '@/lib/site';
 
-const title = 'Azela · App de seguimiento de SOMP: síntomas, ciclo y consultas';
+const title = 'Azela · Seguimiento de SOMP: síntomas, ciclo y consultas';
 const description =
-  'Acompaña tu día a día con SOMP: registra síntomas, piel, ánimo y medicación; mira cómo cambian con tu ciclo, alimentación y rutinas, y prepara tus consultas con un informe que tú eliges.';
+  'Registra síntomas, piel, ánimo y medicación con SOMP. Observa cómo cambian con tu ciclo y prepara tus consultas con un informe que tú eliges.';
 
 export const metadata: Metadata = {
   title: { absolute: title },

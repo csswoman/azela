@@ -74,7 +74,11 @@ export function EditorialHero({ language }: { language: 'es' | 'en' }) {
           <source src="/hero-women.mp4" type="video/mp4" onError={() => setVideoFailed(true)} />
         </video>
       ) : (
-        <img className={styles.heroVideo} src="/hero-women-poster.webp" alt="" />
+        <img
+          className={styles.heroVideo}
+          src="/hero-women-poster.webp"
+          alt={language === 'es' ? 'Mujeres viviendo su día a día con calma' : 'Women going about their day calmly'}
+        />
       )}
       <div className={styles.scrim} />
     </div>
