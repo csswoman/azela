@@ -1,4 +1,5 @@
 import type { AppModuleId } from '@/features/setup/onboarding';
+import { isGuestRoute } from '@/lib/guestAccess';
 
 export type NavGroupId = 'home' | 'cycle' | 'log' | 'health' | 'care';
 
@@ -88,4 +89,20 @@ export function activeNav(groups: NavGroup[], pathname: string): { group?: NavGr
 export function mobileSections(group: NavGroup, pathname: string): NavSection[] {
   const open = activeNav([group], pathname).section;
   return group.sections.filter((s) => s.prioritized || s.href === open?.href);
+}
+
+export type NavLink = Pick<NavSection, 'href' | 'label' | 'icon'>;
+
+/** Every screen of the menu as a flat list, split by whether a guest can open it. */
+export function guestLinks(groups: NavGroup[]): { open: NavLink[]; locked: NavLink[] } {
+  const links: NavLink[] = groups.flatMap((g): NavLink[] => (g.sections.length > 0 ? g.sections : [g]));
+  return {
+    open: links.filter((l) => isGuestRoute(l.href)),
+    locked: links.filter((l) => !isGuestRoute(l.href)),
+  };
+}
+
+/** Bottom bar for guests: only screens they can open. PMOS stays in the menu so the bar never passes four. */
+export function guestBarLinks(groups: NavGroup[]): NavLink[] {
+  return guestLinks(groups).open.filter((l) => l.href !== '/pmos');
 }

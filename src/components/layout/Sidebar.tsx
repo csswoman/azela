@@ -11,7 +11,7 @@ import { useAppStore } from '@/stores/appStore';
 import { isGuestRoute } from '@/lib/guestAccess';
 import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
 import { useNavGroups } from '@/hooks/useNavGroups';
-import { activeNav, type NavGroup, type NavGroupId, type NavSection } from '@/lib/navigation';
+import { activeNav, guestLinks, type NavGroup, type NavGroupId, type NavLink, type NavSection } from '@/lib/navigation';
 import { Icon } from '@/components/ui/Icon';
 import { Logo } from '@/components/ui/Logo';
 import { SyncStateBadge } from '@/components/ui/SyncStateBadge';
@@ -53,6 +53,7 @@ interface NavItemProps {
 
 const NavItem: React.FC<NavItemProps> = ({ href, label, icon, badge, active: isActive, locked, onClose, collapsed }) => {
   const setSignupPromptOpen = useAppStore((s) => s.setSignupPromptOpen);
+  const { language } = useLanguage();
   const className = `nav-item relative flex items-center gap-3 rounded-full cursor-pointer group transition-colors ${
     collapsed ? 'justify-center size-10 mx-auto' : 'w-full text-left px-4 py-2'
   } ${isActive ? '' : 'text-muted-foreground hover:text-foreground'}`;
@@ -84,7 +85,7 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, badge, active: isA
 
   return locked ? (
     <button type="button" onClick={() => { setSignupPromptOpen(true); onClose?.(); }}
-      className={className} aria-label={label} title={collapsed ? label : undefined} aria-haspopup="dialog">
+      className={className} aria-label={`${label}, ${language === 'es' ? 'necesita una cuenta' : 'needs an account'}`} title={collapsed ? label : undefined} aria-haspopup="dialog">
       {content}
     </button>
   ) : (
@@ -193,14 +194,14 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
   }, [activeKey]);
   const toggleGroup = (id: NavGroupId | 'more') => setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
 
-  const renderSection = (item: NavSection) => (
+  const renderSection = (item: NavLink) => (
     <NavItem
       key={item.href}
       href={item.href}
       label={item.label}
       icon={item.icon}
       badge={item.href === '/visit' ? visitBadge : undefined}
-      active={activeSection?.href === item.href}
+      active={(activeSection ?? activeGroup)?.href === item.href}
       locked={isGuest && !isGuestRoute(item.href)}
       onClose={onClose}
       collapsed={isCollapsed}
@@ -259,11 +260,37 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
       />
     );
 
+  // The phone drawer shows everything open, under headings: nothing to unfold.
+  const renderHeading = (label: string, sections: NavLink[]) => (
+    <section key={label} aria-label={label} className="flex flex-col gap-0.5 pt-3">
+      <h2 className="px-4 pb-1 text-xs font-semibold text-muted-foreground">{label}</h2>
+      {sections.map(renderSection)}
+    </section>
+  );
+  const renderDrawerNav = () => {
+    if (isGuest) {
+      const { open, locked } = guestLinks(groups);
+      return (
+        <>
+          {open.map(renderSection)}
+          {renderHeading(language === 'es' ? 'Con una cuenta' : 'With an account', locked)}
+        </>
+      );
+    }
+    return (
+      <>
+        {groups.filter((g) => g.sections.length === 0).map(renderSection)}
+        {groups.filter((g) => g.sections.some((s) => s.prioritized)).map((g) => renderHeading(g.label, g.sections.filter((s) => s.prioritized)))}
+        {hiddenSections.length > 0 && renderHeading(language === 'es' ? 'Más herramientas' : 'More tools', hiddenSections)}
+      </>
+    );
+  };
+
   return (
     <aside
       className={`relative ${profileMenuOpen ? 'z-30' : 'z-10'} ${
-        onClose ? 'w-full p-4' : isCollapsed ? 'w-20 p-2.5' : 'w-64 p-4'
-      } h-full flex-shrink-0 border-r border-border bg-card flex flex-col justify-between transition-all duration-300 ease-in-out ${
+        onClose ? 'w-full px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]' : isCollapsed ? 'w-20 p-2.5' : 'w-64 p-4'
+      } h-full flex-shrink-0 ${onClose ? '' : 'border-r border-border'} bg-card flex flex-col justify-between transition-all duration-300 ease-in-out ${
         onClose ? 'flex' : 'hidden md:flex'
       }`}
     >
@@ -325,9 +352,13 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
           isCollapsed ? 'px-0 items-center' : 'pr-1'
         }`}
       >
-        {groups.map(renderGroup)}
-        {hiddenSections.length > 0 &&
-          renderExpandable('more', language === 'es' ? 'Más herramientas' : 'More tools', 'more_horiz', hiddenSections)}
+        {onClose ? renderDrawerNav() : (
+          <>
+            {groups.map(renderGroup)}
+            {hiddenSections.length > 0 &&
+              renderExpandable('more', language === 'es' ? 'Más herramientas' : 'More tools', 'more_horiz', hiddenSections)}
+          </>
+        )}
       </nav>
 
       {/* Bottom Pinned Profile & Account Popover */}
@@ -559,7 +590,8 @@ const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
               }`}
             >
               <Icon name={isAssistantOpen ? 'close' : 'chat_circle_dots'} size={18} />
-              <span className="truncate">{language === 'es' ? 'Asistente' : 'Assistant'}</span>
+              <span className="flex-1 truncate text-left">{language === 'es' ? 'Asistente' : 'Assistant'}</span>
+              {isGuest && <Icon name="lock" size={16} />}
             </button>
             <button
               type="button"

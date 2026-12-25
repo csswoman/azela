@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import Sidebar from '@/components/layout/Sidebar';
@@ -18,8 +18,7 @@ import PinLock from '@/components/layout/PinLock';
 import AiConsentDialog from '@/components/layout/AiConsentDialog';
 import MobileTopBar from '@/components/layout/MobileTopBar';
 import { useNavGroups } from '@/hooks/useNavGroups';
-import { isGuestRoute } from '@/lib/guestAccess';
-import { activeNav } from '@/lib/navigation';
+import { activeNav, guestBarLinks } from '@/lib/navigation';
 import { clearSyncedLocalData } from '@/lib/signOut';
 
 export default function AppLayoutClient({ children }: { children: React.ReactNode }) {
@@ -36,7 +35,6 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
     setUser,
     authReady,
     setAuthReady,
-    setSignupPromptOpen,
   } = useAppStore();
   const isGuest = authReady && !user;
 
@@ -71,30 +69,42 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
     return () => subscription.unsubscribe();
   }, []);
 
+  const drawerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!mobileMenuOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMobileMenuOpen(false);
     };
+    const opener = document.activeElement as HTMLElement | null;
+    drawerRef.current?.focus();
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      opener?.focus?.();
+    };
   }, [mobileMenuOpen, setMobileMenuOpen]);
 
-  // Same five groups as the sidebar; each one opens on its first section.
+  // Members get the sidebar's five groups; guests only the screens that open without an account.
   const navGroups = useNavGroups();
-  const bottomNavItems = authReady ? navGroups : [];
-  const activeGroupId = activeNav(navGroups, pathname).group?.id;
+  const { group: activeGroup, section: activeSection } = activeNav(navGroups, pathname);
+  const bottomNavItems = !authReady ? [] : isGuest ? guestBarLinks(navGroups) : navGroups;
+  const activeHref = isGuest ? (activeSection ?? activeGroup)?.href : activeGroup?.href;
 
   return (
     <div className="garden-canvas flex h-dvh w-full text-foreground font-display overflow-clip relative transition-colors duration-300">
       {/* Mobile Sidebar Overlay Drawer */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm md:hidden animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm md:hidden animate-in fade-in duration-200"
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="w-72 max-w-[85vw] h-full bg-background border-r border-border animate-in slide-in-from-left duration-300 flex flex-col"
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={language === 'es' ? 'Menú' : 'Menu'}
+            tabIndex={-1}
+            className="w-80 max-w-[88vw] h-full bg-card border-l border-border outline-none animate-in slide-in-from-right duration-300 flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex-1 min-h-0 overflow-hidden">
@@ -116,29 +126,13 @@ export default function AppLayoutClient({ children }: { children: React.ReactNod
       <PinLock />
       <AiConsentDialog />
 
-      {/* Mobile Bottom Navigation Bar: the five groups */}
+      {/* Mobile Bottom Navigation Bar */}
       <nav aria-label={language === 'es' ? 'Navegación móvil' : 'Mobile navigation'} className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-card/95 backdrop-blur-xl border-t border-border pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.25rem,env(safe-area-inset-left))] pr-[max(0.25rem,env(safe-area-inset-right))] flex items-center gap-0.5 transition-colors">
         {bottomNavItems.map((item) => {
-          const isActive = item.id === activeGroupId;
-          const locked = isGuest && !isGuestRoute(item.href);
-          if (locked) {
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSignupPromptOpen(true)}
-                aria-label={item.label}
-                aria-haspopup="dialog"
-                className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl min-h-12 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                <Icon name={item.icon} size={22} weight="regular" />
-                <span className="text-[12px] leading-tight tracking-tight whitespace-nowrap truncate max-w-full">{item.label}</span>
-              </button>
-            );
-          }
+          const isActive = item.href === activeHref;
           return (
             <Link
-              key={item.id}
+              key={item.href}
               href={item.href}
               aria-current={isActive ? 'page' : undefined}
               className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl min-h-12 transition-colors ${
