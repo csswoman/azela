@@ -37,7 +37,7 @@ function initialWeek(): string {
 }
 
 /** Shopping list for one planned week, with the purchases that restock the kitchen. */
-export const ShoppingTab: React.FC<{ isEs: boolean }> = ({ isEs }) => {
+export const ShoppingTab: React.FC<{ isEs: boolean; onChooseRecipes?: () => void }> = ({ isEs, onChooseRecipes }) => {
   const t = (es: string, en: string) => (isEs ? es : en);
   const [weekStart, setWeekStart] = useState(initialWeek);
   const recordsRevision = useRecordsRevision();
@@ -114,10 +114,11 @@ export const ShoppingTab: React.FC<{ isEs: boolean }> = ({ isEs }) => {
     () => consolidateShoppingList({ meals: plannedMeals, pantry, manualItems, today: todayISO }),
     [plannedMeals, pantry, manualItems, todayISO],
   );
-  const inPantryCount = useMemo(
-    () => buildGroceryListScaled(plannedMeals, []).length - buildGroceryListScaled(plannedMeals, pantry, todayISO).length,
-    [plannedMeals, pantry, todayISO],
-  );
+  // What the plan needs and the kitchen already covers.
+  const inPantry = useMemo(() => {
+    const missing = new Set(buildGroceryListScaled(plannedMeals, pantry, todayISO).map((i) => i.key));
+    return buildGroceryListScaled(plannedMeals, []).filter((i) => !missing.has(i.key));
+  }, [plannedMeals, pantry, todayISO]);
 
   const toggleCheck = (key: string) => {
     const next = !checked.has(key);
@@ -144,17 +145,17 @@ export const ShoppingTab: React.FC<{ isEs: boolean }> = ({ isEs }) => {
   };
   const fmt = (iso: string) =>
     parseISODate(iso).toLocaleDateString(isEs ? 'es' : 'en-US', { day: 'numeric', month: 'short' }).replace('.', '');
-  const arrow = 'size-11 grid place-items-center rounded-full text-foreground hover:bg-muted transition-colors cursor-pointer';
+  const arrow = 'size-11 grid place-items-center rounded-full text-foreground hover:bg-secondary transition-colors cursor-pointer';
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 rounded-full bg-card border border-border p-1">
+        <div className="inline-flex items-center gap-1 rounded-full bg-card p-1">
           <button type="button" onClick={() => changeWeek(-7)} aria-label={t('Semana anterior', 'Previous week')} className={arrow}>
             <Icon name="chevron_left" size={18} />
           </button>
           <span aria-live="polite" className="px-1 text-sm font-semibold text-foreground tabular-nums">
-            {fmt(weekStart)} – {fmt(addDays(weekStart, 6))}
+            {fmt(weekStart)} {t('al', 'to')} {fmt(addDays(weekStart, 6))}
           </span>
           <button type="button" onClick={() => changeWeek(7)} aria-label={t('Semana siguiente', 'Next week')} className={arrow}>
             <Icon name="chevron_right" size={18} />
@@ -169,13 +170,13 @@ export const ShoppingTab: React.FC<{ isEs: boolean }> = ({ isEs }) => {
       {error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-rosa-soft px-4 py-3 text-sm text-vino">
           <p>{t('No se pudo cargar o guardar tu lista.', 'Your list could not be loaded or saved.')}</p>
-          <button type="button" onClick={() => { void refresh(); reloadPantry().catch(fail); }} className="min-h-10 rounded-full bg-card px-4 font-semibold cursor-pointer">
+          <button type="button" onClick={() => { void refresh(); reloadPantry().catch(fail); }} className="min-h-11 rounded-full bg-card px-4 font-semibold cursor-pointer">
             {t('Reintentar', 'Retry')}
           </button>
         </div>
       )}
       {notice && (
-        <div role="status" className="flex items-center gap-3 rounded-2xl bg-card border border-border pl-4 pr-2 py-1 text-sm text-foreground">
+        <div role="status" className="flex items-center gap-3 rounded-2xl bg-card pl-4 pr-2 py-1 text-sm text-foreground">
           <span className="flex-1 min-w-0">{notice}</span>
           <button type="button" onClick={() => setNotice(null)} aria-label={t('Cerrar', 'Close')} className={arrow}>
             <Icon name="close" size={18} />
@@ -188,7 +189,9 @@ export const ShoppingTab: React.FC<{ isEs: boolean }> = ({ isEs }) => {
         loading={loading}
         items={items}
         checked={checked}
-        inPantryCount={inPantryCount}
+        inPantry={inPantry}
+        weekStart={weekStart}
+        onChooseRecipes={onChooseRecipes}
         manualItems={manualItems}
         movements={movements}
         syncState={syncState}
@@ -266,7 +269,7 @@ export const ShoppingTab: React.FC<{ isEs: boolean }> = ({ isEs }) => {
             const parts: string[] = [];
             if (addedCount > 0) parts.push(t(`${addedCount} añadidos a cocina`, `${addedCount} added to kitchen`));
             if (privateRestockCount > 0) parts.push(t(`${privateRestockCount} enviados a Compras`, `${privateRestockCount} sent to Shopping`));
-            if (parts.length) setNotice(parts.join(' · '));
+            if (parts.length) setNotice(`${parts.join(', ')}.`);
           }
           void refresh();
         }}

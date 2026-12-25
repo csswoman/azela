@@ -3,6 +3,9 @@
 import React, { useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
+import { ProgressRing } from '@/components/ui/ProgressRing';
+import { RoundPhoto } from '@/components/ui/RoundPhoto';
+import { card, primaryBtn, roundBtn, softBtn } from '@/components/ui/classes';
 import { mealTitle, type MealAnalysis, type MealPoint, type Range } from '@/lib/nutrition/mealAnalysis';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { ingredientSwaps } from '@/lib/nutrition/glycemicImpact';
@@ -38,12 +41,16 @@ interface MealAnalysisResultProps {
   onSaveRecipe?: () => Promise<void>;
 }
 
-/** Ring, number and chip colors for a 1-10 score. */
-export function scoreTone(value: number) {
-  if (value >= 7) return { text: 'text-leaf', ring: 'var(--leaf)', chip: 'bg-leaf-soft text-leaf' };
-  if (value >= 6) return { text: 'text-sun-ink', ring: 'var(--sun)', chip: 'bg-peach text-sun-ink' };
-  return { text: 'text-blossom', ring: 'var(--blossom)', chip: 'bg-blossom-soft text-blossom' };
-}
+const scoreStroke = (value: number) => (value >= 7 ? 'stroke-verde' : value >= 6 ? 'stroke-durazno' : 'stroke-rosa');
+
+/** A 1-10 score inside its ring. */
+export const ScoreRing: React.FC<{ value: number; label: string; className?: string; width?: number }> = ({ value, label, className = 'size-[52px] text-lg', width = 10 }) => (
+  <span role="img" aria-label={`${label}: ${value}/10`} className="shrink-0">
+    <ProgressRing value={value} goal={10} stroke={scoreStroke(value)} width={width} className={className}>
+      <b className="font-semibold text-foreground tabular-nums">{value}</b>
+    </ProgressRing>
+  </span>
+);
 
 const mid = (r: Range) => (r.min + r.max) / 2;
 const hasNumbers = (p: MealPoint) => /\d|\bkcal\b/i.test(p.title + p.detail);
@@ -90,15 +97,14 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({
   const nextTime = suggestions.length ? suggestions : (score?.reasons ?? []).filter((r) => !r.positive && (!hideNumbers || !hasNumbers(r)));
 
   const balance = result.macroBalance ?? result.macros;
-  const tone = score ? scoreTone(score.value) : null;
   const scoreLabel = pmos ? (isEs ? 'Puntaje SOMP' : 'PMOS score') : (isEs ? 'Equilibrio' : 'Balance score');
 
-  // Share of calories from each macro (4/4/9 kcal per gram), for the split bar.
+  // Share of calories from each macro (4/4/9 kcal per gram), for the rings.
   const displayedMacros = hideNumbers ? null : macros;
   const macroItems = displayedMacros ? [
-    { key: 'protein', label: isEs ? 'Proteína' : 'Protein', range: displayedMacros.protein, kcal: mid(displayedMacros.protein) * 4, bg: 'bg-blossom', border: 'border-t-blossom' },
-    { key: 'carbs', label: isEs ? 'Carbohidratos' : 'Carbs', range: displayedMacros.carbs, kcal: mid(displayedMacros.carbs) * 4, bg: 'bg-sun', border: 'border-t-sun' },
-    { key: 'fat', label: isEs ? 'Grasas' : 'Fat', range: displayedMacros.fat, kcal: mid(displayedMacros.fat) * 9, bg: 'bg-leaf', border: 'border-t-leaf' },
+    { key: 'protein', label: isEs ? 'Proteína' : 'Protein', range: displayedMacros.protein, kcal: mid(displayedMacros.protein) * 4, stroke: 'stroke-rosa' },
+    { key: 'carbs', label: isEs ? 'Carbohidratos' : 'Carbs', range: displayedMacros.carbs, kcal: mid(displayedMacros.carbs) * 4, stroke: 'stroke-durazno' },
+    { key: 'fat', label: isEs ? 'Grasas' : 'Fat', range: displayedMacros.fat, kcal: mid(displayedMacros.fat) * 9, stroke: 'stroke-verde' },
   ] : [];
   const macroTotal = macroItems.reduce((sum, m) => sum + m.kcal, 0) || 1;
   const pct = (kcal: number) => Math.round((kcal / macroTotal) * 100);
@@ -117,54 +123,39 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({
   const sectionTitle = 'flex items-center gap-1.5 text-base font-semibold text-foreground text-balance';
 
   return (
-    <article aria-labelledby="meal-analysis-title" aria-live="polite" className="bg-card rounded-2xl sm:rounded-3xl border border-border p-4 sm:p-7 flex flex-col gap-6 min-w-0">
-      {/* Header: dish, when and delete */}
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 id="meal-analysis-title" className="text-foreground text-xl sm:text-2xl font-semibold text-balance">{title}</h3>
-          {when && <p className="text-sm text-muted-foreground">{when}</p>}
+    <article aria-labelledby="meal-analysis-title" aria-live="polite" className={`${card} flex flex-col gap-5 min-w-0`}>
+      {/* Header: dish, verdict, when and delete */}
+      <header className="flex flex-wrap items-start gap-x-4 gap-y-3">
+        {image && <RoundPhoto src={image} className="size-20 sm:size-[120px]" iconSize={34} />}
+        <div className="flex-1 min-w-40 self-center">
+          <h2 id="meal-analysis-title" className="text-xl sm:text-[26px] font-semibold leading-tight tracking-tight text-foreground text-balance">{title}</h2>
+          {summary && <p className="mt-1.5 text-sm text-muted-foreground text-pretty">{summary}</p>}
+          {when && <p className="mt-0.5 text-sm text-muted-foreground">{when}</p>}
         </div>
-        {onDelete && (confirmDelete ? (
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <span className="text-sm text-foreground">{isEs ? '¿Borrar este análisis?' : 'Delete this analysis?'}</span>
-            <button type="button" onClick={onDelete} className="min-h-10 px-4 rounded-full bg-destructive text-destructive-foreground text-sm font-semibold hover:bg-destructive/90">
+        {onDelete && !confirmDelete && (
+          <button type="button" onClick={() => setConfirmDelete(true)} aria-label={isEs ? 'Borrar análisis' : 'Delete analysis'} className={roundBtn}>
+            <Icon name="delete" size={19} />
+          </button>
+        )}
+        {onDelete && confirmDelete && (
+          <div className="w-full flex flex-wrap items-center gap-2 rounded-[26px] bg-secondary p-3 pl-4">
+            <span className="flex-1 min-w-40 text-sm font-medium text-foreground">{isEs ? '¿Borrar este análisis?' : 'Delete this analysis?'}</span>
+            <button type="button" onClick={onDelete} className="min-h-11 px-4 rounded-full bg-destructive text-destructive-foreground text-sm font-semibold hover:bg-destructive/90 cursor-pointer">
               {isEs ? 'Sí, borrar' : 'Yes, delete'}
             </button>
-            <button type="button" onClick={() => setConfirmDelete(false)} className="min-h-10 px-4 rounded-full bg-secondary text-foreground text-sm font-medium hover:bg-accent">
-              {isEs ? 'Cancelar' : 'Cancel'}
-            </button>
+            <button type="button" onClick={() => setConfirmDelete(false)} className={`${softBtn} !bg-card`}>{isEs ? 'Cancelar' : 'Cancel'}</button>
           </div>
-        ) : (
-          <button type="button" onClick={() => setConfirmDelete(true)} aria-label={isEs ? 'Borrar análisis' : 'Delete analysis'}
-            className="shrink-0 size-12 inline-flex items-center justify-center rounded-full bg-secondary text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">
-            <Icon name="delete" size={20} />
-          </button>
-        ))}
+        )}
       </header>
 
-      {image && (
-        <img src={image} alt={isEs ? `Foto de ${title}` : `Photo of ${title}`} className="w-full aspect-[16/9] max-h-80 rounded-2xl object-cover bg-secondary" />
-      )}
-
-      {/* Overview: score, verdict and calories */}
-      {(summary || calories || (!hideNumbers && score)) && (
-        <section className="rounded-2xl bg-secondary p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-7">
-          {!hideNumbers && score && tone && (
-            <div className="flex flex-col items-center gap-2 shrink-0 self-center">
-              <div
-                role="img"
-                aria-label={`${scoreLabel}: ${score.value}/10`}
-                className="size-32 rounded-full grid place-items-center"
-                style={{ background: `conic-gradient(${tone.ring} ${score.value * 10}%, var(--border) 0)` }}
-              >
-                <div className="size-[108px] rounded-full bg-secondary grid place-items-center">
-                  <span className={`text-5xl font-semibold tabular-nums ${tone.text}`}>
-                    {score.value}<span className="text-base text-muted-foreground font-medium">/10</span>
-                  </span>
-                </div>
-              </div>
-              <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-                {scoreLabel}
+      {/* Score and calories */}
+      {(calories || (!hideNumbers && score)) && (
+        <div className="flex items-center gap-4">
+          {!hideNumbers && score && <ScoreRing value={score.value} label={scoreLabel} className="size-[88px] text-3xl" />}
+          <div className="min-w-0 text-foreground">
+            {!hideNumbers && score && (
+              <p className="flex items-center gap-1 font-semibold">
+                {isEs ? `${scoreLabel}: ${score.value} de 10` : `${scoreLabel}: ${score.value} of 10`}
                 <InfoTooltip label={isEs ? 'Qué significa el puntaje' : 'What the score means'}>
                   <p>
                     {pmos
@@ -176,64 +167,83 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({
                           : 'From 0 to 10, how well balanced this plate is for steady blood sugar. 7 or more is good, 4 to 6 is fair, below 4 is worth improving.')}
                   </p>
                 </InfoTooltip>
-              </span>
-            </div>
-          )}
-          <div className="flex flex-col gap-3 min-w-0">
-            {summary && <p className="text-foreground text-base leading-relaxed text-pretty">{summary}</p>}
+              </p>
+            )}
             {calories && (
-              <span className="self-start inline-flex items-center gap-2 rounded-full bg-card pl-4 pr-2 py-2 text-base font-medium text-foreground tabular-nums">
-                <Icon name="local_fire_department" size={18} className="text-coral" />
-                ~{fmt(calories)} kcal
+              <p className="flex items-center gap-1 text-sm text-muted-foreground tabular-nums">
+                {isEs ? `Unas ${fmt(calories)} kcal en total` : `About ${fmt(calories)} kcal in total`}
                 <InfoTooltip label={isEs ? 'Cómo se estiman las calorías' : 'How calories are estimated'}>
                   <p>{isEs ? 'Rango aproximado basado en los datos disponibles del alimento y la porción.' : 'An approximate range based on the available food and serving data.'}</p>
                 </InfoTooltip>
-              </span>
+              </p>
             )}
           </div>
+        </div>
+      )}
+
+      {(onAddToDay || inToday || onSaveRecipe) && (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap gap-2">
+            {inToday ? (
+              <p role="status" className="flex-1 min-h-12 px-5 rounded-full bg-verde-soft text-verde-ink text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap">
+                <Icon name="check_circle" size={20} />{isEs ? 'Ya cuenta en tu día' : 'Already counts toward today'}
+              </p>
+            ) : onAddToDay && (
+              <button type="button" onClick={addToDay} disabled={dayState === 'busy'} className={`${primaryBtn} flex-1 min-h-12`}>
+                <Icon name={dayState === 'busy' ? 'progress_activity' : 'edit_calendar'} size={20} className={dayState === 'busy' ? 'animate-spin' : ''} />
+                {isEs ? 'Añadir a mi día' : 'Add to my day'}
+              </button>
+            )}
+            {onSaveRecipe && (
+              <button type="button" onClick={saveRecipe} disabled={recipeState === 'busy' || recipeState === 'done'} className={`${softBtn} flex-1 min-h-12`}>
+                <Icon name={recipeState === 'done' ? 'check' : 'bookmark_add'} size={20} />
+                {recipeState === 'done' ? (isEs ? 'Guardada en recetas' : 'Saved to recipes') : (isEs ? 'Guardar como receta' : 'Save as recipe')}
+              </button>
+            )}
+          </div>
+          {(dayState === 'error' || recipeState === 'error') && (
+            <p role="alert" className="text-sm text-destructive">
+              {dayState === 'error'
+                ? (isEs ? 'No se pudo añadir a tu día. Inténtalo de nuevo.' : 'Could not add it to your day. Try again.')
+                : (isEs ? 'No se pudo guardar la receta. Inténtalo de nuevo.' : 'Could not save the recipe. Try again.')}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Macros: one ring each, filled by their share of the energy */}
+      {displayedMacros && (
+        <section className="flex flex-col gap-3">
+          <h3 className={sectionTitle}>
+            {isEs ? 'Macronutrientes' : 'Macronutrients'}
+            <InfoTooltip label={isEs ? 'Cómo leer los macros' : 'How to read macros'}>
+              <p>{isEs ? 'Gramos estimados de cada macronutriente. El porcentaje es la parte de la energía del plato que aporta cada uno (proteína y carbohidratos 4 kcal/g, grasas 9 kcal/g).' : 'Estimated grams of each macronutrient. The percentage is the share of the plate’s energy each one provides (protein and carbs 4 kcal/g, fat 9 kcal/g).'}</p>
+            </InfoTooltip>
+          </h3>
+          <ul className="grid grid-cols-3 gap-2 text-center">
+            {macroItems.map((m) => (
+              <li key={m.key} className="flex flex-col items-center min-w-0">
+                <ProgressRing value={pct(m.kcal)} goal={100} stroke={m.stroke} className="size-[84px]">
+                  <span className="font-semibold text-foreground tabular-nums">{pct(m.kcal)} %</span>
+                  <span className="sr-only">{isEs ? 'de la energía' : 'of energy'}</span>
+                </ProgressRing>
+                <span className="mt-1.5 text-[17px] font-semibold tracking-tight text-foreground tabular-nums">{fmt(m.range)} g</span>
+                <span className="text-[13px] text-muted-foreground">{m.label}</span>
+              </li>
+            ))}
+          </ul>
+          {protein && (
+            <p className="flex gap-2 text-sm text-muted-foreground text-pretty">
+              <Icon name={protein.status === 'ok' ? 'check_circle' : 'info'} size={18} className={`shrink-0 mt-px ${protein.status === 'ok' ? 'text-verde-ink' : 'text-durazno-ink'}`} />
+              <span><span className="font-semibold text-foreground">{isEs ? 'Proteína por comida: ' : 'Protein per meal: '}</span>{protein.message}</span>
+            </p>
+          )}
         </section>
       )}
 
       {pmos && (
         <PmosImpactPills variant="cards" isEs={isEs} ingredients={[...foods.map((food) => food.name), ...(result.ingredients ?? [])]}
           carbs={balance ? mid(balance.carbs) : null} fiber={fiber ? mid(fiber) : null} sugars={sugars ? mid(sugars) : null} />
-      )}
-
-      {/* Macros: split bar and one card each */}
-      {displayedMacros && (
-        <section className="flex flex-col gap-3">
-          <h4 className={sectionTitle}>
-            {isEs ? 'Macronutrientes' : 'Macronutrients'}
-            {!hideNumbers && (
-              <InfoTooltip label={isEs ? 'Cómo leer los macros' : 'How to read macros'}>
-                <p>{isEs ? 'Gramos estimados de cada macronutriente. El porcentaje es la parte de la energía del plato que aporta cada uno (proteína y carbohidratos 4 kcal/g, grasas 9 kcal/g).' : 'Estimated grams of each macronutrient. The percentage is the share of the plate’s energy each one provides (protein and carbs 4 kcal/g, fat 9 kcal/g).'}</p>
-              </InfoTooltip>
-            )}
-          </h4>
-          <div className="flex gap-1 h-2.5" aria-hidden="true">
-            {macroItems.map((m) => (
-              <div key={m.key} className={`${m.bg} rounded-full`} style={{ width: `${(m.kcal / macroTotal) * 100}%` }} />
-            ))}
-          </div>
-          <ul className="grid grid-cols-3 gap-2 sm:gap-3">
-            {macroItems.map((m) => (
-              <li key={m.key} className="rounded-2xl bg-secondary px-3 sm:px-5 py-3 sm:py-4 flex flex-col gap-1 min-w-0">
-                <span className={`h-1 w-8 rounded-full ${m.bg} mb-1`} aria-hidden="true" />
-                <span className="text-xs sm:text-sm text-muted-foreground truncate">{m.label}</span>
-                {!hideNumbers && <span className="text-xl sm:text-3xl font-semibold text-foreground tabular-nums">{fmt(m.range)} g</span>}
-                <span className="text-xs sm:text-sm text-muted-foreground tabular-nums">
-                  {hideNumbers ? `${pct(m.kcal)} %` : isEs ? `${pct(m.kcal)} % de la energía` : `${pct(m.kcal)}% of energy`}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {protein && (
-            <p className="flex gap-2 text-sm text-muted-foreground text-pretty">
-              <Icon name={protein.status === 'ok' ? 'check_circle' : 'info'} size={18} className={`shrink-0 mt-px ${protein.status === 'ok' ? 'text-leaf' : 'text-sun-ink'}`} />
-              <span><span className="font-semibold text-foreground">{isEs ? 'Proteína por comida: ' : 'Protein per meal: '}</span>{protein.message}</span>
-            </p>
-          )}
-        </section>
       )}
 
       {hideNumbers && fiber && (
@@ -245,17 +255,17 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
           {strengths.length > 0 && (
             <section className="rounded-2xl bg-leaf-soft p-5 flex flex-col gap-4">
-              <h4 className="flex items-center gap-2 text-base font-semibold text-leaf">
+              <h3 className="flex items-center gap-2 text-base font-semibold text-leaf">
                 <Icon name="thumb_up" size={22} />{isEs ? 'Lo que suma' : 'What adds up'}
-              </h4>
+              </h3>
               <PointList points={strengths} />
             </section>
           )}
           {nextTime.length > 0 && (
             <section className="rounded-2xl bg-peach p-5 flex flex-col gap-4">
-              <h4 className="flex items-center gap-2 text-base font-semibold text-sun-ink">
+              <h3 className="flex items-center gap-2 text-base font-semibold text-sun-ink">
                 <Icon name="lightbulb" size={22} />{isEs ? 'Para la próxima' : 'Next time'}
-              </h4>
+              </h3>
               <PointList points={nextTime} />
             </section>
           )}
@@ -267,10 +277,10 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-4">
           {foods.length > 0 && (
             <section className="flex flex-col gap-2 min-w-0">
-              <h4 className={sectionTitle}>{isEs ? 'En tu plato' : 'On your plate'}</h4>
-              <ul className="flex flex-col divide-y divide-border border-b border-border">
+              <h3 className={sectionTitle}>{isEs ? 'En tu plato' : 'On your plate'}</h3>
+              <ul className="flex flex-col">
                 {foods.map((f, i) => (
-                  <li key={i} className="flex items-start justify-between gap-3 py-3">
+                  <li key={i} className="flex items-start justify-between gap-3 py-2">
                     <div className="flex flex-col min-w-0">
                       <span className="text-sm font-semibold text-foreground">{f.name}</span>
                       {f.portion && <span className="text-sm text-muted-foreground">{f.portion}</span>}
@@ -283,10 +293,10 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({
           )}
           {micronutrients.length > 0 && (
             <section className="flex flex-col gap-2 min-w-0">
-              <h4 className={sectionTitle}>{isEs ? 'Micronutrientes destacados' : 'Micronutrient highlights'}</h4>
-              <ul className="flex flex-col divide-y divide-border border-b border-border">
+              <h3 className={sectionTitle}>{isEs ? 'Micronutrientes destacados' : 'Micronutrient highlights'}</h3>
+              <ul className="flex flex-col">
                 {micronutrients.map((m, i) => (
-                  <li key={i} className="flex flex-col gap-1 py-3">
+                  <li key={i} className="flex flex-col gap-1 py-2">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="text-sm font-semibold text-foreground">{m.nutrient}</span>
                       {m.sources && <span className="text-xs rounded-full bg-secondary px-2.5 py-1 text-muted-foreground">{m.sources}</span>}
@@ -410,38 +420,6 @@ export const MealAnalysisResult: React.FC<MealAnalysisResultProps> = ({
             <GlucoseCurveChart carbs={mid(macros.carbs)} fiber={mid(fiber)} sugars={mid(sugars)} protein={mid(macros.protein)} fat={mid(macros.fat)} isEs={isEs} />
           </div>
         </details>
-      )}
-
-      {(onAddToDay || inToday || onSaveRecipe) && (
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-col sm:flex-row gap-3">
-            {inToday ? (
-              <p role="status" className="flex-1 min-h-14 px-6 rounded-full bg-leaf-soft text-leaf font-semibold inline-flex items-center justify-center gap-2">
-                <Icon name="check_circle" size={22} />{isEs ? 'Ya cuenta en tu día' : 'Already counts toward today'}
-              </p>
-            ) : onAddToDay && (
-              <button type="button" onClick={addToDay} disabled={dayState === 'busy'}
-                className="flex-1 min-h-14 px-6 rounded-full bg-bud text-primary-foreground font-semibold inline-flex items-center justify-center gap-2 hover:bg-bud/90 transition-colors disabled:opacity-60">
-                <Icon name={dayState === 'busy' ? 'progress_activity' : 'edit_calendar'} size={22} className={dayState === 'busy' ? 'animate-spin' : ''} />
-                {isEs ? 'Añadir a mi día' : 'Add to my day'}
-              </button>
-            )}
-            {onSaveRecipe && (
-              <button type="button" onClick={saveRecipe} disabled={recipeState === 'busy' || recipeState === 'done'}
-                className="min-h-14 px-6 rounded-full bg-secondary text-foreground font-semibold inline-flex items-center justify-center gap-2 hover:bg-accent transition-colors disabled:opacity-80">
-                <Icon name={recipeState === 'done' ? 'check' : 'bookmark_add'} size={20} />
-                {recipeState === 'done' ? (isEs ? 'Guardada en recetas' : 'Saved to recipes') : (isEs ? 'Guardar como receta' : 'Save as recipe')}
-              </button>
-            )}
-          </div>
-          {(dayState === 'error' || recipeState === 'error') && (
-            <p role="alert" className="text-sm text-destructive">
-              {dayState === 'error'
-                ? (isEs ? 'No se pudo añadir a tu día. Inténtalo de nuevo.' : 'Could not add it to your day. Try again.')
-                : (isEs ? 'No se pudo guardar la receta. Inténtalo de nuevo.' : 'Could not save the recipe. Try again.')}
-            </p>
-          )}
-        </div>
       )}
 
       <p className="text-xs text-muted-foreground text-center text-pretty">

@@ -41,7 +41,8 @@ export const TargetsWhyCard: React.FC<TargetsWhyCardProps> = ({ targets, plan, w
 
   const items = [
     {
-      icon: 'sparkle',
+      icon: 'egg',
+      tone: 'bg-rosa-soft text-vino',
       title: L('Proteína: 1,6 a 2,2 g por kg', 'Protein: 1.6 to 2.2 g per kg'),
       answer: targets.usesAdjustedWeight
         ? L(
@@ -76,6 +77,7 @@ export const TargetsWhyCard: React.FC<TargetsWhyCardProps> = ({ targets, plan, w
     },
     {
       icon: 'drop',
+      tone: 'bg-agua-soft text-agua-ink',
       title: L('Agua: 35 a 40 ml por kg', 'Water: 35 to 40 ml per kg'),
       answer: targets.usesAdjustedWeight
         ? L(
@@ -103,6 +105,7 @@ export const TargetsWhyCard: React.FC<TargetsWhyCardProps> = ({ targets, plan, w
     },
     {
       icon: 'flame',
+      tone: 'bg-durazno-soft text-durazno-ink',
       title: L('Comer lo suficiente', 'Eating enough'),
       answer: L('La energía de referencia es una estimación, no una regla estricta.', 'Reference energy is an estimate, not a strict rule.'),
       body: (
@@ -125,7 +128,8 @@ export const TargetsWhyCard: React.FC<TargetsWhyCardProps> = ({ targets, plan, w
       ),
     },
     {
-      icon: 'sparkle',
+      icon: 'schedule',
+      tone: 'bg-lila-soft text-lila-ink',
       title: L('Cómo repartirla en cada comida', 'How to split it per meal'),
       answer: L(
         `Para ${fmt(weightKg)} kg, unos ${plan.perMealRange[0]} a ${plan.perMealRange[1]} g en cada una de ${plan.mealsPerDay} comidas, cada ${plan.spacingHours} horas.`,
@@ -149,36 +153,30 @@ export const TargetsWhyCard: React.FC<TargetsWhyCardProps> = ({ targets, plan, w
   ];
 
   return (
-    <section aria-labelledby="targets-why" className="bg-card rounded-3xl p-5 sm:p-8 flex flex-col gap-5">
+    <section aria-labelledby="targets-why" className="bg-card rounded-card p-5 sm:p-6 flex flex-col gap-4">
       <div>
         <h2 id="targets-why" className="text-foreground text-lg sm:text-xl font-semibold tracking-tight text-balance">
-          {L('Por qué estos objetivos', 'Why these targets')}
+          {L('¿Cómo calculamos estos objetivos?', 'How do we calculate these targets?')}
         </h2>
-        <p className="text-sm text-muted-foreground mt-0.5">{L('Cómo calculamos cada número para ti', 'How we calculate each number for you')}</p>
+        <p className="text-sm text-muted-foreground mt-1 text-pretty">{L('Con tu peso y tu altura, según guías de la International Society of Sports Nutrition (ISSN) y McMaster University.', 'From your weight and height, following guidelines from the International Society of Sports Nutrition (ISSN) and McMaster University.')}</p>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
         {items.map((item) => (
           <details key={item.title} className="group rounded-3xl bg-secondary px-4 sm:px-5">
-            <summary className="flex items-center gap-4 min-h-20 py-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-2xl focus-visible:outline-2 focus-visible:outline-primary">
-              <span className="size-12 shrink-0 rounded-full bg-card inline-flex items-center justify-center">
-                <Icon name={item.icon} size={22} weight="regular" className="text-leaf" />
+            <summary className="flex items-center gap-4 min-h-[72px] py-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-2xl focus-visible:outline-2 focus-visible:outline-primary">
+              <span className={`size-11 shrink-0 rounded-full grid place-items-center ${item.tone}`}>
+                <Icon name={item.icon} size={22} />
               </span>
               <span className="flex-1 min-w-0">
                 <span className="block text-[15px] sm:text-base font-semibold text-foreground text-balance leading-snug">{item.title}</span>
-                <span className="block text-sm sm:text-base text-muted-foreground text-pretty">{item.answer}</span>
+                <span className="block text-sm text-muted-foreground text-pretty">{item.answer}</span>
               </span>
               <Icon name="expand_more" size={20} weight="bold" className="text-muted-foreground shrink-0 transition-transform group-open:rotate-180" />
             </summary>
-            <div className="border-t border-border pt-4 pb-5 flex flex-col gap-3 text-sm text-muted-foreground leading-relaxed text-pretty">{item.body}</div>
+            <div className="pt-1 pb-5 flex flex-col gap-3 text-sm text-muted-foreground leading-relaxed text-pretty">{item.body}</div>
           </details>
         ))}
       </div>
-      <p className="text-sm text-muted-foreground text-pretty">
-        {L(
-          'Basado en guías de la International Society of Sports Nutrition (ISSN) y McMaster University.',
-          'Based on guidelines from the International Society of Sports Nutrition (ISSN) and McMaster University.'
-        )}
-      </p>
     </section>
   );
 };
