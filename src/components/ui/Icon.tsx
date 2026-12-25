@@ -58,6 +58,10 @@ import {
   ArrowsClockwise,
   Heart,
   Lightning,
+  Users,
+  MusicNotes,
+  Wallet,
+  ArrowLineRight,
   Drop,
   Heartbeat,
   ShoppingCart,
@@ -239,6 +243,14 @@ const ICON_MAP: Record<string, IconComponent> = {
   sparkle: Sparkle,
   sparkles: Sparkle,
   plant: Plant,
+
+  // Planner
+  checklist: ListChecks,
+  group: Users,
+  music_note: MusicNotes,
+  payments: Wallet,
+  move_day: ArrowLineRight,
+  batch: Package,
 
   // Actions & Controls
   search: MagnifyingGlass,

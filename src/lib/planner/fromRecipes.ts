@@ -54,6 +54,10 @@ const MEAL_TAGS: Record<MealSlot, string[]> = {
 };
 const NOT_A_MEAL = ['bebida', 'drink', 'jugo detox', 'jugo-detox', 'jugos', 'juice'];
 
+/** Dressings and sauces are tagged as lunch in the catalog, but nobody plans one as a meal. */
+export const isSideDish = (title: string): boolean =>
+  /^(aderezo|salsa|guasacaca)\b/i.test(title) || /\b(dressing|sauce|relish)(\s*\(.*\))?$/i.test(title.replace(/\s+(in|with)\b.*$/i, ''));
+
 /** Meal slots a recipe suits, from its tags. Untagged recipes count as lunch or dinner. */
 export function slotsOf(recipe: Pick<PlannableRecipe, 'tags'>): MealSlot[] {
   const tags = recipe.tags.map((t) => normalizeItem(t));
@@ -80,7 +84,7 @@ export function buildPlanFromRecipes(
 ): RecipePlanResult {
   const random = opts.random ?? Math.random;
   const have = opts.pantry.map(normalizeItem).filter(Boolean);
-  const usable = recipes.filter((r) => r.ingredients.length > 0 && avoidedIn(r, opts.avoid).length === 0);
+  const usable = recipes.filter((r) => r.ingredients.length > 0 && !isSideDish(r.title) && avoidedIn(r, opts.avoid).length === 0);
 
   const pool = new Map<MealSlot, PlannableRecipe[]>(MEAL_SLOTS.map((s) => [s, []]));
   for (const r of usable) for (const slot of slotsOf(r)) pool.get(slot)!.push(r);

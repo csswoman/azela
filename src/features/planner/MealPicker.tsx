@@ -1,274 +1,138 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { LibraryRecipe } from '@/types/recipes';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Dialog } from '@/components/ui/Dialog';
+import { Icon } from '@/components/ui/Icon';
+import { field, linkBtn, softBtn } from '@/components/ui/classes';
 import { slotsOf } from '@/lib/planner/fromRecipes';
 import type { MealSlot } from '@/lib/planner/week';
-import { Dialog } from '@/components/ui/Dialog';
-import { Chip, Glyph } from './WorkoutPicker';
+import { matchesQuery, sortForPicker } from '@/lib/planner/weekBoard';
+import type { MealEntry } from '@/services/plannerService';
+import type { LibraryRecipe } from '@/types/recipes';
+import type { DayInfo } from './board/dayInfo';
+import { PickCard, PickFooter, pickerChip, pickerRow, pickerSearch } from './board/DayChips';
+import { SLOT, SlotPhoto, slotName } from './board/look';
+import type { DishChoice } from './usePlanner';
 
 type Scope = 'slot' | 'all' | 'favorites';
-
-const PAGE = 12;
-
-const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
-const T = {
-    es: {
-        choose: (slot: string) => `Elegir ${slot.toLowerCase()}`,
-        now: 'ahora',
-        searchLabel: 'Buscar receta',
-        searchPlaceholder: 'Buscar por nombre, ingrediente o etiqueta',
-        showGroup: 'Mostrar',
-        forSlot: (slot: string) => `Para ${slot.toLowerCase()}`,
-        all: 'Todas',
-        favorites: 'Favoritas',
-        editManual: 'Editar a mano',
-        writeOwn: 'Escribir mi propio plato',
-        removeDish: 'Quitar plato',
-        copyGroup: 'Copiar este plato a otro día',
-        copyTo: 'Copiar a',
-        dayOccupied: 'Ya hay un plato en ese día',
-        count: (n: number) => `${n} ${n === 1 ? 'receta' : 'recetas'}`,
-        emptySlotOrFav: 'Ninguna receta coincide. Prueba con "Todas" o escribe tu propio plato.',
-        emptyAll: 'Ninguna receta coincide con tu búsqueda. Puedes escribir tu propio plato.',
-        showMore: 'Ver más',
-    },
-    en: {
-        choose: (slot: string) => `Choose ${slot.toLowerCase()}`,
-        now: 'now',
-        searchLabel: 'Search recipe',
-        searchPlaceholder: 'Search by name, ingredient, or tag',
-        showGroup: 'Show',
-        forSlot: (slot: string) => `For ${slot.toLowerCase()}`,
-        all: 'All',
-        favorites: 'Favorites',
-        editManual: 'Edit manually',
-        writeOwn: 'Write my own dish',
-        removeDish: 'Remove dish',
-        copyGroup: 'Copy this dish to another day',
-        copyTo: 'Copy to',
-        dayOccupied: 'That day already has a dish',
-        count: (n: number) => `${n} ${n === 1 ? 'recipe' : 'recipes'}`,
-        emptySlotOrFav: 'No recipes match. Try "All" or write your own dish.',
-        emptyAll: 'No recipes match your search. You can write your own dish.',
-        showMore: 'Show more',
-    },
-};
+const PAGE = 24;
 
 interface Props {
-    isEs: boolean;
-    /** Which slot is being filled; null keeps the dialog closed. */
-    target: { slot: MealSlot; slotLabel: string; dayLabel: string; currentTitle?: string; currentIngredients?: string[] } | null;
-    recipes: LibraryRecipe[];
-    onPick: (recipe: LibraryRecipe) => void;
-    /** Opens the free-text editor (title + ingredients). */
-    onCustom: () => void;
-    onRemove?: () => void;
-    /** Other days of the week this dish can be copied to (same slot). */
-    copyDays?: { date: string; label: string; occupied: boolean }[];
-    onCopy?: (date: string) => void;
-    onClose: () => void;
+  isEs: boolean;
+  slot: MealSlot;
+  /** Day the picker was opened from; it starts selected. */
+  date: string;
+  days: DayInfo[];
+  /** Dish each day already has in this slot. */
+  taken: Record<string, string | undefined>;
+  current?: MealEntry;
+  recipes: LibraryRecipe[];
+  showProtein: boolean;
+  /** Search to start with, such as an ingredient to use up. */
+  initialQuery?: string;
+  dishOf: (recipe: LibraryRecipe) => DishChoice;
+  onAdd: (dish: DishChoice, dates: string[]) => void;
+  onClose: () => void;
 }
 
-const MealPicker: React.FC<Props> = ({ isEs, target, recipes, onPick, onCustom, onRemove, copyDays, onCopy, onClose }) => {
-    const tx = T[isEs ? 'es' : 'en'];
-    const [query, setQuery] = useState('');
-    const [scope, setScope] = useState<Scope>('slot');
-    const [visible, setVisible] = useState(PAGE);
-    const searchRef = useRef<HTMLInputElement>(null);
-    const slot = target?.slot;
+/** Choose one dish, from the recipes or written by hand, and add it to one or more days. */
+const MealPicker: React.FC<Props> = ({ isEs, slot, date, days, taken, current, recipes, showProtein, initialQuery = '', dishOf, onAdd, onClose }) => {
+  const t = (es: string, en: string) => (isEs ? es : en);
+  const [query, setQuery] = useState(initialQuery);
+  const [scope, setScope] = useState<Scope>(initialQuery ? 'all' : 'slot');
+  const [visible, setVisible] = useState(PAGE);
+  const [picked, setPicked] = useState<LibraryRecipe | null>(null);
+  const [dates, setDates] = useState(() => new Set([date]));
+  const [own, setOwn] = useState<{ title: string; ingredients: string } | null>(null);
+  const name = slotName(slot, isEs).toLowerCase();
 
-    useEffect(() => {
-        if (!target) return;
-        setQuery('');
-        setScope('slot');
-        setVisible(PAGE);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [target?.slot, target?.dayLabel, !!target]);
+  useEffect(() => setVisible(PAGE), [query, scope]);
 
-    useEffect(() => setVisible(PAGE), [query, scope]);
+  const results = useMemo(() => sortForPicker(recipes
+    .filter((r) => (scope === 'slot' ? slotsOf(r).includes(slot) : scope === 'favorites' ? r.isFavorite : true))
+    .filter((r) => !query.trim() || matchesQuery(`${r.title} ${r.ingredients.join(' ')} ${r.tags.join(' ')}`, query))), [recipes, query, scope, slot]);
 
-    const results = useMemo(() => {
-        if (!slot) return [];
-        const q = fold(query.trim());
-        return recipes
-            .filter((r) => (scope === 'slot' ? slotsOf(r).includes(slot) : scope === 'favorites' ? r.isFavorite : true))
-            .filter((r) => !q || fold(`${r.title} ${r.ingredients.join(' ')} ${r.tags.join(' ')}`).includes(q))
-            .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || a.title.localeCompare(b.title));
-    }, [recipes, query, scope, slot]);
+  const confirm = () => {
+    const dish = own
+      ? { title: own.title.trim(), ingredients: own.ingredients.split(',').map((s) => s.trim()).filter(Boolean) }
+      : picked && dishOf(picked);
+    if (dish?.title) onAdd(dish, days.map((d) => d.iso).filter((d) => dates.has(d)));
+  };
 
-    if (!target) return null;
+  const footer = (
+    <PickFooter isEs={isEs} days={days} taken={taken} selected={dates} onChange={setDates} onConfirm={confirm}
+      chosen={own ? own.title.trim() : picked?.title ?? ''}
+      missing={own ? t('Escribe el nombre', 'Write the name') : t('Elige una receta', 'Choose a recipe')} />
+  );
 
+  if (own) {
     return (
-        <Dialog
-            title={tx.choose(target.slotLabel)}
-            description={
-                <>
-                    <p>
-                        <span className="capitalize">{target.dayLabel}</span>
-                        {target.currentTitle ? <> · {tx.now}: {target.currentTitle}</> : null}
-                    </p>
-                    {target.currentIngredients && target.currentIngredients.length > 0 && (
-                        <p className="mt-1">{target.currentIngredients.join(', ')}</p>
-                    )}
-                </>
-            }
-            onClose={onClose}
-            size="xl"
-            tall
-            initialFocusRef={searchRef}
-            toolbar={
-                <>
-                    <label className="relative block">
-                        <span className="sr-only">{tx.searchLabel}</span>
-                        <Glyph name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-xl text-muted-foreground pointer-events-none" />
-                        <input
-                            ref={searchRef}
-                            type="search"
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            placeholder={tx.searchPlaceholder}
-                            className="w-full min-h-11 rounded-xl border border-border bg-background pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary/40"
-                        />
-                    </label>
-
-                    <div className="flex gap-2 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 pb-0.5 scrollbar-hide" role="group" aria-label={tx.showGroup}>
-                        <Chip active={scope === 'slot'} onClick={() => setScope('slot')}>
-                            <Glyph name="restaurant" className="text-lg" />
-                            {tx.forSlot(target.slotLabel)}
-                        </Chip>
-                        <Chip active={scope === 'all'} onClick={() => setScope('all')}>
-                            <Glyph name="grid_view" className="text-lg" />
-                            {tx.all}
-                        </Chip>
-                        <Chip active={scope === 'favorites'} onClick={() => setScope('favorites')}>
-                            <Glyph name="favorite" className="text-lg" />
-                            {tx.favorites}
-                        </Chip>
-                    </div>
-                </>
-            }
-        >
-            <div className="flex flex-wrap items-center gap-2">
-                <button
-                    type="button"
-                    onClick={onCustom}
-                    className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-xl border border-border text-sm font-medium text-foreground hover:border-primary/40 cursor-pointer transition-colors"
-                >
-                    <Glyph name="edit" className="text-lg" />
-                    {target.currentTitle ? tx.editManual : tx.writeOwn}
-                </button>
-                {onRemove && (
-                    <button
-                        type="button"
-                        onClick={onRemove}
-                        className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-xl text-sm font-medium text-muted-foreground hover:text-destructive cursor-pointer transition-colors"
-                    >
-                        <Glyph name="delete" className="text-lg" />
-                        {tx.removeDish}
-                    </button>
-                )}
-            </div>
-
-            {onCopy && copyDays && copyDays.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2" role="group" aria-label={tx.copyGroup}>
-                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
-                        <Glyph name="content_copy" className="text-lg" />
-                        {tx.copyTo}
-                    </span>
-                    {copyDays.map((d) => (
-                        <button
-                            key={d.date}
-                            type="button"
-                            disabled={d.occupied}
-                            title={d.occupied ? tx.dayOccupied : undefined}
-                            onClick={() => onCopy(d.date)}
-                            className="min-h-10 px-3 rounded-xl border border-border text-sm font-medium capitalize text-foreground hover:border-primary/40 transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
-                        >
-                            {d.label}
-                        </button>
-                    ))}
-                </div>
-            )}
-            <p className="text-sm text-muted-foreground" aria-live="polite">
-                {tx.count(results.length)}
-            </p>
-
-            {results.length === 0 ? (
-                <div className="flex flex-col items-center gap-3 py-12 text-center">
-                    <Glyph name="search_off" className="text-4xl text-muted-foreground/60" />
-                    <p className="text-sm text-muted-foreground text-pretty max-w-xs">
-                        {scope === 'all' ? tx.emptyAll : tx.emptySlotOrFav}
-                    </p>
-                    <button
-                        type="button"
-                        onClick={onCustom}
-                        className="inline-flex items-center gap-1.5 min-h-10 px-4 rounded-full bg-rosa-soft text-vino text-sm font-semibold cursor-pointer"
-                    >
-                        <Glyph name="edit" className="text-lg" />
-                        {tx.writeOwn}
-                    </button>
-                </div>
-            ) : (
-                <ul className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                    {results.slice(0, visible).map((r) => {
-                        const selected = fold(r.title) === fold(target.currentTitle ?? '');
-                        return (
-                            <li key={r.id}>
-                                <button
-                                    type="button"
-                                    onClick={() => onPick(r)}
-                                    aria-pressed={selected}
-                                    className={`group w-full h-full text-left flex flex-col gap-2 rounded-2xl border p-2 transition-colors cursor-pointer ${
-                                        selected ? 'border-primary ring-2 ring-primary/40' : 'border-border hover:border-primary/40'
-                                    }`}
-                                >
-                                    <span className="relative block aspect-[4/3] rounded-xl overflow-hidden bg-muted">
-                                        {r.imageUrl ? (
-                                            // eslint-disable-next-line @next/next/no-img-element
-                                            <img
-                                                src={r.imageUrl}
-                                                alt=""
-                                                loading="lazy"
-                                                className="absolute inset-0 size-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                            />
-                                        ) : (
-                                            <span className="absolute inset-0 flex items-center justify-center text-muted-foreground/60">
-                                                <Glyph name="restaurant" className="text-4xl" />
-                                            </span>
-                                        )}
-                                        {r.isFavorite && (
-                                            <span className="absolute top-2 left-2 size-7 rounded-full bg-card/90 text-primary flex items-center justify-center">
-                                                <Glyph name="favorite" className="text-base" />
-                                            </span>
-                                        )}
-                                        {r.readyInMinutes ? (
-                                            <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/75 text-white text-xs font-medium tabular-nums">
-                                                <Glyph name="schedule" className="text-sm" />
-                                                {r.readyInMinutes} min
-                                            </span>
-                                        ) : null}
-                                    </span>
-                                    <span className="px-1 pb-1 text-sm font-medium text-foreground leading-snug line-clamp-2">{r.title}</span>
-                                </button>
-                            </li>
-                        );
-                    })}
-                </ul>
-            )}
-
-            {results.length > visible && (
-                <button
-                    type="button"
-                    onClick={() => setVisible((n) => n + PAGE)}
-                    className="self-center min-h-10 px-4 rounded-xl border border-border text-sm font-medium text-foreground hover:border-primary/40 cursor-pointer transition-colors"
-                >
-                    {tx.showMore}
-                </button>
-            )}
-        </Dialog>
+      <Dialog title={t('Escribir mi propio plato', 'Write my own dish')} onClose={onClose} size="md" footer={footer}>
+        <label className="flex flex-col gap-1.5 text-sm font-semibold text-foreground">
+          {t('Nombre del plato', 'Dish name')}
+          <input autoFocus className={`${field} font-normal`} value={own.title} onChange={(e) => setOwn({ ...own, title: e.target.value })} />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm font-semibold text-foreground">
+          {t('Ingredientes, separados por coma', 'Ingredients, separated by commas')}
+          <textarea rows={3} className={`${field} py-3 font-normal`} value={own.ingredients} onChange={(e) => setOwn({ ...own, ingredients: e.target.value })}
+            placeholder={t('Se suman a tu lista de compras', 'They go to your shopping list')} />
+        </label>
+        <button type="button" onClick={() => setOwn(null)} className={`${linkBtn} self-start`}><Icon name="chevron_left" size={16} />{t('Volver a las recetas', 'Back to the recipes')}</button>
+      </Dialog>
     );
+  }
+
+  const writeOwn = () => setOwn({ title: current?.title ?? query, ingredients: current?.ingredients.join(', ') ?? '' });
+
+  return (
+    <Dialog
+      title={t(`Elegir ${name}`, `Choose ${name}`)}
+      description={current ? t(`Ahora: ${current.title}`, `Now: ${current.title}`) : undefined}
+      onClose={onClose} size="xl" tall footer={footer}
+      toolbar={
+        <>
+          <label className="relative block">
+            <span className="sr-only">{t('Buscar receta', 'Search recipe')}</span>
+            <Icon name="search" size={19} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Nombre, ingrediente o etiqueta', 'Name, ingredient or tag')} className={pickerSearch} />
+          </label>
+          <div role="group" aria-label={t('Mostrar', 'Show')} className={pickerRow}>
+            <button type="button" aria-pressed={scope === 'slot'} onClick={() => setScope('slot')} className={pickerChip(scope === 'slot')}><Icon name={SLOT[slot].icon} size={17} />{t(`Para ${name}`, `For ${name}`)}</button>
+            <button type="button" aria-pressed={scope === 'all'} onClick={() => setScope('all')} className={pickerChip(scope === 'all')}><Icon name="menu_book" size={17} />{t('Todas', 'All')}</button>
+            <button type="button" aria-pressed={scope === 'favorites'} onClick={() => setScope('favorites')} className={pickerChip(scope === 'favorites')}><Icon name="favorite" size={17} />{t('Favoritas', 'Favorites')}</button>
+            <button type="button" onClick={writeOwn} className={pickerChip(false)}><Icon name="edit" size={17} />{current ? t('Editar a mano', 'Edit by hand') : t('Escribir mi plato', 'Write my dish')}</button>
+          </div>
+        </>
+      }
+    >
+      <p aria-live="polite" className="text-sm text-muted-foreground tabular-nums">{results.length} {t(results.length === 1 ? 'receta' : 'recetas', results.length === 1 ? 'recipe' : 'recipes')}</p>
+      {results.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 py-10 text-center">
+          <p className="max-w-xs text-sm text-muted-foreground text-pretty">
+            {scope === 'favorites' && !query.trim() ? t('Aún no tienes recetas favoritas.', 'You have no favorite recipes yet.')
+              : scope === 'all' ? t('Ninguna receta coincide. Puedes escribir tu propio plato.', 'No recipes match. You can write your own dish.')
+              : t('Ninguna receta coincide. Prueba con «Todas» o escribe tu propio plato.', 'No recipes match. Try "All" or write your own dish.')}
+          </p>
+          <button type="button" onClick={writeOwn} className={softBtn}><Icon name="edit" size={17} />{t('Escribir mi plato', 'Write my dish')}</button>
+        </div>
+      ) : (
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
+          {results.slice(0, visible).map((r) => (
+            <li key={r.id} className="relative">
+              <PickCard title={r.title} selected={picked?.id === r.id} onClick={() => setPicked(picked?.id === r.id ? null : r)}
+                detail={[
+                  showProtein && r.nutrition?.protein ? t(`${Math.round(r.nutrition.protein)} g de proteína`, `${Math.round(r.nutrition.protein)} g protein`) : null,
+                  r.readyInMinutes ? `${r.readyInMinutes} min` : null,
+                ].filter(Boolean).join(', ')}
+                photo={<SlotPhoto src={r.imageUrl} slot={slot} iconSize={36} className="aspect-[4/3] w-full rounded-3xl" />} />
+              {r.isFavorite && <span className="pointer-events-none absolute left-2.5 top-2.5 grid size-8 place-items-center rounded-full bg-card text-vino"><Icon name="favorite" size={16} weight="fill" /></span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {results.length > visible && <button type="button" onClick={() => setVisible((n) => n + PAGE)} className={`${softBtn} self-center`}>{t('Ver más', 'Show more')}</button>}
+    </Dialog>
+  );
 };
 
 export default MealPicker;

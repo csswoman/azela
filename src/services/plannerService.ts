@@ -12,6 +12,7 @@ import {
 } from '@/lib/planner/pantry';
 import type { GeneratedPlan } from '@/lib/planner/plan';
 import { buildPlanFromRecipes } from '@/lib/planner/fromRecipes';
+import { diffWeek, recipesIn, type WeekPlan } from '@/lib/planner/weekBoard';
 import { listLibrary } from '@/services/recipesService';
 
 export interface MealEntry {
@@ -278,6 +279,111 @@ export async function moveWorkoutToDate(
     await deleteEntry('workout', workout.id);
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('cyclesync:today-changed'));
     return { moved, current: null };
+}
+
+const mealRow = (userId: string, m: Omit<MealEntry, 'id'>) => ({
+    user_id: userId,
+    plan_date: m.date,
+    slot: m.slot,
+    title: m.title,
+    ingredients: m.ingredients,
+    done: m.done,
+    servings: m.servings ?? 1,
+    batch_group: m.batchGroup ?? null,
+    leftovers_from: m.leftoversFrom ?? null,
+    leftovers_note: m.leftoversNote ?? null,
+});
+
+const workoutRow = (userId: string, w: Omit<WorkoutEntry, 'id'>) => ({
+    user_id: userId,
+    plan_date: w.date,
+    kind: w.kind,
+    video_id: w.videoId,
+    title: w.title,
+    duration_minutes: w.durationMinutes,
+    done: w.done,
+});
+
+const emitTodayChanged = () => {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('cyclesync:today-changed'));
+};
+
+async function upsertMealRows(rows: (ReturnType<typeof mealRow> & { id?: string })[], onConflict: string) {
+    if (rows.length === 0) return;
+    let { error } = await supabase.from('meal_plan_entries').upsert(rows, { onConflict });
+    if (error && isSchemaMissingError(error)) {
+        const legacy = rows.map(({ servings: _s, batch_group: _b, leftovers_from: _f, leftovers_note: _n, ...rest }) => rest);
+        ({ error } = await supabase.from('meal_plan_entries').upsert(legacy, { onConflict }));
+    }
+    if (error) throw error;
+}
+
+async function upsertWorkoutRows(rows: (ReturnType<typeof workoutRow> & { id?: string })[], onConflict: string) {
+    if (rows.length === 0) return;
+    const { error } = await supabase.from('workout_plan_entries').upsert(rows, { onConflict });
+    if (error) throw error;
+}
+
+/** Writes several meals at once. Each one replaces whatever its day and slot had. */
+export async function saveMeals(meals: Omit<MealEntry, 'id'>[]) {
+    const userId = await currentUserId();
+    await upsertMealRows(meals.map((m) => mealRow(userId, m)), 'user_id,plan_date,slot');
+    emitTodayChanged();
+}
+
+/** Writes several workouts at once. Each one replaces the workout its day had. */
+export async function saveWorkouts(workouts: Omit<WorkoutEntry, 'id'>[]) {
+    const userId = await currentUserId();
+    await upsertWorkoutRows(workouts.map((w) => workoutRow(userId, w)), 'user_id,plan_date');
+    emitTodayChanged();
+}
+
+/** Moves an entry to an empty day (and slot, for meals), keeping its id. */
+export async function movePlanEntry(table: 'meal' | 'workout', id: string, to: { date: string; slot?: MealSlot }) {
+    const { error } = await supabase
+        .from(table === 'meal' ? 'meal_plan_entries' : 'workout_plan_entries')
+        .update({ plan_date: to.date, ...(table === 'meal' && to.slot ? { slot: to.slot } : {}) })
+        .eq('id', id);
+    if (error) throw error;
+    emitTodayChanged();
+}
+
+/**
+ * Swaps two meals. Both rows are written in one request, so neither can be lost halfway; the ids
+ * stay with their day, and meals that were leftovers of one now point to the other.
+ */
+export async function swapMeals(a: MealEntry, b: MealEntry, weekMeals: MealEntry[]) {
+    const userId = await currentUserId();
+    const relink = (from?: string | null) => (from === a.id ? b.id : from === b.id ? a.id : from ?? null);
+    const rows = [
+        { ...b, date: a.date, slot: a.slot },
+        { ...a, date: b.date, slot: b.slot },
+        ...weekMeals.filter((m) => m.id !== a.id && m.id !== b.id && (m.leftoversFrom === a.id || m.leftoversFrom === b.id)),
+    ].map((m) => mealRow(userId, { ...m, leftoversFrom: relink(m.leftoversFrom) }));
+    await upsertMealRows(rows, 'user_id,plan_date,slot');
+    emitTodayChanged();
+}
+
+/** Swaps the workouts of two days in one request. */
+export async function swapWorkouts(a: WorkoutEntry, b: WorkoutEntry) {
+    await saveWorkouts([{ ...b, date: a.date }, { ...a, date: b.date }]);
+}
+
+/** Puts a week back as it was, to undo a change. */
+export async function restoreWeek(weekStart: string, target: WeekPlan) {
+    const userId = await currentUserId();
+    const diff = diffWeek(await loadWeek(weekStart), target);
+    if (diff.deleteMeals.length > 0) {
+        const { error } = await supabase.from('meal_plan_entries').delete().in('id', diff.deleteMeals);
+        if (error) throw error;
+    }
+    if (diff.deleteWorkouts.length > 0) {
+        const { error } = await supabase.from('workout_plan_entries').delete().in('id', diff.deleteWorkouts);
+        if (error) throw error;
+    }
+    await upsertMealRows(diff.writeMeals.map((m) => ({ id: m.id, ...mealRow(userId, m) })), 'id');
+    await upsertWorkoutRows(diff.writeWorkouts.map((w) => ({ id: w.id, ...workoutRow(userId, w) })), 'id');
+    emitTodayChanged();
 }
 
 export async function setDone(table: 'meal' | 'workout', id: string, done: boolean) {
@@ -596,14 +702,7 @@ export async function planMealsFromLibrary(
     opts: { language: 'es' | 'en'; pantry: string[]; avoid: string[]; likes: string[]; taken: Set<string> },
 ) {
     const library = await listLibrary();
-    // The catalog is stored as 'es'; in English use its translated title/ingredients when present.
-    const recipes = library.flatMap((r) => {
-        if (r.language === opts.language) return [r];
-        if (opts.language === 'en' && r.titleEn && r.ingredientsEn?.length) {
-            return [{ ...r, title: r.titleEn, ingredients: r.ingredientsEn }];
-        }
-        return [];
-    });
+    const recipes = recipesIn(library, opts.language);
     const result = buildPlanFromRecipes(recipes, opts);
     if (result.meals.length > 0) {
         await applyGeneratedPlan(weekStart, { meals: result.meals, workouts: [] }, { video: new Map() });
@@ -772,23 +871,10 @@ export async function markFrequentMealUsed(meal: FrequentMeal): Promise<void> {
     emitPantryChanged();
 }
 
+/** Moves meals to other dates. The rows keep their id, so leftovers and logged intake stay linked. */
 export async function shiftMealsInDatabase(moves: { meal: MealEntry; toDate: string }[]): Promise<void> {
-    if (moves.length === 0) return;
-    // Process in reverse chronological order so shifting forward does not collide on (user_id, plan_date, slot).
-    const sorted = [...moves].sort((a, b) => b.toDate.localeCompare(a.toDate));
-    for (const { meal, toDate } of sorted) {
-        await deleteEntry('meal', meal.id);
-        await saveMeal({
-            date: toDate,
-            slot: meal.slot,
-            title: meal.title,
-            ingredients: meal.ingredients,
-            servings: meal.servings,
-            batchGroup: meal.batchGroup,
-            leftoversFrom: meal.leftoversFrom,
-            leftoversNote: meal.leftoversNote,
-        });
-    }
+    // In the order planShiftRemainingDays gives them, each day is free by the time a meal arrives.
+    for (const { meal, toDate } of moves) await movePlanEntry('meal', meal.id, { date: toDate });
 }
 
 export async function loadHouseholdSettings(): Promise<HouseholdSettings> {
