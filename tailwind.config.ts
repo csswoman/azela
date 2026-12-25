@@ -108,6 +108,7 @@ const config: Config = {
         'seg-fill': { from: { transform: 'scaleX(0)' }, to: { transform: 'scaleX(1)' } },
         'bar-grow': { from: { transform: 'scaleY(0)' }, to: { transform: 'scaleY(1)' } },
         'bar-flow': { from: { transform: 'translateY(100%)' }, to: { transform: 'translateY(-100%)' } },
+        'bloom-petal': { from: { transform: 'scale(0.2)', opacity: '0' }, to: { transform: 'scale(1)', opacity: '1' } },
         'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
         'slide-in-from-bottom': {
           from: { transform: 'translateY(1rem)' },
@@ -123,6 +124,7 @@ const config: Config = {
         'seg-fill': 'seg-fill 500ms cubic-bezier(0.22, 1, 0.36, 1) both',
         'bar-grow': 'bar-grow 700ms cubic-bezier(0.22, 1, 0.36, 1) both',
         'bar-flow': 'bar-flow 2.4s ease-in-out infinite',
+        'bloom-petal': 'bloom-petal 550ms cubic-bezier(0.2, 1.4, 0.4, 1) backwards',
         'fade-in': 'fade-in 300ms ease both',
         'slide-up': 'slide-in-from-bottom 300ms ease both',
         'zoom-in': 'zoom-in 300ms ease both',

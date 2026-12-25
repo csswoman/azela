@@ -96,6 +96,18 @@ describe('realLife nutrition helpers', () => {
     expect(summary.overBudget).toBe(true);
   });
 
+  it('never shifts a meal onto one that stays', () => {
+    const { moves, dropped } = planShiftRemainingDays(
+      [
+        { id: 'sat', date: '2026-12-26', slot: 'lunch', done: false },
+        { id: 'sun', date: '2026-12-27', slot: 'lunch', done: false },
+      ],
+      '2026-12-22', 1, '2026-12-21', '2026-12-27',
+    );
+    expect(moves).toEqual([]);
+    expect(dropped.map((m) => m.id)).toEqual(['sun', 'sat']);
+  });
+
   it('plans shifting remaining pending meals within week bounds', () => {
     const { moves, dropped } = planShiftRemainingDays(
       [
