@@ -89,6 +89,9 @@ export function useCustomTrackings() {
   const [syncError, setSyncError] = useState(false);
   const [remoteAvailable, setRemoteAvailable] = useState(true);
   const live = useRef<string | null | undefined>(undefined);
+  const removal = useRef<Promise<void>>(Promise.resolve());
+  const latest = useRef(items);
+  latest.current = items;
 
   useEffect(() => {
     if (!authReady) return;
@@ -118,9 +121,15 @@ export function useCustomTrackings() {
           return;
         }
         setRemoteAvailable(true);
+        // The table has no columns for these two, so they only live on this device.
+        const localById = new Map(localItems.map((l) => [l.id, l]));
         const remoteItems = ((data as CustomTrackingRow[] | null) ?? [])
           .map(fromRow)
-          .filter((x): x is CustomTracking => x !== null);
+          .filter((x): x is CustomTracking => x !== null)
+          .map((x) => {
+            const local = localById.get(x.id);
+            return local ? { ...x, reducedLog: local.reducedLog, changeKind: local.changeKind } : x;
+          });
 
         const remoteIds = new Set(remoteItems.map((r) => r.id));
         const localOnly = localItems.filter((l) => !remoteIds.has(l.id));
@@ -197,41 +206,33 @@ export function useCustomTrackings() {
     [authReady, userId, persistLocal, upsertRemote],
   );
 
-  const completeTracking = useCallback(
-    (id: string, todayIso: string) => {
-      let updated: CustomTracking | null = null;
-      persistLocal((prev) =>
-        prev.map((item) => {
-          if (item.id !== id) return item;
-          updated = { ...item, status: 'completed', completedAt: item.completedAt ?? todayIso };
-          return updated;
-        }),
-      );
-      if (updated) void upsertRemote(updated);
+  const changeTracking = useCallback(
+    (id: string, change: (item: CustomTracking) => CustomTracking) => {
+      const item = latest.current.find((x) => x.id === id);
+      if (!item || !authReady || live.current !== userId) return;
+      const updated = change(item);
+      persistLocal((prev) => prev.map((x) => (x.id === id ? updated : x)));
+      void upsertRemote(updated);
     },
-    [persistLocal, upsertRemote],
+    [authReady, userId, persistLocal, upsertRemote],
+  );
+
+  const completeTracking = useCallback(
+    (id: string, todayIso: string) =>
+      changeTracking(id, (item) => ({ ...item, status: 'completed', completedAt: item.completedAt ?? todayIso })),
+    [changeTracking],
   );
 
   const reopenTracking = useCallback(
-    (id: string) => {
-      let updated: CustomTracking | null = null;
-      persistLocal((prev) =>
-        prev.map((item) => {
-          if (item.id !== id) return item;
-          updated = { ...item, status: 'active', completedAt: undefined };
-          return updated;
-        }),
-      );
-      if (updated) void upsertRemote(updated);
-    },
-    [persistLocal, upsertRemote],
+    (id: string) => changeTracking(id, (item) => ({ ...item, status: 'active', completedAt: undefined })),
+    [changeTracking],
   );
 
   const removeTracking = useCallback(
     (id: string) => {
       persistLocal((prev) => prev.filter((item) => item.id !== id));
       if (!userId || !remoteAvailable) return;
-      void (async () => {
+      removal.current = (async () => {
         try {
           const { error } = await supabase
             .from('custom_trackings')
@@ -251,6 +252,20 @@ export function useCustomTrackings() {
     [userId, remoteAvailable, persistLocal],
   );
 
+  /** Puts back a tracking that was just removed. */
+  const restoreTracking = useCallback(
+    (item: CustomTracking) => {
+      persistLocal((prev) =>
+        prev.some((x) => x.id === item.id)
+          ? prev
+          : [...prev, item].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      );
+      // The deletion has to land first, or it would take the restored row with it.
+      void removal.current.then(() => upsertRemote(item));
+    },
+    [persistLocal, upsertRemote],
+  );
+
   return {
     items,
     loaded,
@@ -260,5 +275,6 @@ export function useCustomTrackings() {
     completeTracking,
     reopenTracking,
     removeTracking,
+    restoreTracking,
   };
 }
