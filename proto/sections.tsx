@@ -3,10 +3,10 @@ import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
-import { MoodFace, DayRing } from '@/features/cycle/components/logVisuals';
-import { Mood } from '@/types';
 import { landingContent } from '@/features/landing/landingContent';
-import { CHAPTERS, useActive, type ChapterId } from './features';
+import { FEATURES, type FeatureId } from './features';
+import { CycleBeads, EffortDial, EnergyLine, Growing, Plates, Shelf, SymptomDots, Tile, VisitGraph } from './graphics';
+import { DAYS, TODAY } from './sample';
 import s from './landing.module.css';
 
 const t = landingContent.es;
@@ -14,11 +14,10 @@ const t = landingContent.es;
 /* ------------------------------------------------------------- For you */
 
 const MODELS = [['sport', 803], ['lilac', 745], ['mint', 803], ['rose', 784], ['coral', 851]] as const;
-const START: ChapterId[][] = [['sintomas', 'comidas', 'consulta'], ['registro', 'sintomas', 'consulta'], ['ciclo', 'registro', 'movimiento'], ['comidas', 'movimiento', 'piel']];
+const START: FeatureId[][] = [['sintomas', 'comidas', 'consulta'], ['registro', 'sintomas', 'consulta'], ['ciclo', 'registro', 'movimiento'], ['comidas', 'movimiento', 'piel']];
 
 export function ForYou() {
   const [who, setWho] = useState(0);
-  const { open } = useActive();
   const b = t.bodies;
   const profile = b.profiles[who];
   return (
@@ -43,8 +42,8 @@ export function ForYou() {
             <div>
               <span>Empieza por</span>
               {START[who].map((id) => {
-                const c = CHAPTERS.find((x) => x.id === id)!;
-                return <a key={id} href="#dashboard-preview" onClick={() => open(id)}><Icon name={c.icon} size={18} />{c.label}</a>;
+                const c = FEATURES.find((x) => x.id === id)!;
+                return <a key={id} href={`#${id}`}><Icon name={c.icon} size={18} />{c.label}</a>;
               })}
             </div>
           </div>
@@ -54,90 +53,48 @@ export function ForYou() {
   );
 }
 
-/* ------------------------------------------------------- Features intro */
+/* ------------------------------------------------------------ Features */
 
-export function FeaturesIntro() {
-  const { active, open } = useActive();
-  const move = (e: React.KeyboardEvent) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    const next = CHAPTERS[(CHAPTERS.findIndex((c) => c.id === active) + step + CHAPTERS.length) % CHAPTERS.length].id;
-    open(next);
-    document.getElementById(`tab-${next}`)?.focus();
-  };
-  const pick = (id: ChapterId) => (e: React.MouseEvent<HTMLButtonElement>) => {
-    open(id);
-    e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-  };
+export function Features() {
+  const [day, setDay] = useState(TODAY);
+  const shared = { day, onDay: setDay };
   return (
-    <div className={s.intro}>
-      <h2 id="explorer-title">{t.explorer.title}</h2>
-      <p>Elige una función y tócala. Son las piezas de la app con datos de ejemplo, y nada se guarda.</p>
-      <div role="tablist" aria-labelledby="explorer-title" className={s.index} onKeyDown={move}>
-        {CHAPTERS.map((c) => (
-          <button key={c.id} type="button" role="tab" id={`tab-${c.id}`} aria-selected={c.id === active} aria-controls={`panel-${c.id}`} tabIndex={c.id === active ? 0 : -1} onClick={pick(c.id)}>
-            <Icon name={c.icon} size={20} />{c.label}
-          </button>
-        ))}
+    <section id="dashboard-preview" className={s.features} aria-labelledby="explorer-title">
+      <div className={s.duo}>
+        <h2 id="explorer-title">{t.explorer.title}</h2>
+        <p>Recorre la línea de energía: el ciclo, los síntomas y el movimiento cambian con el día que elijas. Son datos de ejemplo.</p>
       </div>
-    </div>
+      <div className={s.bento}>
+        <Tile id="registro" tone="blush" title="Registro diario" body="Ánimo, energía y sueño en unos toques." href="/register"><EnergyLine {...shared} /></Tile>
+        <Tile id="ciclo" tone="peach" title="Ciclo" body="Tu fase como contexto, no como regla." href="/dashboard"><CycleBeads {...shared} /></Tile>
+        <div className={s.more}>
+          <Tile id="sintomas" tone="lavender" title="Síntomas" body="Qué se repite, cuánto y en qué momento." href="/pmos"><SymptomDots {...shared} /></Tile>
+          <Tile id="comidas" tone="leaf" title="Comidas" body="Recetas conocidas para toda la semana." href="/nutrition"><Plates /></Tile>
+          <Tile id="piel" tone="cream" title="Piel" body="Tu rutina, frasco a frasco." href="/register"><Shelf /></Tile>
+          <Tile id="movimiento" tone="sky" title="Movimiento" body="La sesión se ajusta a tu energía." href="/routines"><EffortDial day={day} /></Tile>
+          <Tile id="consulta" tone="blush" title="Consulta" body="Tus análisis y tus preguntas, en un PDF que tú armas." href="/register"><VisitGraph /></Tile>
+        </div>
+      </div>
+    </section>
   );
 }
 
 /* ----------------------------------------------------------- Over time */
 
-const PETAL = 'M0 0C-26-34-68-70-68-118C-68-160-36-180 0-180C36-180 68-160 68-118C68-70 26-34 0 0Z';
-const WEEK = [5, 7, 3, 6, 7, 4, 2];
+const STEPS = [
+  { title: 'Hoy', body: 'Anotas cómo te sientes. Un solo dato ya cuenta, y el registro diario funciona sin conexión.', days: 1 },
+  { title: 'Esta semana', body: 'Los días se unen en una línea. Las ideas de comida y movimiento se ajustan a tu energía.', days: 7 },
+  { title: 'En tu primer ciclo', body: 'Cada fase toma su color. Azela solo las compara cuando hay al menos tres días anotados en cada una.', days: DAYS },
+  { title: 'En tu consulta', body: 'Llevas un PDF con las partes que tú elijas y las preguntas que fuiste guardando.', days: DAYS, paper: true },
+];
 
 export function OverTime() {
   return (
     <section id="how-it-works" className={s.time} aria-labelledby="time-title">
       <div className={s.wrap}>
         <h2 id="time-title">Empieza con un dato.<br />El resto se va dibujando.</h2>
-        <ol className={`app-surface ${s.timeline}`}>
-          <li>
-            <div className={s.scene}>
-              <div className="flex items-end gap-2.5 text-muted-foreground">
-                <MoodFace mood={Mood.DOWN} className="size-9" /><MoodFace mood={Mood.GOOD} filled className="size-16" /><MoodFace mood={Mood.GREAT} className="size-9" />
-              </div>
-            </div>
-            <h3>Hoy</h3>
-            <p>Anotas cómo te sientes. Un solo dato ya cuenta, y el registro diario funciona sin conexión.</p>
-          </li>
-          <li>
-            <div className={s.scene}>
-              <div className="flex max-w-[190px] flex-wrap justify-center gap-2">
-                {WEEK.map((v, i) => <span key={i} className="relative grid size-10 place-items-center text-sm font-semibold text-foreground"><DayRing value={v} total={7} selected={false} />{'LMXJVSD'[i]}</span>)}
-              </div>
-            </div>
-            <h3>Esta semana</h3>
-            <p>Cada día es un anillo que se cierra. Las ideas de comida y movimiento se ajustan a tu energía.</p>
-          </li>
-          <li>
-            <div className={s.scene}>
-              <svg viewBox="0 0 400 400" aria-hidden="true" className="h-full">
-                {[['rosa', 0.6], ['verde', 0.9], ['vino', 0.95], ['durazno', 0.68]].map(([c, k], i) => (
-                  <g key={c} transform={`translate(200 200) rotate(${i * 90}) translate(0 -14)`}>
-                    <path d={PETAL} style={{ fill: `color-mix(in srgb, var(--${c}) 18%, var(--card))` }} />
-                    <path d={PETAL} transform={`scale(${k})`} style={{ fill: `color-mix(in srgb, var(--${c}) 60%, var(--card))` }} />
-                  </g>
-                ))}
-                <circle cx="200" cy="200" r="34" style={{ fill: 'var(--card)' }} />
-              </svg>
-            </div>
-            <h3>En tu primer ciclo</h3>
-            <p>Cada fase se vuelve un pétalo. Azela solo las compara cuando hay al menos tres días anotados en cada una.</p>
-          </li>
-          <li>
-            <div className={s.scene}>
-              <div className="grid h-[124px] w-[100px] content-start gap-2 rounded-md bg-white px-3 pt-7 [clip-path:polygon(0_0,calc(100%-24px)_0,100%_24px,100%_100%,0_100%)]">
-                {['#E8517E', '#F08A5D', '#8E6BBF', '#7E9A45'].map((c, i) => <span key={c} className="flex items-center gap-2"><i className="size-3 shrink-0 rounded-full" style={{ background: c }} /><i className="h-2 rounded-full bg-[#EADDE2]" style={{ width: ['100%', '70%', '85%', '55%'][i] }} /></span>)}
-              </div>
-            </div>
-            <h3>En tu consulta</h3>
-            <p>Llevas un PDF con las partes que tú elijas y las preguntas que fuiste guardando.</p>
-          </li>
+        <ol className={s.timeline}>
+          {STEPS.map((x) => <li key={x.title}><div className={s.scene} data-paper={x.paper}><Growing days={x.days} paper={x.paper} /></div><h3>{x.title}</h3><p>{x.body}</p></li>)}
         </ol>
       </div>
     </section>

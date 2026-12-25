@@ -10,9 +10,7 @@ import { EditorialHero } from '@/features/landing/EditorialHero';
 import { FaqSection } from '@/features/landing/FaqSection';
 import base from '@/features/landing/Landing.module.css';
 import s from './landing.module.css';
-import { ActiveProvider } from './features';
-import { CycleChapter, LogChapter, MealsChapter, MovementChapter, SkinChapter, SymptomsChapter, VisitChapter } from './chapters';
-import { FeaturesIntro, Final, ForYou, OverTime, Privacy } from './sections';
+import { Features, Final, ForYou, OverTime, Privacy } from './sections';
 
 const t = landingContent.es;
 const NAV = [['for-you', t.nav[0]], ['dashboard-preview', t.nav[1]], ['how-it-works', 'Con el tiempo'], ['privacy', t.nav[3]], ['faq', t.nav[4]]];
@@ -53,16 +51,7 @@ function Landing() {
       <main id="main">
         <EditorialHero language="es" />
         <ForYou />
-        <section id="dashboard-preview" className={s.features} aria-labelledby="explorer-title">
-          <FeaturesIntro />
-          <LogChapter />
-          <SymptomsChapter />
-          <CycleChapter />
-          <MealsChapter />
-          <MovementChapter />
-          <SkinChapter />
-          <VisitChapter />
-        </section>
+        <Features />
         <OverTime />
         <Privacy />
         <FaqSection language="es" />
@@ -73,4 +62,4 @@ function Landing() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<ActiveProvider><Landing /></ActiveProvider>);
+createRoot(document.getElementById('root')!).render(<Landing />);
