@@ -2,21 +2,13 @@
  * Public landing copy. Claims follow PRODUCT.md: "SOMP" in Spanish, "PMOS" in English (never PCOS), no diagnosis,
  * no promised logging time, estimates labelled as estimates, sharing always explicit.
  */
-export type ShowcaseFeature = 'pmos' | 'cycle' | 'nutrition' | 'movement' | 'care' | 'habits' | 'report' | 'partner';
+export type LandingFeature = 'log' | 'cycle' | 'symptoms' | 'meals' | 'skin' | 'movement' | 'visit';
 
-interface FeatureCopy {
-  tab: string;
-  title: string;
-  body: string;
-  points: string[];
-  cta: string;
-  alt: string;
-  /** Short fact pinned over the photo. */
-  badge: string;
-}
+/** `note` is the short detail over the photo; the first moment shows the mood faces instead. */
+interface Moment { title: string; body: string; alt: string; note?: [string, string] }
 
 const es = {
-  nav: ['Para ti', 'Funciones', 'Cómo funciona', 'Privacidad', 'Dudas'],
+  nav: ['Para ti', 'Funciones', 'Con el tiempo', 'Privacidad', 'Dudas'],
   login: 'Iniciar sesión',
   start: 'Crear mi cuenta',
   signup: 'Crear cuenta',
@@ -59,112 +51,82 @@ const es = {
   },
   explorer: {
     title: 'Así se ve Azela por dentro.',
-    body: 'Las pantallas reales, con datos de ejemplo. Toca lo que quieras: nada se guarda.',
-    tabs: 'Explorar funciones',
-    prev: 'Función anterior',
-    next: 'Siguiente función',
-    features: {
-      pmos: {
-        tab: 'SOMP',
-        title: 'Tus síntomas, con su intensidad.',
-        body: 'Registra cómo te sientes y marca tus tomas desde la pantalla de hoy. Lo que dejas en blanco no cuenta como cero.',
-        points: ['Síntomas, piel, ánimo, energía y sueño', 'Gráficas de glucosa, andrógenos e índice HOMA-IR', 'Si no hay red, se guarda y se sincroniza después'],
-        cta: 'Explorar el kit SOMP',
-        alt: 'Mujer de cabello rubio ondulado, sentada con las piernas cruzadas, mirando su teléfono.',
-        badge: 'Agrupados por tipo',
-      },
-      cycle: {
-        tab: 'Ciclo',
-        title: 'Tu ciclo como contexto, no como regla.',
-        body: 'Mira en qué fase podrías estar y cuándo podría llegar tu regla. Si tus ciclos varían mucho, la app te lo dice en lugar de adivinar.',
-        points: ['Estimaciones con nivel de confianza', 'El rango real de tus ciclos', 'Ideas de comida y movimiento por fase'],
-        cta: 'Empezar mi registro',
-        alt: 'Mujer de cabello afro con sudadera rosa y una manta, abrazando sus rodillas con los ojos cerrados.',
-        badge: 'Estimación con confianza',
-      },
-      nutrition: {
-        tab: 'Nutrición',
-        title: 'Menos «¿qué cocino?». Más comida que disfrutas.',
-        body: 'Recetas con ingredientes que conoces. Analiza una comida por foto, texto o código de barras.',
-        points: ['Recetas latinoamericanas y de todo el mundo', 'Impacto y tendencia de glucosa estimada', 'Modo sin números para evitar ansiedad alimentaria'],
-        cta: 'Ver las recetas',
-        alt: 'Mujer pelirroja sonriendo mientras come un bol de avena con fruta.',
-        badge: 'Un menú distinto cada día',
-      },
-      movement: {
-        tab: 'Movimiento',
-        title: 'Hay días para dar más. Y días para ir despacio.',
-        body: 'Dile a la app cómo está tu energía y elige fuerza, movilidad o cardio.',
-        points: ['Modo del día según tu energía', 'Rutinas y videos guiados', 'Diario de entrenamiento y resumen semanal'],
-        cta: 'Encontrar una rutina',
-        alt: 'Mujer de cabello corto con top coral y pantalón lila, sentada en el suelo haciendo un estiramiento.',
-        badge: 'Rutinas en casa y en el gimnasio',
-      },
-      care: {
-        tab: 'Piel',
-        title: 'Tu piel también forma parte de tu historia.',
-        body: 'Registra acné, irritación y otros cambios, y los productos que usas.',
-        points: ['Cambios de piel por zona e intensidad', 'Rutinas de mañana y noche', 'Productos con fecha de inicio y fin'],
-        cta: 'Explorar el cuidado de la piel',
-        alt: 'Mujer de cabello rosa aplicándose crema en la mejilla, con el frasco en la otra mano.',
-        badge: 'Mañana y noche',
-      },
-      habits: {
-        tab: 'Hábitos',
-        title: 'Hábitos que puedas hacer tuyos.',
-        body: 'Agua, descanso, una pausa o una meta propia. Tu día, de un vistazo.',
-        points: ['Agua, sueño y mindfulness', 'Hábitos con tus propias metas', 'Progreso del día y de la semana'],
-        cta: 'Empezar mis hábitos',
-        alt: 'Mujer con chaqueta granate y toalla al hombro, sosteniendo una botella de agua después de entrenar.',
-        badge: 'Metas a tu ritmo',
-      },
-      report: {
-        tab: 'Consulta',
-        title: 'Llega a tu consulta con tu historia a mano.',
-        body: 'Guarda lo que quieres comentar en tu próxima cita y llévalo en un PDF.',
-        points: ['Observaciones tipificadas y preguntas para la cita', 'Secciones del PDF a tu elección y modo sin números', 'Promedios con el número de registros'],
-        cta: 'Preparar mi consulta',
-        alt: 'Mujer con lentes y suéter granate, sentada en el suelo escribiendo en un cuaderno.',
-        badge: 'Un PDF con lo que tú elijas',
-      },
-      partner: {
-        tab: 'Pareja',
-        title: 'Comparte lo que quieras, solo con quien quieras.',
-        body: 'Invita a tu pareja por correo o con un código, y decide qué puede ver.',
-        points: ['Invitación por correo (7 días) o por código (24 horas)', 'Permisos separados, todos apagados al empezar', 'Puedes desvincular cuando quieras'],
-        cta: 'Crear mi cuenta',
-        alt: 'Dos mujeres sonrientes sentadas juntas, recargadas una en la otra.',
-        badge: 'Todo empieza apagado',
-      },
-    } satisfies Record<ShowcaseFeature, FeatureCopy>,
-  },
-  steps: {
-    eyebrow: 'Cómo funciona',
-    title: 'Tres pasos sencillos.',
-    items: [
-      {
-        title: 'Tu día completo en un lugar',
-        desc: 'Registra comidas por foto o código de barras, rutinas según tu energía, piel, suplementos y hábitos — incluso sin conexión.',
-      },
-      {
-        title: 'Sugerencias a tu ritmo',
-        desc: 'Recibe ideas de recetas y movimiento según cómo te sientes, con estimaciones de ciclo con confianza y modo sin números opcional.',
-      },
-      {
-        title: 'Tu consulta y tu red, bajo control',
-        desc: 'Prepara un PDF por secciones para tu cita o comparte tu tarjeta de bienestar con tu pareja bajo permisos que tú activas.',
-      },
-    ],
-    pills: {
-      energy: 'Energía 7/10',
-      mood: 'Comidas · Rutinas',
-      week: 'Esta semana · Energía y hábitos',
-      pdf: 'Mi resumen de salud.pdf',
+    body: 'Recorre la línea de energía: el ciclo, los síntomas y el movimiento cambian con el día que elijas. Son datos de ejemplo.',
+    startWith: 'Empieza por',
+    open: 'Abrir',
+    day: 'Día',
+    ofDays: 'de',
+    range: 'a',
+    tiles: {
+      log: { title: 'Registro diario', body: 'Ánimo, energía y sueño en unos toques.' },
+      cycle: { title: 'Ciclo', body: 'Tu fase como contexto, no como regla.' },
+      symptoms: { title: 'Síntomas', body: 'Qué se repite, cuánto y en qué momento.' },
+      meals: { title: 'Comidas', body: 'Recetas conocidas para toda la semana.' },
+      skin: { title: 'Piel', body: 'Tu rutina, frasco a frasco.' },
+      movement: { title: 'Movimiento', body: 'La sesión se ajusta a tu energía.' },
+      visit: { title: 'Consulta', body: 'Tus análisis y tus preguntas, en un PDF que tú armas.' },
+    } satisfies Record<LandingFeature, { title: string; body: string }>,
+    phases: { menstrual: 'Menstrual', follicular: 'Folicular', ovulation: 'Ovulación', luteal: 'Lútea' },
+    phasesShort: { menstrual: 'Menst.', follicular: 'Foli.', ovulation: 'Ovul.', luteal: 'Lútea' },
+    energy: { slider: 'Día del ciclo', levels: ['Alta', 'Media', 'Baja'], name: 'Energía', outOf: 'de 10', sleep: 'h de sueño' },
+    symptoms: {
+      names: ['Cólicos', 'Antojos', 'Cansancio', 'Acné'],
+      levels: ['sin síntoma', 'leve', 'medio', 'fuerte'],
+      none: 'sin síntomas',
+      alt: 'Síntomas por día del ciclo. Antojos, cansancio y acné aumentan en la fase lútea; los cólicos se concentran en la regla.',
     },
+    meals: {
+      week: 'Tu semana',
+      days: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'],
+      names: ['Bowl de lentejas y aguacate', 'Salmón con espárragos', 'Shakshuka verde', 'Crema de zapallo con pollo', 'Bibimbap con carne magra', 'Ensalada de quinua con pollo', 'Avena con plátano y canela'],
+    },
+    skin: {
+      moment: 'Momento del día',
+      morning: { label: 'Mañana', steps: ['Limpiador', 'Sérum', 'Hidratante', 'Solar'] },
+      evening: { label: 'Noche', steps: ['Limpiador', 'Azelaico', 'Hidratante', 'Crema'] },
+    },
+    movement: {
+      sessions: [
+        { name: 'Suave', detail: '15 min de movilidad' },
+        { name: 'Moderada', detail: '30 min de fuerza' },
+        { name: 'Intensa', detail: '40 min de circuito' },
+      ],
+    },
+    visit: {
+      glucose: 'Glucosa en ayunas, mg/dL',
+      months: ['mar', 'jun', 'sep', 'dic'],
+      reference: 'Rango de referencia',
+      parts: ['Ciclos y fechas', 'Síntomas del periodo', 'Medicación', '2 preguntas guardadas'],
+    },
+  },
+  moments: {
+    title: ['Empieza con un dato.', 'El resto llega con los días.'],
+    items: [
+      { title: 'Hoy', body: 'Anotas cómo te sientes. Un solo dato ya cuenta, y el registro diario funciona sin conexión.', alt: 'Mujer de cabello rubio ondulado, sentada con las piernas cruzadas, mirando su teléfono.' },
+      { title: 'Esta semana', body: 'Las ideas de comida y movimiento se ajustan a la energía que vas anotando.', alt: 'Mujer con chaqueta granate, una toalla al hombro y una botella de agua.', note: ['Hoy, algo suave', '15 min de movilidad'] },
+      { title: 'En tu primer ciclo', body: 'Ves qué se repite en cada fase. Azela las compara cuando hay al menos tres días anotados en cada una.', alt: 'Mujer de cabello afro con sudadera rosa y una manta, abrazando sus rodillas con los ojos cerrados.', note: ['Más antojos', 'en tu fase lútea'] },
+      { title: 'En tu consulta', body: 'Llevas un PDF con las partes que tú elijas y las preguntas que fuiste guardando.', alt: 'Mujer con lentes y suéter granate, sentada en el suelo escribiendo en un cuaderno.', note: ['Informe de 3 meses', 'PDF con 2 preguntas'] },
+    ] as Moment[],
   },
   privacy: {
     title: 'Tu historia de salud es tuya.',
+    body: 'Si compartes con tu pareja, todo empieza apagado y puedes desvincular cuando quieras.',
     link: 'Conocer la política de privacidad',
+    alt: 'Dos mujeres sonrientes sentadas juntas, recargadas una en la otra.',
+    you: 'Tú decides',
+    partner: 'Lo que ve tu pareja',
+    nothing: 'Nada, hasta que actives algo.',
+    never: 'Nunca ve síntomas, ánimo, notas, análisis, medicación ni fotos.',
+    share: [
+      { label: 'Tarjeta de bienestar', hint: 'Dura 24 horas', sees: '«Hoy voy despacio. ¿Cenamos en casa?»' },
+      { label: 'Periodos desde una fecha', hint: 'Tú eliges desde cuándo', sees: 'Periodos desde la fecha que elegiste' },
+      { label: 'Fechas íntimas elegidas', hint: 'Una por una', sees: '2 fechas elegidas' },
+    ],
+    keep: [
+      { title: 'Funciona sin conexión', body: 'Tu registro diario se guarda en el dispositivo y se sincroniza al volver.' },
+      { title: 'Fotos solo para ti', body: 'No generan enlaces públicos y nunca se comparten con tu pareja.' },
+      { title: 'Te lo llevas o lo borras', body: 'Exporta tus datos o elimina tu cuenta desde los ajustes.' },
+    ],
   },
   faq: {
     title: 'Antes de empezar',
@@ -190,7 +152,7 @@ const es = {
 };
 
 const en: typeof es = {
-  nav: ['For you', 'Features', 'How it works', 'Privacy', 'FAQ'],
+  nav: ['For you', 'Features', 'Over time', 'Privacy', 'FAQ'],
   login: 'Log in',
   start: 'Create my account',
   signup: 'Sign up',
@@ -233,112 +195,82 @@ const en: typeof es = {
   },
   explorer: {
     title: 'This is what Azela looks like inside.',
-    body: 'The real screens, with sample data. Tap anything: nothing is saved.',
-    tabs: 'Explore features',
-    prev: 'Previous feature',
-    next: 'Next feature',
-    features: {
-      pmos: {
-        tab: 'PMOS',
-        title: 'Your symptoms, with their intensity.',
-        body: 'Log how you feel and check off your doses from the today screen. Anything you leave blank does not count as zero.',
-        points: ['Symptoms, skin, mood, energy and sleep', 'Glucose, androgen and HOMA-IR trend charts', 'No signal? It saves and syncs later'],
-        cta: 'Explore the PMOS kit',
-        alt: 'Woman with wavy blonde hair sitting cross-legged, looking at her phone.',
-        badge: 'Grouped by type',
-      },
-      cycle: {
-        tab: 'Cycle',
-        title: 'Your cycle as context, not a rule.',
-        body: 'See which phase you might be in and when your period could arrive. If your cycles vary a lot, the app tells you instead of guessing.',
-        points: ['Estimates with a confidence level', 'The real range of your cycles', 'Food and movement ideas by phase'],
-        cta: 'Start my log',
-        alt: 'Woman with afro hair in a pink sweatshirt and a blanket, hugging her knees with her eyes closed.',
-        badge: 'Estimates with confidence',
-      },
-      nutrition: {
-        tab: 'Nutrition',
-        title: 'Less “what should I cook?”. More food you enjoy.',
-        body: 'Recipes with ingredients you know. Analyze a meal by photo, text or barcode.',
-        points: ['Latin American and global recipes', 'Estimated glycemic impact and glucose trends', 'Number-free mode for food anxiety'],
-        cta: 'Browse recipes',
-        alt: 'Red-haired woman smiling as she eats a bowl of oats with fruit.',
-        badge: 'A different menu every day',
-      },
-      movement: {
-        tab: 'Movement',
-        title: 'Some days are for pushing. Others are for slowing down.',
-        body: 'Tell the app how your energy is and choose strength, mobility or cardio.',
-        points: ['Daily mode based on your energy', 'Guided routines and videos', 'Training log and weekly summary'],
-        cta: 'Find a routine',
-        alt: 'Woman with short hair in a coral top and lilac pants, sitting on the floor in a stretch.',
-        badge: 'Home and gym routines',
-      },
-      care: {
-        tab: 'Skin',
-        title: 'Your skin is part of your story, too.',
-        body: 'Log acne, irritation and other changes, and the products you use.',
-        points: ['Skin changes by area and intensity', 'Morning and evening routines', 'Products with start and end dates'],
-        cta: 'Explore skin care',
-        alt: 'Woman with pink hair applying cream to her cheek, holding the jar in her other hand.',
-        badge: 'Morning and evening',
-      },
-      habits: {
-        tab: 'Habits',
-        title: 'Habits you can make your own.',
-        body: 'Water, rest, a pause or a goal of your own. Your day, at a glance.',
-        points: ['Water, sleep and mindfulness', 'Habits with your own goals', 'Daily and weekly progress'],
-        cta: 'Start my habits',
-        alt: 'Woman in a burgundy jacket with a towel over her shoulder, holding a water bottle after a workout.',
-        badge: 'Goals at your pace',
-      },
-      report: {
-        tab: 'Appointment',
-        title: 'Arrive at your appointment with your story at hand.',
-        body: 'Save what you want to discuss at your next visit and bring it as a PDF.',
-        points: ['Typed observations and questions for the visit', 'Optional PDF sections and number-free mode', 'Averages with the number of entries'],
-        cta: 'Prepare my appointment',
-        alt: 'Woman with glasses and a burgundy sweater, sitting on the floor writing in a notebook.',
-        badge: 'A PDF with what you choose',
-      },
-      partner: {
-        tab: 'Partner',
-        title: 'Share what you want, only with whom you want.',
-        body: 'Invite your partner by email or with a code, and choose what they can see.',
-        points: ['Email invite (7 days) or code (24 hours)', 'Separate permissions, all off at the start', 'Unlink whenever you want'],
-        cta: 'Create my account',
-        alt: 'Two smiling women sitting together, leaning on each other.',
-        badge: 'Everything starts off',
-      },
+    body: 'Move along the energy line: the cycle, symptoms and movement change with the day you pick. This is sample data.',
+    startWith: 'Start with',
+    open: 'Open',
+    day: 'Day',
+    ofDays: 'of',
+    range: 'to',
+    tiles: {
+      log: { title: 'Daily log', body: 'Mood, energy and sleep in a few taps.' },
+      cycle: { title: 'Cycle', body: 'Your phase as context, not a rule.' },
+      symptoms: { title: 'Symptoms', body: 'What repeats, how much and when.' },
+      meals: { title: 'Meals', body: 'Familiar recipes for the whole week.' },
+      skin: { title: 'Skin', body: 'Your routine, bottle by bottle.' },
+      movement: { title: 'Movement', body: 'The session adapts to your energy.' },
+      visit: { title: 'Appointment', body: 'Your labs and your questions, in a PDF you put together.' },
+    },
+    phases: { menstrual: 'Menstrual', follicular: 'Follicular', ovulation: 'Ovulation', luteal: 'Luteal' },
+    phasesShort: { menstrual: 'Menst.', follicular: 'Foll.', ovulation: 'Ovul.', luteal: 'Luteal' },
+    energy: { slider: 'Cycle day', levels: ['High', 'Medium', 'Low'], name: 'Energy', outOf: 'out of 10', sleep: 'h of sleep' },
+    symptoms: {
+      names: ['Cramps', 'Cravings', 'Fatigue', 'Acne'],
+      levels: ['no symptom', 'mild', 'medium', 'strong'],
+      none: 'no symptoms',
+      alt: 'Symptoms by cycle day. Cravings, fatigue and acne rise in the luteal phase; cramps gather around the period.',
+    },
+    meals: {
+      week: 'Your week',
+      days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+      names: ['Lentil and avocado bowl', 'Salmon with asparagus', 'Green shakshuka', 'Squash soup with chicken', 'Lean beef bibimbap', 'Quinoa salad with chicken', 'Oats with banana and cinnamon'],
+    },
+    skin: {
+      moment: 'Time of day',
+      morning: { label: 'Morning', steps: ['Cleanser', 'Serum', 'Moisturizer', 'Sunscreen'] },
+      evening: { label: 'Evening', steps: ['Cleanser', 'Azelaic', 'Moisturizer', 'Cream'] },
+    },
+    movement: {
+      sessions: [
+        { name: 'Gentle', detail: '15 min of mobility' },
+        { name: 'Moderate', detail: '30 min of strength' },
+        { name: 'Intense', detail: '40 min circuit' },
+      ],
+    },
+    visit: {
+      glucose: 'Fasting glucose, mg/dL',
+      months: ['Mar', 'Jun', 'Sep', 'Dec'],
+      reference: 'Reference range',
+      parts: ['Cycles and dates', 'Logged symptoms', 'Medication', '2 saved questions'],
     },
   },
-  steps: {
-    eyebrow: 'How it works',
-    title: 'Three simple steps.',
+  moments: {
+    title: ['Start with one entry.', 'The rest comes with the days.'],
     items: [
-      {
-        title: 'Your whole day in one place',
-        desc: 'Log meals by photo or barcode, energy-matched workouts, skin, supplements and habits — even offline.',
-      },
-      {
-        title: 'Suggestions at your pace',
-        desc: 'Get recipe and movement ideas matched to how you feel, with confidence-labelled cycle estimates and optional number-free mode.',
-      },
-      {
-        title: 'Your visit and sharing, in your hands',
-        desc: 'Build a custom-section PDF for your appointment or share a wellbeing card with your partner under permissions you turn on.',
-      },
+      { title: 'Today', body: 'You note how you feel. A single entry already counts, and the daily log works offline.', alt: 'Woman with wavy blonde hair sitting cross-legged, looking at her phone.' },
+      { title: 'This week', body: 'Food and movement ideas adapt to the energy you log.', alt: 'Woman in a burgundy jacket with a towel over her shoulder and a water bottle.', note: ['Something gentle today', '15 min of mobility'] },
+      { title: 'In your first cycle', body: 'You see what repeats in each phase. Azela compares them once each one has at least three logged days.', alt: 'Woman with afro hair in a pink sweatshirt and a blanket, hugging her knees with her eyes closed.', note: ['More cravings', 'in your luteal phase'] },
+      { title: 'At your appointment', body: 'You bring a PDF with the parts you choose and the questions you have been saving.', alt: 'Woman with glasses and a burgundy sweater, sitting on the floor writing in a notebook.', note: ['3-month report', 'PDF with 2 questions'] },
     ],
-    pills: {
-      energy: 'Energy 7/10',
-      mood: 'Meals · Routines',
-      week: 'This week · Energy & habits',
-      pdf: 'My health summary.pdf',
-    },
   },
   privacy: {
     title: 'Your health story is yours.',
+    body: 'If you share with your partner, everything starts off and you can unlink whenever you want.',
     link: 'Read the privacy policy',
+    alt: 'Two smiling women sitting together, leaning on each other.',
+    you: 'You decide',
+    partner: 'What your partner sees',
+    nothing: 'Nothing, until you turn something on.',
+    never: 'They never see symptoms, mood, notes, labs, medication or photos.',
+    share: [
+      { label: 'Wellbeing card', hint: 'Lasts 24 hours', sees: '“Taking it slow today. Dinner at home?”' },
+      { label: 'Periods from a date', hint: 'You choose the start', sees: 'Periods from the date you chose' },
+      { label: 'Chosen intimate dates', hint: 'One by one', sees: '2 chosen dates' },
+    ],
+    keep: [
+      { title: 'Works offline', body: 'Your daily log is saved on the device and syncs when you are back.' },
+      { title: 'Photos only for you', body: 'They never create public links and are never shared with your partner.' },
+      { title: 'Take it or delete it', body: 'Export your data or delete your account from settings.' },
+    ],
   },
   faq: {
     title: 'Before you start',
