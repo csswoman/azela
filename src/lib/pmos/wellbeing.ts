@@ -32,6 +32,15 @@ export interface WellbeingResult {
 export const SCREEN_CUTOFF = 3;
 export const CHECK_INTERVAL_DAYS = 30;
 
+type Lang = 'es' | 'en';
+/** A PHQ-2 or GAD-2 score in words, for no-numbers mode. */
+export function screenWord(score: number | null | undefined, lang: Lang): string {
+  if (score == null) return lang === 'es' ? 'Sin respuesta' : 'Not answered';
+  if (score >= SCREEN_CUTOFF) return lang === 'es' ? 'Conviene hablarlo' : 'Worth talking about';
+  if (score > 0) return lang === 'es' ? 'Algunas molestias' : 'Some discomfort';
+  return lang === 'es' ? 'Sin molestias' : 'No discomfort';
+}
+
 const answered = <T,>(xs: (T | null | undefined)[]) => xs.filter((x): x is T => x != null);
 const total = (xs: (number | null | undefined)[]) => {
   const a = answered(xs);
@@ -114,6 +123,19 @@ export const FG_THRESHOLD = 6;
 
 export function fgTotal(scores: Partial<Record<FGArea, number>>): number {
   return FG_AREAS.reduce((sum, a) => sum + Math.max(0, Math.min(4, Math.round(scores[a.key] ?? 0))), 0);
+}
+
+const FG_AREA_WORDS: Record<Lang, readonly string[]> = {
+  es: ['Nada', 'Poco', 'Medio', 'Bastante', 'Mucho'],
+  en: ['None', 'A little', 'Some', 'Quite a bit', 'A lot'],
+};
+/** One area's 0-4 score in words, for no-numbers mode. */
+export const fgAreaWord = (value: number, lang: Lang): string => FG_AREA_WORDS[lang][Math.max(0, Math.min(4, Math.round(value)))];
+/** The total in words: only whether it reaches the reference, never a severity. */
+export function fgTotalWord(value: number, lang: Lang): string {
+  if (value >= FG_THRESHOLD) return lang === 'es' ? 'Más marcado' : 'More marked';
+  if (value > 0) return lang === 'es' ? 'Poco marcado' : 'Slightly marked';
+  return lang === 'es' ? 'Sin vello marcado' : 'No marked hair';
 }
 
 const PHOTO_TO_FG_AREAS: Partial<Record<string, readonly FGArea[]>> = {

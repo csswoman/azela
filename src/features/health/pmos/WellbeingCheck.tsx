@@ -5,7 +5,7 @@ import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { supabase } from '@/lib/supabase';
 import { toLocalISO } from '@/lib/medications/schedule';
 import {
-  isCheckDue, isScoffDue, scoreScoff, scoreWellbeing, SCOFF_CUTOFF, SCOFF_QUESTIONS, SCREEN_CUTOFF,
+  isCheckDue, isScoffDue, scoreScoff, scoreWellbeing, screenWord, SCOFF_CUTOFF, SCOFF_QUESTIONS, SCREEN_CUTOFF,
   type ScoffAnswers, type ScoffKey, type WellbeingAnswers,
 } from '@/lib/pmos/wellbeing';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
@@ -44,6 +44,8 @@ const T = {
     crisis: 'Si tienes pensamientos de hacerte daño, busca ayuda ahora: en México, Línea de la Vida 800 911 2000 (24 h, gratis) o el 911.',
     error: 'No se pudo guardar. Revisa tu conexión.',
     history: 'Tus últimos meses', historyHelp: `Ánimo (PHQ-2) y ansiedad (GAD-2) van de 0 a 6. Con ${SCREEN_CUTOFF} o más conviene hablarlo con una profesional. No es un diagnóstico.`,
+    historyHelpPlain: 'Resume tus respuestas sobre ánimo y ansiedad. No es un diagnóstico.', someUnanswered: 'Con preguntas sin responder',
+    partialPlain: 'Dejaste preguntas sin responder, así que el resultado es aproximado.',
     mood: 'Ánimo', anxiety: 'Ansiedad', of6: 'de 6', threshold: 'conviene hablarlo', firstCheck: 'Tu primer chequeo aparecerá aquí.',
     food: 'Tu relación con la comida', foodMeta: 'Opcional, cada 3 meses, 5 preguntas',
     foodIntro: 'Comer de forma desordenada es más común con SOMP y vale la pena mirarlo con calma.',
@@ -83,6 +85,8 @@ const T = {
     crisis: 'If you have thoughts of harming yourself, get help now: call your local emergency number or a crisis line.',
     error: 'Could not save. Check your connection.',
     history: 'Your last months', historyHelp: `Mood (PHQ-2) and anxiety (GAD-2) range from 0 to 6. ${SCREEN_CUTOFF} or more is worth talking about with a professional. It is not a diagnosis.`,
+    historyHelpPlain: 'Sums up your answers about mood and anxiety. It is not a diagnosis.', someUnanswered: 'Some questions unanswered',
+    partialPlain: 'You left some questions unanswered, so the result is approximate.',
     mood: 'Mood', anxiety: 'Anxiety', of6: 'of 6', threshold: 'worth talking about', firstCheck: 'Your first check-in will show here.',
     food: 'Your relationship with food', foodMeta: 'Optional, every 3 months, 5 questions',
     foodIntro: 'Disordered eating is more common with PMOS and is worth looking at calmly.',
@@ -197,7 +201,7 @@ const WellbeingInner: React.FC<{ lang: Lang; userId: string | null }> = ({ lang,
   const withScore = byMonth.map((b, i) => ({ ...b, x: 0.05 + (i / (byMonth.length - 1)) * 0.9 }));
   const line = (key: 'phq2' | 'gad2', name: string) => withScore.flatMap((b) => {
     const v = b.s?.[key];
-    return v == null ? [] : [{ x: b.x, y: v, text: String(v), label: `${name}, ${monthName(b.m, lang)}: ${v} ${t.of6}` }];
+    return v == null ? [] : [{ x: b.x, y: v, text: hideNumbers ? '' : String(v), label: `${name}, ${monthName(b.m, lang)}: ${hideNumbers ? screenWord(v, lang) : `${v} ${t.of6}`}` }];
   });
   const foodOpen = scoffPositive || (scoffDue && skippedOn !== today) || scoffMode !== 'ask';
   const latestScores = result && [
@@ -278,7 +282,7 @@ const WellbeingInner: React.FC<{ lang: Lang; userId: string | null }> = ({ lang,
             ].flatMap((x) => (x ? [x as [string, string, string]] : [])).map(([icon, ink, text]) => (
               <p key={icon} className="flex w-full items-start gap-3 rounded-3xl bg-card p-4 text-[15px] leading-snug text-foreground text-pretty"><Icon name={icon} size={24} className={`shrink-0 ${ink}`} />{text}</p>
             ))}
-            {skippedTotal > 0 && <p className="text-sm text-muted-foreground">{t.partial(skippedTotal)}</p>}
+            {skippedTotal > 0 && <p className="text-sm text-muted-foreground">{hideNumbers ? t.partialPlain : t.partial(skippedTotal)}</p>}
             <button type="button" onClick={() => { setEditing(true); setStep(0); setAnswered(new Set()); }} className={linkBtn}>{t.again}</button>
           </div>
         )}
@@ -287,19 +291,21 @@ const WellbeingInner: React.FC<{ lang: Lang; userId: string | null }> = ({ lang,
       </section>
 
       <section aria-labelledby="wb-history" className={`${card} flex min-w-0 flex-col gap-4 xl:col-span-5`}>
-        <CardHead id="wb-history" title={<>{t.history}<InfoTooltip label={t.history}>{t.historyHelp}</InfoTooltip></>} />
+        <CardHead id="wb-history" title={<>{t.history}<InfoTooltip label={t.history}>{hideNumbers ? t.historyHelpPlain : t.historyHelp}</InfoTooltip></>} />
         {!latestScores ? <p className="text-sm text-muted-foreground">{t.firstCheck}</p> : (
           <>
             <div className="grid grid-cols-2 gap-2">
               {latestScores.map((r) => (
                 <div key={r.id} className={`rounded-3xl px-4 py-3 text-sm ${r.tone.soft} ${r.tone.ink}`}>
                   {r.name}, {lastMonthLabel}
-                  <p><b className="text-4xl font-semibold tracking-tight tabular-nums">{r.value ?? '–'}</b> {t.of6}</p>
-                  {r.skipped > 0 && <p className="text-[13px]">{t.unanswered(r.skipped)}</p>}
+                  {hideNumbers
+                    ? <p className="text-lg font-semibold leading-tight">{screenWord(r.value, lang)}</p>
+                    : <p><b className="text-4xl font-semibold tracking-tight tabular-nums">{r.value ?? '–'}</b> {t.of6}</p>}
+                  {r.skipped > 0 && <p className="text-[13px]">{hideNumbers ? t.someUnanswered : t.unanswered(r.skipped)}</p>}
                 </div>
               ))}
             </div>
-            <PointChart label={t.history} min={0} max={6} height={150} ticks={[0, 6]} threshold={{ at: SCREEN_CUTOFF, text: t.threshold }}
+            <PointChart label={t.history} min={0} max={6} height={150} ticks={hideNumbers ? [] : [0, 6]} threshold={{ at: SCREEN_CUTOFF, text: t.threshold }}
               series={[{ id: 'anxiety', tone: 'lila', dashed: true, points: line('gad2', t.anxiety) }, { id: 'mood', tone: 'rosa', points: line('phq2', t.mood) }]}
               xLabels={withScore.map((b) => ({ x: b.x, text: capitalize(monthName(b.m, lang, 'short')) }))} />
             <ul className="flex gap-5 text-sm font-semibold text-foreground">

@@ -4,9 +4,10 @@ import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { Icon } from '@/components/ui/Icon';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { card, primaryBtn } from '@/components/ui/classes';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { supabase } from '@/lib/supabase';
 import { toLocalISO } from '@/lib/medications/schedule';
-import { FG_AREAS, FG_THRESHOLD, fgTotal, type FGArea } from '@/lib/pmos/wellbeing';
+import { FG_AREAS, FG_THRESHOLD, fgAreaWord, fgTotal, fgTotalWord, type FGArea } from '@/lib/pmos/wellbeing';
 import { BodySilhouette } from '../components/body/BodySilhouette';
 import { CardHead, capitalize, fmtShort, lastMonths, monthName, type Lang } from './ui';
 import { PointChart } from './visuals';
@@ -46,6 +47,9 @@ const T = {
     of: (m: string) => `de 36 en ${m}`, chart: 'Tu puntaje de los últimos meses', compare: 'Compárate contigo misma, no es un diagnóstico.', next: 'El próximo mes verás tu línea aquí.',
     save: 'Guardar evaluación', update: 'Actualizar evaluación', saving: 'Guardando…', saved: 'Evaluación guardada.', score: 'puntaje', of4: (n: number) => `${n} de 4`,
     above: `Un total de ${FG_THRESHOLD} o más suele considerarse hirsutismo. Lo importante es tu tendencia.`,
+    helpPlain: 'Elige en cada zona el dibujo que más se parezca, como estaría sin depilar. Los tratamientos tardan unos meses en notarse.',
+    inMonth: (m: string) => `en ${m}`, chartPlain: 'Tu evolución de los últimos meses',
+    abovePlain: 'Tu evaluación está en el nivel que suele considerarse hirsutismo. Lo importante es tu tendencia.',
     error: 'No se pudo guardar. Revisa tu conexión.',
     alreadySaved: (m: string, d: string) => `Ya guardaste tu evaluación de ${m} el ${d}. Si guardas de nuevo, se actualiza esa misma.`,
     prefilled: (d: string) => `Empieza con tus puntajes del ${d}. Cambia solo las zonas que notes distintas.`,
@@ -57,6 +61,9 @@ const T = {
     of: (m: string) => `of 36 in ${m}`, chart: 'Your score over the last months', compare: 'Compare with yourself; it is not a diagnosis.', next: 'Next month you will see your line here.',
     save: 'Save assessment', update: 'Update assessment', saving: 'Saving…', saved: 'Assessment saved.', score: 'score', of4: (n: number) => `${n} of 4`,
     above: `A total of ${FG_THRESHOLD} or more is usually considered hirsutism. What matters is your trend.`,
+    helpPlain: 'For each area choose the drawing that looks most like yours, as it would be without hair removal. Treatments take a few months to show.',
+    inMonth: (m: string) => `in ${m}`, chartPlain: 'Your last months',
+    abovePlain: 'Your assessment is at the level usually considered hirsutism. What matters is your trend.',
     error: 'Could not save. Check your connection.',
     alreadySaved: (m: string, d: string) => `You already saved your ${m} assessment on ${d}. Saving again updates that one.`,
     prefilled: (d: string) => `Starts with your scores from ${d}. Only change the areas you notice are different.`,
@@ -66,6 +73,8 @@ const T = {
 /** Monthly modified Ferriman-Gallwey self-assessment on a body map, prefilled with the last one. */
 export const HirsutismTracker: React.FC<{ lang: Lang; className?: string }> = ({ lang, className = '' }) => {
   const t = T[lang];
+  const { hideNumbers } = useDisplayPrefs();
+  const areaText = (v: number) => (hideNumbers ? fgAreaWord(v, lang) : t.of4(v));
   const today = toLocalISO(new Date());
   const thisMonth = today.slice(0, 7);
   const [rows, setRows] = useState<Row[]>([]);
@@ -123,7 +132,7 @@ export const HirsutismTracker: React.FC<{ lang: Lang; className?: string }> = ({
 
   return (
     <section aria-labelledby="pmos-hair" className={`${card} flex flex-col gap-4 ${className}`}>
-      <CardHead id="pmos-hair" title={<>{t.title}<InfoTooltip label={t.helpLabel}>{t.help}</InfoTooltip></>} note={t.sub} />
+      <CardHead id="pmos-hair" title={<>{t.title}<InfoTooltip label={t.helpLabel}>{hideNumbers ? t.helpPlain : t.help}</InfoTooltip></>} note={t.sub} />
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3">
           <SegmentedControl<Side> label={t.side} value={side} onChange={(v) => setZone(SPOTS.findIndex((s) => s.side === v))} options={[{ id: 'front', label: t.front }, { id: 'back', label: t.back }]} />
@@ -138,9 +147,9 @@ export const HirsutismTracker: React.FC<{ lang: Lang; className?: string }> = ({
             {spots.map((s) => {
               const on = s.i === zone;
               return (
-                <button key={s.key} type="button" aria-pressed={on} aria-label={`${name(s.key)}: ${t.of4(s.value)}`} onClick={() => setZone(s.i)} style={{ top: `${(s.top / BOX.h) * 100}%` }}
+                <button key={s.key} type="button" aria-pressed={on} aria-label={`${name(s.key)}: ${areaText(s.value)}`} onClick={() => setZone(s.i)} style={{ top: `${(s.top / BOX.h) * 100}%` }}
                   className={`absolute flex min-h-11 w-[25%] -translate-y-4 flex-col gap-0.5 rounded-xl text-[13px] font-semibold leading-tight text-foreground cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${s.label === 'left' ? 'left-0 items-start text-left' : 'right-0 items-end text-right'}`}>
-                  <span className={`grid size-8 place-items-center rounded-full text-sm tabular-nums ${s.value ? 'bg-rosa text-white dark:text-[#2A1A22]' : 'bg-secondary'} ${on ? 'outline outline-2 outline-offset-2 outline-foreground' : ''}`}>{s.value}</span>
+                  <span className={`grid h-8 ${hideNumbers ? 'px-2.5' : 'w-8'} place-items-center rounded-full text-sm tabular-nums ${s.value ? 'bg-rosa text-white dark:text-[#2A1A22]' : 'bg-secondary'} ${on ? 'outline outline-2 outline-offset-2 outline-foreground' : ''}`}>{hideNumbers ? fgAreaWord(s.value, lang) : s.value}</span>
                   {SHORT[s.key]?.[lang] ?? name(s.key)}
                 </button>
               );
@@ -155,10 +164,10 @@ export const HirsutismTracker: React.FC<{ lang: Lang; className?: string }> = ({
               {HAIRS.map((n, v) => {
                 const on = (scores[spot.key] ?? 0) === v;
                 return (
-                  <button key={v} type="button" aria-pressed={on} aria-label={t.of4(v)} onClick={() => pick(v)}
+                  <button key={v} type="button" aria-pressed={on} aria-label={areaText(v)} onClick={() => pick(v)}
                     className={`flex flex-col items-center gap-1 rounded-[18px] p-1 pb-1.5 text-base font-semibold tabular-nums transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${on ? 'bg-foreground text-background' : 'text-foreground hover:bg-card'}`}>
                     <svg viewBox="0 0 60 60" aria-hidden="true" fill="none" className="w-full max-w-14"><circle cx="30" cy="30" r="28" fill={SKIN} /><path d={hairPath(n)} stroke="light-dark(#2A1A22, #F6EEF3)" strokeWidth="1.8" strokeLinecap="round" /></svg>
-                    {v}
+                    {!hideNumbers && v}
                   </button>
                 );
               })}
@@ -167,11 +176,11 @@ export const HirsutismTracker: React.FC<{ lang: Lang; className?: string }> = ({
             <p className="mt-2 text-sm text-muted-foreground">{zone === SPOTS.length - 1 ? t.last : t.auto}</p>
           </div>
           <div>
-            <p className="text-foreground"><b className="text-[44px] font-semibold leading-none tracking-[-0.05em] tabular-nums">{total}</b> <span className="ml-1 text-muted-foreground">{t.of(monthName(today, lang))}</span></p>
-            <PointChart label={t.chart} min={0} max={Math.max(12, ...known.map((k) => k.value)) + 2} height={100} ticks={[0]}
-              series={[{ id: 'score', tone: 'rosa', filled: true, points: known.map((k) => ({ x: k.x, y: k.value, text: String(k.value), show: true, open: k.current, label: `${monthName(k.m, lang)}: ${k.value}` })) }]}
+            <p className="text-foreground"><b className={`font-semibold tabular-nums ${hideNumbers ? 'text-2xl tracking-tight' : 'text-[44px] leading-none tracking-[-0.05em]'}`}>{hideNumbers ? fgTotalWord(total, lang) : total}</b> <span className="ml-1 text-muted-foreground">{(hideNumbers ? t.inMonth : t.of)(monthName(today, lang))}</span></p>
+            <PointChart label={hideNumbers ? t.chartPlain : t.chart} min={0} max={Math.max(12, ...known.map((k) => k.value)) + 2} height={100} ticks={hideNumbers ? [] : [0]}
+              series={[{ id: 'score', tone: 'rosa', filled: true, points: known.map((k) => ({ x: k.x, y: k.value, text: hideNumbers ? '' : String(k.value), show: true, open: k.current, label: `${monthName(k.m, lang)}: ${hideNumbers ? fgTotalWord(k.value, lang) : k.value}` })) }]}
               xLabels={byMonth.map((b, i) => ({ x: 0.05 + (i / (byMonth.length - 1)) * 0.9, text: capitalize(monthName(b.m, lang, 'short')) }))} />
-            <p className="mt-2 text-sm text-muted-foreground text-pretty">{known.length < 2 && `${t.next} `}{total >= FG_THRESHOLD && `${t.above} `}{t.compare}</p>
+            <p className="mt-2 text-sm text-muted-foreground text-pretty">{known.length < 2 && `${t.next} `}{total >= FG_THRESHOLD && `${hideNumbers ? t.abovePlain : t.above} `}{t.compare}</p>
           </div>
           <div className="mt-auto flex flex-col gap-2">
             <button type="button" onClick={save} disabled={saving} className={`${primaryBtn} w-full`}>{saving ? t.saving : current ? t.update : t.save}</button>
