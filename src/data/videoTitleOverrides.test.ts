@@ -19,4 +19,8 @@ describe('video titles', () => {
   it('keeps other titles as they are', () => {
     expect(displayVideoTitle('Yoga suave')).toBe('Yoga suave');
   });
+  it('leaves durations to the card, which hides them in no-numbers mode', () => {
+    const titles = (videos as { title: string }[]).flatMap((v) => [displayVideoTitle(v.title, 'es'), displayVideoTitle(v.title, 'en')]);
+    expect(titles.filter((t) => /\d+\s*min/i.test(t))).toEqual([]);
+  });
 });

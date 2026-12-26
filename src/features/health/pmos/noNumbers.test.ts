@@ -13,6 +13,7 @@ vi.mock('@/hooks/useTreatmentAnchors', () => ({ useTreatmentAnchors: () => ({ an
 vi.mock('@/hooks/usePMOSMetrics', () => ({
   usePMOSMetrics: () => ({ entries: h.metrics, healthWeights: [], loading: false, saving: false, error: null, mealColumns: true, add: vi.fn(), update: vi.fn(), remove: vi.fn() }),
 }));
+vi.mock('@/hooks/useScreeningOverrides', () => ({ useScreeningOverrides: () => ({ overrides: {}, save: vi.fn() }) }));
 vi.mock('@/hooks/useMealAnalyses', () => ({ useMealAnalyses: () => ({ items: [], available: false }) }));
 vi.mock('./useDoctorQuestion', () => ({ useDoctorQuestion: () => ({ state: {}, ask: vi.fn() }) }));
 vi.mock('./LabScanDialog', () => ({ default: () => null }));
@@ -33,6 +34,8 @@ vi.mock('@/hooks/useWorkoutLogs', () => ({ useWorkoutLogs: () => ({ logs: [] }) 
 vi.mock('@/lib/sync/readRecords', () => ({ readDailyLogs: vi.fn() }));
 vi.mock('@/services/plannerService', () => ({ loadDay: vi.fn() }));
 
+import { RecipeTrio } from '@/features/dashboard/components/PhaseRecommendations';
+import { PhaseVideoPicks } from '@/features/dashboard/components/PhaseVideoPicks';
 import { AttentionList } from '@/features/dashboard/components/PmosAttention';
 import { EnergyWeekCard } from '@/features/dashboard/components/EnergyWeekCard';
 import { TodayNumbers } from '@/features/dashboard/components/TodayNumbers';
@@ -88,6 +91,8 @@ const cases: [string, () => React.ReactElement, RegExp][] = [
   ['dashboard conclusion', () => attention(), /2 cosas|hace \d+ días/],
   ['numbers of the day', () => React.createElement(TodayNumbers), />5<|de 8 vasos/],
   ['week of energy', () => React.createElement(EnergyWeekCard, { checkin: h.checkin as never, guestEnergy: null }), /0 de \d+ min/],
+  ['recipe times', () => React.createElement(RecipeTrio, { recipes: [{ id: 'r', title: 'Sopa', readyInMinutes: 25, nutrition: {} }] as never, lang: 'es', hideNumbers: h.hide, onOpen: vi.fn() }), /25 min/],
+  ['workout times', () => React.createElement(PhaseVideoPicks, { effort: 'moderate', lang: 'es' }), /\d+ min(?!-)/],
   ['daily PMOS summary', () => React.createElement(PmosTodayBar), /163 mg\/dL|1 de 2/],
 ];
 

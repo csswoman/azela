@@ -4,6 +4,7 @@
  * without writing to the database. Titles not listed here are shown as they are.
  */
 export const VIDEO_TITLE_OVERRIDES: Record<string, string> = {
+  'Despierta | Yoga matutino suave de 10 minutos': 'Yoga matutino suave para despertar',
   "30 Minutos Rutina Hombro y Bíceps en Casa 🔥 Rutina con Mancuernas | Te Van a QUEMAR los Brazos": "30 Minutos Rutina Hombro y Bíceps en Casa | Rutina con Mancuernas",
   "Adiós Flacidez en Muslos y Abdomen: Rutina QUEMA GRASA en Casa (20 min)": "Rutina de Muslos y Abdomen en Casa (20 min)",
   "RUTINA 30 MINUTOS para QUEMAR GRASA 🔥 Cardio, Piernas y Abdomen en Casa": "RUTINA 30 MINUTOS Cardio, Piernas y Abdomen en Casa",

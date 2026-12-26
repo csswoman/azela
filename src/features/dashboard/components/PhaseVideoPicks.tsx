@@ -1,6 +1,7 @@
 'use client';
 import React, { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { Icon } from '@/components/ui/Icon';
 import workoutVideos from '@/data/workoutVideos.json';
 import { parseYouTubeId, youtubeThumbnailUrl } from '@/lib/youtube';
@@ -57,6 +58,7 @@ const EFFORT_INTENSITY: Record<Effort, Array<RawVideo['intensity']>> = {
  * video in a dialog. Read from the bundled catalog, so it works for guests and offline.
  */
 export const PhaseVideoPicks: React.FC<{ phase?: PhaseKey | null; effort?: Effort | null; lang: 'es' | 'en'; lowActivity?: boolean; /** Phase saved with a finished video; differs from `phase` while previewing another one. */ logPhase?: PhaseKey | null }> = ({ phase = null, effort = null, lang, lowActivity = false, logPhase = null }) => {
+    const { hideNumbers } = useDisplayPrefs();
     const [playing, setPlaying] = useState<WorkoutVideo | null>(null);
     const picks = useMemo(() => {
         const all = workoutVideos as RawVideo[];
@@ -91,7 +93,7 @@ export const PhaseVideoPicks: React.FC<{ phase?: PhaseKey | null; effort?: Effor
     if (picks.length === 0) return null;
     const [lead, ...others] = picks;
     const metaOf = (v: Pick, withMinutes: boolean) =>
-        [withMinutes ? `${v.duration_minutes} min` : '', v.channel_name || CATEGORY[v.category]?.[lang] || ''].filter(Boolean).join(', ');
+        [withMinutes && !hideNumbers ? `${v.duration_minutes} min` : '', v.channel_name || CATEGORY[v.category]?.[lang] || ''].filter(Boolean).join(', ');
     const play = (v: Pick) => setPlaying({
         id: v.id, videoId: v.id, url: v.url, title: displayVideoTitle(v.title), channelName: v.channel_name ?? '',
         category: v.category as VideoCategory, phases: v.phases as VideoPhase[], durationMinutes: v.duration_minutes, intensity: v.intensity,
@@ -106,7 +108,7 @@ export const PhaseVideoPicks: React.FC<{ phase?: PhaseKey | null; effort?: Effor
                     <span className="relative block w-full max-sm:h-40 sm:aspect-video sm:max-h-40 rounded-2xl overflow-hidden bg-muted">
                         {thumb(lead)}
                         <span className="absolute left-2.5 bottom-2.5 inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full bg-card text-[15px] font-semibold text-foreground tabular-nums">
-                            <Icon name="play_arrow" size={15} weight="fill" />{lead.duration_minutes} min
+                            <Icon name="play_arrow" size={15} weight="fill" />{!hideNumbers && `${lead.duration_minutes} min`}
                         </span>
                     </span>
                     <span className="block min-w-0">
