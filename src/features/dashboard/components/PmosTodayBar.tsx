@@ -14,7 +14,9 @@ import { TODAY_CHANGED_EVENT } from '@/hooks/useTodayCheckin';
 import { loadDay, type MealEntry } from '@/services/plannerService';
 import { scoresFromEntry, symptomLabel } from '@/lib/pmos/symptomCatalog';
 import { dashboardText } from '../dashboardText';
+import type { AttentionDose } from '../pmosAttention';
 import { summarizePostMealGlucoseToday } from '../todaySummary';
+import { PmosAttention } from './PmosAttention';
 
 const COPY = {
     es: {
@@ -25,6 +27,7 @@ const COPY = {
         unrated: 'Síntomas sin evaluar',
         edit: 'Editar síntomas',
         rate: 'Registrar síntomas',
+        markShort: (time: string) => `Marcar ${time}`,
         markDose: (name: string, time: string) => `Marcar ${name} (${time})`,
         allTaken: 'Todas las tomas de hoy listas',
         sampleMeds: 'Ejemplo: 1 de 2 tomas hechas',
@@ -50,6 +53,7 @@ const COPY = {
         unrated: 'Symptoms not rated',
         edit: 'Edit symptoms',
         rate: 'Log symptoms',
+        markShort: (time: string) => `Take ${time}`,
         markDose: (name: string, time: string) => `Take ${name} (${time})`,
         allTaken: 'All doses taken today',
         sampleMeds: 'Sample: 1 of 2 doses taken',
@@ -69,7 +73,7 @@ const COPY = {
     },
 } as const;
 
-export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ onOpenGuestCheckin }) => {
+export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void; userId?: string; heightCm?: number | null; heightLoading?: boolean }> = ({ onOpenGuestCheckin, userId, heightCm = null, heightLoading = false }) => {
     const { language } = useLanguage();
     const lang = language === 'es' ? 'es' : 'en';
     const text = dashboardText[lang];
@@ -78,7 +82,8 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
     const { hideNumbers } = useDisplayPrefs();
     const { todayEntry, loading: symLoading } = usePMOSSymptoms(14);
     const meds = useMedications();
-    const { entries: metricEntries, loading: metricsLoading } = usePMOSMetrics();
+    const metrics = usePMOSMetrics();
+    const { entries: metricEntries, loading: metricsLoading } = metrics;
     const recordsRevision = useRecordsRevision();
     const today = localDateString();
     const [doneMeals, setDoneMeals] = useState<MealEntry[]>([]);
@@ -123,12 +128,12 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
         [metricEntries, today, lang, doneMeals, hideNumbers],
     );
 
-    const handleMarkNext = async () => {
-        if (!nextDose || busyDose) return;
+    const takeDose = async (dose: Pick<AttentionDose, 'medicationId' | 'time'>) => {
+        if (busyDose) return;
         setBusyDose(true);
         setDoseErr(false);
         try {
-            await meds.setTaken(nextDose.med.id, nextDose.time, true);
+            await meds.setTaken(dose.medicationId, dose.time, true);
         } catch {
             setDoseErr(true);
         } finally {
@@ -146,15 +151,20 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
                 : hasRatings ? c.noSymptoms : c.unrated;
 
     return (
-        <section aria-label={c.region} className="bg-card rounded-[28px] border border-border px-4 py-3.5 sm:px-6 sm:py-4 grid grid-cols-1 lg:grid-cols-3 gap-3.5 lg:gap-5">
-            <div className="flex items-center justify-between gap-3 min-w-0">
-                <div className="flex items-center gap-3 min-w-0">
+        <section aria-label={c.region} className="bg-card rounded-[28px] border border-border px-4 py-3.5 sm:px-6 sm:py-4 flex flex-col gap-4">
+            {userId && !isGuest && (
+                <PmosAttention userId={userId} heightCm={heightCm} today={today} lang={lang} hideNumbers={hideNumbers} busy={busyDose}
+                    meds={meds} metrics={{ ...metrics, loading: metricsLoading || heightLoading }} onTakeDose={(dose) => void takeDose(dose)} />
+            )}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 lg:gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+                <div className="flex flex-1 basis-44 items-center gap-3 min-w-0">
                     <span className="size-10 rounded-full bg-rosa-soft text-vino flex items-center justify-center shrink-0" aria-hidden="true">
                         <Icon name="monitor_heart" size={18} />
                     </span>
                     <div className="min-w-0">
                         <p className="text-xs font-medium text-muted-foreground">{c.symptomsTitle}</p>
-                        <p className="text-sm font-semibold text-foreground truncate">{symptomSummary}</p>
+                        <p className="text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{symptomSummary}</p>
                     </div>
                 </div>
                 {isGuest ? (
@@ -175,14 +185,14 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
                 )}
             </div>
 
-            <div className="flex items-center justify-between gap-2.5 min-w-0 lg:border-l lg:border-border-separator lg:pl-5">
-                <div className="flex items-center gap-3 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 min-w-0 lg:border-l lg:border-border-separator lg:pl-5">
+                <div className="flex flex-1 basis-44 items-center gap-3 min-w-0">
                     <span className="size-10 rounded-full bg-verde-soft text-verde-ink flex items-center justify-center shrink-0" aria-hidden="true">
                         <Icon name="medication" size={18} />
                     </span>
                     <div className="min-w-0">
                         <p className="text-xs font-medium text-muted-foreground">{text.medsTitle}</p>
-                        <p className="text-sm font-semibold text-foreground truncate tabular-nums">
+                        <p className="text-sm font-semibold text-foreground [overflow-wrap:anywhere] tabular-nums">
                             {isGuest
                                 ? (hideNumbers ? c.sampleMedsHidden : c.sampleMeds)
                                 : meds.loading
@@ -208,12 +218,13 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
                         <>
                             <button
                                 type="button"
-                                onClick={handleMarkNext}
+                                onClick={() => void takeDose({ medicationId: nextDose.med.id, time: nextDose.time })}
                                 disabled={busyDose}
-                                className="inline-flex items-center gap-1 min-h-10 px-3 rounded-full bg-verde-soft text-verde-ink text-xs font-semibold hover:opacity-90 disabled:opacity-60 cursor-pointer transition-opacity max-w-[9.5rem]"
+                                aria-label={c.markDose(nextDose.med.name, nextDose.time)}
+                                className="inline-flex items-center gap-1 min-h-10 px-3 rounded-full bg-verde-soft text-verde-ink text-xs font-semibold hover:opacity-90 disabled:opacity-60 cursor-pointer transition-opacity"
                             >
                                 <Icon name="check" size={15} />
-                                <span className="truncate">{c.markDose(nextDose.med.name, nextDose.time)}</span>
+                                {c.markShort(nextDose.time)}
                             </button>
                             <Link
                                 href="/log?tab=meds"
@@ -234,14 +245,14 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
                 </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 min-w-0 lg:border-l lg:border-border-separator lg:pl-5">
-                <div className="flex items-center gap-3 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-3 min-w-0 lg:border-l lg:border-border-separator lg:pl-5">
+                <div className="flex flex-1 basis-44 items-center gap-3 min-w-0">
                     <span className="size-10 rounded-full bg-durazno-soft text-durazno-ink flex items-center justify-center shrink-0" aria-hidden="true">
                         <Icon name="glucose" size={18} />
                     </span>
                     <div className="min-w-0">
                         <p className="text-xs font-medium text-muted-foreground">{c.glucoseTitle}</p>
-                        <p className="text-sm font-semibold text-foreground truncate tabular-nums">
+                        <p className="text-sm font-semibold text-foreground [overflow-wrap:anywhere] tabular-nums">
                             {isGuest
                                 ? (hideNumbers ? c.guestGlucoseHidden : c.guestGlucose)
                                 : metricsLoading
@@ -256,6 +267,7 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
                 >
                     {isGuest || glucoseSummary.hasReadings ? c.glucoseView : c.glucoseLog}
                 </Link>
+            </div>
             </div>
         </section>
     );
