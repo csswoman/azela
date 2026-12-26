@@ -12,7 +12,7 @@ import {
   adoptGeneralConcerns, extractFollowUpDate, inferFollowUpAction, readContinuityState, sortQuestionsByPriority, visitKey, writeContinuityState, VISIT_NOTES_DAYS,
   type VisitContinuityState, type VisitFollowUpTask,
 } from '@/lib/pmos/visitContinuity';
-import { readScreeningOverrides } from '@/lib/pmos/screeningOverrides';
+import { useScreeningOverrides } from '@/hooks/useScreeningOverrides';
 import { observationFields, type ObservationKind, type VisitObservation } from '@/lib/pmos/visitObservations';
 import { visitSuggestions } from '@/lib/pmos/visitTopics';
 import { toLocalISO } from '@/lib/medications/schedule';
@@ -120,6 +120,7 @@ export function useVisit({ userId, lang, data, showPmos, notify }: {
 }) {
   const es = lang === 'es';
   const { hideNumbers } = useDisplayPrefs();
+  const { overrides } = useScreeningOverrides();
   const today = data?.today ?? toLocalISO(new Date());
   const onError = useCallback(() => notify(es ? 'No se pudo guardar. Revisa tu conexión.' : 'Could not save. Check your connection.'), [notify, es]);
 
@@ -187,8 +188,8 @@ export function useVisit({ userId, lang, data, showPmos, notify }: {
 
   const suggestions = useMemo(() => {
     if (!showPmos || !data) return [];
-    return visitSuggestions(suggestQuestions(data, insightsFromOverview(data, hideNumbers), { overrides: readScreeningOverrides(userId), hideNumbers }), lang, questions.items.map((q) => q.question));
-  }, [showPmos, data, hideNumbers, lang, questions.items, userId]);
+    return visitSuggestions(suggestQuestions(data, insightsFromOverview(data, hideNumbers), { overrides, hideNumbers }), lang, questions.items.map((q) => q.question));
+  }, [showPmos, data, hideNumbers, lang, questions.items, overrides]);
 
   const tasks = state.tasks;
   const setTasks = (change: (prev: VisitFollowUpTask[]) => VisitFollowUpTask[]) => updateState((prev) => ({ ...prev, tasks: change(prev.tasks) }));

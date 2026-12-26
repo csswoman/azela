@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { bringList } from '@/lib/pmos/appointments';
 import { screeningInputFromOverview, screeningPlan, type ScreeningKey } from '@/lib/pmos/screening';
-import { readScreeningOverrides } from '@/lib/pmos/screeningOverrides';
+import { useScreeningOverrides } from '@/hooks/useScreeningOverrides';
 import { readPainReliefEpisodes, RELIEF_MEASURE_LABELS, summarizeActivityImpact } from '@/lib/cycle/painRelief';
 import { CONCERN_OPTIONS, summarizeChangesSince } from '@/lib/pmos/visitContinuity';
 import { pickSuggestions } from '@/lib/pmos/visitTopics';
@@ -237,8 +237,8 @@ const SCREENING: Record<ScreeningKey, { icon: string; es: [string, string]; en: 
 };
 
 function Bring({ visit }: { visit: Visit }) {
-  const { lang, data, userId } = visit;
-  const overrides = useMemo(() => readScreeningOverrides(userId), [userId]);
+  const { lang, data } = visit;
+  const { overrides } = useScreeningOverrides();
   const es = lang === 'es';
   if (!data) return null;
   const { screenings } = bringList(screeningPlan({ ...screeningInputFromOverview(data), overrides }, data.today), []);

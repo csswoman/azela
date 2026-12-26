@@ -6,11 +6,11 @@ import { Icon } from '@/components/ui/Icon';
 import type { useMedications } from '@/hooks/useMedications';
 import type { usePMOSMetrics } from '@/hooks/usePMOSMetrics';
 import { useRecordsRevision } from '@/hooks/useRecordsRevision';
+import { useScreeningOverrides } from '@/hooks/useScreeningOverrides';
 import { weightSeries } from '@/lib/health/dailyMeasurements';
 import { isOnMetformin } from '@/lib/pmos/metformin';
 import { bloodPressureCategory } from '@/lib/pmos/metrics';
 import { bmi, screeningPlan } from '@/lib/pmos/screening';
-import { readScreeningOverrides } from '@/lib/pmos/screeningOverrides';
 import { supabase } from '@/lib/supabase';
 import { attentionHeadline, pmosAttention, type AttentionDose, type AttentionItem } from '../pmosAttention';
 
@@ -69,6 +69,7 @@ export const PmosAttention: React.FC<{
     onTakeDose: (dose: AttentionDose) => void;
 }> = ({ userId, heightCm, today, lang, hideNumbers, busy, meds, metrics, onTakeDose }) => {
     const revision = useRecordsRevision();
+    const { overrides } = useScreeningOverrides();
     const [labs, setLabs] = useState<LabRow[] | null>(null);
     const [labsFailed, setLabsFailed] = useState(false);
     const [now, setNow] = useState(clock);
@@ -103,9 +104,9 @@ export const PmosAttention: React.FC<{
                 bmi: bmi(heightCm, weightSeries(entries, healthWeights).at(-1)?.value ?? null),
                 highBloodPressure: !!latest && ['stage1', 'stage2'].includes(bloodPressureCategory(Number(latest.systolic), Number(latest.diastolic))),
             },
-            overrides: readScreeningOverrides(userId),
+            overrides,
         }, today);
-    }, [labs, entries, healthWeights, medications, heightCm, userId, today]);
+    }, [labs, entries, healthWeights, medications, heightCm, overrides, today]);
 
     const pendingDoses = meds.todayDoses
         .filter((d) => !meds.isTaken(d.med.id, d.time))

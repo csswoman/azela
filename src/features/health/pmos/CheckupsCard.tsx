@@ -1,5 +1,5 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { Dialog } from '@/components/ui/Dialog';
 import { Icon } from '@/components/ui/Icon';
@@ -7,9 +7,10 @@ import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { card, field, linkBtn, primaryBtn, softBtn } from '@/components/ui/classes';
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
 import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
-import { useAppStore } from '@/stores/appStore';
+import { useScreeningOverrides } from '@/hooks/useScreeningOverrides';
+import { SyncNotice } from '@/components/ui/SyncNotice';
 import { groupScreeningPlan, screeningInputFromOverview, screeningPlan, type ScreeningItem, type ScreeningKey, type ScreeningOverride } from '@/lib/pmos/screening';
-import { readScreeningOverrides, saveScreeningOverride } from '@/lib/pmos/screeningOverrides';
+import { SCREENING_OVERRIDES_NAME } from '@/lib/pmos/screeningOverrides';
 import { CHECK, checkupStatusText, type LabsTarget } from './checkupText';
 import { CardHead, fmtShort, type Lang } from './ui';
 import { PressureDial, TestTube, TONES } from './visuals';
@@ -92,11 +93,9 @@ const CheckupDialog: React.FC<{
 /** Periodic check-ups by urgency, each with its action at hand. The shape is full when up to date. */
 export const CheckupsCard: React.FC<{ lang: Lang; data: PMOSOverviewData; onOpenLabs: (target: LabsTarget) => void; wide?: boolean; className?: string }> = ({ lang, data, onOpenLabs, wide = false, className = '' }) => {
   const es = lang === 'es';
-  const userId = useAppStore((s) => s.user?.id ?? null);
   const { hideNumbers } = useDisplayPrefs();
-  const [overrides, setOverrides] = useState<Partial<Record<ScreeningKey, ScreeningOverride>>>({});
+  const { overrides, save: saveOverride } = useScreeningOverrides();
   const [openKey, setOpenKey] = useState<ScreeningKey | null>(null);
-  useEffect(() => { setOverrides(readScreeningOverrides(userId)); }, [userId]);
 
   const plan = screeningPlan({ ...screeningInputFromOverview(data), overrides }, data.today);
   const pending = plan.filter((p) => p.status !== 'ok' && p.status !== 'soon').length;
@@ -110,7 +109,7 @@ export const CheckupsCard: React.FC<{ lang: Lang; data: PMOSOverviewData; onOpen
       patch.externalCompletedDate && (es ? `Examen externo: ${patch.externalCompletedDate}` : `External exam: ${patch.externalCompletedDate}`),
       patch.pendingReview && (es ? 'Revisión pendiente' : 'Pending review'),
     ].filter(Boolean).join(' · ') || (es ? 'Vuelta a guía estándar' : 'Reset to guideline');
-    setOverrides(saveScreeningOverride(userId, key, { ...patch, source: patch.agreedDueDate ? 'clinician' : 'guideline' }, { date: data.today, field: 'schedule', summary }));
+    saveOverride(key, { ...patch, source: patch.agreedDueDate ? 'clinician' : 'guideline' }, { date: data.today, field: 'schedule', summary });
     setOpenKey(null);
   };
 
@@ -119,6 +118,7 @@ export const CheckupsCard: React.FC<{ lang: Lang; data: PMOSOverviewData; onOpen
       <CardHead id="pmos-checkups" title={<>{es ? 'Tus controles' : 'Your check-ups'}
         <InfoTooltip label={es ? 'Ayuda sobre los controles' : 'About check-ups'}>{es ? 'Prioriza las fechas acordadas con tu médica; sin fecha acordada, usa la guía internacional de SOMP de 2023.' : 'Prioritizes dates agreed with your clinician; otherwise uses the 2023 international PMOS guideline.'}</InfoTooltip></>} />
       {!hideNumbers && <p className="text-foreground"><b className="text-[40px] leading-none font-semibold tracking-[-0.045em] tabular-nums">{pending}</b> <span className="ml-1 text-base text-muted-foreground">{es ? `de ${plan.length} ${pending === 1 ? 'pendiente' : 'pendientes'}` : `of ${plan.length} pending`}</span></p>}
+      <SyncNotice name={SCREENING_OVERRIDES_NAME} language={lang} />
       <ul className={`grid flex-1 content-start gap-2 ${wide ? 'sm:grid-cols-2' : ''}`}>
         {ordered.map((p) => {
           const tone = TONES[CHECK[p.key].tone];
