@@ -46,3 +46,19 @@ describe('suggestQuestions', () => {
     expect(out.length).toBeLessThanOrEqual(6);
   });
 });
+
+describe('suggestQuestions options', () => {
+  it('does not ask for a check-up that is agreed for later or waiting for its result', () => {
+    const got = suggestQuestions(base, [], { overrides: { glucose: { agreedDueDate: '2099-01-01' }, blood_pressure: { externalCompletedDate: base.today } } }).map((q) => q.id);
+    expect(got).not.toContain('screen-glucose');
+    expect(got).not.toContain('screen-blood_pressure');
+    expect(got).toContain('screen-lipids');
+  });
+  it('leaves lab values out of the text in no-numbers mode', () => {
+    const labs = [{ date: base.today, marker: 'fasting_glucose', value: 113 }, { date: base.today, marker: 'fasting_insulin', value: 17 }];
+    const homa = (hideNumbers: boolean) => suggestQuestions({ ...base, labs }, [], { hideNumbers }).find((q) => q.id === 'homa')!;
+    expect(homa(false).es).toMatch(/\d/);
+    expect(homa(true).es).not.toMatch(/\d/);
+    expect(homa(true).en).not.toMatch(/\d/);
+  });
+});

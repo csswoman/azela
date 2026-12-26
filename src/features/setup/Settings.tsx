@@ -427,8 +427,8 @@ const Settings: React.FC = () => {
                                     <SwitchRow
                                         title={es ? 'Modo sin números' : 'No-numbers mode'}
                                         description={es
-                                            ? 'Oculta calorías, macros, peso y cintura en la app y en el informe. También le pide al asistente que no hable de peso ni calorías.'
-                                            : 'Hides calories, macros, weight and waist in the app and in the report. It also asks the assistant not to talk about weight or calories.'}
+                                            ? 'Oculta calorías, macros, peso, cintura y los valores de glucosa, presión y análisis en la app y en el informe, y en Inicio la duración de recetas y rutinas. Al registrar un dato nuevo sí ves lo que escribes. También le pide al asistente que no hable de peso ni calorías.'
+                                            : 'Hides calories, macros, weight, waist and your glucose, blood pressure and lab values in the app and in the report, and how long recipes and workouts take on Home. You still see what you type when logging something new. It also asks the assistant not to talk about weight or calories.'}
                                         checked={hideNumbers}
                                         onChange={(checked) => void updateDisplayPrefs({ hideNumbers: checked })}
                                     />

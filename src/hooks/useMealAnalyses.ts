@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { isSchemaMissingError } from '@/lib/supabase/helpers';
 import type { MealAnalysis } from '@/lib/nutrition/mealAnalysis';
 import type { SatietyLevel } from '@/lib/nutrition/mealFeedback';
 import type { MealSlot } from '@/lib/planner/week';
@@ -58,20 +59,6 @@ const EXTENDED_RANGE_SELECT =
   'id, created_at, result, raw, status, consumed_date, consumed_time, slot, source, title, servings, plan_entry_id, operation_key, feeling, notes';
 const LEGACY_RANGE_SELECT = 'id, created_at, result, raw';
 const LIMIT = 50;
-
-function isSchemaMissingError(error: unknown): boolean {
-  const e = error as { code?: string; message?: string } | null;
-  const code = String(e?.code ?? '');
-  const msg = String(e?.message ?? '').toLowerCase();
-  return (
-    code === '42703' ||
-    code === '42P01' ||
-    code === 'PGRST204' ||
-    code === 'PGRST205' ||
-    msg.includes('column') && msg.includes('does not exist') ||
-    msg.includes('could not find')
-  );
-}
 
 function emitMealIntakeChanged(): void {
   if (typeof window === 'undefined') return;

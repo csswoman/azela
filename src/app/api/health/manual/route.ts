@@ -39,11 +39,21 @@ export async function GET(request: NextRequest) {
   const days = Math.min(Math.max(Number(params.get('days')) || 14, 1), 90);
   const dateParam = params.get('date');
   const tzParam = params.get('tz');
-  const since = isValidDateString(dateParam)
-    ? shiftIsoDate(dateParam, -(days - 1))
-    : isValidTimezone(tzParam)
-      ? shiftIsoDate(dateInTimezone(new Date(), tzParam), -(days - 1))
-      : shiftIsoDate(new Date().toISOString().slice(0, 10), -days);
+  let since: string;
+  if (isValidDateString(dateParam)) {
+    since = shiftIsoDate(dateParam, -(days - 1));
+  } else {
+    let tz: string | null = isValidTimezone(tzParam) ? tzParam : null;
+    if (!tz) {
+      const { data: tokenRow } = await supabase
+        .from('health_webhook_tokens')
+        .select('timezone')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      tz = isValidTimezone(tokenRow?.timezone) ? tokenRow!.timezone : 'UTC';
+    }
+    since = shiftIsoDate(dateInTimezone(new Date(), tz), -(days - 1));
+  }
 
   const { data, error } = await supabase
     .from('health_records')

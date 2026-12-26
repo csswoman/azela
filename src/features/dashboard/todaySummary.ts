@@ -1,7 +1,6 @@
 import { showsPmosTools, type OnboardingAnswers } from '@/features/setup/onboarding';
 import type { MealSlot } from '@/lib/planner/week';
 import type { PMOSMetricEntry } from '@/lib/pmos/metrics';
-import { screeningPlan, type ScreeningInput } from '@/lib/pmos/screening';
 import { scoresFromEntry, symptomLabel, SYMPTOM_KEYS } from '@/lib/pmos/symptomCatalog';
 import type { PMOSSymptomEntry } from '@/types';
 
@@ -21,8 +20,6 @@ const SEVERITY_LABELS: Record<DashboardLang, Record<1 | 2 | 3, string>> = {
   es: { 1: 'Leve', 2: 'Moderado', 3: 'Severo' },
   en: { 1: 'Mild', 2: 'Moderate', 3: 'Severe' },
 };
-
-const PENDING_GLUCOSE_WINDOW_DAYS = 7;
 
 /** Whether the phase explorer should display SOMP/PMOS context for irregular or anovulatory cycles. */
 export function hasPmosExplorerContext(answers: OnboardingAnswers): boolean {
@@ -71,6 +68,7 @@ export function summarizePostMealGlucoseToday(
   today: string,
   lang: DashboardLang,
   doneMeals: readonly { slot: MealSlot; title: string }[] = [],
+  hideNumbers = false,
 ): PostMealGlucoseTodaySummary {
   const postMeal = entries.filter(
     (e) => e.date === today && e.glucose_context === 'post_meal' && e.glucose_mg_dl != null && Number.isFinite(Number(e.glucose_mg_dl)),
@@ -81,7 +79,10 @@ export function summarizePostMealGlucoseToday(
     const slotText = latest.meal_slot ? SLOT_LABELS[lang][latest.meal_slot] : latest.meal_label?.trim() || null;
     const intervalText = latest.minutes_after_meal ? ` (${latest.minutes_after_meal / 60} h)` : '';
     const extra = postMeal.length > 1 ? ` +${postMeal.length - 1}` : '';
-    const summary = `${mgDl} mg/dL${slotText ? ` · ${slotText}` : ''}${intervalText}${extra}`;
+    const logged = lang === 'es' ? 'Registrada' : 'Logged';
+    const summary = hideNumbers
+      ? `${logged}${slotText ? ` · ${slotText}` : ''}`
+      : `${mgDl} mg/dL${slotText ? ` · ${slotText}` : ''}${intervalText}${extra}`;
     return {
       hasReadings: true,
       count: postMeal.length,
@@ -294,46 +295,4 @@ export function summarizeMostSevereSymptomToday(
     label: `${symptomLabel(topKey, lang)} · ${SEVERITY_LABELS[lang][topSeverity]}`,
     detail,
   };
-}
-
-export interface PendingGlucoseNotice {
-  status: 'due' | 'soon';
-  message: string;
-  href: string;
-}
-
-/**
- * Returns a subtle reminder only when `screeningPlan` indicates a periodic glucose lab check
- * is due now or coming up within the next 7 days.
- */
-export function summarizePendingGlucoseControl(
-  input: ScreeningInput,
-  today: string,
-  lang: DashboardLang,
-): PendingGlucoseNotice | null {
-  const glucose = screeningPlan(input, today).find((item) => item.key === 'glucose');
-  if (!glucose) return null;
-
-  if (glucose.status === 'due') {
-    const dueToday = (glucose.overdueDays ?? 0) === 0;
-    return {
-      status: 'due',
-      message: dueToday
-        ? (lang === 'es' ? 'Tienes un control de glucosa pendiente hoy' : 'You have a glucose check due today')
-        : (lang === 'es' ? 'Tienes un control de glucosa pendiente' : 'You have an overdue glucose check'),
-      href: '/pmos?tab=labs',
-    };
-  }
-
-  if (glucose.status === 'soon' && (glucose.daysUntilDue ?? Infinity) <= PENDING_GLUCOSE_WINDOW_DAYS) {
-    return {
-      status: 'soon',
-      message: lang === 'es'
-        ? 'Tienes un control de glucosa pendiente esta semana'
-        : 'You have a glucose check due this week',
-      href: '/pmos?tab=labs',
-    };
-  }
-
-  return null;
 }

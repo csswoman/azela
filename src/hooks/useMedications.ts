@@ -115,6 +115,8 @@ export function useMedications() {
   const [medications, setMedications] = useState<Medication[]>([]);
   const [logs, setLogs] = useState<MedicationLog[]>([]);
   const [loading, setLoading] = useState(true);
+  /** The last read failed, so doses may be missing or out of date. */
+  const [loadError, setLoadError] = useState(false);
   const today = toLocalISO();
   const now = new Date();
   const [view, setView] = useState({ year: now.getFullYear(), month: now.getMonth() });
@@ -132,14 +134,17 @@ export function useMedications() {
     const back = new Date(); back.setDate(back.getDate() - 62);
     const rangeFrom = [from, toLocalISO(back)].sort()[0];
     const rangeTo = [to, t].sort()[1];
+    let failed = true;
     try {
       const [medsRes, logsRes] = await Promise.all([
         supabase.from('medications').select('*').eq('user_id', user.id).eq('active', true).order('created_at'),
         supabase.from('medication_logs').select('*').eq('user_id', user.id).gte('date', rangeFrom).lte('date', rangeTo),
       ]);
+      failed = !!medsRes.error || !!logsRes.error;
       if (!medsRes.error) setMedications((medsRes.data as Medication[]) ?? []);
       if (!logsRes.error) setLogs((logsRes.data as MedicationLog[]) ?? []);
     } finally {
+      setLoadError(failed);
       setLoading(false);
     }
   }, []);
@@ -247,7 +252,7 @@ export function useMedications() {
   const todayLogs = logs.filter((l) => l.date === today);
 
   return {
-    medications, logs, todayLogs, todayDoses, loading, today, view, showMonth,
+    medications, logs, todayLogs, todayDoses, loading, loadError, today, view, showMonth,
     addMedication, saveMedication, removeMedication, refill, isTaken, takenAt, setTaken, setSkipReason, reload: load,
   };
 }

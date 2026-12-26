@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { bringList, daysUntil, lastPastAppointment, nextAppointment, showAppointmentBanner } from './appointments';
+import { screeningPlan } from './screening';
 const ap = (date: string, time: string | null = null) => ({ date, time });
 describe('appointments', () => {
   it('counts calendar days across a month end', () => {
@@ -27,5 +28,18 @@ describe('appointments', () => {
     expect(bringList(plan, [{ question: 'a', done: false }, { question: 'b', done: true }])).toEqual({
       screenings: ['glucose', 'blood_pressure'], questions: ['a'],
     });
+  });
+});
+
+describe('bringList with check-ups agreed or already done', () => {
+  const input = { labs: [{ date: '2024-01-10', marker: 'hba1c' }], bloodPressureDates: [], onMetformin: false };
+  const today = '2026-12-26';
+  it('leaves out a check whose agreed date is still far away', () => {
+    const overrides = { glucose: { agreedDueDate: '2027-06-01' } };
+    expect(bringList(screeningPlan({ ...input, overrides }, today), []).screenings).toEqual(['lipids', 'blood_pressure']);
+  });
+  it('leaves out an exam that is done and waiting for its result', () => {
+    const overrides = { lipids: { externalCompletedDate: '2026-12-20' } };
+    expect(bringList(screeningPlan({ ...input, overrides }, today), []).screenings).toEqual(['glucose', 'blood_pressure']);
   });
 });

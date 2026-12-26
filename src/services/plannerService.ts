@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { isSchemaMissingError } from '@/lib/supabase/helpers';
 import { aiFetch } from '@/lib/ai/consent';
 import { PANTRY_CHANGED_EVENT } from '@/lib/sync/recordEvents';
 import { addDays, weekDays, type MealSlot } from '@/lib/planner/week';
@@ -80,13 +81,6 @@ export interface HouseholdSettings {
     defaultServings: number;
     weeklyBudget: number | null;
     currency: string;
-}
-
-function isSchemaMissingError(error: any): boolean {
-    const code = String(error?.code ?? '');
-    const msg = String(error?.message ?? '').toLowerCase();
-    return code === '42703' || code === '42P01' || code === 'PGRST204' || code === 'PGRST205'
-        || msg.includes('does not exist') || msg.includes('could not find');
 }
 
 async function currentUserId(): Promise<string> {

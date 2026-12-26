@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { isSchemaMissingError } from '@/lib/supabase/helpers';
 import { TREATMENTS_CHANGED_EVENT } from '@/lib/pmos/treatmentComparison';
 import { toISODate } from '@/lib/cycle/cycleEngine';
 import { parseProduct, type RoutineTime, type SkinProduct, type SkinZone, ZONE_KEYS } from '@/lib/skincare/skincare';
@@ -9,13 +10,6 @@ const BASE_COLUMNS = 'id,title,details,category,concentration,routine_times,zone
 const EXTENDED_COLUMNS = `${BASE_COLUMNS},brand,opened_at,expires_at,frequency,remaining_amount,rating,custom_icon`;
 
 const EXTENDED_KEYS = ['brand', 'opened_at', 'expires_at', 'frequency', 'remaining_amount', 'rating', 'custom_icon'] as const;
-
-function isMissingColumnError(error: unknown): boolean {
-  const err = error as { code?: string; message?: string } | null;
-  const code = String(err?.code ?? '');
-  const msg = String(err?.message ?? '');
-  return code === '42703' || code === 'PGRST204' || /column|schema cache|does not exist/i.test(msg);
-}
 
 function stripExtendedFields<T extends Record<string, unknown>>(row: T): Record<string, unknown> {
   const copy = { ...row };
@@ -60,7 +54,7 @@ export function useSkincare(userId: string | null) {
     if (!userId) { setLoading(false); return; }
     setError(false);
     let p = await supabase.from('self_care_entries').select(EXTENDED_COLUMNS).eq('user_id', userId).eq('kind', 'product').order('created_at');
-    if (p.error && isMissingColumnError(p.error)) {
+    if (p.error && isSchemaMissingError(p.error)) {
       p = await supabase.from('self_care_entries').select(BASE_COLUMNS).eq('user_id', userId).eq('kind', 'product').order('created_at') as typeof p;
     }
     const [n, z] = await Promise.all([
@@ -164,7 +158,7 @@ export function useSkincare(userId: string | null) {
       const res = id
         ? await supabase.from('self_care_entries').update(row).eq('id', id).eq('user_id', userId)
         : await supabase.from('self_care_entries').insert(row);
-      if (res.error && isMissingColumnError(res.error)) {
+      if (res.error && isSchemaMissingError(res.error)) {
         const base = stripExtendedFields(row);
         return id
           ? supabase.from('self_care_entries').update(base).eq('id', id).eq('user_id', userId)
@@ -180,7 +174,7 @@ export function useSkincare(userId: string | null) {
     setProducts((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
     return write(async () => {
       const res = await supabase.from('self_care_entries').update(patch).eq('id', id).eq('user_id', userId);
-      if (res.error && isMissingColumnError(res.error)) {
+      if (res.error && isSchemaMissingError(res.error)) {
         const base = stripExtendedFields(patch as Record<string, unknown>);
         if (Object.keys(base).length === 0) return { error: null };
         return supabase.from('self_care_entries').update(base).eq('id', id).eq('user_id', userId);

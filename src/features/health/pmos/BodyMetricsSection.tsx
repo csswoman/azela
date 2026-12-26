@@ -238,7 +238,8 @@ const BodyMetricsSection: React.FC<{ lang?: Lang; /** Changes to a new object ea
         note: lastWhr == null ? t.noData : lastWhr > WHR_RISK_THRESHOLD ? t.whrHigh : t.whrOk, warn: lastWhr != null && lastWhr > WHR_RISK_THRESHOLD },
     ]),
     { key: 'homa', tone: 'lila', shape: <HomaShape full={lastHoma != null} />, title: t.cHoma, value: lastHoma != null ? r2(lastHoma) : null, unit: '', points: homaSeries, refHigh: 2.5,
-      note: lastHoma == null ? (lastInsulin != null ? t.insulinIs(lastInsulin) : t.homaNeeds) : lastHoma > 2.5 ? t.homaHigh : t.homaOk, warn: lastHoma != null && lastHoma > 2.5 },
+      note: lastHoma == null ? (lastInsulin != null && !hideNumbers ? t.insulinIs(lastInsulin) : t.homaNeeds)
+        : hideNumbers ? (lastHoma > 2.5 ? t.glucoseHigh : t.glucoseOk) : lastHoma > 2.5 ? t.homaHigh : t.homaOk, warn: lastHoma != null && lastHoma > 2.5 },
   ];
   const active = tiles.find((x) => x.key === selected && x.points.length > 0);
 
@@ -330,7 +331,7 @@ const BodyMetricsSection: React.FC<{ lang?: Lang; /** Changes to a new object ea
               <button type="button" onClick={() => (x.points.length ? setSelected(x.key) : setFormOpen(true))} className={`${tileCls} cursor-pointer ${TONES[x.tone].soft}`}>
                 {x.shape}
                 <span className="my-auto">{x.title}</span>
-                <span><span className="text-xl tracking-tight tabular-nums">{x.value ?? '–'}</span>{x.unit && <span className="text-sm font-normal text-muted-foreground"> {x.unit}</span>}</span>
+                {!hideNumbers && <span><span className="text-xl tracking-tight tabular-nums">{x.value ?? '–'}</span>{x.unit && <span className="text-sm font-normal text-muted-foreground"> {x.unit}</span>}</span>}
                 <span className={`text-[13px] font-normal ${x.warn ? TONES[x.tone].ink : 'text-muted-foreground'}`}>{x.note}</span>
               </button>
             </li>
@@ -457,10 +458,10 @@ const BodyMetricsSection: React.FC<{ lang?: Lang; /** Changes to a new object ea
       )}
       {active && xAt && y && (
         <Dialog title={active.title} onClose={() => setSelected(null)}>
-          <p className="text-foreground"><b className="text-4xl font-semibold tracking-tight tabular-nums">{active.value}</b> <span className="text-muted-foreground">{active.unit}</span><span className="block text-sm text-muted-foreground">{active.note}</span></p>
+          <p className="text-foreground">{!hideNumbers && <><b className="text-4xl font-semibold tracking-tight tabular-nums">{active.value}</b> <span className="text-muted-foreground">{active.unit}</span></>}<span className="block text-sm text-muted-foreground">{active.note}</span></p>
           <PointChart label={active.title} min={y.min} max={y.max} height={170}
-            threshold={active.refHigh != null ? { at: active.refHigh, text: `${t.typicalMax}: ${active.refHigh}` } : undefined}
-            series={[{ id: active.key, tone: active.tone, points: active.points.map((p, i) => ({ x: xAt(p.date), y: p.value, text: r2(p.value), show: i === 0 || i === active.points.length - 1, label: `${fmtShort(p.date, lang)}: ${r2(p.value)} ${active.unit}` })) }]}
+            threshold={active.refHigh != null ? { at: active.refHigh, text: hideNumbers ? t.typicalMax : `${t.typicalMax}: ${active.refHigh}` } : undefined}
+            series={[{ id: active.key, tone: active.tone, points: active.points.map((p, i) => ({ x: xAt(p.date), y: p.value, text: hideNumbers ? '' : r2(p.value), show: i === 0 || i === active.points.length - 1, label: hideNumbers ? fmtShort(p.date, lang) : `${fmtShort(p.date, lang)}: ${r2(p.value)} ${active.unit}` })) }]}
             xLabels={[...new Map([active.points[0], active.points.at(-1)!].map((p) => [p.date, p])).values()].map((p) => ({ x: xAt(p.date), text: fmtShort(p.date, lang, false) }))} />
           {active.chartNote && <p className="text-sm text-muted-foreground text-pretty">{active.chartNote}</p>}
         </Dialog>
@@ -483,9 +484,9 @@ const BodyMetricsSection: React.FC<{ lang?: Lang; /** Changes to a new object ea
                       <strong className="block font-semibold">{fmtShort(e.date, lang)}</strong>
                       <span className="text-muted-foreground">
                         {[
-                          e.glucose_mg_dl != null && [`${isEs ? 'glucosa' : 'glucose'} ${e.glucose_mg_dl}${e.glucose_context ? ` (${t.ctx[e.glucose_context]})` : ''}`, e.meal_label, e.minutes_after_meal && `${e.minutes_after_meal / 60} h`].filter(Boolean).join(', '),
-                          e.insulin_uiu_ml != null && `${isEs ? 'insulina' : 'insulin'} ${e.insulin_uiu_ml}`,
-                          e.systolic != null && `${e.systolic}/${e.diastolic} mmHg`,
+                          e.glucose_mg_dl != null && [`${isEs ? 'glucosa' : 'glucose'}${hideNumbers ? '' : ` ${e.glucose_mg_dl}`}${e.glucose_context ? ` (${t.ctx[e.glucose_context]})` : ''}`, e.meal_label, e.minutes_after_meal && `${e.minutes_after_meal / 60} h`].filter(Boolean).join(', '),
+                          e.insulin_uiu_ml != null && `${isEs ? 'insulina' : 'insulin'}${hideNumbers ? '' : ` ${e.insulin_uiu_ml}`}`,
+                          e.systolic != null && (hideNumbers ? (isEs ? 'presión arterial' : 'blood pressure') : `${e.systolic}/${e.diastolic} mmHg`),
                           !hideNumbers && e.waist_cm != null && `${isEs ? 'cintura' : 'waist'} ${e.waist_cm}`,
                           !hideNumbers && e.hip_cm != null && `${isEs ? 'cadera' : 'hip'} ${e.hip_cm}`,
                         ].filter(Boolean).join('; ')}

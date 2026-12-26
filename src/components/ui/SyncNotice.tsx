@@ -25,11 +25,22 @@ const FIELDS: Record<string, { es: string; en: string }> = {
   firstMealTime: { es: 'Hora de la primera comida', en: 'First meal time' },
   goalWeightKg: { es: 'Peso objetivo', en: 'Goal weight' },
   answers: { es: 'Cuestionario', en: 'Questionnaire' },
+  glucose: { es: 'Glucosa o HbA1c', en: 'Glucose or HbA1c' },
+  lipids: { es: 'Perfil lipídico', en: 'Lipid profile' },
+  blood_pressure: { es: 'Presión arterial', en: 'Blood pressure' },
+  vitamin_b12: { es: 'Vitamina B12', en: 'Vitamin B12' },
   focusHabits: { es: 'Hábitos', en: 'Habits' },
 };
 
+/** A check-up's agreed date and external exam, the two things a person compares between devices. */
+const showCheckup = (v: { agreedDueDate?: unknown; externalCompletedDate?: unknown; pendingReview?: unknown }, es: boolean) => [
+  v.agreedDueDate ? `${es ? 'fecha acordada' : 'agreed date'} ${v.agreedDueDate}` : (es ? 'sin fecha acordada' : 'no agreed date'),
+  v.externalCompletedDate && `${es ? 'examen externo' : 'external exam'} ${v.externalCompletedDate}`,
+  v.pendingReview === true && (es ? 'por revisar' : 'to review'),
+].filter(Boolean).join(', ');
+
 const show = (v: unknown, es: boolean) =>
-  v === null || v === undefined || v === '' ? (es ? 'Sin elegir' : 'Not set') : typeof v === 'object' && !Array.isArray(v) ? (es ? 'otras respuestas' : 'other answers') : v === true ? (es ? 'Sí' : 'On') : v === false ? (es ? 'No' : 'Off') : String(v);
+  v && typeof v === 'object' && 'agreedDueDate' in v ? showCheckup(v, es) : v === null || v === undefined || v === '' ? (es ? 'Sin elegir' : 'Not set') : typeof v === 'object' && !Array.isArray(v) ? (es ? 'otras respuestas' : 'other answers') : v === true ? (es ? 'Sí' : 'On') : v === false ? (es ? 'No' : 'Off') : String(v);
 
 /** "Not synced" line or conflict card for one synced value (`name` is its storage name). */
 export function SyncNotice({ name, language }: { name: string; language: 'es' | 'en' }) {

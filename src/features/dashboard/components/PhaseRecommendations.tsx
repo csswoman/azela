@@ -63,10 +63,10 @@ const COPY = {
 };
 
 /** Three recipes: one large and two in a list. */
-const RecipeTrio: React.FC<{ recipes: Recipe[]; lang: 'es' | 'en'; hideNumbers: boolean; onOpen: (recipe: Recipe) => void }> = ({ recipes, lang, hideNumbers, onOpen }) => {
+export const RecipeTrio: React.FC<{ recipes: Recipe[]; lang: 'es' | 'en'; hideNumbers: boolean; onOpen: (recipe: Recipe) => void }> = ({ recipes, lang, hideNumbers, onOpen }) => {
     const [lead, ...others] = recipes;
     const meta = (r: Recipe) => [
-        r.readyInMinutes ? `${r.readyInMinutes} min` : '',
+        !hideNumbers && r.readyInMinutes ? `${r.readyInMinutes} min` : '',
         !hideNumbers && r.nutrition?.protein ? COPY[lang].protein(Math.round(r.nutrition.protein)) : '',
     ].filter(Boolean).join(', ');
     return (

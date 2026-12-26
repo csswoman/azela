@@ -33,7 +33,7 @@ export const SELECTIVE_DELETE_CATEGORIES: DeleteCategorySpec[] = [
     en: 'Symptoms and skin logs',
     remoteTables: [
       { table: 'pcos_symptoms', dateColumn: 'date' },
-      { table: 'self_care_entries', dateColumn: 'date' },
+      { table: 'self_care_entries', dateColumn: 'entry_date' },
     ],
     dexieStore: 'pcosEntries',
   },
@@ -68,7 +68,7 @@ export const SELECTIVE_DELETE_CATEGORIES: DeleteCategorySpec[] = [
     id: 'labs',
     es: 'Resultados de laboratorio',
     en: 'Lab results',
-    remoteTables: [{ table: 'lab_results', dateColumn: 'measured_at' }],
+    remoteTables: [{ table: 'lab_results', dateColumn: 'date' }],
   },
   {
     id: 'medications',

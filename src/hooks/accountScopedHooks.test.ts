@@ -13,6 +13,8 @@ import { renderHook, installBrowser, flush, cleanupHooks } from '../test/hookHar
 import { useAppStore } from '@/stores/appStore';
 import { useFoodPreferences } from './useFoodPreferences';
 import { useDisplayPrefs } from './useDisplayPrefs';
+import { useScreeningOverrides } from './useScreeningOverrides';
+import { useSyncStatus } from '@/lib/sync/syncStatus';
 import { useBodyProfile } from './useBodyProfile';
 import { useConfiguredSymptoms } from '@/features/health/pmos/useConfiguredSymptoms';
 import { clearPersonalKeys, userKey } from '@/lib/privacy/userStorage';
@@ -315,6 +317,76 @@ describe('useDisplayPrefs', () => {
     window.dispatchEvent(new Event('storage'));
     await flush();
     expect(hook.result.current.hideNumbers).toBe(false);
+  });
+});
+
+describe('useScreeningOverrides', () => {
+  const event = { date: '2026-12-26', field: 'schedule', summary: 'Fecha acordada' };
+  const remote = (value: unknown) => { fake().state.tables.cycle_config = [{ user_id: 'a', updated_at: 'remote-1', screening_overrides: value }]; };
+  const saved = () => fake().state.tables.cycle_config[0].screening_overrides;
+
+  it('a date agreed on another device shows here', async () => {
+    switchTo('a');
+    remote({ lipids: { agreedDueDate: '2027-06-01', source: 'clinician' } });
+    const hook = renderHook(() => useScreeningOverrides());
+    await flush();
+    expect(hook.result.current.overrides.lipids?.agreedDueDate).toBe('2027-06-01');
+  });
+
+  it('a date agreed here is saved in the account', async () => {
+    switchTo('a');
+    remote({});
+    const hook = renderHook(() => useScreeningOverrides());
+    await flush();
+    hook.result.current.save('glucose', { agreedDueDate: '2027-02-01', source: 'clinician' }, event);
+    expect(hook.result.current.overrides.glucose?.agreedDueDate).toBe('2027-02-01');
+    await vi.advanceTimersByTimeAsync(700);
+    await flush();
+    expect(saved().glucose.agreedDueDate).toBe('2027-02-01');
+    expect(useSyncStatus.getState().items.screening_overrides.unsynced).toBe(false);
+  });
+
+  it('dates kept only on this device before the sync existed are uploaded and merged with the account', async () => {
+    switchTo('a');
+    storage.setItem(userKey('a', 'screening_overrides'), JSON.stringify({ glucose: { agreedDueDate: '2027-02-01' } }));
+    remote({ lipids: { agreedDueDate: '2027-06-01' } });
+    const hook = renderHook(() => useScreeningOverrides());
+    await flush(40);
+    expect(Object.keys(hook.result.current.overrides).sort()).toEqual(['glucose', 'lipids']);
+    expect(saved().glucose.agreedDueDate).toBe('2027-02-01');
+    expect(saved().lipids.agreedDueDate).toBe('2027-06-01');
+    expect(useSyncStatus.getState().items.screening_overrides.unsynced).toBe(false);
+  });
+
+  it('asks when the same check has a different date on each side', async () => {
+    switchTo('a');
+    storage.setItem(userKey('a', 'screening_overrides'), JSON.stringify({ glucose: { agreedDueDate: '2027-02-01' } }));
+    remote({ glucose: { agreedDueDate: '2027-09-01' } });
+    renderHook(() => useScreeningOverrides());
+    await flush(40);
+    expect(useSyncStatus.getState().items.screening_overrides.conflicts?.map((c) => c.field)).toEqual(['glucose']);
+    expect(saved().glucose.agreedDueDate).toBe('2027-09-01');
+  });
+
+  it('keeps the local date when the account cannot be read', async () => {
+    switchTo('a');
+    storage.setItem(userKey('a', 'screening_overrides'), JSON.stringify({ glucose: { agreedDueDate: '2027-02-01' } }));
+    fake().state.failReads = true;
+    const hook = renderHook(() => useScreeningOverrides());
+    await flush(40);
+    expect(hook.result.current.overrides.glucose?.agreedDueDate).toBe('2027-02-01');
+    expect(fake().state.writes).toEqual([]);
+  });
+
+  it('B never sees or uploads the dates of A', async () => {
+    switchTo('a');
+    remote({ lipids: { agreedDueDate: '2027-06-01' } });
+    const hook = renderHook(() => useScreeningOverrides());
+    await flush();
+    switchTo('b');
+    await flush(40);
+    expect(hook.result.current.overrides).toEqual({});
+    expect(fake().foreignWrites()).toEqual([]);
   });
 });
 

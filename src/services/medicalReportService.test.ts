@@ -112,6 +112,20 @@ describe('medical report sharing choices', () => {
     expect(DEFAULT_REPORT_SECTIONS.hirsutism).toBe(true);
   });
 
+  it('draws lab evolution with its dates, values and range, only when labs are shared', () => {
+    const data = fixture();
+    data.pmos!.labTrends = [{
+      label: 'TENDENCIA_PRIVADA', unit: 'ng/dL', low: 15, high: 70, fromLab: true, total: 3,
+      points: [{ date: '2026-01-10', value: 91.5 }, { date: '2026-01-12', value: 80 }, { date: '2026-11-01', value: 62 }],
+    }];
+    const output = render({ ...data, sections: { ...none, labs: true } });
+    for (const shown of ['Evolución de análisis', 'TENDENCIA_PRIVADA', '91,5', '80', '62', '10/01/2026', '12/01/2026', '01/11/2026', 'Rango del laboratorio: 15–70 ng/dL']) {
+      expect(output).toContain(shown);
+    }
+    expect(render({ ...data, sections: { ...none, questions: true } })).not.toContain('TENDENCIA_PRIVADA');
+    expect(render({ ...data, hideNumbers: true })).not.toContain('TENDENCIA_PRIVADA');
+  });
+
   it('supports callers that have not added section selection', () => {
     const data = fixture();
     expect(selectReportData(data)).toBe(data);

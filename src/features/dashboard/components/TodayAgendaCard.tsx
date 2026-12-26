@@ -114,7 +114,7 @@ const TONE: Record<TodayAgendaSource, string> = {
 const VISIBLE_ROWS = 3;
 
 /** Example day for visitors without an account; the page header labels it as sample data. */
-function sampleItems(date: string, es: boolean, difficultDay: boolean): TodayAgendaItem[] {
+function sampleItems(date: string, es: boolean, difficultDay: boolean, hideNumbers: boolean): TodayAgendaItem[] {
   const row = (refId: string, source: TodayAgendaSource, slot: TodayTimeSlot, icon: string, title: string, time: string, done = false, instruction?: string): TodayAgendaItem => ({
     key: `${source}:${date}:${refId}`, source, date, refId, slot, icon, title, timeLabel: time, done,
     status: done ? 'done' : 'pending', module: 'core', href: '/dashboard', requiresOnline: false,
@@ -126,7 +126,7 @@ function sampleItems(date: string, es: boolean, difficultDay: boolean): TodayAge
     row('dose-1', 'medication', 'morning', 'medication', 'Metformina', '08:00', true, es ? 'Con el desayuno' : 'With breakfast'),
     row('breakfast', 'meal', 'morning', 'free_breakfast', es ? 'Desayuno con proteína' : 'Protein breakfast', '08:30', true),
     dose,
-    row('walk', 'workout', 'afternoon', 'sneaker', es ? 'Caminar 20 minutos' : 'Walk for 20 minutes', '18:30'),
+    row('walk', 'workout', 'afternoon', 'sneaker', hideNumbers ? (es ? 'Caminar' : 'Walk') : es ? 'Caminar 20 minutos' : 'Walk for 20 minutes', '18:30'),
     row('skin', 'habit', 'evening', 'bedtime', es ? 'Rutina de piel de noche' : 'Evening skin routine', '22:00'),
   ];
 }
@@ -236,7 +236,7 @@ export const TodayAgendaCard: React.FC<{ difficultDay?: boolean }> = ({ difficul
 
   const items = useMemo(
     () => {
-      if (isGuest) return sampleItems(today, lang === 'es', difficultDay);
+      if (isGuest) return sampleItems(today, lang === 'es', difficultDay, hideNumbers);
       const agenda = buildTodayAgenda({
         date: today,
         lang,

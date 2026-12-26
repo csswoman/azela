@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { isSchemaMissingError } from '@/lib/supabase/helpers';
 import { PANTRY_CHANGED_EVENT } from '@/lib/sync/recordEvents';
 import {
   getLocalInventoryOps,
@@ -19,21 +20,6 @@ import { weekStartOf } from '@/lib/planner/week';
 import type { IngredientAvailability } from '@/lib/planner/availability';
 
 export type SyncState = 'saved' | 'pending' | 'error';
-
-function isSchemaMissingError(error: unknown): boolean {
-  const err = error as { code?: string; message?: string } | null;
-  const code = String(err?.code ?? '');
-  const msg = String(err?.message ?? '').toLowerCase();
-  return (
-    code === '42703' ||
-    code === '42P01' ||
-    code === 'PGRST202' ||
-    code === 'PGRST204' ||
-    code === 'PGRST205' ||
-    msg.includes('does not exist') ||
-    msg.includes('could not find')
-  );
-}
 
 function isNetworkError(error: unknown): boolean {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return true;

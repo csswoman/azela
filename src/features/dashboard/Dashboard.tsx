@@ -10,7 +10,7 @@ import { TodayNumbers } from './components/TodayNumbers';
 import { TodayAgendaCard } from './components/TodayAgendaCard';
 import { PhaseRecommendations } from './components/PhaseRecommendations';
 import { AppointmentBanner } from './components/AppointmentBanner';
-import { GlucoseReminder } from './components/GlucoseReminder';
+import { PmosTodayBar } from './components/PmosTodayBar';
 import { ProfileNudge } from './components/ProfileNudge';
 import { CheckinBand, type GuestCheckinDraft } from './components/CheckinBand';
 import { EnergyWeekCard } from './components/EnergyWeekCard';
@@ -59,7 +59,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
     const lang = language === 'es' ? 'es' : 'en';
     const text = dashboardText[lang];
     const overview = useCycleOverview();
-    const { isGuest } = useGuest();
+    const { isGuest, promptSignup } = useGuest();
     const checkin = useTodayCheckin();
     const care = useCarePrefs();
     const localToday = useLocalToday();
@@ -203,7 +203,7 @@ const Dashboard: React.FC<DashboardProps> = ({ userName }) => {
                 ) : (
                     <>
                         {showCheckin && <CheckinBand {...checkinProps} />}
-                        {isPmosMode && userId && <GlucoseReminder userId={userId} heightCm={overview.heightCm} today={localToday} lang={lang} />}
+                        {isPmosMode && <PmosTodayBar onOpenGuestCheckin={promptSignup} userId={userId} heightCm={overview.heightCm} heightLoading={overview.loading} />}
                         {suggestDifficultDay && (
                             <div role="status" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[28px] bg-lila-soft px-5 py-3">
                                 <p className="text-base text-foreground">

@@ -6,7 +6,6 @@ import {
   qualitativeHabitStatus,
   summarizeLatestGlucose,
   summarizeMostSevereSymptomToday,
-  summarizePendingGlucoseControl,
   summarizePostMealGlucoseToday,
   summarizeTodayMedications,
   todayNumbersDisplayConfig,
@@ -111,6 +110,15 @@ describe('summarizePostMealGlucoseToday', () => {
     );
     expect(res.count).toBe(2);
     expect(res.summary).toBe('132 mg/dL · Tostada (2 h) +1');
+  });
+
+  it('names the meal but not the reading in no-numbers mode', () => {
+    const readings = [
+      entry({ date: today, glucose_context: 'post_meal', glucose_mg_dl: 115, meal_slot: 'lunch' }),
+      entry({ date: today, glucose_context: 'post_meal', glucose_mg_dl: 132, meal_slot: 'breakfast', minutes_after_meal: 120 }),
+    ];
+    expect(summarizePostMealGlucoseToday(readings, today, 'es', [], true).summary).toBe('Registrada · Desayuno');
+    expect(summarizePostMealGlucoseToday(readings, today, 'en', [], true).summary).toBe('Logged · Breakfast');
   });
 
   it('highlights a completed meal awaiting post-meal glucose when no reading exists yet today', () => {
@@ -273,79 +281,5 @@ describe('summarizeMostSevereSymptomToday', () => {
       label: 'Sin registrar hoy',
       detail: 'Toca para evaluar síntomas',
     });
-  });
-});
-
-describe('summarizePendingGlucoseControl', () => {
-  const today = '2026-12-06';
-
-  it('returns notice when glucose screening is due or upcoming within 7 days', () => {
-    expect(
-      summarizePendingGlucoseControl(
-        { labs: [{ date: '2025-12-10', marker: 'hba1c', value: 5.4 }], bloodPressureDates: [], onMetformin: false },
-        today,
-        'es',
-      ),
-    ).toEqual({
-      status: 'soon',
-      message: 'Tienes un control de glucosa pendiente esta semana',
-      href: '/pmos?tab=labs',
-    });
-
-    expect(
-      summarizePendingGlucoseControl(
-        { labs: [{ date: '2025-12-06', marker: 'fasting_glucose', value: 92 }], bloodPressureDates: [], onMetformin: false },
-        today,
-        'es',
-      ),
-    ).toEqual({
-      status: 'due',
-      message: 'Tienes un control de glucosa pendiente hoy',
-      href: '/pmos?tab=labs',
-    });
-  });
-
-  it('returns null when glucose screening is not due within 7 days, is ok, or was never logged', () => {
-    expect(
-      summarizePendingGlucoseControl(
-        { labs: [{ date: '2025-12-20', marker: 'hba1c', value: 5.4 }], bloodPressureDates: [], onMetformin: false },
-        today,
-        'es',
-      ),
-    ).toBeNull();
-
-    expect(
-      summarizePendingGlucoseControl(
-        { labs: [{ date: '2026-10-01', marker: 'hba1c', value: 5.3 }], bloodPressureDates: [], onMetformin: false },
-        today,
-        'es',
-      ),
-    ).toBeNull();
-
-    expect(
-      summarizePendingGlucoseControl(
-        { labs: [], bloodPressureDates: [], onMetformin: false },
-        today,
-        'es',
-      ),
-    ).toBeNull();
-  });
-});
-
-describe('summarizePendingGlucoseControl with clinician dates', () => {
-  const input = {
-    labs: [{ date: '2023-01-10', marker: 'hba1c', value: 5.2 }],
-    bloodPressureDates: [],
-    onMetformin: false,
-  };
-  const today = '2026-12-23';
-
-  it('is due without an agreement', () => {
-    expect(summarizePendingGlucoseControl(input, today, 'es')?.status).toBe('due');
-  });
-
-  it('waits for a later agreed date or a pending result', () => {
-    expect(summarizePendingGlucoseControl({ ...input, overrides: { glucose: { agreedDueDate: '2027-06-01' } } }, today, 'es')).toBeNull();
-    expect(summarizePendingGlucoseControl({ ...input, overrides: { glucose: { externalCompletedDate: '2026-12-20' } } }, today, 'es')).toBeNull();
   });
 });

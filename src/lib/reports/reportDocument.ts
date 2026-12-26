@@ -1,6 +1,7 @@
 import type { ReportData } from '@/services/medicalReportService';
 import { SYMPTOM_KEYS, scoresFromEntry, symptomLabel } from '@/lib/pmos/symptomCatalog';
 import { SPIKE_THRESHOLD_MG_DL } from '@/lib/pmos/mealGlucose';
+import { formatRange } from '@/lib/pmos/metrics';
 import { FG_AREAS } from '@/lib/pmos/wellbeing';
 import { REPORT_SECTION_KEYS, type ReportSection } from '@/lib/reports/sections';
 
@@ -19,6 +20,8 @@ export type ReportBlock =
   | { kind: 'legend'; items: { fill: Fill; label: string }[]; text?: string }
   | { kind: 'table'; columns: string[]; widths: number[]; rows: { cells: string[]; tones?: (Tone | undefined)[] }[] }
   | { kind: 'cards'; cards: { title: string; detail?: string; right?: string; rightTone?: Tone; notes?: string[] }[] }
+  /** Small line chart with every value and date written; `at` is the day, for the horizontal scale. */
+  | { kind: 'trend'; title: string; aside?: string; low: number | null; high: number | null; points: { at: number; value: number; text: string; date: string }[] }
   | { kind: 'progress'; rows: { label: string; pct: number; right: string }[] }
   | { kind: 'list'; items: string[] }
   | { kind: 'pairs'; rows: { label: string; value: string }[] }
@@ -48,6 +51,7 @@ export const REPORT_COLORS = {
   surface: '#F7F2F3',
   line: '#F1E8EB',
   track: '#F1EBEE',
+  band: '#EAF1E2',
   noticeBg: '#FDF4F7',
   noticeBorder: '#F7D9E3',
   noticeLabel: '#A3164F',
@@ -90,6 +94,8 @@ const S = {
     postMealSpikes: (n: number) => `${n} > ${SPIKE_THRESHOLD_MG_DL} mg/dL`, postMealHigh2h: `2 h > ${SPIKE_THRESHOLD_MG_DL} mg/dL`,
     postMealMeals: 'Por comida registrada', postMealNote: 'Observaciones registradas tras las comidas; prevalece el rango del laboratorio.',
     readingsCount: (n: number) => `${n} ${n === 1 ? 'lectura' : 'lecturas'}`,
+    trends: 'Evolución de análisis', labRange: 'Rango del laboratorio', typicalRange: 'Rango típico', latestOf: (n: number, all: number) => `últimos ${n} de ${all}`,
+    trendsNote: 'La zona verde es el rango del resultado más reciente; cada laboratorio y método puede usar otro. Las fechas muy próximas se separan para poder leerlas.',
     labsNote: 'Rangos típicos para mujeres adultas; prevalece el rango del laboratorio.', homaNote: ' HOMA-IR: sin insulina registrada.',
     meds: 'Medicación', since: 'desde', taken: (a: number, b: number) => `Tomada ${a} de ${b} dosis`, takenPct: (p: number) => `${p}% de las dosis`,
     instructions: 'Indicaciones', sideEffects: 'Efectos secundarios (autoinformados)',
@@ -143,6 +149,8 @@ const S = {
     postMealSpikes: (n: number) => `${n} > ${SPIKE_THRESHOLD_MG_DL} mg/dL`, postMealHigh2h: `2 h > ${SPIKE_THRESHOLD_MG_DL} mg/dL`,
     postMealMeals: 'By logged meal', postMealNote: "Self-logged post-meal readings; the laboratory's reference range takes priority.",
     readingsCount: (n: number) => `${n} ${n === 1 ? 'reading' : 'readings'}`,
+    trends: 'Lab results over time', labRange: "Laboratory's range", typicalRange: 'Typical range', latestOf: (n: number, all: number) => `latest ${n} of ${all}`,
+    trendsNote: 'The green area is the range of the most recent result; each laboratory and method may use another. Dates very close together are spaced out so they can be read.',
     labsNote: "Typical adult-female ranges; the laboratory's own range takes priority.", homaNote: ' HOMA-IR: no insulin logged.',
     meds: 'Medication', since: 'since', taken: (a: number, b: number) => `Taken ${a} of ${b} doses`, takenPct: (p: number) => `${p}% of doses`,
     instructions: 'Instructions', sideEffects: 'Side effects (self-reported)',
@@ -384,6 +392,21 @@ export function buildReportDocument(data: ReportData): ReportDoc {
       }
     }
     sections.push({ title: s.labs, blocks });
+  }
+
+  // Evolution of each marker with two or more results
+  if (p?.labTrends?.length) {
+    const num = (v: number) => v.toLocaleString(loc, { maximumFractionDigits: 2 });
+    const blocks: ReportBlock[] = p.labTrends.map((t) => {
+      const range = formatRange(t.low, t.high, t.unit, data.lang);
+      const rangeText = range && `${t.fromLab ? s.labRange : s.typicalRange}: ${data.lang === 'es' ? range.replace(/\./g, ',') : range}`;
+      return {
+        kind: 'trend', title: t.unit ? `${t.label} (${t.unit})` : t.label, low: t.low, high: t.high,
+        aside: [rangeText, t.total > t.points.length && s.latestOf(t.points.length, t.total)].filter(Boolean).join(' · ') || undefined,
+        points: t.points.map((x) => ({ at: parse(x.date).getTime() / 86_400_000, value: x.value, text: num(x.value), date: dmy(x.date) })),
+      };
+    });
+    sections.push({ title: s.trends, blocks: [...blocks, { kind: 'text', tone: 'muted', text: s.trendsNote }] });
   }
 
   // Medication

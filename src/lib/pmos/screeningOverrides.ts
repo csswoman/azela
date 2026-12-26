@@ -1,7 +1,11 @@
 import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
 import type { ScreeningChangeEvent, ScreeningKey, ScreeningOverride } from './screening';
 
-const STORAGE_KEY = 'screening_overrides';
+export type ScreeningOverrides = Partial<Record<ScreeningKey, ScreeningOverride>>;
+
+/** Storage name on the device and column name in `cycle_config`. */
+export const SCREENING_OVERRIDES_NAME = 'screening_overrides';
+const EVENT = 'cycle-sync-screening-overrides';
 const VALID_KEYS = new Set<string>(['glucose', 'lipids', 'blood_pressure', 'vitamin_b12']);
 const VALID_SOURCES = new Set<string>(['clinician', 'guideline', 'personal']);
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -53,7 +57,22 @@ export function sanitizeScreeningOverrides(raw: unknown): Partial<Record<Screeni
 }
 
 export function readScreeningOverrides(userId: string | null): Partial<Record<ScreeningKey, ScreeningOverride>> {
-  return sanitizeScreeningOverrides(readUserJson(userId, STORAGE_KEY));
+  return sanitizeScreeningOverrides(readUserJson(userId, SCREENING_OVERRIDES_NAME));
+}
+
+export function writeScreeningOverrides(userId: string | null, value: ScreeningOverrides): void {
+  if (typeof window === 'undefined') return;
+  writeUserJson(userId, SCREENING_OVERRIDES_NAME, value);
+  window.dispatchEvent(new Event(EVENT));
+}
+
+export function subscribeScreeningOverrides(listener: () => void): () => void {
+  window.addEventListener(EVENT, listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    window.removeEventListener(EVENT, listener);
+    window.removeEventListener('storage', listener);
+  };
 }
 
 export function saveScreeningOverride(
@@ -72,6 +91,6 @@ export function saveScreeningOverride(
     ...current,
     [key]: { ...prev, ...patch, history },
   };
-  writeUserJson(userId, STORAGE_KEY, next);
+  writeScreeningOverrides(userId, next);
   return next;
 }
