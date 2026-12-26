@@ -39,9 +39,14 @@ export function useAppointments() {
     if (!error) await load();
     return !error;
   }, [load]);
-  const remove = useCallback(async (id: string) => {
+  const remove = useCallback(async (id: string): Promise<boolean> => {
     setItems((prev) => prev.filter((a) => a.id !== id));
-    await supabase.from('appointments').delete().eq('id', id);
-  }, []);
+    const { error } = await supabase.from('appointments').delete().eq('id', id);
+    if (error) {
+      await load();
+      return false;
+    }
+    return true;
+  }, [load]);
   return { items, available, loading, save, remove, reload: load };
 }

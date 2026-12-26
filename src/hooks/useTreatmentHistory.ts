@@ -143,10 +143,15 @@ export function useTreatmentHistory(medicationId: string, lang: 'es' | 'en') {
     return true;
   };
 
-  const removeDoseChange = async (id: string) => {
+  const removeDoseChange = async (id: string): Promise<boolean> => {
     setDoseChanges((prev) => prev.filter((c) => c.id !== id));
-    await supabase.from('medication_dose_changes').delete().eq('id', id);
+    const { error: err } = await supabase.from('medication_dose_changes').delete().eq('id', id);
+    if (err) {
+      await load();
+      return false;
+    }
     window.dispatchEvent(new Event(TREATMENTS_CHANGED_EVENT));
+    return true;
   };
 
   const addSideEffect = async (effect: string, severity: number, date: string): Promise<boolean> => {
@@ -160,9 +165,14 @@ export function useTreatmentHistory(medicationId: string, lang: 'es' | 'en') {
     return true;
   };
 
-  const removeSideEffect = async (id: string) => {
+  const removeSideEffect = async (id: string): Promise<boolean> => {
     setSideEffects((prev) => prev.filter((r) => r.id !== id));
-    await supabase.from('medication_side_effects').delete().eq('id', id);
+    const { error: err } = await supabase.from('medication_side_effects').delete().eq('id', id);
+    if (err) {
+      await load();
+      return false;
+    }
+    return true;
   };
 
   const addEvent = async (kind: TreatmentEventKind, date: string, feeling: FeelingKey | null, note: string): Promise<boolean> => {
@@ -184,12 +194,17 @@ export function useTreatmentHistory(medicationId: string, lang: 'es' | 'en') {
     return true;
   };
 
-  const removeEvent = async (id: string) => {
+  const removeEvent = async (id: string): Promise<boolean> => {
     const removed = events.find((e) => e.id === id);
     const next = events.filter((e) => e.id !== id);
     setEvents(next);
-    await supabase.from('medication_events').delete().eq('id', id);
+    const { error: err } = await supabase.from('medication_events').delete().eq('id', id);
+    if (err) {
+      await load();
+      return false;
+    }
     if (removed && (removed.kind === 'pause' || removed.kind === 'resume')) await syncPausedColumn(next);
+    return true;
   };
 
   const linkLab = async (labResultId: string, note: string): Promise<boolean> => {
@@ -206,9 +221,14 @@ export function useTreatmentHistory(medicationId: string, lang: 'es' | 'en') {
     return true;
   };
 
-  const unlinkLab = async (linkId: string) => {
+  const unlinkLab = async (linkId: string): Promise<boolean> => {
     setLabLinks((prev) => prev.filter((l) => l.id !== linkId));
-    await supabase.from('medication_lab_links').delete().eq('id', linkId);
+    const { error: err } = await supabase.from('medication_lab_links').delete().eq('id', linkId);
+    if (err) {
+      await load();
+      return false;
+    }
+    return true;
   };
 
   const addQuestion = async (question: string): Promise<boolean> => {
@@ -226,16 +246,26 @@ export function useTreatmentHistory(medicationId: string, lang: 'es' | 'en') {
     return true;
   };
 
-  const toggleQuestion = async (id: string, done: boolean) => {
+  const toggleQuestion = async (id: string, done: boolean): Promise<boolean> => {
     setQuestions((prev) => prev.map((q) => (q.id === id ? { ...q, done } : q)));
-    await supabase.from('doctor_questions').update({ done }).eq('id', id);
+    const { error: err } = await supabase.from('doctor_questions').update({ done }).eq('id', id);
+    if (err) {
+      await load();
+      return false;
+    }
     window.dispatchEvent(new Event('doctor-questions:changed'));
+    return true;
   };
 
-  const removeQuestion = async (id: string) => {
+  const removeQuestion = async (id: string): Promise<boolean> => {
     setQuestions((prev) => prev.filter((q) => q.id !== id));
-    await supabase.from('doctor_questions').delete().eq('id', id);
+    const { error: err } = await supabase.from('doctor_questions').delete().eq('id', id);
+    if (err) {
+      await load();
+      return false;
+    }
     window.dispatchEvent(new Event('doctor-questions:changed'));
+    return true;
   };
 
   return {
