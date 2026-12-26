@@ -83,6 +83,7 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
     return [{
       label: lang === 'es' ? info.labelEs : info.label, value: `${num(l.value)} ${info.unit}`.trim(), date: l.date,
       flag: status === 'none' ? null : status, range: range && lang === 'es' ? range.replace(/\./g, ',') : range,
+      first: new Set(data.labs.filter((x) => x.marker === info.key).map((x) => x.date.slice(0, 10))).size === 1,
     }];
   });
   if (homa && !latestLab.has('homa_ir')) labs.push({ label: lang === 'es' ? 'HOMA-IR (calculado)' : 'HOMA-IR (calculated)', value: num(homa.value), date: homa.date, flag: homa.value > 2.5 ? 'high' : 'ok', range: lang === 'es' ? 'hasta 2,5' : 'up to 2.5' });
@@ -148,7 +149,7 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
         ? `${lang === 'es' ? 'blíster' : 'pack'} ${m.pack_active_days}+${m.pack_break_days ?? 0}`
         : m.days_of_week?.length && m.days_of_week.length < 7 ? m.days_of_week.map((d) => DAYS[lang][d]).join('/') : lang === 'es' ? 'diario' : 'daily';
       const a = adherence([m], data.medLogs, toLocalISO(from), today, today);
-      return { name: m.name, dose: m.dose, schedule: `${days} · ${times}`, notes: m.notes, adherencePct: a.total >= 3 ? a.pct : null, taken: a.taken, total: a.total, since: medicationStart(m) };
+      return { name: m.name, dose: m.dose, schedule: `${days} · ${times}`, notes: m.notes, adherencePct: a.total >= 3 ? a.pct : null, taken: a.taken, total: a.total, since: medicationStart(m), paused: !!m.paused_since && m.paused_since.slice(0, 10) <= today };
     }),
     labs,
     labTrends: buildLabTrends(data.labs, lang),
@@ -159,9 +160,13 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
     questions: [
       // Same order the user gave them in the visit view.
       ...sortQuestionsByPriority(questions, readContinuityState(uid ?? '').questionMeta).map((q) => q.question),
-      ...observations.map((item) => formatObservationForReport(item, lang)).filter(Boolean),
     ],
+    observations: observations.map((item) => formatObservationForReport(item, lang)).filter(Boolean),
     diagnosis,
     sideEffects: sideEffects.length ? sideEffects : undefined,
+    doseChanges: data.doseChanges.flatMap((c) => {
+      const medication = data.medications.find((m) => m.id === c.medication_id)?.name;
+      return medication ? [{ medication, dose: c.dose, date: c.date }] : [];
+    }),
   };
 }

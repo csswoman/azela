@@ -210,7 +210,8 @@ export function layoutReport(doc: ReportDoc, m: Measure): ReportPage[] {
         break;
       }
       case 'trend': {
-        const h = 38;
+        // Shorter on the cover, so everything there fits on one page.
+        const h = b.compact ? 32 : 38;
         ensure(h);
         rect(MX, y, CW, h, { r: 3, stroke: C.line, lw: 0.35 });
         const titleW = Math.min(m.width(b.title, 9.5, true), CW * 0.5);
@@ -218,7 +219,7 @@ export function layoutReport(doc: ReportDoc, m: Measure): ReportPage[] {
         if (b.aside) text(MX + CW - 5, y + 6.3, fit(b.aside, 8, CW - 14 - titleW), 8, C.muted, false, 'right');
 
         const left = MX + 13; const right = MX + CW - 13;
-        const top = y + 15; const bottom = y + 29;
+        const top = y + (b.compact ? 13.5 : 15); const bottom = y + h - 9;
         const known = [...b.points.map((p) => p.value), b.low, b.high].filter((v): v is number => v != null);
         const lo = Math.min(...known); const hi = Math.max(...known);
         const room = (hi - lo || hi || 1) * 0.1;
@@ -241,7 +242,7 @@ export function layoutReport(doc: ReportDoc, m: Measure): ReportPage[] {
         b.points.forEach((p, i) => {
           ops.push({ t: 'ellipse', cx: xs[i], cy: yAt(p.value), rx: 1.1, ry: 1.1, fill: C.fill.deep });
           text(xs[i], yAt(p.value) - 2.2, p.text, 8.5, C.ink, true, 'center');
-          text(xs[i], y + 34.8, p.date, 7.5, C.muted, false, 'center');
+          text(xs[i], y + h - 3.2, p.date, 7.5, C.muted, false, 'center');
         });
         y += h;
         break;
@@ -262,7 +263,10 @@ export function layoutReport(doc: ReportDoc, m: Measure): ReportPage[] {
       }
       case 'list': {
         b.items.forEach((item, i) => {
-          const lines = m.split(item, 10, CW - 7);
+          const all = m.split(item, 10, CW - 7);
+          const lines = b.maxLines && all.length > b.maxLines
+            ? [...all.slice(0, b.maxLines - 1), fit(all.slice(b.maxLines - 1).join(' '), 10, CW - 7)]
+            : all;
           ensure(lines.length * lh(10) + 1.5);
           text(MX + 1, y + 4, `${i + 1}.`, 10, C.ink);
           lines.forEach((l, j) => text(MX + 6.5, y + 4 + j * lh(10), l, 10, C.ink));
@@ -308,18 +312,26 @@ export function layoutReport(doc: ReportDoc, m: Measure): ReportPage[] {
     return h;
   };
 
-  for (const section of doc.sections) {
-    const first = section.blocks[0];
+  /** A section with a page of its own keeps to it: when it is too tall, its lists go down to one line per item. */
+  const blocksThatFit = ({ blocks, pageBreakAfter }: ReportDoc['sections'][number]) => {
+    const height = 9.5 + blocks.reduce((sum, b) => sum + heightOf(b), 0) + 3.5 * (blocks.length - 1);
+    return pageBreakAfter && y + height > BOTTOM ? blocks.map((b) => (b.kind === 'list' ? { ...b, maxLines: 1 } : b)) : blocks;
+  };
+
+  for (const [index, section] of doc.sections.entries()) {
+    const blocks = blocksThatFit(section);
+    const first = blocks[0];
     ensure(10 + (first ? (first.kind === 'trend' ? heightOf(first) : Math.min(heightOf(first), 30)) : 0));
     rect(MX, y, 1.2, 5.6, { r: 0.6, fill: C.accent });
     text(MX + 4, y + 4.7, section.title, 12.5, C.ink, true);
     if (section.aside) text(MX + CW, y + 4.5, fit(section.aside, 8, CW - m.width(section.title, 12.5, true) - 10), 8, C.muted, false, 'right');
     y += 9.5;
-    section.blocks.forEach((b, i) => {
+    blocks.forEach((b, i) => {
       drawBlock(b);
-      y += i < section.blocks.length - 1 ? 3.5 : 0;
+      y += i < blocks.length - 1 ? 3.5 : 0;
     });
     y += 8;
+    if (section.pageBreakAfter && index < doc.sections.length - 1) newPage();
   }
 
   // ── Disclaimer ──
