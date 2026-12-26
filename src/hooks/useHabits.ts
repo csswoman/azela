@@ -10,6 +10,7 @@ import { appendGoalHistory, clampHabitValue, dedupeBuiltIns, isHabitArchived } f
 
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { isSchemaMissingError } from '@/lib/supabase/helpers';
 import { saveHabitLogOffline } from '@/lib/offlineHelpers';
 import { syncAll } from '@/hooks/useOfflineSync';
 import type {
@@ -35,10 +36,6 @@ const HABIT_DEFINITIONS_CACHE_KEY = 'habits-definitions';
 // Several components mount useHabits at once on the home page. Without this guard each one
 // saw an empty table and inserted its own copy of the defaults (duplicated "Water Intake").
 const seeding = new Map<string, Promise<Habit[]>>();
-
-function isMissingColumnError(error: { message?: string } | null | undefined): boolean {
-  return Boolean(error && /column|schema cache|does not exist/i.test(error.message ?? ''));
-}
 
 async function seedDefaults(userId: string): Promise<Habit[]> {
   let pending = seeding.get(userId);
@@ -203,7 +200,7 @@ export function useHabits() {
     };
 
     let { error } = await supabase.from('habits').insert(extendedRow);
-    if (isMissingColumnError(error)) {
+    if (isSchemaMissingError(error)) {
       const retry = await supabase.from('habits').insert(baseRow);
       error = retry.error;
     }
@@ -241,7 +238,7 @@ export function useHabits() {
       .eq('id', habitId)
       .eq('user_id', user.id);
 
-    if (isMissingColumnError(error)) {
+    if (isSchemaMissingError(error)) {
       const basePatch: Record<string, unknown> = {};
       if (patch.name !== undefined) basePatch.name = patch.name;
       if (patch.goal !== undefined) basePatch.goal = patch.goal;
