@@ -7,7 +7,7 @@ import { useAppStore } from '@/stores/appStore';
 import { REPORT_RANGES } from '@/lib/reports/sections';
 import type { Report } from './useReport';
 import type { Visit } from './useVisit';
-import { cardBtn, observationLines, primaryBtn, shortDay, sub, tinted, title, toneVars, type Tone } from './ui';
+import { cardBtn, primaryBtn, shortDay, softBtn, sub, tinted, title, toneVars, type Tone } from './ui';
 
 const PREVIEW = 3;
 /** The sheet is white in both themes, so it always uses the light values of the palette. */
@@ -21,11 +21,11 @@ const PAPER: Record<Tone, React.CSSProperties> = {
 
 /** The report drawn as the sheet the doctor will get: tap a part to put it in or take it out. */
 export function ReportSheet({ visit, report, bare }: { visit: Visit; report: Report; bare?: boolean }) {
-  const { lang, today, upcoming, lastVisit, pending, observations, hideNumbers } = visit;
+  const { lang, today, upcoming, lastVisit, hideNumbers } = visit;
+  const { lines } = report;
   const es = lang === 'es';
   const name = useAppStore((s) => s.user?.user_metadata?.full_name as string | undefined);
   const rangeLabel = (r: number) => (es ? { 30: '30 días', 90: '3 meses', 180: '6 meses' } : { 30: '30 days', 90: '3 months', 180: '6 months' })[r as 30 | 90 | 180];
-  const lines = [...pending.map((q) => q.question), ...observations.items.filter((o) => o.include_in_report).map((o) => observationLines(o, lang, hideNumbers).main)];
   const period = report.since ? (es ? `Desde el ${shortDay(report.since, lang, today)}` : `Since ${shortDay(report.since, lang, today)}`) : (es ? `Últimos ${rangeLabel(report.range as number)}` : `Last ${rangeLabel(report.range as number)}`);
   const option = (on: boolean) => `min-h-11 rounded-full px-2 text-sm whitespace-nowrap transition-colors cursor-pointer ${on ? 'bg-foreground text-background font-semibold' : 'text-muted-foreground font-medium hover:text-foreground'}`;
 
@@ -84,8 +84,26 @@ export function ReportSheet({ visit, report, bare }: { visit: Visit; report: Rep
         <Icon name={report.generating ? 'progress_activity' : 'download'} size={20} className={report.generating ? 'motion-safe:animate-spin' : ''} />
         {report.generating ? (es ? 'Generando…' : 'Generating…') : (es ? 'Generar PDF' : 'Generate PDF')}
       </button>
+      {report.canShare && (report.prepared ? (
+        <div role="group" aria-labelledby="share-report-title" className="flex flex-col gap-3 rounded-3xl bg-card p-4">
+          <div>
+            <h3 id="share-report-title" className="text-base font-semibold">{es ? 'Vas a compartir' : 'You are about to share'}</h3>
+            <p className={sub}>{report.parts.filter((p) => p.on).map((p) => p[lang]).join(', ')}.</p>
+            <p className={`${sub} [overflow-wrap:anywhere]`}>{es ? `El informe siempre lleva la fecha y tu nombre o correo${report.patient ? `: ${report.patient}` : ''}.` : `The report always shows the date and your name or email${report.patient ? `: ${report.patient}` : ''}.`}</p>
+          </div>
+          {report.shareError && <p role="alert" className="text-sm text-destructive">{es ? 'No se pudo compartir. Puedes descargar el PDF.' : 'Could not share it. You can download the PDF.'}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void report.share()} className={primaryBtn}><Icon name="share" size={18} />{es ? 'Compartir' : 'Share'}</button>
+            <button type="button" onClick={report.discard} className={softBtn}>{es ? 'Cancelar' : 'Cancel'}</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => void report.prepare()} disabled={!report.ready || report.generating || report.count === 0} className={`${cardBtn} w-full`}>
+          <Icon name="share" size={18} />{es ? 'Preparar para compartir' : 'Prepare to share'}
+        </button>
+      ))}
       <p className={sub}>
-        {es ? 'Se descarga en tu dispositivo y no se envía a nadie. ' : 'It downloads to your device and is not sent to anyone. '}
+        {es ? 'Nada se envía solo: tú decides quién lo recibe. ' : 'Nothing is sent on its own: you decide who gets it. '}
         <Link href="/export" className="font-semibold text-vino underline underline-offset-4 decoration-1">{es ? 'Más opciones' : 'More options'}</Link>
       </p>
     </section>
