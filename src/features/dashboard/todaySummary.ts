@@ -71,6 +71,7 @@ export function summarizePostMealGlucoseToday(
   today: string,
   lang: DashboardLang,
   doneMeals: readonly { slot: MealSlot; title: string }[] = [],
+  hideNumbers = false,
 ): PostMealGlucoseTodaySummary {
   const postMeal = entries.filter(
     (e) => e.date === today && e.glucose_context === 'post_meal' && e.glucose_mg_dl != null && Number.isFinite(Number(e.glucose_mg_dl)),
@@ -81,7 +82,10 @@ export function summarizePostMealGlucoseToday(
     const slotText = latest.meal_slot ? SLOT_LABELS[lang][latest.meal_slot] : latest.meal_label?.trim() || null;
     const intervalText = latest.minutes_after_meal ? ` (${latest.minutes_after_meal / 60} h)` : '';
     const extra = postMeal.length > 1 ? ` +${postMeal.length - 1}` : '';
-    const summary = `${mgDl} mg/dL${slotText ? ` · ${slotText}` : ''}${intervalText}${extra}`;
+    const logged = lang === 'es' ? 'Registrada' : 'Logged';
+    const summary = hideNumbers
+      ? `${logged}${slotText ? ` · ${slotText}` : ''}`
+      : `${mgDl} mg/dL${slotText ? ` · ${slotText}` : ''}${intervalText}${extra}`;
     return {
       hasReadings: true,
       count: postMeal.length,

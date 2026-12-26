@@ -2,7 +2,7 @@ import { readUserJson, writeUserJson } from '@/lib/privacy/userStorage';
 
 /** Display preferences kept in localStorage and mirrored in `cycle_config.display_prefs`. */
 export interface DisplayPrefs {
-  /** Hides calories, macros, weight and waist everywhere in the app and in the report. */
+  /** Hides calories, macros, weight, waist and glucose, blood pressure and lab values everywhere in the app and in the report. */
   hideNumbers: boolean;
   /** Disables cycle predictions (next period, ovulation, fertile window) while keeping all tracking. */
   hidePredictions: boolean;

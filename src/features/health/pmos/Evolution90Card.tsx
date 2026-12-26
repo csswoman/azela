@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { card, softBtn } from '@/components/ui/classes';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
 import { buildEvolution90, type EvolutionWindowSummary } from '@/lib/pmos/evolution90';
 import { markerInfo, markerLabel, type LabMarker } from '@/lib/pmos/metrics';
@@ -31,6 +32,7 @@ const SpreadScale: React.FC<{ current: EvolutionWindowSummary['cycleSpread']; pr
 
 export const Evolution90Card: React.FC<{ lang: Lang; data: PMOSOverviewData; className?: string }> = ({ lang, data, className = '' }) => {
   const es = lang === 'es';
+  const { hideNumbers } = useDisplayPrefs();
   const { current, previous, treatmentChanges, markersSummary, coverageWarning } = useMemo(() => buildEvolution90(data), [data]);
 
   const warning = {
@@ -100,7 +102,7 @@ export const Evolution90Card: React.FC<{ lang: Lang; data: PMOSOverviewData; cla
                   const info = markerInfo(m.marker as LabMarker);
                   return (
                     <li key={m.marker} className="rounded-full bg-secondary px-3 py-1.5 text-[13px] text-foreground" title={es ? `${m.currentCount} ahora, ${m.previousCount} antes` : `${m.currentCount} now, ${m.previousCount} before`}>
-                      <span className="font-semibold">{info ? markerLabel(info, lang) : m.marker}</span>{m.latestValue != null && ` ${m.latestValue}`}
+                      <span className="font-semibold">{info ? markerLabel(info, lang) : m.marker}</span>{!hideNumbers && m.latestValue != null && ` ${m.latestValue}`}
                       <span className="text-muted-foreground"> ({m.currentCount} {es ? 'ahora' : 'now'}, {m.previousCount} {es ? 'antes' : 'before'})</span>
                     </li>
                   );

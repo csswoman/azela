@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { useLabResults, type LabResult } from '@/hooks/useLabResults';
 import { useTreatmentAnchors } from '@/hooks/useTreatmentAnchors';
 import { useAppStore } from '@/stores/appStore';
@@ -95,6 +96,7 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
   const userId = useAppStore((s) => s.user?.id ?? null);
   const { results, loading, saving, error, add, addMany, remove } = useLabResults();
   const { anchors } = useTreatmentAnchors(userId);
+  const { hideNumbers } = useDisplayPrefs();
   const { state: questions, ask } = useDoctorQuestion();
   const [marker, setMarker] = useState<LabKey>(focus?.marker ?? 'testosterone');
   const [timeRange, setTimeRange] = useState<LabTimeRange>('12m');
@@ -185,6 +187,8 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
   const question = es ? explainer.questionEs : explainer.questionEn;
   const asked = questions[marker];
 
+  /** No-numbers mode: the saved result stays out of the field; only what she types shows. */
+  const savedHidden = hideNumbers && prefilledWith != null;
   const typed = parseNum(value);
   const reading = isFai ? current.latest?.value ?? null : prefilledWith ?? (typed == null ? null : convertToCanonical(marker, typed, shownUnit));
   const readingStatus = reading == null ? null : current.statusFor(reading);
@@ -202,7 +206,7 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
 
   const type = (next: string) => { setValue(next); setPrefilledWith(null); setSavedMsg(false); };
   const bump = (dir: 1 | -1) => {
-    const cur = parseNum(value) ?? 0;
+    const cur = savedHidden ? 0 : parseNum(value) ?? 0;
     const step = stepFor(cur || (current.high ?? 1) / perUnit);
     type(num(Math.max(0, Math.round((cur + dir * step) / step) * step)));
   };
@@ -216,7 +220,7 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (marker === 'fai') return;
-    if (reading == null) { setFormError(t.errValue); return; }
+    if (reading == null || savedHidden) { setFormError(t.errValue); return; }
     const bound = (s: string) => { const n = s.trim() ? parseNum(s) : null; return n == null ? null : convertToCanonical(marker, n, shownUnit); };
     const low = bound(refLow);
     const high = bound(refHigh);
@@ -224,7 +228,10 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
       setFormError(t.errRange); return;
     }
     setFormError(null);
-    if (await add(marker, reading, date, { low, high })) { setRefLow(''); setRefHigh(''); setSavedMsg(true); }
+    if (await add(marker, reading, date, { low, high })) {
+      setRefLow(''); setRefHigh(''); setSavedMsg(true);
+      if (hideNumbers) { setValue(''); setPrefilledWith(null); }
+    }
   };
   const handleRemove = async (r: LabResult) => { await remove(r.id); setUndoRow(r); };
   const handleUndo = async () => {
@@ -239,7 +246,7 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
     history.length > 0 && compatibility.missingRangeCount > 0 && t.missing(compatibility.missingRangeCount, history.length),
   ].filter((w): w is string => !!w);
   const notes = [info && (es ? info.noteEs : info.noteEn), marker === 'homa_ir' && !info?.noteEs && t.homaNote, isFai && t.derived].filter((n): n is string => !!n);
-  const phases = info && (es ? info.refEs : info.refEn);
+  const phases = !hideNumbers && info && (es ? info.refEs : info.refEn);
   const topicMarkers = LAB_TOPICS.find((x) => x.id === topic)!.markers.map(describe);
   const undoBar = undoRow && (
     <div role="status" className="flex items-center justify-between gap-3 rounded-2xl bg-secondary px-4 py-1 text-sm text-foreground">
@@ -282,7 +289,7 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
                       <MiniGauge value={m.latest?.value ?? null} low={m.low} high={m.high} off={off} />
                       <span className="min-w-0 flex-1 text-sm font-semibold leading-tight text-foreground">{m.label}
                         <span className={`mt-0.5 block text-[13px] font-normal ${off ? 'text-durazno-ink' : 'text-muted-foreground'}`}>
-                          {m.latest ? <><b className="font-semibold tabular-nums">{num(m.latest.value)}</b> {m.unit}<span className="sr-only">. {statusText(m.status, m.fromLab).text}</span></> : t.noData}
+                          {m.latest && hideNumbers ? statusText(m.status, m.fromLab).text : m.latest ? <><b className="font-semibold tabular-nums">{num(m.latest.value)}</b> {m.unit}<span className="sr-only">. {statusText(m.status, m.fromLab).text}</span></> : t.noData}
                         </span>
                       </span>
                     </button>
@@ -293,20 +300,20 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
           )}
           <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 xl:flex-col xl:items-stretch">
             <div className="max-sm:w-full max-sm:[&>button]:w-full max-sm:[&>button]:justify-center xl:[&>button]:w-full xl:[&>button]:justify-center"><LabScanDialog lang={lang} saving={saving} onSave={addMany} label={t.upload} icon="description" /></div>
-            <button type="button" onClick={() => setTableOpen(true)} className={`${linkBtn} xl:self-start`}>{t.refTable}</button>
+            {!hideNumbers && <button type="button" onClick={() => setTableOpen(true)} className={`${linkBtn} xl:self-start`}>{t.refTable}</button>}
           </div>
         </section>
 
         <section ref={panelRef} aria-labelledby="lab-panel-title" className={`${card} flex flex-col gap-5 min-w-0 scroll-mt-4 xl:col-span-8`}>
           <div>
             <h2 id="lab-panel-title" className="text-2xl font-semibold tracking-tight text-foreground">{current.label}</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">{!current.typical ? t.noTypical : current.fromLab ? t.labTypical(current.typical) : t.typical(current.typical)}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">{hideNumbers && current.typical ? (current.fromLab ? t.bandLab : t.band) : !current.typical ? t.noTypical : current.fromLab ? t.labTypical(current.typical) : t.typical(current.typical)}</p>
           </div>
           <div className="grid gap-6 lg:grid-cols-2 lg:gap-7">
             {isFai ? (
               <div className="flex flex-col gap-4">
-                <Gauge value={reading} low={null} high={FAI_HIGH} off={readingStatus === 'high'} format={num}>
-                  <b className="text-5xl font-semibold tracking-tight tabular-nums text-foreground">{reading != null ? num(reading) : '–'}</b>%
+                <Gauge value={reading} low={null} high={FAI_HIGH} off={readingStatus === 'high'} format={hideNumbers ? () => '' : num}>
+                  {!hideNumbers && <><b className="text-5xl font-semibold tracking-tight tabular-nums text-foreground">{reading != null ? num(reading) : '–'}</b>%</>}
                 </Gauge>
                 <p className={`text-center text-sm font-semibold ${readingText.cls}`}>{readingText.text}</p>
                 <div className="flex flex-wrap justify-center gap-2">
@@ -316,8 +323,8 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="flex flex-col gap-4 min-w-0">
-                <Gauge value={reading} low={current.low} high={current.high} off={readingStatus === 'high' || readingStatus === 'low'} format={(v) => num(v / perUnit)}>
-                  <input inputMode="decimal" value={value} placeholder="–" aria-label={`${t.value} (${shownUnit || current.label})`} onChange={(e) => type(e.target.value)}
+                <Gauge value={reading} low={current.low} high={current.high} off={readingStatus === 'high' || readingStatus === 'low'} format={(v) => (hideNumbers ? '' : num(v / perUnit))}>
+                  <input inputMode="decimal" value={savedHidden ? '' : value} placeholder="–" aria-label={`${t.value} (${shownUnit || current.label})`} onChange={(e) => type(e.target.value)}
                     className="w-40 rounded-2xl bg-transparent text-center text-5xl font-semibold tracking-tight tabular-nums text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary" />
                   {shownUnit}
                 </Gauge>
@@ -363,14 +370,14 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
                     label={`${t.trend}: ${current.label}`} min={y.min} max={y.max} height={150}
                     band={current.low != null || current.high != null ? { from: current.low ?? y.min, to: current.high ?? y.max, text: current.fromLab ? t.bandLab : t.band } : undefined}
                     marks={onChart.map((e) => ({ id: e.id, x: xAt(e.date), text: '', tone: e.kind === 'dose' ? 'durazno' as const : 'lila' as const }))}
-                    series={[{ id: 'values', tone: 'rosa', points: points.map((p, i) => ({ x: xAt(p.date), y: p.value, text: num(p.value), show: labelled.has(i), label: `${fmtShort(p.date, lang)}: ${num(p.value)} ${current.unit}` })) }]}
+                    series={[{ id: 'values', tone: 'rosa', points: points.map((p, i) => ({ x: xAt(p.date), y: p.value, text: hideNumbers ? '' : num(p.value), show: labelled.has(i), label: `${fmtShort(p.date, lang)}: ${hideNumbers ? statusText(current.statusFor(p.value), current.fromLab).text : `${num(p.value)} ${current.unit}`}` })) }]}
                     xLabels={[...new Map([points[0], points.at(-1)!].map((p) => [p.date, p])).values()].map((p) => ({ x: xAt(p.date), text: fmtShort(p.date, lang, false) }))}
                   />
-                  <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                  {!hideNumbers && <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                     {[[t.latest, num(summary.latest!.value)], ...(summary.delta != null ? [[t.change, `${summary.delta > 0 ? '+' : ''}${num(summary.delta)}`], [t.minMax, `${num(summary.min!)} ${es ? 'a' : 'to'} ${num(summary.max!)}`]] : [])].map(([k, v]) => (
                       <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-semibold tabular-nums text-foreground">{v}</dd></div>
                     ))}
-                  </dl>
+                  </dl>}
                   {points.length === 1 && <p className="text-sm text-muted-foreground">{t.singlePoint}</p>}
                 </>
               )}
@@ -379,10 +386,10 @@ const LabResultsSection: React.FC<{ lang?: Lang; focus?: { marker: LabMarker } |
                   <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-foreground [&::-webkit-details-marker]:hidden">{t.history} ({isFai ? fai.length : history.length})<Icon name="expand_more" size={18} className="transition-transform group-open:rotate-180" /></summary>
                   <ul className="flex max-h-64 flex-col gap-1.5 overflow-y-auto">
                     {isFai
-                      ? [...fai].reverse().map((r) => <li key={r.date} className="flex items-center justify-between gap-3 rounded-2xl bg-secondary px-4 py-2.5 text-sm"><b className="font-semibold tabular-nums">{num(r.value)} %</b><span className="text-muted-foreground">{fmtShort(r.date, lang)}</span></li>)
+                      ? [...fai].reverse().map((r) => <li key={r.date} className="flex items-center justify-between gap-3 rounded-2xl bg-secondary px-4 py-2.5 text-sm"><b className="font-semibold tabular-nums">{hideNumbers ? statusText(current.statusFor(r.value), false).text : `${num(r.value)} %`}</b><span className="text-muted-foreground">{fmtShort(r.date, lang)}</span></li>)
                       : history.map((r) => (
                         <li key={r.id} className="flex items-center gap-3 rounded-2xl bg-secondary pl-4 pr-1 text-sm">
-                          <b className="font-semibold tabular-nums">{num(r.value)} {current.unit}</b><span className="ml-auto text-muted-foreground">{fmtShort(r.date, lang)}</span>
+                          <b className="font-semibold tabular-nums">{hideNumbers ? statusText(markerStatus(info!, r.value, { low: r.ref_low, high: r.ref_high }), false).text : `${num(r.value)} ${current.unit}`}</b><span className="ml-auto text-muted-foreground">{fmtShort(r.date, lang)}</span>
                           <button type="button" onClick={() => void handleRemove(r)} aria-label={`${t.del} ${fmtShort(r.date, lang)}`} className={`${roundBtn} !bg-transparent hover:text-destructive`}><Icon name="delete" size={18} /></button>
                         </li>
                       ))}

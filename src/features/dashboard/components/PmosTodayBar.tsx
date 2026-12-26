@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { useGuest } from '@/hooks/useGuest';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { usePMOSSymptoms } from '@/hooks/usePMOSSymptoms';
 import { useMedications, localDateString } from '@/hooks/useMedications';
 import { usePMOSMetrics } from '@/hooks/usePMOSMetrics';
@@ -33,6 +34,10 @@ const COPY = {
         addMed: 'Añadir medicación',
         glucoseTitle: 'Glucosa tras comidas',
         guestGlucose: 'Ejemplo: 112 mg/dL · Desayuno',
+        guestGlucoseHidden: 'Ejemplo: registrada · Desayuno',
+        dosesLeft: 'Quedan tomas por marcar',
+        sampleMedsHidden: 'Ejemplo: quedan tomas por marcar',
+        andMore: ' y más',
         glucoseView: 'Ver lecturas',
         glucoseLog: 'Registrar glucosa',
         pmosKit: 'SOMP',
@@ -54,6 +59,10 @@ const COPY = {
         addMed: 'Add medication',
         glucoseTitle: 'Post-meal glucose',
         guestGlucose: 'Sample: 112 mg/dL · Breakfast',
+        guestGlucoseHidden: 'Sample: logged · Breakfast',
+        dosesLeft: 'Doses left to mark',
+        sampleMedsHidden: 'Sample: doses left to mark',
+        andMore: ' and more',
         glucoseView: 'View readings',
         glucoseLog: 'Log glucose',
         pmosKit: 'PMOS',
@@ -66,6 +75,7 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
     const text = dashboardText[lang];
     const c = COPY[lang];
     const { isGuest } = useGuest();
+    const { hideNumbers } = useDisplayPrefs();
     const { todayEntry, loading: symLoading } = usePMOSSymptoms(14);
     const meds = useMedications();
     const { entries: metricEntries, loading: metricsLoading } = usePMOSMetrics();
@@ -109,8 +119,8 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
     );
 
     const glucoseSummary = useMemo(
-        () => summarizePostMealGlucoseToday(metricEntries, today, lang, doneMeals),
-        [metricEntries, today, lang, doneMeals],
+        () => summarizePostMealGlucoseToday(metricEntries, today, lang, doneMeals, hideNumbers),
+        [metricEntries, today, lang, doneMeals, hideNumbers],
     );
 
     const handleMarkNext = async () => {
@@ -132,7 +142,7 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
         : symLoading
             ? '…'
             : activeSymptoms.length > 0
-                ? `${activeSymptoms.slice(0, 2).join(' · ')}${activeSymptoms.length > 2 ? ` +${activeSymptoms.length - 2}` : ''}`
+                ? `${activeSymptoms.slice(0, 2).join(' · ')}${activeSymptoms.length > 2 ? (hideNumbers ? c.andMore : ` +${activeSymptoms.length - 2}`) : ''}`
                 : hasRatings ? c.noSymptoms : c.unrated;
 
     return (
@@ -174,14 +184,14 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
                         <p className="text-xs font-medium text-muted-foreground">{text.medsTitle}</p>
                         <p className="text-sm font-semibold text-foreground truncate tabular-nums">
                             {isGuest
-                                ? c.sampleMeds
+                                ? (hideNumbers ? c.sampleMedsHidden : c.sampleMeds)
                                 : meds.loading
                                     ? '…'
                                     : meds.todayDoses.length === 0
                                         ? text.medsNone
                                         : takenCount === meds.todayDoses.length
                                             ? c.allTaken
-                                            : text.medsProgress(takenCount, meds.todayDoses.length)}
+                                            : hideNumbers ? c.dosesLeft : text.medsProgress(takenCount, meds.todayDoses.length)}
                         </p>
                         {doseErr && <p role="alert" className="text-xs text-destructive">{c.medError}</p>}
                     </div>
@@ -233,7 +243,7 @@ export const PmosTodayBar: React.FC<{ onOpenGuestCheckin?: () => void }> = ({ on
                         <p className="text-xs font-medium text-muted-foreground">{c.glucoseTitle}</p>
                         <p className="text-sm font-semibold text-foreground truncate tabular-nums">
                             {isGuest
-                                ? c.guestGlucose
+                                ? (hideNumbers ? c.guestGlucoseHidden : c.guestGlucose)
                                 : metricsLoading
                                     ? '…'
                                     : glucoseSummary.summary}

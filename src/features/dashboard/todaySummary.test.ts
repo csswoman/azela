@@ -113,6 +113,15 @@ describe('summarizePostMealGlucoseToday', () => {
     expect(res.summary).toBe('132 mg/dL · Tostada (2 h) +1');
   });
 
+  it('names the meal but not the reading in no-numbers mode', () => {
+    const readings = [
+      entry({ date: today, glucose_context: 'post_meal', glucose_mg_dl: 115, meal_slot: 'lunch' }),
+      entry({ date: today, glucose_context: 'post_meal', glucose_mg_dl: 132, meal_slot: 'breakfast', minutes_after_meal: 120 }),
+    ];
+    expect(summarizePostMealGlucoseToday(readings, today, 'es', [], true).summary).toBe('Registrada · Desayuno');
+    expect(summarizePostMealGlucoseToday(readings, today, 'en', [], true).summary).toBe('Logged · Breakfast');
+  });
+
   it('highlights a completed meal awaiting post-meal glucose when no reading exists yet today', () => {
     const res = summarizePostMealGlucoseToday([], today, 'es', [{ slot: 'breakfast', title: 'Huevos con espinaca' }]);
     expect(res).toEqual({

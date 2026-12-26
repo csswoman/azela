@@ -1,5 +1,6 @@
 'use client';
 import React, { useMemo } from 'react';
+import { useDisplayPrefs } from '@/hooks/useDisplayPrefs';
 import { card } from '@/components/ui/classes';
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
 import { groupMealGlucose, hasEnoughMealData, hasEnoughTrendData, SPIKE_THRESHOLD_MG_DL, summarizeMealGlucoseTrends } from '@/lib/pmos/mealGlucose';
@@ -8,11 +9,12 @@ import { CardHead, type Lang } from './ui';
 
 /** Meals that raise glucose the most. Hidden until there are enough post-meal readings. */
 export const MealGlucoseCard: React.FC<{ lang: Lang; data: PMOSOverviewData }> = ({ lang, data }) => {
+  const { hideNumbers } = useDisplayPrefs();
   const groups = useMemo(() => groupMealGlucose(data.mealReadings ?? []), [data]);
   const trends = useMemo(() => summarizeMealGlucoseTrends(data.mealReadings ?? [], data.today), [data.mealReadings, data.today]);
   const showGroups = hasEnoughMealData(groups);
   const showTrends = hasEnoughTrendData(trends);
-  if (!showGroups && !showTrends) return null;
+  if (hideNumbers || (!showGroups && !showTrends)) return null;
   const es = lang === 'es';
   return (
     <section className={`${card} flex flex-col gap-4`}>
