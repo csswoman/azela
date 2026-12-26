@@ -60,6 +60,7 @@ export function selectReportData(data: ReportData): ReportData {
       bleeding: s.cycle ? p.bleeding : undefined,
       medications: s.medications ? p.medications : [],
       sideEffects: s.medications ? p.sideEffects : undefined,
+      doseChanges: s.medications ? p.doseChanges : undefined,
       labs: s.labs ? p.labs : [],
       labTrends: s.labs ? p.labTrends : undefined,
       homaNeedsInsulin: s.labs ? p.homaNeedsInsulin : false,
@@ -68,6 +69,7 @@ export function selectReportData(data: ReportData): ReportData {
       hirsutism: s.hirsutism ? p.hirsutism : null,
       diagnosis: s.history ? p.diagnosis : undefined,
       questions: s.questions ? p.questions : [],
+      observations: s.questions ? p.observations : undefined,
       wellbeing: s.wellbeing ? p.wellbeing : null,
     } : undefined,
   };
@@ -93,8 +95,9 @@ export interface PMOSReportExtra {
   ovulation: { start: string; length?: number; status: string }[];
   /** Bleeding intensity and pain per period (last 3), plus the heavy-bleeding flags. */
   bleeding?: { flags: string[]; periods: { start: string; days: { date: string; flow: string | null; clots: boolean; pain: number | null }[] }[] };
-  medications: { name: string; dose: string | null; schedule: string; notes: string | null; adherencePct: number | null; taken?: number; total?: number; since: string | null }[];
-  labs: { label: string; value: string; date: string; flag: 'low' | 'high' | 'ok' | null; range?: string | null }[];
+  medications: { name: string; dose: string | null; schedule: string; notes: string | null; adherencePct: number | null; taken?: number; total?: number; since: string | null; paused?: boolean }[];
+  /** `first`: the only result she has logged for that test. */
+  labs: { label: string; value: string; date: string; flag: 'low' | 'high' | 'ok' | null; range?: string | null; first?: boolean }[];
   /** Evolution of the markers with results on two or more dates. */
   labTrends?: LabTrend[];
   /** Fasting glucose is logged but insulin is not, so HOMA-IR cannot be calculated. */
@@ -106,8 +109,12 @@ export interface PMOSReportExtra {
   hirsutism: { scores: { date: string; total: number; areas?: Partial<Record<FGArea, number>> }[] } | null;
   wellbeing: { date: string; phq2: number | null; gad2: number | null; sleepSigns: number } | null;
   questions: string[];
+  /** Notes from earlier visits or patterns she chose to include; listed after her questions, never on the cover. */
+  observations?: string[];
   /** Diagnosis card as the patient entered it, with ultrasounds and other events. */
   diagnosis?: { phenotype: string | null; diagnosedOn: string | null; criteria: string[]; notes: string | null; events: { date: string; kind: string; summary: string }[] };
+  /** Dose changes she logged, for the cover. */
+  doseChanges?: { medication: string; dose: string; date: string }[];
   /** Side effects logged per medication (most recent first). */
   sideEffects?: { medication: string; entries: { date: string; effect: string; severity: string }[] }[];
 }
@@ -120,6 +127,13 @@ export function buildReportPages(input: ReportData, jsPDFClass: JsPDFConstructor
   const pdf = new jsPDFClass('p', 'mm', 'a4');
   const pages = layoutReport(doc, jsPdfMeasure(pdf));
   return { doc, pages, pdf };
+}
+
+/** The same PDF as a file, to hand it to another app. */
+export function buildMedicalReportFile(input: ReportData, jsPDFClass: JsPDFConstructor): File {
+  const { doc, pages, pdf } = buildReportPages(input, jsPDFClass);
+  paintPdf(pdf, pages);
+  return new File([pdf.output('blob')], doc.fileName, { type: 'application/pdf' });
 }
 
 export function generateMedicalReport(input: ReportData, jsPDFClass: JsPDFConstructor): void {

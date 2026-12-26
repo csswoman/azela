@@ -10,6 +10,7 @@ import { FOLLOW_UP_ACTIONS, addMonthsISO, type FollowUpActionType } from '@/lib/
 import { OBSERVATION_KINDS, observationKindLabel, type ObservationKind, type VisitObservation } from '@/lib/pmos/visitObservations';
 import { ReportStrip } from './ReportSheet';
 import { TaskList } from './TaskList';
+import { VisitFeedbackCard } from './VisitFeedbackCard';
 import type { Report } from './useReport';
 import type { Visit } from './useVisit';
 import { ACTION_LOOK, DateLeaf, IconPicker, KIND_LOOK, NO_KIND_LOOK, cardBtn, field, iconBtn, observationLines, plain, primaryBtn, shortDay, softBtn, sub, textLink, tinted, title, toneVars } from './ui';
@@ -22,6 +23,7 @@ export function AfterTab({ visit, report, onOpenReport }: { visit: Visit; report
   return (
     <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
+        <VisitFeedbackCard visit={visit} />
         {visit.notesFor && <Summary key={visit.notesFor.id} visit={visit} appointment={visit.notesFor} />}
         <Indications visit={visit} />
       </div>

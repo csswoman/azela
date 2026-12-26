@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { generateMedicalReport, selectReportData, type ReportData } from './medicalReportService';
+import { buildMedicalReportFile, buildReportPages, generateMedicalReport, selectReportData, type ReportData } from './medicalReportService';
 import { DEFAULT_REPORT_SECTIONS, effectiveReportSections, REPORT_SECTION_KEYS, type ReportSections } from '@/lib/reports/sections';
 import { withHealthSleep } from '@/lib/health/dailyMeasurements';
 import { buildReportDocument } from '@/lib/reports/reportDocument';
+import jsPDF from 'jspdf';
 
 const none = Object.fromEntries(REPORT_SECTION_KEYS.map((key) => [key, false])) as ReportSections;
 const fixture = (): ReportData => ({
@@ -292,5 +293,118 @@ describe('medical report sharing choices', () => {
     expect(output).toContain('2 de 3 días · 1.0 / 3 (n=3)');
     expect(output).toContain('la temperatura por sí sola no confirma ovulación');
     expect(output).not.toContain('confirmada en 1');
+  });
+});
+
+describe('report cover', () => {
+  const trend = (label: string, n = 2) => ({
+    label, unit: 'mg/dL', low: 70, high: 99, fromLab: true, total: n,
+    points: Array.from({ length: n }, (_, i) => ({ date: `2026-${String(12 - n + i).padStart(2, '0')}-20`, value: 100 + i })),
+  });
+  const withCover = (): ReportData => {
+    const data = { ...fixture(), today: '2026-11-30' };
+    data.pmos!.labTrends = [trend('LAB_PRIVADO')];
+    data.pmos!.doseChanges = [{ medication: 'MEDICAMENTO_PRIVADO', dose: 'DOSIS_NUEVA', date: '2026-11-20' }];
+    return data;
+  };
+  const sections = { ...none, labs: true, medications: true, questions: true };
+  const coverOf = (data: ReportData) => buildReportDocument(selectReportData(data)).sections[0];
+
+  it('opens with a one-page cover', () => {
+    const { doc, pages } = buildReportPages({ ...withCover(), sections }, jsPDF);
+    expect(doc.sections[0]).toMatchObject({ title: 'Resumen para la consulta', pageBreakAfter: true });
+    expect(JSON.stringify(doc.sections[0])).toContain('LAB_PRIVADO: de 100 a 101 mg/dL');
+    expect(pages[1].some((op) => op.t === 'text' && op.text === doc.sections[1].title)).toBe(true);
+  });
+
+  it('keeps the fullest cover on one page', () => {
+    const data = withCover();
+    const name = 'Nombre comercial muy largo '.repeat(3);
+    data.pmos!.labTrends = [trend('L'.repeat(60), 6), trend('K'.repeat(60), 6)];
+    data.pmos!.medications = Array.from({ length: 6 }, () => ({ name, dose: '500 mg', schedule: 'diario · 08:00 (con comida), 14:00 (con comida), 21:00 (con comida)', notes: null, adherencePct: 90, since: '2026-11-15' }));
+    data.pmos!.questions = Array.from({ length: 5 }, () => 'Pregunta larga '.repeat(20));
+    for (const lang of ['es', 'en'] as const) {
+      const { doc, pages } = buildReportPages({ ...data, lang, sections, focus: 'SOMP' }, jsPDF);
+      expect(pages[1].some((op) => op.t === 'text' && op.text === doc.sections[1].title)).toBe(true);
+    }
+  });
+
+  it('keeps the cover on one page when everything is in long capital letters', () => {
+    const data = withCover();
+    const caps = 'MEDICAMENTO WWWW '.repeat(12);
+    data.pmos!.labTrends = [trend('W'.repeat(60), 6), trend('M'.repeat(60), 6)];
+    data.pmos!.medications = Array.from({ length: 6 }, () => ({ name: caps, dose: '500 MG', schedule: 'diario', notes: null, adherencePct: 90, since: '2026-11-15', paused: true }));
+    data.pmos!.questions = Array.from({ length: 5 }, () => caps);
+    for (const lang of ['es', 'en'] as const) {
+      const { doc, pages } = buildReportPages({ ...data, lang, sections, focus: 'SOMP' }, jsPDF);
+      expect(pages[1].some((op) => op.t === 'text' && op.text === doc.sections[1].title)).toBe(true);
+    }
+  });
+
+  it('shows both doses with their source when a logged change disagrees with the medication card', () => {
+    const cardFor = (dose: string | null, logged: string) => {
+      const data = withCover();
+      data.pmos!.medications[0].dose = dose;
+      data.pmos!.medications[0].notes = null;
+      data.pmos!.doseChanges = [{ medication: 'MEDICAMENTO_PRIVADO', dose: logged, date: '2026-11-20' }];
+      const blocks = buildReportDocument(selectReportData({ ...data, sections })).sections.flatMap((x) => x.blocks);
+      const block = blocks.find((b) => b.kind === 'cards');
+      return block?.kind === 'cards' ? block.cards[0] : null;
+    };
+    expect(cardFor('500 mg', '850 mg')).toMatchObject({
+      title: 'MEDICAMENTO_PRIVADO', notes: ['Dosis en la ficha: 500 mg', 'Cambio de dosis registrado el 20/11/2026: 850 mg'],
+    });
+    expect(cardFor(null, '850 mg')?.notes).toEqual(['Cambio de dosis registrado el 20/11/2026: 850 mg']);
+    expect(cardFor('850 mg', '850MG')).toMatchObject({ title: 'MEDICAMENTO_PRIVADO 850 mg', notes: undefined });
+  });
+
+  it('never puts an unselected section on the cover', () => {
+    const noLabs = JSON.stringify(coverOf({ ...withCover(), sections: { ...sections, labs: false } }));
+    expect(noLabs).toContain('DOSIS_NUEVA');
+    expect(noLabs).not.toContain('LAB_PRIVADO');
+    const noMeds = JSON.stringify(coverOf({ ...withCover(), sections: { ...sections, medications: false } }));
+    expect(noMeds).toContain('LAB_PRIVADO');
+    expect(noMeds).not.toMatch(/MEDICAMENTO_PRIVADO|DOSIS_NUEVA/);
+  });
+
+  it('leaves labs and adherence off the cover in no-numbers mode', () => {
+    const data = withCover();
+    data.pmos!.medications[0] = { ...data.pmos!.medications[0], adherencePct: 93, taken: 28, total: 30 };
+    const cover = coverOf({ ...data, sections, hideNumbers: true });
+    expect(cover.title).toBe('Resumen para la consulta');
+    expect(cover.blocks.some((b) => b.kind === 'trend')).toBe(false);
+    expect(JSON.stringify(cover)).not.toMatch(/LAB_PRIVADO|93|Tomada/);
+  });
+
+  it('keeps observations out of the questions for today', () => {
+    const data = withCover();
+    data.pmos!.observations = ['INDICACION_ANTERIOR'];
+    const doc = buildReportDocument(selectReportData({ ...data, sections }));
+    expect(JSON.stringify(doc.sections[0])).not.toContain('INDICACION_ANTERIOR');
+    expect(JSON.stringify(doc.sections.at(-1))).toContain('INDICACION_ANTERIOR');
+    expect(render({ ...data, sections: { ...sections, questions: false } })).not.toContain('INDICACION_ANTERIOR');
+  });
+
+  it('says when a treatment is paused', () => {
+    const data = withCover();
+    data.pmos!.medications[0].paused = true;
+    expect(JSON.stringify(coverOf({ ...data, sections }))).toContain('MEDICAMENTO_PRIVADO (en pausa)');
+  });
+
+  it('never claims that nothing changed', () => {
+    const data = withCover();
+    data.pmos!.doseChanges = []; data.pmos!.labTrends = [];
+    expect(JSON.stringify(coverOf({ ...data, sections }))).not.toMatch(/Sin cambios|Qué cambió/);
+  });
+
+  it('gives the same PDF as a file', async () => {
+    const file = buildMedicalReportFile({ ...withCover(), sections }, jsPDF);
+    expect(file).toMatchObject({ name: 'Azela_Informe_Medico_2026-11-30.pdf', type: 'application/pdf' });
+    expect((await file.text()).startsWith('%PDF-')).toBe(true);
+  });
+
+  it('skips the cover when there is a single section', () => {
+    const output = render({ ...withCover(), sections: { ...none, questions: true } });
+    expect(output.split('PREGUNTA_ELEGIDA')).toHaveLength(2);
   });
 });

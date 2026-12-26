@@ -2,6 +2,7 @@ import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
 import { LAB_MARKERS } from '@/lib/pmos/metrics';
 import { toLocalISO, parseLocalDate } from '@/lib/medications/schedule';
 import type { ObservationKind } from '@/lib/pmos/visitObservations';
+import type { VisitFeedback } from '@/lib/pmos/visitFeedback';
 
 export type Lang = 'es' | 'en';
 
@@ -95,12 +96,14 @@ export interface VisitContinuityState {
   questionMeta: Record<string, QuestionMeta>;
   /** Concrete follow-up tasks generated from post-visit indications. */
   tasks: VisitFollowUpTask[];
+  /** What she told us about each past visit, by appointment id. Stays on this device. */
+  feedbackByVisit: Record<string, VisitFeedback>;
 }
 
 export const GENERAL_VISIT_KEY = '__general__';
 
 export function emptyContinuityState(): VisitContinuityState {
-  return { concernsByVisit: {}, questionMeta: {}, tasks: [] };
+  return { concernsByVisit: {}, questionMeta: {}, tasks: [], feedbackByVisit: {} };
 }
 
 export function visitKey(appointmentId: string | null | undefined): string {
@@ -137,6 +140,7 @@ export function readContinuityState(userId: string): VisitContinuityState {
       concernsByVisit: parsed.concernsByVisit && typeof parsed.concernsByVisit === 'object' ? parsed.concernsByVisit : {},
       questionMeta: parsed.questionMeta && typeof parsed.questionMeta === 'object' ? parsed.questionMeta : {},
       tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+      feedbackByVisit: parsed.feedbackByVisit && typeof parsed.feedbackByVisit === 'object' ? parsed.feedbackByVisit : {},
     };
   } catch {
     return emptyContinuityState();

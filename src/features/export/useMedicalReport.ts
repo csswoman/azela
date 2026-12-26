@@ -148,11 +148,26 @@ export function useMedicalReport(opts: {
     }
   }, [load]);
 
+  /** The same PDF as a file, ready to hand to another app. Null when it could not be made. */
+  const prepare = useCallback(async (sections: ReportSections, rangeDays: ReportRange | number = 30, sinceLastVisit?: string | null): Promise<File | null> => {
+    setError(false);
+    setGenerating(true);
+    try {
+      const ready = await load(sections, rangeDays, sinceLastVisit);
+      return ready ? ready.service.buildMedicalReportFile(ready.input, ready.jsPDF) : null;
+    } catch {
+      setError(true);
+      return null;
+    } finally {
+      setGenerating(false);
+    }
+  }, [load]);
+
   /** A4 pages exactly as the PDF will draw them, for the on-screen preview. */
   const preview = useCallback(async (sections: ReportSections, rangeDays: ReportRange | number = 30, sinceLastVisit?: string | null): Promise<ReportPage[] | null> => {
     const ready = await load(sections, rangeDays, sinceLastVisit);
     return ready ? ready.service.buildReportPages(ready.input, ready.jsPDF).pages : null;
   }, [load]);
 
-  return { data, loading, generating, error, generate, preview };
+  return { data, loading, generating, error, generate, prepare, preview };
 }

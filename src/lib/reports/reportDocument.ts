@@ -1,4 +1,6 @@
 import type { ReportData } from '@/services/medicalReportService';
+import type { LabTrend } from './labTrends';
+import { COVER_MAX, doseMismatch, selectCover, shorten } from './reportCover';
 import { SYMPTOM_KEYS, scoresFromEntry, symptomLabel } from '@/lib/pmos/symptomCatalog';
 import { SPIKE_THRESHOLD_MG_DL } from '@/lib/pmos/mealGlucose';
 import { formatRange } from '@/lib/pmos/metrics';
@@ -21,14 +23,15 @@ export type ReportBlock =
   | { kind: 'table'; columns: string[]; widths: number[]; rows: { cells: string[]; tones?: (Tone | undefined)[] }[] }
   | { kind: 'cards'; cards: { title: string; detail?: string; right?: string; rightTone?: Tone; notes?: string[] }[] }
   /** Small line chart with every value and date written; `at` is the day, for the horizontal scale. */
-  | { kind: 'trend'; title: string; aside?: string; low: number | null; high: number | null; points: { at: number; value: number; text: string; date: string }[] }
+  | { kind: 'trend'; compact?: boolean; title: string; aside?: string; low: number | null; high: number | null; points: { at: number; value: number; text: string; date: string }[] }
   | { kind: 'progress'; rows: { label: string; pct: number; right: string }[] }
-  | { kind: 'list'; items: string[] }
+  /** `maxLines`: lines of text per item, the last one cut with an ellipsis. Keeps the cover on one page. */
+  | { kind: 'list'; items: string[]; maxLines?: number }
   | { kind: 'pairs'; rows: { label: string; value: string }[] }
   | { kind: 'caption'; text: string }
   | { kind: 'text'; text: string; tone?: Tone };
 
-export interface ReportDocSection { title: string; aside?: string; blocks: ReportBlock[] }
+export interface ReportDocSection { title: string; aside?: string; blocks: ReportBlock[]; /** What follows starts on a new page. */ pageBreakAfter?: boolean }
 
 export interface ReportDoc {
   brand: string;
@@ -64,6 +67,8 @@ export const REPORT_COLORS = {
 const S = {
   es: {
     tagline: 'Informe de salud para tu consulta',
+    cover: 'Resumen para la consulta', coverChanges: 'Qué cambió', coverTrends: 'Evolución de análisis', coverMeds: 'Tratamiento actual', coverQuestions: 'Preguntas para hoy',
+    firstLab: 'Primer resultado', paused: 'en pausa', started: 'Inicio de tratamiento', newDose: 'Cambio de dosis', newPeriod: 'Regla registrada', fromTo: (a: string, b: string) => `de ${a} a ${b}`, andMore: (n: number) => `y ${n} más`,
     reportDate: 'Fecha del informe', period: 'Período', focus: 'Enfoque',
     noticeLabel: 'Para la profesional de salud:',
     notice: 'Datos registrados por la paciente en la app. Las fases y fechas son estimaciones',
@@ -98,6 +103,7 @@ const S = {
     trendsNote: 'La zona verde es el rango del resultado más reciente; cada laboratorio y método puede usar otro. Las fechas muy próximas se separan para poder leerlas.',
     labsNote: 'Rangos típicos para mujeres adultas; prevalece el rango del laboratorio.', homaNote: ' HOMA-IR: sin insulina registrada.',
     meds: 'Medicación', since: 'desde', taken: (a: number, b: number) => `Tomada ${a} de ${b} dosis`, takenPct: (p: number) => `${p}% de las dosis`,
+    cardDose: (d: string) => `Dosis en la ficha: ${d}`, loggedDose: (date: string, d: string) => `Cambio de dosis registrado el ${date}: ${d}`,
     instructions: 'Indicaciones', sideEffects: 'Efectos secundarios (autoinformados)',
     habits: 'Hábitos', last7: 'Últimos 7 días', habitDays: (n: number) => `${n} de 7 días`, noHabits: 'Sin registros de hábitos esta semana.',
     hirsutism: 'Escala de vello (mFG)', hirsAside: 'Puntuación de 0 a 36', selfAssessed: 'autoevaluación',
@@ -119,6 +125,8 @@ const S = {
   },
   en: {
     tagline: 'Health report for your appointment',
+    cover: 'Visit summary', coverChanges: 'What changed', coverTrends: 'Lab trends', coverMeds: 'Current treatment', coverQuestions: 'Questions for today',
+    firstLab: 'First result', paused: 'paused', started: 'Treatment started', newDose: 'Dose change', newPeriod: 'Period logged', fromTo: (a: string, b: string) => `from ${a} to ${b}`, andMore: (n: number) => `and ${n} more`,
     reportDate: 'Report date', period: 'Period', focus: 'Focus',
     noticeLabel: 'For the clinician:',
     notice: 'Data logged by the patient in the app. Phases and dates are estimates',
@@ -153,6 +161,7 @@ const S = {
     trendsNote: 'The green area is the range of the most recent result; each laboratory and method may use another. Dates very close together are spaced out so they can be read.',
     labsNote: "Typical adult-female ranges; the laboratory's own range takes priority.", homaNote: ' HOMA-IR: no insulin logged.',
     meds: 'Medication', since: 'since', taken: (a: number, b: number) => `Taken ${a} of ${b} doses`, takenPct: (p: number) => `${p}% of doses`,
+    cardDose: (d: string) => `Dose on the medication card: ${d}`, loggedDose: (date: string, d: string) => `Dose change logged on ${date}: ${d}`,
     instructions: 'Instructions', sideEffects: 'Side effects (self-reported)',
     habits: 'Habits', last7: 'Last 7 days', habitDays: (n: number) => `${n} of 7 days`, noHabits: 'No habits logged this week.',
     hirsutism: 'Hair growth score (mFG)', hirsAside: 'Score from 0 to 36', selfAssessed: 'self-assessed',
@@ -219,6 +228,17 @@ export function buildReportDocument(data: ReportData): ReportDoc {
     if (!data.sinceLastVisit) return base;
     return data.lang === 'es' ? `Desde última consulta (${dmy(data.sinceLastVisit.slice(0, 10))} – ${dmy(today)})` : `Since last visit (${dmy(data.sinceLastVisit.slice(0, 10))} – ${dmy(today)})`;
   })();
+
+  const num = (v: number) => v.toLocaleString(loc, { maximumFractionDigits: 2 });
+  const trendBlock = (t: LabTrend): ReportBlock => {
+    const range = formatRange(t.low, t.high, t.unit, data.lang);
+    const rangeText = range && `${t.fromLab ? s.labRange : s.typicalRange}: ${data.lang === 'es' ? range.replace(/\./g, ',') : range}`;
+    return {
+      kind: 'trend', title: t.unit ? `${t.label} (${t.unit})` : t.label, low: t.low, high: t.high,
+      aside: [rangeText, t.total > t.points.length && s.latestOf(t.points.length, t.total)].filter(Boolean).join(' · ') || undefined,
+      points: t.points.map((x) => ({ at: parse(x.date).getTime() / 86_400_000, value: x.value, text: num(x.value), date: dmy(x.date) })),
+    };
+  };
 
   const p = data.pmos;
   const cycleLengths = p?.cycleLengths ?? [];
@@ -396,17 +416,7 @@ export function buildReportDocument(data: ReportData): ReportDoc {
 
   // Evolution of each marker with two or more results
   if (p?.labTrends?.length) {
-    const num = (v: number) => v.toLocaleString(loc, { maximumFractionDigits: 2 });
-    const blocks: ReportBlock[] = p.labTrends.map((t) => {
-      const range = formatRange(t.low, t.high, t.unit, data.lang);
-      const rangeText = range && `${t.fromLab ? s.labRange : s.typicalRange}: ${data.lang === 'es' ? range.replace(/\./g, ',') : range}`;
-      return {
-        kind: 'trend', title: t.unit ? `${t.label} (${t.unit})` : t.label, low: t.low, high: t.high,
-        aside: [rangeText, t.total > t.points.length && s.latestOf(t.points.length, t.total)].filter(Boolean).join(' · ') || undefined,
-        points: t.points.map((x) => ({ at: parse(x.date).getTime() / 86_400_000, value: x.value, text: num(x.value), date: dmy(x.date) })),
-      };
-    });
-    sections.push({ title: s.trends, blocks: [...blocks, { kind: 'text', tone: 'muted', text: s.trendsNote }] });
+    sections.push({ title: s.trends, blocks: [...p.labTrends.map(trendBlock), { kind: 'text', tone: 'muted', text: s.trendsNote }] });
   }
 
   // Medication
@@ -418,11 +428,17 @@ export function buildReportDocument(data: ReportData): ReportDoc {
         const right = data.hideNumbers
           ? undefined
           : m.total && m.total >= 3 && m.taken != null ? s.taken(m.taken, m.total) : pct != null ? s.takenPct(pct) : undefined;
+        const logged = doseMismatch(data, m);
+        const notes = [
+          ...(logged && m.dose ? [s.cardDose(m.dose)] : []),
+          ...(logged ? [s.loggedDose(dmy(logged.date), logged.dose)] : []),
+          ...(m.notes ? [`${s.instructions}: ${m.notes}`] : []),
+        ];
         return {
-          title: `${m.name}${m.dose ? ` ${m.dose}` : ''}`,
+          title: `${m.name}${m.dose && !logged ? ` ${m.dose}` : ''}`,
           detail: `${m.schedule}${m.since ? ` · ${s.since} ${dmy(m.since)}` : ''}`,
           right, rightTone: (pct != null && pct < 80 ? 'warn' : 'good') as Tone,
-          notes: m.notes ? [`${s.instructions}: ${m.notes}`] : undefined,
+          notes: notes.length ? notes : undefined,
         };
       });
       blocks.push({ kind: 'cards', cards });
@@ -521,7 +537,35 @@ export function buildReportDocument(data: ReportData): ReportDoc {
   }
 
   // Questions
-  if (p?.questions.length) sections.push({ title: s.questions, blocks: [{ kind: 'list', items: p.questions }] });
+  const asked = [...(p?.questions ?? []), ...(p?.observations ?? [])];
+  if (asked.length) sections.push({ title: s.questions, blocks: [{ kind: 'list', items: asked }] });
+
+  // Cover: one page to read first. With a single section it would only repeat it.
+  const cover = sections.length > 1 ? selectCover(data, iso(from)) : null;
+  if (cover) {
+    const heading = (text: string, more = 0): ReportBlock => ({ kind: 'caption', text: more ? `${text} (${s.andMore(more)})` : text });
+    const dosed = (m: { name: string; dose: string | null }) => shorten(`${m.name}${m.dose ? ` ${m.dose}` : ''}`, COVER_MAX.nameChars);
+    const blocks: ReportBlock[] = [];
+    if (cover.changes.length) {
+      blocks.push(heading(s.coverChanges, cover.moreChanges), {
+        kind: 'pairs',
+        rows: cover.changes.map((c) => ({
+          label: dmy(c.date),
+          value: c.kind === 'medication' ? `${s.started}: ${dosed(c)}`
+            : c.kind === 'dose' ? `${s.newDose}: ${dosed(c)}`
+            : c.kind === 'lab' ? `${c.label}: ${s.fromTo(num(c.before), num(c.after))} ${c.unit}`.trim()
+            : c.kind === 'first_lab' ? `${s.firstLab}: ${c.label}, ${c.value}`
+            : s.newPeriod,
+        })),
+      });
+    }
+    if (cover.trends.length) blocks.push(heading(s.coverTrends), ...cover.trends.map((t) => ({ ...trendBlock(t), compact: true })));
+    if (cover.medications.length) {
+      blocks.push(heading(s.coverMeds, cover.moreMedications), { kind: 'text', tone: 'default', text: cover.medications.map((m) => `${dosed(m)}${m.paused ? ` (${s.paused})` : ''}`).join(' · ') });
+    }
+    if (cover.questions.length) blocks.push(heading(s.coverQuestions, cover.moreQuestions), { kind: 'list', items: cover.questions, maxLines: 2 });
+    sections.unshift({ title: s.cover, aside: periodLabel, blocks, pageBreakAfter: true });
+  }
 
   const excluded = data.sections ? REPORT_SECTION_KEYS.filter((k) => !data.sections![k]).map((k) => s.sectionNames[k]) : [];
 

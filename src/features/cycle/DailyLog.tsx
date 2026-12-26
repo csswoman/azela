@@ -11,6 +11,7 @@ import { EnergyPicker, SleepDial, StressPicker, SLEEP_QUALITY_LABELS, STRESS_LAB
 import { WeekRings } from './components/WeekRings';
 import { SummaryRing, type SummaryItem } from './components/SummaryRing';
 import { DoseCapsules } from './components/DoseCapsules';
+import { LogGlucoseCard } from './components/LogGlucoseCard';
 import { cardTitle, Choice, focusRing, onSolid } from './components/logVisuals';
 import { SymptomGrid } from './components/SymptomGrid';
 import BodySignsPanel, { type BodySignsHandle } from './components/BodySignsPanel';
@@ -38,7 +39,8 @@ import {
   usesHormonalContraception,
   type LoggingMode,
 } from '@/features/setup/onboarding';
-import { useOnboardingAnswers } from '@/hooks/useOnboardingAnswers';
+import { useOnboardingAnswers, usePmosToolsVisible } from '@/hooks/useOnboardingAnswers';
+import { useAppStore } from '@/stores/appStore';
 import { persistOnboardingAnswers } from '@/stores/profileStore';
 import { addDays, parseLocalDate, toISODate } from '@/lib/cycle/cycleEngine';
 import { mergeDailyCategories, energyBolts, type DailyCategory } from '@/lib/cycle/dailyLogView';
@@ -188,6 +190,9 @@ const DailyLog: React.FC = () => {
   const { config, periods } = useCycleHistory();
   const { pregnancies } = usePregnancies();
   const onboarding = useOnboardingAnswers();
+  const pmosTools = usePmosToolsVisible();
+  const signedIn = useAppStore((s) => !!s.user);
+  const [showGlucose, setShowGlucose] = useState(false);
   const hormonal = usesHormonalContraception(onboarding);
   const loggingMode = getLoggingMode(onboarding);
   const isDetailedLog = loggingMode === 'detailed';
@@ -869,6 +874,15 @@ const DailyLog: React.FC = () => {
               <OpenerButton id="log-card-body" icon="water_drop" tone="bg-rosa" title={es ? 'Cuerpo y fertilidad' : 'Body & fertility'} note={es ? 'Sangrado, temperatura y pruebas' : 'Bleeding, temperature and tests'} onClick={() => setShowBodyInEssential(true)} />
             </div>
           )}
+          {pmosTools && signedIn && (showGlucose ? (
+            <section id="log-card-glucose" className={`${surface} bg-card lg:col-span-12`}>
+              <LogGlucoseCard date={selectedDate} lang={lang} onOpenDate={(iso) => void handleSelectDate(iso)} />
+            </section>
+          ) : (
+            <div className="lg:col-span-6 xl:col-span-4">
+              <OpenerButton id="log-card-glucose" icon="glucose" tone="bg-agua" title={es ? 'Glucosa después de comer' : 'Post-meal glucose'} note={es ? 'Una lectura de tu medidor' : 'A reading from your meter'} onClick={() => setShowGlucose(true)} />
+            </div>
+          ))}
           <div className={isDetailedLog ? 'min-w-0 lg:col-span-12' : 'min-w-0 lg:col-span-12 has-[>button]:lg:col-span-6 has-[>button]:xl:col-span-4'}>
             <PainReliefLoggerCard date={selectedDate} lang={lang} alwaysOpen={isDetailedLog} />
           </div>
