@@ -1,5 +1,6 @@
 import { formatObservationForReport, observationFields, observationTableMissing, type VisitObservation } from '@/lib/pmos/visitObservations';
 import { readContinuityState, sortQuestionsByPriority } from '@/lib/pmos/visitContinuity';
+import { buildLabTrends } from '@/lib/reports/labTrends';
 import type { ReportSections } from '@/lib/reports/sections';
 import { supabase } from '@/lib/supabase';
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
@@ -150,6 +151,7 @@ export async function buildPMOSReport(data: PMOSOverviewData, includeWellbeing: 
       return { name: m.name, dose: m.dose, schedule: `${days} · ${times}`, notes: m.notes, adherencePct: a.total >= 3 ? a.pct : null, taken: a.taken, total: a.total, since: medicationStart(m) };
     }),
     labs,
+    labTrends: buildLabTrends(data.labs, lang),
     bloodPressure: bp[0] ? { value: `${bp[0].systolic}/${bp[0].diastolic}`, date: bp[0].date, category: BP_TEXT[lang][bloodPressureCategory(bp[0].systolic, bp[0].diastolic)] } : null,
     postMealGlucose,
     hirsutism: hirsutism.length ? { scores: [...hirsutism].reverse().map((h) => ({ date: h.date, total: h.total, ...(h.scores ? { areas: h.scores } : {}) })) } : null,

@@ -209,6 +209,43 @@ export function layoutReport(doc: ReportDoc, m: Measure): ReportPage[] {
         });
         break;
       }
+      case 'trend': {
+        const h = 38;
+        ensure(h);
+        rect(MX, y, CW, h, { r: 3, stroke: C.line, lw: 0.35 });
+        const titleW = Math.min(m.width(b.title, 9.5, true), CW * 0.5);
+        text(MX + 5, y + 6.3, fit(b.title, 9.5, CW * 0.5, true), 9.5, C.ink, true);
+        if (b.aside) text(MX + CW - 5, y + 6.3, fit(b.aside, 8, CW - 14 - titleW), 8, C.muted, false, 'right');
+
+        const left = MX + 13; const right = MX + CW - 13;
+        const top = y + 15; const bottom = y + 29;
+        const known = [...b.points.map((p) => p.value), b.low, b.high].filter((v): v is number => v != null);
+        const lo = Math.min(...known); const hi = Math.max(...known);
+        const room = (hi - lo || hi || 1) * 0.1;
+        const min = Math.max(0, lo - room); const max = hi + room;
+        const yAt = (v: number) => bottom - ((v - min) / (max - min)) * (bottom - top);
+        if (b.low != null || b.high != null) {
+          const bandTop = yAt(b.high ?? max);
+          rect(MX + 4, bandTop, CW - 8, yAt(b.low ?? min) - bandTop, { r: 1, fill: C.band });
+        }
+        // Placed by date, then moved apart just enough for the labels of close dates not to overlap.
+        const gap = 19;
+        const first = b.points[0].at; const span = b.points[b.points.length - 1].at - first;
+        const xs = b.points.map((p) => (span > 0 ? left + ((p.at - first) / span) * (right - left) : (left + right) / 2));
+        for (let i = 1; i < xs.length; i++) xs[i] = Math.max(xs[i], xs[i - 1] + gap);
+        xs[xs.length - 1] = Math.min(xs[xs.length - 1], right);
+        for (let i = xs.length - 2; i >= 0; i--) xs[i] = Math.min(xs[i], xs[i + 1] - gap);
+        b.points.forEach((p, i) => {
+          if (i) ops.push({ t: 'line', x1: xs[i - 1], y1: yAt(b.points[i - 1].value), x2: xs[i], y2: yAt(p.value), color: C.fill.strong, lw: 0.6 });
+        });
+        b.points.forEach((p, i) => {
+          ops.push({ t: 'ellipse', cx: xs[i], cy: yAt(p.value), rx: 1.1, ry: 1.1, fill: C.fill.deep });
+          text(xs[i], yAt(p.value) - 2.2, p.text, 8.5, C.ink, true, 'center');
+          text(xs[i], y + 34.8, p.date, 7.5, C.muted, false, 'center');
+        });
+        y += h;
+        break;
+      }
       case 'progress': {
         const trackX = MX + 58; const trackW = CW - 58 - 34;
         for (const r of b.rows) {
@@ -273,7 +310,7 @@ export function layoutReport(doc: ReportDoc, m: Measure): ReportPage[] {
 
   for (const section of doc.sections) {
     const first = section.blocks[0];
-    ensure(10 + (first ? Math.min(heightOf(first), 30) : 0));
+    ensure(10 + (first ? (first.kind === 'trend' ? heightOf(first) : Math.min(heightOf(first), 30)) : 0));
     rect(MX, y, 1.2, 5.6, { r: 0.6, fill: C.accent });
     text(MX + 4, y + 4.7, section.title, 12.5, C.ink, true);
     if (section.aside) text(MX + CW, y + 4.5, fit(section.aside, 8, CW - m.width(section.title, 12.5, true) - 10), 8, C.muted, false, 'right');

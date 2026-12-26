@@ -2,6 +2,7 @@ import type { CycleInfo, DailyLog, PMOSSymptomEntry, Habit, HabitLog } from '@/t
 import type jsPDF from 'jspdf';
 import { effectiveReportSections, REPORT_SECTION_KEYS, type ReportSections } from '@/lib/reports/sections';
 import type { FGArea } from '@/lib/pmos/wellbeing';
+import type { LabTrend } from '@/lib/reports/labTrends';
 import { buildReportDocument, type ReportDoc } from '@/lib/reports/reportDocument';
 import { jsPdfMeasure, layoutReport, paintPdf, type ReportPage } from '@/lib/reports/reportLayout';
 
@@ -60,6 +61,7 @@ export function selectReportData(data: ReportData): ReportData {
       medications: s.medications ? p.medications : [],
       sideEffects: s.medications ? p.sideEffects : undefined,
       labs: s.labs ? p.labs : [],
+      labTrends: s.labs ? p.labTrends : undefined,
       homaNeedsInsulin: s.labs ? p.homaNeedsInsulin : false,
       bloodPressure: s.labs ? p.bloodPressure : null,
       postMealGlucose: s.labs ? p.postMealGlucose : undefined,
@@ -93,6 +95,8 @@ export interface PMOSReportExtra {
   bleeding?: { flags: string[]; periods: { start: string; days: { date: string; flow: string | null; clots: boolean; pain: number | null }[] }[] };
   medications: { name: string; dose: string | null; schedule: string; notes: string | null; adherencePct: number | null; taken?: number; total?: number; since: string | null }[];
   labs: { label: string; value: string; date: string; flag: 'low' | 'high' | 'ok' | null; range?: string | null }[];
+  /** Evolution of the markers with results on two or more dates. */
+  labTrends?: LabTrend[];
   /** Fasting glucose is logged but insulin is not, so HOMA-IR cannot be calculated. */
   homaNeedsInsulin?: boolean;
   bloodPressure: { value: string; date: string; category: string } | null;
