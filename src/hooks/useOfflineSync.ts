@@ -411,7 +411,7 @@ export function useOfflineSync() {
     }, 30_000);
 
     if (navigator.onLine) {
-      reconnect();
+      void handleSync(false);
     }
 
     return () => {
