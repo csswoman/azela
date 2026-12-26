@@ -23,12 +23,15 @@ const TOKEN_TTL_MS = 15 * 60 * 1000;
 const EPHEMERAL_FALLBACK_SECRET = crypto.randomBytes(32).toString('hex');
 
 function tokenSecret(): string {
-  return (
+  const secret =
     process.env.PREVIEW_TOKEN_SECRET ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.GEMINI_API_KEY ||
-    EPHEMERAL_FALLBACK_SECRET
-  );
+    process.env.GEMINI_API_KEY;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('PREVIEW_TOKEN_SECRET, SUPABASE_SERVICE_ROLE_KEY, or GEMINI_API_KEY must be set in production');
+  }
+  return EPHEMERAL_FALLBACK_SECRET;
 }
 
 function stableHash(value: unknown): string {
