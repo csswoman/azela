@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAiUser, requireUser, missingKey } from '@/lib/api/requireUser';
 import { generateJson } from '@/lib/ai/gemini.server';
+import { dateInTimezone, isValidTimezone } from '@/lib/health/records';
 import { normalizeExtractedLabs } from '@/lib/pmos/labExtract';
 
 export const dynamic = 'force-dynamic';
@@ -35,10 +36,12 @@ export async function POST(request: Request) {
 
   const auth = await requireAiUser('labs', userAuth.user);
   if (auth.response) return auth.response;
-  // The client sends its local date; the server clock may be in another time zone.
+  // The client sends its local date (or timezone); the server clock may be in another time zone.
   const today = typeof body?.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today)
     ? body.today
-    : new Date().toISOString().slice(0, 10);
+    : isValidTimezone(body?.tz)
+      ? dateInTimezone(new Date(), body.tz)
+      : new Date().toISOString().slice(0, 10);
 
   try {
     const text = await generateJson(PROMPT, media);
