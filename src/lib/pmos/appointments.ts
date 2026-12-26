@@ -34,7 +34,7 @@ export function showAppointmentBanner(date: string, today: string): boolean {
 }
 /** Screening checks that were never done or are overdue. */
 export function overdueScreenings(plan: ScreeningItem[]): ScreeningKey[] {
-  return plan.filter((p) => p.status !== 'ok').map((p) => p.key);
+  return plan.filter((p) => p.status !== 'ok' && p.status !== 'awaiting_result').map((p) => p.key);
 }
 export interface BringList {
   screenings: ScreeningKey[];

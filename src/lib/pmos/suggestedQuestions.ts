@@ -4,7 +4,7 @@
  */
 import type { PMOSOverviewData } from '@/hooks/usePMOSOverview';
 import { periodGap, ovulationHistory, progesteroneOf } from './cycleStatus';
-import { screeningInputFromOverview, screeningPlan, type ScreeningKey } from './screening';
+import { screeningInputFromOverview, screeningPlan, type ScreeningInput, type ScreeningKey } from './screening';
 import { exclusionChecks, type ExclusionKey } from './diagnosis';
 import { derivedSeries, homaIr, freeAndrogenIndex, FAI_HIGH, type LabMarker } from './metrics';
 import { cycleHealthFlags } from '@/lib/cycle/cycleAnalysis';
@@ -29,7 +29,11 @@ const EXCLUSION_NAME: Record<ExclusionKey, { es: string; en: string }> = {
 };
 const MAX = 6;
 /** Highest priority first; at most 6. */
-export function suggestQuestions(data: PMOSOverviewData, insights: Insight[]): SuggestedQuestion[] {
+export function suggestQuestions(
+  data: PMOSOverviewData,
+  insights: Insight[],
+  { overrides, hideNumbers = false }: { overrides?: ScreeningInput['overrides']; hideNumbers?: boolean } = {},
+): SuggestedQuestion[] {
   const out: SuggestedQuestion[] = [];
   const add = (q: SuggestedQuestion) => { if (!out.some((o) => o.id === q.id)) out.push(q); };
   const flags = cycleHealthFlags(data.periodRuns, parseLocalDate(data.today), data.signs, data.pregnancies);
@@ -56,23 +60,26 @@ export function suggestQuestions(data: PMOSOverviewData, insights: Insight[]): S
       es: `Mi ${names.map((n) => n.es).join(' y ')} salió fuera de rango. ¿Hay que descartar otra causa antes de atribuirlo todo al SOMP?`,
       en: `My ${names.map((n) => n.en).join(' and ')} came back out of range. Should another cause be ruled out before putting it all down to PMOS?` });
   }
-  const plan = screeningPlan(screeningInputFromOverview(data), data.today);
+  const plan = screeningPlan({ ...screeningInputFromOverview(data), overrides }, data.today);
   for (const p of plan) {
-    if (p.status === 'ok' || p.status === 'soon') continue;
+    if (p.status === 'ok' || p.status === 'soon' || p.status === 'awaiting_result') continue;
     add({ id: `screen-${p.key}`, ...(p.key === 'glucose' && p.preferOgtt ? GLUCOSE_OGTT_Q : SCREEN_Q[p.key]) });
   }
   const labs = data.labs as { date: string; marker: LabMarker; value: number }[];
   const homa = derivedSeries(labs, 'fasting_glucose', 'fasting_insulin', homaIr).at(-1);
   if (homa && homa.value > 2.5) {
-    add({ id: 'homa', es: `Mi HOMA-IR calculado es ${homa.value} (${homa.date}). ¿Qué significa para mi tratamiento y mi alimentación?`, en: `My calculated HOMA-IR is ${homa.value} (${homa.date}). What does it mean for my treatment and diet?` });
+    add(hideNumbers ? { id: 'homa', es: 'Mi HOMA-IR calculado salió por encima del rango típico. ¿Qué significa para mi tratamiento y mi alimentación?', en: 'My calculated HOMA-IR came out above the typical range. What does it mean for my treatment and diet?' }
+      : { id: 'homa', es: `Mi HOMA-IR calculado es ${homa.value} (${homa.date}). ¿Qué significa para mi tratamiento y mi alimentación?`, en: `My calculated HOMA-IR is ${homa.value} (${homa.date}). What does it mean for my treatment and diet?` });
   }
   const fai = derivedSeries(labs, 'testosterone', 'shbg', freeAndrogenIndex).at(-1);
   if (fai && fai.value >= FAI_HIGH) {
-    add({ id: 'fai', es: `Mi índice de andrógenos libres calculado es ${fai.value}. ¿Qué opciones tengo para el acné o el vello?`, en: `My calculated free androgen index is ${fai.value}. What options do I have for acne or hair growth?` });
+    add(hideNumbers ? { id: 'fai', es: 'Mi índice de andrógenos libres calculado salió alto. ¿Qué opciones tengo para el acné o el vello?', en: 'My calculated free androgen index came out high. What options do I have for acne or hair growth?' }
+      : { id: 'fai', es: `Mi índice de andrógenos libres calculado es ${fai.value}. ¿Qué opciones tengo para el acné o el vello?`, en: `My calculated free androgen index is ${fai.value}. What options do I have for acne or hair growth?` });
   }
   const fg = [...data.hirsutism].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
   if (fg && fg.total >= FG_THRESHOLD) {
-    add({ id: 'fg', es: `Mi puntaje de Ferriman-Gallwey fue ${fg.total} (${fg.date}). ¿Qué opciones tengo para el vello además de lo que tomo?`, en: `My Ferriman-Gallwey score was ${fg.total} (${fg.date}). What options do I have for hair growth besides what I take?` });
+    add(hideNumbers ? { id: 'fg', es: 'Mi registro de vello salió por encima del umbral habitual. ¿Qué opciones tengo además de lo que tomo?', en: 'My hair growth log came out above the usual threshold. What options do I have besides what I take?' }
+      : { id: 'fg', es: `Mi puntaje de Ferriman-Gallwey fue ${fg.total} (${fg.date}). ¿Qué opciones tengo para el vello además de lo que tomo?`, en: `My Ferriman-Gallwey score was ${fg.total} (${fg.date}). What options do I have for hair growth besides what I take?` });
   }
   for (const i of insights) {
     if (i.id.startsWith('side-effects-') && i.tone === 'attention') {

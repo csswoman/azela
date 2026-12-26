@@ -12,6 +12,7 @@ import {
   adoptGeneralConcerns, extractFollowUpDate, inferFollowUpAction, readContinuityState, sortQuestionsByPriority, visitKey, writeContinuityState, VISIT_NOTES_DAYS,
   type VisitContinuityState, type VisitFollowUpTask,
 } from '@/lib/pmos/visitContinuity';
+import { readScreeningOverrides } from '@/lib/pmos/screeningOverrides';
 import { observationFields, type ObservationKind, type VisitObservation } from '@/lib/pmos/visitObservations';
 import { visitSuggestions } from '@/lib/pmos/visitTopics';
 import { toLocalISO } from '@/lib/medications/schedule';
@@ -186,8 +187,8 @@ export function useVisit({ userId, lang, data, showPmos, notify }: {
 
   const suggestions = useMemo(() => {
     if (!showPmos || !data) return [];
-    return visitSuggestions(suggestQuestions(data, insightsFromOverview(data, hideNumbers)), lang, questions.items.map((q) => q.question));
-  }, [showPmos, data, hideNumbers, lang, questions.items]);
+    return visitSuggestions(suggestQuestions(data, insightsFromOverview(data, hideNumbers), { overrides: readScreeningOverrides(userId), hideNumbers }), lang, questions.items.map((q) => q.question));
+  }, [showPmos, data, hideNumbers, lang, questions.items, userId]);
 
   const tasks = state.tasks;
   const setTasks = (change: (prev: VisitFollowUpTask[]) => VisitFollowUpTask[]) => updateState((prev) => ({ ...prev, tasks: change(prev.tasks) }));
