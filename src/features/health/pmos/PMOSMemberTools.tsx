@@ -10,7 +10,8 @@ import { usePMOSSymptoms } from '@/hooks/usePMOSSymptoms';
 import { scoresFromEntry } from '@/lib/pmos/symptomCatalog';
 import BodyMetricsSection from './BodyMetricsSection';
 import LabResultsSection from './LabResultsSection';
-import { CheckupsCard, type LabsTarget } from './CheckupsCard';
+import { CheckupsCard } from './CheckupsCard';
+import type { LabsTarget } from './checkupText';
 import { CycleCard } from './CycleCard';
 import { DiscoveriesCard, type TodaySymptoms } from './DiscoveriesCard';
 import { MealGlucoseCard } from './MealGlucoseCard';
@@ -96,7 +97,8 @@ const MemberContent: React.FC<{ lang: Lang }> = ({ lang }) => {
     if (requested === 'visit') { router.replace(`/visit${window.location.hash}`); return; }
     if (TABS.some((t) => t.id === requested)) setTab(requested as Tab);
     const requestedMarker = params.get('marker');
-    if (requestedMarker && LAB_MARKERS.some((m) => m.key === requestedMarker)) {
+    if (requestedMarker === 'home') setHomeForm({});
+    else if (requestedMarker && LAB_MARKERS.some((m) => m.key === requestedMarker)) {
       setLabsFocus({ marker: requestedMarker as LabMarker });
     }
   }, [router]);
