@@ -14,6 +14,7 @@ import {
 } from '@/lib/pmos/visitContinuity';
 import { useScreeningOverrides } from '@/hooks/useScreeningOverrides';
 import { observationFields, type ObservationKind, type VisitObservation } from '@/lib/pmos/visitObservations';
+import type { VisitFeedback } from '@/lib/pmos/visitFeedback';
 import { visitSuggestions } from '@/lib/pmos/visitTopics';
 import { toLocalISO } from '@/lib/medications/schedule';
 import type { Lang, Notify } from '@/features/skincare/ui';
@@ -204,6 +205,15 @@ export function useVisit({ userId, lang, data, showPmos, notify }: {
     dueDate: extractFollowUpDate(o.question, toLocalISO(new Date(o.created_at)), o.next_appointment_date),
   });
 
+  const feedback = lastVisit ? state.feedbackByVisit[lastVisit.id] : undefined;
+  const setFeedback = (patch: Partial<VisitFeedback>) => {
+    if (!lastVisit) return;
+    updateState((prev) => ({
+      ...prev,
+      feedbackByVisit: { ...prev.feedbackByVisit, [lastVisit.id]: { ...(prev.feedbackByVisit[lastVisit.id] ?? { brought: null, useful: null }), ...patch } },
+    }));
+  };
+
   const saveAppointment = async (input: AppointmentInput, id?: string) => {
     const ok = await appts.save(input, id);
     if (!ok) onError();
@@ -219,6 +229,7 @@ export function useVisit({ userId, lang, data, showPmos, notify }: {
     addQuestion: questions.add, updateQuestion: questions.update, removeQuestion: questions.remove, restoreQuestion: questions.restore,
     suggestions, observations,
     tasks, addTask, patchTask, removeTask, taskFromObservation,
+    feedback, setFeedback,
   };
 }
 export type Visit = ReturnType<typeof useVisit>;

@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   addMonthsISO,
   daysSinceLastVisit,
   extractFollowUpDate,
   inferFollowUpAction,
+  readContinuityState,
   sortQuestionsByPriority,
   summarizeChangesSince,
   trackingHrefForTask,
@@ -90,5 +91,15 @@ describe('visitContinuity', () => {
     expect(daysSinceLastVisit('2026-12-11', '2026-12-21')).toBe(11);
     expect(daysSinceLastVisit('2026-12-21', '2026-12-21')).toBe(1);
     expect(daysSinceLastVisit('2025-01-01', '2026-12-21')).toBe(180);
+  });
+});
+
+describe('saved state', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads state saved before feedback existed', () => {
+    const saved = JSON.stringify({ concernsByVisit: {}, questionMeta: {}, tasks: [{ id: 't1' }] });
+    vi.stubGlobal('window', { localStorage: { getItem: () => saved } });
+    expect(readContinuityState('u')).toMatchObject({ tasks: [{ id: 't1' }], feedbackByVisit: {} });
   });
 });
